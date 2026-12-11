@@ -57,7 +57,8 @@ Limits of the cut-out route:
 flowchart LR
     A["A-pose image"] --> B["Image-to-3D<br/>(Hunyuan3D 2 / Tripo / Meshy)"]
     B --> C["prep_for_mixamo.py<br/>1.65 m, one mesh, FBX"]
-    C --> D["Mixamo auto-rig<br/>+ 10 clips"]
+    C --> R["rig_for_mixamo.py<br/>mixamorig skeleton, T-pose"]
+    R --> D["Mixamo (pre-rigged upload)<br/>+ 10 clips"]
     D --> E["assemble_master.py<br/>NLA clips, sockets, GLB"]
     E --> F["check_glb.py"]
     F --> G["hero_master.glb → Three.js"]
@@ -73,6 +74,7 @@ The scripts default to `evolution-3d/` at the repo root, which git ignores becau
 evolution-3d/
 ├── raw/hero_apose.glb          # from the image-to-3D tool
 ├── raw/hero_for_mixamo.fbx     # written by Checkpoint 1
+├── raw/hero_rigged_for_mixamo.fbx  # written by Checkpoint 1b
 ├── mixamo/<clip>.fbx           # 10 Mixamo downloads
 └── export/
     ├── hero_master.glb         # written by Checkpoint 2
@@ -110,22 +112,35 @@ What it does:
 
 Check `export/previews/apose.png`: the hero should face the camera (Blender's −Y). If it doesn't, rerun with `--rotate-z 180` (or 90 / −90).
 
-## Step 3: Mixamo (by hand)
+## Step 2b: Checkpoint 1b, rig in Blender
 
-Upload `hero_for_mixamo.fbx` at mixamo.com and place the markers (chin, wrists, elbows, knees, groin) with symmetry on. Download each clip as **FBX Binary, 30 fps, Keyframe Reduction: none** into `evolution-3d/mixamo/`:
+Mixamo's auto-rigger fails on the current hero ("Unknown error while generating motion", even with the No Fingers skeleton), most likely because the A-pose arms hang ~2 cm from the torso. Mixamo skips the auto-rigger for an upload that already has a skeleton with Mixamo bone names, so we rig it ourselves:
 
-| File | Mixamo animation | Skin | In place |
+```bash
+blender -b --factory-startup --python-exit-code 1 --python tools/blender/rig_for_mixamo.py -- --preview
+```
+
+- Builds a 22-bone `mixamorig:*` skeleton (hips, 3 spine, neck, head, shoulder/arm/forearm/hand, upleg/leg/foot/toe) at joint positions measured from the mesh (`CENTRE` / `SIDE` tables, scaled to the mesh height; edit them for a different body).
+- Skins with Blender's automatic weights and fails if more than 1% of vertices stay unweighted.
+- Straightens the arms horizontal, applies that to the mesh and makes it the rest pose, so the bind pose is the T-pose Mixamo expects.
+- Exports `raw/hero_rigged_for_mixamo.fbx`. With `--preview` it renders the T-pose and a strong test pose (`rig_tpose.png`, `rig_testpose*.png`) to judge the weights.
+
+## Step 3: Mixamo
+
+Upload `hero_rigged_for_mixamo.fbx` at mixamo.com. Mixamo shows a Review step instead of the markers; press Next. (If you use the auto-rigger on `hero_for_mixamo.fbx` instead, place the chin, wrists, elbows, knees and groin markers with symmetry on.) Download each clip as **FBX Binary, 30 fps, Keyframe Reduction: none** into `evolution-3d/mixamo/`. Downloads land in `~/Downloads` under the animation's title, so rename each one before the next (several share a title).
+
+| File | Mixamo animation (description) | Skin | In place |
 |---|---|---|---|
 | `idle.fbx` | Sword And Shield Idle | **With skin** | n/a |
 | `walk.fbx` | Sword And Shield Walk | without | on |
 | `run.fbx` | Sword And Shield Run | without | on |
-| `attack1.fbx` | Sword And Shield Slash | without | n/a |
-| `attack2.fbx` | Sword And Shield Slash (2) / Backhand | without | n/a |
-| `attack3.fbx` | Jump Attack / Heavy Overhead | without | n/a |
+| `attack1.fbx` | Sword And Shield Slash (Downward Slash) | without | n/a |
+| `attack2.fbx` | Sword And Shield Slash (Cross Slash) | without | n/a |
+| `attack3.fbx` | Sword And Shield Slash (Power Slash) | without | n/a |
 | `block.fbx` | Sword And Shield Block Idle | without | n/a |
-| `roll.fbx` | Sprinting Forward Roll | without | on |
-| `jump.fbx` | Jumping | without | on |
-| `hit.fbx` | Sword And Shield Impact | without | n/a |
+| `roll.fbx` | Quick Roll To Run (Quick Roll Evade To Run) | without | none offered; `assemble_master.py` removes the 4.2 m drift |
+| `jump.fbx` | Sword And Shield Jump (Jump From Idle) | without | n/a |
+| `hit.fbx` | Sword And Shield Impact (Unblocked Impact) | without | n/a |
 
 Only `idle.fbx` is required. Missing clips are skipped with a warning.
 
