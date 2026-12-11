@@ -141,6 +141,7 @@
     return W.t < a.scare ? Math.max(De, W.reach + WO.scareBy) : De;
   }
   Sim.fearNow = fearNow;
+  Sim.lump = (...a) => lump(...a);
 
   /* ---------- meat ---------- */
   function lump(x, y, n, sp) { return { x, y, n, t: 0, sp, kind: '', scale: 1, F: 0, H: 0, face: 1, pup: false, wolf: false, dog: false, stag: false, taken: false, passed: false, gone: false, by: 'man', killer: null, laid: false, far: true }; }

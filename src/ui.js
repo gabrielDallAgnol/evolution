@@ -84,7 +84,7 @@
   function card(html) { over.innerHTML = '<div class="modal">' + html + '</div>'; over.classList.add('on'); document.body.classList.add('card'); return over.firstChild; }
   U.hide = function () { over.classList.remove('on'); over.innerHTML = ''; document.body.classList.remove('card', 'intro'); };
 
-  const CREDIT = '<p class="cr">Art from Eden. Some ground and trees are cropped and recoloured from Yar\'s <a href="https://opengameart.org/content/isometric-64x64-outside-tileset" target="_blank" rel="noopener">Isometric 64x64 Outside Tileset</a>, <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC-BY 3.0</a>.</p>';
+  const CREDIT = '<p class="cr">Art from Eden. The oaks, tall trees, pines, bushes, rocks, grass and logs are cropped and recoloured from Yar\'s <a href="https://opengameart.org/content/isometric-64x64-outside-tileset" target="_blank" rel="noopener">Isometric 64x64 Outside Tileset</a>, <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC-BY 3.0</a>.</p>';
 
   U.start = function (go, pct) {
     const m = card(
@@ -141,7 +141,7 @@
       '<h1>' + head + '</h1><p>Year ' + sum.year + '. ' + lead + ' You lived ' + clock(sum.t) + ' of ' + clock(D.YEAR) + ', into ' + se.name.toLowerCase() + '.</p>' +
       '<h2>The year in wolves</h2><canvas id="c-chart"></canvas><small>Wild wolves through the year, coloured by their fear; the gold line is your pack.</small>' +
       '<h2>How they were raised</h2><table>' +
-      row('Pups raised on meat you left lying', R.left) + row('Pups raised on a bite of you', R.bite) + row('Pups raised on their own hunting', R.own) + row('Pups raised on their own dead', R.kin) + '</table>' +
+      row('Pups raised on meat you left lying', Math.round(R.left)) + row('Pups raised on a bite of you', Math.round(R.bite)) + row('Pups raised on their own hunting', Math.round(R.own)) + row('Pups raised on their own dead', Math.round(R.kin)) + '</table>' +
       '<h2>What they became</h2><table>' + (w1.n ? drift('F', 'bolder', 'shyer') + drift('S', 'smaller', 'bigger') + drift('V', 'slower', 'quicker') + drift('L', 'fewer pups', 'more pups') : row('No wild wolf is left', '')) + '</table>' +
       '<h2>You</h2><table>' + row('Wolves speared', T.kills) + row('Killed by your dogs', T.dogKills) + row('Times bitten', T.bitten) + row('Portions burnt at the fire', T.burnt) +
       row('Wolves that ate at your fire', T.bonded) + row('Pups born to the pack', T.born) + row('Throwbacks gone wild', T.throwbacks) + row('Dogs lost', T.dogsKilled + T.lostDogs) + '</table>' +
