@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Evolution: tests</title>
+<style>
+body { margin:0; padding:14px; background:#2b3a2d; color:#3b2b1f; font:12px/1.4 ui-monospace,Menlo,Consolas,monospace; }
+.card { background:#f4e9cf; border:2px solid #5b4632; border-radius:7px; box-shadow:0 3px 0 rgba(0,0,0,.35); padding:10px 12px; max-width:1100px; margin:0 auto 12px; }
+h1 { font-size:16px; margin:0 0 6px; } .ok { color:#3d6b2a; } .bad { color:#b8342a; font-weight:bold; }
+pre { white-space:pre; overflow:auto; margin:6px 0 0; font-size:11px; } button { font:inherit; background:#f2c14e; border:2px solid #5b4632; border-radius:7px; padding:6px 10px; cursor:pointer; }
+</style></head><body>
+<div class="card"><h1>Tests</h1><div id="sum">running…</div><div id="list"></div></div>
+<div class="card"><h1>The standard table</h1><p>One line per year: three habits, three seeds. Paste the result into docs/RUNS.md. It takes about half a minute.</p><button id="go" type="button">Run the table</button><pre id="table"></pre></div>
+<script src="src/data.js"></script>
+<script src="src/sim.js"></script>
+<script src="src/bots.js"></script>
+<script src="src/tests.js"></script>
+<script>
+(function () {
+  const list = document.getElementById('list');
+  setTimeout(() => {
+    const r = EV.runTests((name, err, ms) => { const d = document.createElement('div'); d.className = err ? 'bad' : 'ok'; d.textContent = (err ? 'FAIL ' : 'ok   ') + name + ' (' + ms + ' ms)' + (err ? ' : ' + err.message : ''); list.appendChild(d); });
+    const s = document.getElementById('sum'); s.textContent = r.run + ' tests, ' + r.failed + ' failed'; s.className = r.failed ? 'bad' : 'ok';
+    window.report = r; window.done = true;
+  }, 30);
+  const f2 = v => (v || 0).toFixed(2), pad = (v, n) => String(v).padStart(n);
+  const at = (rows, t) => { let b = rows[0]; for (const r of rows) if (r.t <= t) b = r; return b; };
+  document.getElementById('go').onclick = () => {
+    const out = document.getElementById('table'), jobs = [];
+    for (const bot of ['baiter', 'burner', 'keeper']) for (const seed of [1, 2, 3]) jobs.push([bot, seed]);
+    out.textContent = 'habit   seed end      at  hp | wild at 150 360 510 end | Fear 180  510 | pack peak | bitten speared dogkills burnt | raised: own left kin bite\n';
+    const next = () => {
+      const j = jobs.shift(); if (!j) { out.textContent += 'done\n'; window.tableDone = true; return; }
+      const r = EV.runYear(j[1], j[0], {}), T = r.tally, R = T.raised;
+      out.textContent += [j[0].padEnd(7), pad(j[1], 4), r.why.padEnd(7), pad(Math.round(r.t), 4), pad(r.hp, 3), '|', pad(at(r.rows, 150).wild, 11), pad(at(r.rows, 360).wild, 3), pad(at(r.rows, 510).wild, 3), pad(r.wild.n, 3), '|',
+        pad(f2(at(r.rows, 180).F), 8), pad(f2(at(r.rows, 510).F), 5), '|', pad(r.pack.n, 4), pad(T.peakPack, 4), '|', pad(T.bitten, 6), pad(T.kills, 7), pad(T.dogKills, 8), pad(T.burnt, 5), '|', pad(R.own, 11), pad(R.left, 4), pad(R.kin, 3), pad(R.bite, 4)].join(' ') + '\n';
+      setTimeout(next, 10);
+    };
+    next();
+  };
+})();
+</script>
+</body></html>

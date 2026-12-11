@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>The Spire: rig trial</title>
+<meta name="claude:search" content="The Spire rig trial. A test page for a tower-climbing action game: a ragged young climber built from separate painted body parts walks and strikes in a torch-lit cellar, rendered as chunky low-resolution pixels. Move with drag or WASD, tap to strike, switch between sword, shield and bell-staff.">
+<style>
+html,body{margin:0;height:100%;background:#0d0b0a;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;font:12px ui-monospace,Menlo,Consolas,monospace;color:#e8dcc0}
+canvas{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixelated}
+#bar{position:fixed;left:8px;right:8px;bottom:10px;display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+button{font:inherit;color:#2a1c16;background:#e2d3ad;border:2px solid #5b4632;border-radius:7px;padding:8px 10px}
+button.on{background:#f2c14e}
+#tip{position:fixed;left:0;right:0;top:8px;text-align:center;text-shadow:0 1px 0 #000;pointer-events:none}
+</style></head><body>
+<canvas id="cv"></canvas>
+<div id="tip">Drag or WASD to move · Shift to dash</div>
+<div id="bar"><button id="dash">Dash</button><button id="px">Pixels: on</button><button id="bones">Joints: off</button></div>
+<script src="parts.js"></script>
+<script src="rig.js"></script>
+</body></html>

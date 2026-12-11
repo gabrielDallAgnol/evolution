@@ -1,0 +1,162 @@
+{
+"front_head": {
+"w": 124,
+"h": 146
+},
+"front_torso": {
+"w": 100,
+"h": 140
+},
+"front_hips": {
+"w": 128,
+"h": 126
+},
+"front_uarm_n": {
+"w": 48,
+"h": 74
+},
+"front_farm_n": {
+"w": 36,
+"h": 70
+},
+"front_hand_n": {
+"w": 42,
+"h": 66
+},
+"front_uarm_f": {
+"w": 48,
+"h": 76
+},
+"front_farm_f": {
+"w": 32,
+"h": 68
+},
+"front_hand_f": {
+"w": 36,
+"h": 66
+},
+"front_thigh_n": {
+"w": 50,
+"h": 72
+},
+"front_shin_n": {
+"w": 44,
+"h": 72
+},
+"front_foot_n": {
+"w": 62,
+"h": 68
+},
+"front_thigh_f": {
+"w": 48,
+"h": 70
+},
+"front_shin_f": {
+"w": 42,
+"h": 74
+},
+"front_foot_f": {
+"w": 62,
+"h": 74
+},
+"back_head": {
+"w": 124,
+"h": 146
+},
+"back_torso": {
+"w": 126,
+"h": 140
+},
+"back_hips": {
+"w": 128,
+"h": 124
+},
+"back_uarm_n": {
+"w": 48,
+"h": 74
+},
+"back_farm_n": {
+"w": 34,
+"h": 70
+},
+"back_hand_n": {
+"w": 40,
+"h": 64
+},
+"back_uarm_f": {
+"w": 48,
+"h": 74
+},
+"back_farm_f": {
+"w": 36,
+"h": 68
+},
+"back_hand_f": {
+"w": 40,
+"h": 66
+},
+"back_thigh_n": {
+"w": 48,
+"h": 72
+},
+"back_shin_n": {
+"w": 44,
+"h": 70
+},
+"back_foot_n": {
+"w": 58,
+"h": 68
+},
+"back_thigh_f": {
+"w": 48,
+"h": 70
+},
+"back_shin_f": {
+"w": 42,
+"h": 74
+},
+"back_foot_f": {
+"w": 58,
+"h": 72
+},
+"gear_knife": {
+"w": 38,
+"h": 140
+},
+"gear_sword": {
+"w": 52,
+"h": 148
+},
+"gear_shield": {
+"w": 126,
+"h": 128
+},
+"gear_shield_in": {
+"w": 126,
+"h": 128
+},
+"gear_staff": {
+"w": 54,
+"h": 150
+},
+"gear_hood": {
+"w": 114,
+"h": 130
+},
+"gear_cloak": {
+"w": 114,
+"h": 96
+},
+"gear_chest": {
+"w": 84,
+"h": 92
+},
+"gear_fist_n": {
+"w": 42,
+"h": 58
+},
+"gear_fist_f": {
+"w": 38,
+"h": 58
+}
+}
