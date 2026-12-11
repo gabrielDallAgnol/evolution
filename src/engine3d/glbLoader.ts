@@ -1,13 +1,46 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { attachInkOutline, createToonMaterial } from './toonMaterial';
+import type { AnimState } from '../engine/types';
+
+/**
+ * Clip names written by the Blender pipeline (tools/blender: assemble_master.py for the
+ * Mixamo route, cutout/build_cutout_rig.py for the 2D cut-out route). Keep in sync with
+ * tools/blender/_common.py CLIPS.
+ */
+export const PIPELINE_CLIPS = ['idle', 'walk', 'run', 'attack1', 'attack2', 'attack3', 'block', 'roll', 'jump', 'hit'] as const;
+
+/** Equipment sockets (bone-parented empties) written by the same pipeline. */
+export const PIPELINE_SOCKETS = ['socket_right_hand', 'socket_left_forearm', 'socket_back_cape', 'socket_head'] as const;
+
+/** Engine state (+ combo step for attacks) -> pipeline clip name. */
+export function clipNameForState(state: AnimState, comboStep: number): string {
+  switch (state) {
+    case 'attack':
+      return `attack${(comboStep % 3) + 1}`;
+    case 'dodge':
+      return 'roll';
+    default:
+      return state;
+  }
+}
 
 export interface ImportedGlbCharacter {
   root: THREE.Group;
   mixer: THREE.AnimationMixer;
   clips: THREE.AnimationClip[];
   activeAction: THREE.AnimationAction | null;
+  /** True when the GLB carries the pipeline's named clips, so it can follow the controller. */
+  hasPipelineClips: boolean;
+  /** Socket empties found in the GLB, by name (see PIPELINE_SOCKETS). */
+  sockets: Partial<Record<(typeof PIPELINE_SOCKETS)[number], THREE.Object3D>>;
+  /** Manually play a clip from the clip chips; the controller takes over again on its next state change. */
   playClip: (index: number) => void;
+  /**
+   * Follow the engine controller: pick the clip for its state/combo step and pose it at the
+   * controller's normalised time (0..1), so combos, hitstop, scrubbing and stepped-FPS mode stay in sync.
+   */
+  syncToController: (state: AnimState, comboStep: number, time01: number, dt: number) => void;
   dispose: () => void;
 }
 
@@ -57,6 +90,12 @@ export async function loadAndToonifyGlb(file: File): Promise<ImportedGlbCharacte
     m.castShadow = true;
     m.receiveShadow = true;
     const orig = m.material as THREE.MeshStandardMaterial;
+    // Unlit materials (KHR_materials_unlit, e.g. the painted cut-out rig) keep their exact pixels:
+    // toon ramps and inverted-hull outlines would turn their alpha-masked quads into dark cards.
+    if ((orig as unknown as THREE.MeshBasicMaterial)?.isMeshBasicMaterial) {
+      m.castShadow = false;
+      continue;
+    }
     if (orig && !Array.isArray(orig)) {
       const toon = createToonMaterial({
         color: orig.color ? orig.color.clone() : 0xffffff,
@@ -76,21 +115,61 @@ export async function loadAndToonifyGlb(file: File): Promise<ImportedGlbCharacte
   const clips = gltf.animations ?? [];
   let activeAction: THREE.AnimationAction | null = null;
 
-  const playClip = (index: number) => {
-    if (!clips.length) return;
-    const clip = clips[index % clips.length];
-    const next = mixer.clipAction(clip);
-    if (activeAction && activeAction !== next) {
-      next.reset().play();
-      activeAction.crossFadeTo(next, 0.2, false);
-    } else {
-      next.reset().play();
-    }
+  const byName = new Map(clips.map((c) => [c.name, c]));
+  const hasPipelineClips = PIPELINE_CLIPS.every((n) => byName.has(n));
+
+  const sockets: ImportedGlbCharacter['sockets'] = {};
+  for (const name of PIPELINE_SOCKETS) {
+    const obj = model.getObjectByName(name);
+    if (obj) sockets[name] = obj;
+  }
+
+  const fadeTo = (next: THREE.AnimationAction, seconds: number) => {
+    if (activeAction === next) return;
+    next.reset().play();
+    if (activeAction) activeAction.crossFadeTo(next, seconds, false);
     activeAction = next;
   };
 
+  let manual = false;
+  let lastState: string | null = null;
+
+  const playClip = (index: number) => {
+    if (!clips.length) return;
+    manual = true;
+    const action = mixer.clipAction(clips[index % clips.length]);
+    action.paused = false;
+    fadeTo(action, 0.2);
+  };
+
+  const syncToController = (state: AnimState, comboStep: number, time01: number, dt: number) => {
+    const name = clipNameForState(state, comboStep);
+    if (manual) {
+      if (lastState !== null && name !== lastState) manual = false;
+      lastState = name;
+      if (manual) {
+        mixer.update(dt);
+        return;
+      }
+    }
+    lastState = name;
+    const clip = byName.get(name) ?? byName.get('idle');
+    if (!clip) return;
+    const action = mixer.clipAction(clip);
+    // Non-looping clips (combo hits, roll, jump, hit) cut in fast like Dead Cells; loops blend.
+    fadeTo(action, name.startsWith('attack') || name === 'hit' ? 0.06 : 0.14);
+    mixer.update(dt); // advances cross-fade weights
+    action.time = THREE.MathUtils.clamp(time01, 0, 0.9999) * clip.duration;
+    mixer.update(0); // apply the controller-driven pose
+  };
+
   if (clips.length > 0) {
-    playClip(0);
+    if (hasPipelineClips) {
+      fadeTo(mixer.clipAction(byName.get('idle')!), 0);
+    } else {
+      playClip(0);
+      manual = false;
+    }
   }
 
   const dispose = () => {
@@ -115,7 +194,10 @@ export async function loadAndToonifyGlb(file: File): Promise<ImportedGlbCharacte
     get activeAction() {
       return activeAction;
     },
+    hasPipelineClips,
+    sockets,
     playClip,
+    syncToController,
     dispose,
   };
 }

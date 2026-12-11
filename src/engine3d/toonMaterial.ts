@@ -103,7 +103,9 @@ export function createInkOutlineMaterial(
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
-        transformed += normalize(objectNormal) * uOutlineThickness;`
+        transformed += normalize(normal) * uOutlineThickness;`
+        // 'normal' (the attribute) rather than 'objectNormal': MeshBasicMaterial only declares
+        // objectNormal for skinned/env-mapped meshes, so static props failed to compile.
       );
   };
 

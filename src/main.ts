@@ -540,7 +540,10 @@ function bootstrap3D() {
     if (importedGlb) {
       importedGlb.root.position.copy(controller.pos);
       importedGlb.root.rotation.y = controller.yaw;
-      if (controller.playing) {
+      if (importedGlb.hasPipelineClips) {
+        // Pipeline GLB (Mixamo or cut-out route): clips follow WASD / combo / roll / block / jump.
+        importedGlb.syncToController(controller.state, controller.comboStep, controller.time, dt * controller.speed);
+      } else if (controller.playing) {
         importedGlb.mixer.update(dt * controller.speed);
       }
     }
