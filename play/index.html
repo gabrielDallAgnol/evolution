@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Evolution: a year among wolves</title>
+<meta name="claude:search" content="Evolution: a year among wolves. A pixel-art survivors-like action game where the wolf horde is never spawned but bred: wolves that eat have pups that inherit their traits. Walk with a stick or WASD, the spear throws itself, tap to drop meat or kneel at a fire to tame wolves into dogs. Also known as a roguelike horde survival or bullet-heaven game.">
+<meta name="theme-color" content="#27412a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+:root { --paper:#f4e9cf; --paper2:#e2d3ad; --ink:#3b2b1f; --line:#5b4632; --gold:#f2c14e; --out:#2a1c16; }
+* { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+html, body { margin:0; height:100%; overflow:hidden; background:#2b3a2d; color:var(--ink); font:12px/1.35 ui-monospace,Menlo,Consolas,monospace; touch-action:none; user-select:none; -webkit-user-select:none; overscroll-behavior:none; }
+#cv { position:fixed; inset:0; width:100%; height:100%; display:block; image-rendering:pixelated; cursor:crosshair; }
+.card { background:var(--paper); border:2px solid var(--line); border-radius:7px; box-shadow:0 3px 0 rgba(0,0,0,.35); padding:5px 8px; }
+#hud { position:fixed; left:0; right:0; top:0; display:flex; gap:6px; align-items:flex-start; justify-content:space-between; padding:calc(6px + env(safe-area-inset-top)) calc(6px + env(safe-area-inset-right)) 0 calc(6px + env(safe-area-inset-left)); pointer-events:none; }
+#hud .card { min-width:0; }
+#hud .vit { flex:0 1 auto; }
+#hud .yr { flex:1 1 120px; max-width:260px; text-align:center; }
+#hud .pop { flex:0 1 auto; text-align:right; }
+#h-hp { color:#b8342a; letter-spacing:-1px; font-size:13px; max-width:9.2em; line-height:1; word-break:break-all; }
+#h-hp i { color:#c9b78c; font-style:normal; }
+.meat { display:flex; align-items:center; gap:2px; margin-top:2px; white-space:nowrap; }
+.meat u { display:inline-block; width:7px; height:9px; border:1px solid var(--line); border-radius:2px; background:transparent; text-decoration:none; }
+.meat u.on { background:#b5533c; }
+.meat small { margin-left:4px; opacity:.7; }
+.bar { display:block; height:5px; margin-top:4px; background:var(--paper2); border:1px solid var(--line); border-radius:3px; overflow:hidden; position:relative; }
+.bar b { display:block; height:100%; background:#8a6a3a; width:50%; }
+.bar.bad b { background:#b8342a; }
+#h-year { height:8px; background:linear-gradient(90deg,#e7a3c3 0 20.8%,#8cc45a 20.8% 50%,#d9822b 50% 70.8%,#a9cde6 70.8% 100%); }
+#h-year b { position:absolute; top:-1px; width:3px; height:8px; background:var(--out); border-radius:1px; }
+#h-season { font-weight:bold; }
+#h-season small { font-weight:normal; opacity:.7; }
+.pop b { font-size:13px; }
+.pop .row { white-space:nowrap; }
+.pop small { opacity:.7; display:block; font-size:9px; letter-spacing:.3px; white-space:nowrap; }
+#h-fear { display:block; margin:3px 0 0 auto; image-rendering:pixelated; width:88px; height:22px; background:var(--paper2); border:1px solid var(--line); border-radius:3px; }
+#hud .btns { display:flex; flex-direction:column; gap:4px; pointer-events:auto; }
+button { font:inherit; color:var(--ink); background:var(--paper2); border:2px solid var(--line); border-radius:7px; padding:8px 12px; box-shadow:0 3px 0 rgba(0,0,0,.35); cursor:pointer; }
+button:active { transform:translateY(2px); box-shadow:0 1px 0 rgba(0,0,0,.35); }
+button.go { background:var(--gold); font-weight:bold; }
+#hud .btns button { padding:3px 7px; min-width:30px; }
+#news { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(58px + env(safe-area-inset-bottom)); width:min(92vw,440px); display:flex; flex-direction:column; gap:4px; pointer-events:none; }
+#news div { background:rgba(36,48,38,.88); color:#fff7dc; border-left:4px solid var(--gold); border-radius:4px; padding:6px 9px; transition:opacity .6s; }
+#news div.bad { border-left-color:#d9603b; }
+#news div.good { border-left-color:#8cc45a; }
+#news div.out { opacity:0; }
+#hint { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(30px + env(safe-area-inset-bottom)); color:#fff7dc; text-shadow:0 1px 0 var(--out),0 0 3px var(--out); pointer-events:none; white-space:nowrap; font-size:11px; opacity:.9; }
+#act { position:fixed; right:calc(14px + env(safe-area-inset-right)); bottom:calc(64px + env(safe-area-inset-bottom)); width:74px; height:74px; border-radius:50%; background:rgba(244,233,207,.86); font-weight:bold; font-size:11px; line-height:1.2; padding:4px; }
+#act.fire { background:var(--gold); }
+body.intro #hud, body.intro #news, body.intro #hint, body.intro #act, body.card #act, body.card #hint { display:none; }
+@media (hover:hover) and (pointer:fine) { #act { width:auto; height:auto; border-radius:7px; padding:6px 10px; right:10px; bottom:12px; } }
+#overlay { position:fixed; inset:0; display:none; align-items:center; justify-content:center; background:rgba(20,28,22,.55); padding:12px; overflow:auto; touch-action:pan-y; }
+#overlay.on { display:flex; }
+.modal { background:var(--paper); border:3px solid var(--line); border-radius:9px; box-shadow:0 5px 0 rgba(0,0,0,.4); max-width:400px; width:100%; padding:14px 16px; max-height:96vh; overflow:auto; user-select:text; -webkit-user-select:text; }
+.modal h1 { margin:0 0 2px; font-size:19px; letter-spacing:.5px; }
+.modal h2 { margin:10px 0 3px; font-size:12px; text-transform:uppercase; letter-spacing:1px; opacity:.75; }
+.modal p { margin:5px 0; }
+.modal .laws { margin:8px 0; padding:7px 10px; background:var(--paper2); border-left:4px solid var(--gold); border-radius:4px; font-weight:bold; }
+.modal ul { margin:4px 0; padding-left:17px; }
+.modal li { margin:2px 0; }
+.modal .row { display:flex; gap:8px; margin-top:12px; flex-wrap:wrap; }
+.modal .row button { flex:1 1 auto; }
+.modal small, .modal .cr { font-size:10px; opacity:.75; }
+.modal a { color:#7a4a1c; }
+.modal table { border-collapse:collapse; width:100%; margin:3px 0; }
+.modal td { padding:1px 0; vertical-align:top; }
+.modal td:last-child { text-align:right; font-weight:bold; white-space:nowrap; padding-left:8px; }
+.modal canvas { display:block; width:100%; height:64px; background:var(--paper2); border:1px solid var(--line); border-radius:4px; image-rendering:pixelated; }
+.swatch { display:inline-block; width:9px; height:9px; border:1px solid var(--out); border-radius:2px; vertical-align:-1px; margin-right:3px; }
+@media (max-width:520px) { html, body { font-size:11px; } #hud { gap:4px; } #hud .card { padding:4px 6px; } #h-fear { width:66px; } .wide { display:none; } .pop small { font-size:8px; letter-spacing:0; } #news div:nth-last-child(n+3) { display:none; } #h-hp { font-size:11px; } }
+</style>
+</head><body class="intro">
+<canvas id="cv"></canvas>
+<div id="hud"></div>
+<div id="news"></div>
+<div id="hint"></div>
+<button id="act" type="button"></button>
+<div id="overlay"></div>
+<script src="sprites.js"></script>
+<script src="game.js"></script>
+</body></html>

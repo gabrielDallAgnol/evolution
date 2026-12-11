@@ -183,7 +183,7 @@
   }
   /* an animal has eaten: the second law */
   function feed(W, a, src) {
-    a.h = 0; a.meals++; a.hp = a.pup ? a.hp : a.hpMax; a.rage = false; a.scare = 0;
+    a.h = 0; a.meals++; a.hp = a.pup ? a.hp : Math.min(a.hpMax, a.hp + WO.mealHeals); a.rage = false; a.scare = 0;
     if (a.dog) { a.fedT = DG.fedFor; bubble(a, 'fed', 3); setSt(a, 'heel'); ev(W, 'eat', a.x, a.y, 'dog'); return; }
     if (src) { W.tally.meals[src]++; a.src = src; }
     ev(W, 'eat', a.x, a.y, 'wolf');

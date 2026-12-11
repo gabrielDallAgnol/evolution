@@ -11,8 +11,8 @@
   D.YEAR = 720;
   D.SEASONS = [
     { key: 'spring', name: 'Spring', from: 0, ground: 'spring', rabbits: 6, grow: 0.05 },
-    { key: 'summer', name: 'Summer', from: 150, ground: 'summer', rabbits: 14, grow: 0.085 },
-    { key: 'autumn', name: 'Autumn', from: 360, ground: 'autumn', rabbits: 5, grow: 0.03 },
+    { key: 'summer', name: 'Summer', from: 150, ground: 'summer', rabbits: 18, grow: 0.085 },
+    { key: 'autumn', name: 'Autumn', from: 360, ground: 'autumn', rabbits: 8, grow: 0.03 },
     { key: 'winter', name: 'Winter', from: 510, ground: 'winter', rabbits: 0, grow: 0 },
   ];
 
@@ -54,7 +54,7 @@
     scare: 5, scareBy: 50,          /* struck and not killed, it keeps this far outside the spear's reach for a while */
     huntBoost: 1.0, huntFor: 4, huntRest: 5, deerSpeed: 150,
     farFromHome: 900,               /* a fed wolf this far from home uses the nearest den */
-    gestate: 6, pupHp: 2, pupSpeed: 0.8,
+    gestate: 6, pupHp: 2, mealHeals: 3, pupSpeed: 0.8,
     hungryDen: 0.6,                 /* a den whose grown wolves average this hungry is called out */
     cap: 520,                       /* PLANNED: a guard for slow phones; litters wait in the den past this */
   };
@@ -73,7 +73,7 @@
   D.opening = { den: 2, n: 3, from: 330, to: 430, h: [0.6, 0.72] };
 
   D.meat = { rot: 45, bones: 60 };
-  D.rabbit = { hp: 1, speed: 150, walk: 26, fleeR: 95, home: 170, portions: 1, burrows: 6 };
+  D.rabbit = { hp: 1, speed: 128, walk: 26, fleeR: 95, home: 170, portions: 1, burrows: 10 };
   D.deer = { hp: 3, speed: 165, walk: 22, fleeR: 150, portions: 3, herds: 2, herd: 6 };
 
   /* what the man can come to know; each needs a want felt and the means in hand, and comes to him at a fire */

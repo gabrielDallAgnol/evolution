@@ -62,7 +62,9 @@
   }
 
   G.load = function (base, onProgress) {
-    return fetch(base + 'manifest.json').then(r => r.json()).then(man => {
+    /* a packed build carries the pictures in one script (tools/pack.js) */
+    const pack = window.EV_PACK;
+    return (pack ? Promise.resolve(pack.manifest) : fetch(base + 'manifest.json').then(r => r.json())).then(man => {
       const keys = Object.keys(man);
       let done = 0;
       return Promise.all(keys.map(k => new Promise(res => {
@@ -78,7 +80,7 @@
           fin();
         };
         im.onerror = fin;
-        im.src = base + m.file;
+        im.src = pack ? pack.files[m.file] : base + m.file;
       })));
     });
   };
