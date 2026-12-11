@@ -66,16 +66,21 @@
   ];
   /* the pose asked for at this instant; springs carry the body toward it */
   const REST = [5, -45, 95];
-  const SMK = 0.2, DUTY = 0.35, CAD = 0.121, deg = r => r * 180 / Math.PI, clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+  const SMK = 0.2, DUTY = 0.27, CAD = 0.121, deg = r => r * 180 / Math.PI, clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
   /* a leg is posed from where its foot should be: xoff along the ground from its resting place, lift above the ground, both in the
      art's own pixels. Two bones and the law of cosines give the knee, bent the way the figure faces. 'short' squeezes the thigh, which
      is how a knee coming toward the eye reads. The foot then holds its own pitch whatever the leg does. */
+  const LEGS = { on: false, n: null, f: null, over: 0 };
+  /* how far the hips must sink so a foot half a stride away still reaches the floor with the knee a little bent */
+  function sink(half) { const set = H.back ? 'back_' : 'front_', R = RIG[set], th = R.thigh_n, sh = R.shin_n, ft = R.foot_n, pT = P[set + 'thigh_n'], pS = P[set + 'shin_n'];
+    const v1 = [(sh.at[0] - th.piv[0]) * pT.w, (sh.at[1] - th.piv[1]) * pT.h], v2 = [(ft.at[0] - sh.piv[0]) * pS.w, (ft.at[1] - sh.piv[1]) * pS.h], reach = (Math.hypot(v1[0], v1[1]) + Math.hypot(v2[0], v2[1])) * 0.975, x = half + Math.abs(v1[0] + v2[0]);
+    return Math.max(0, v1[1] + v2[1] - Math.sqrt(Math.max(1, reach * reach - x * x))); }
   function leg(a, k, xoff, lift, pitch, short) {
     const set = H.back ? 'back_' : 'front_', R = RIG[set], th = R['thigh_' + k], sh = R['shin_' + k], ft = R['foot_' + k], pT = P[set + 'thigh_' + k], pS = P[set + 'shin_' + k];
     const v1 = [(sh.at[0] - th.piv[0]) * pT.w, (sh.at[1] - th.piv[1]) * pT.h], v2 = [(ft.at[0] - sh.piv[0]) * pS.w, (ft.at[1] - sh.piv[1]) * pS.h];
     let tx = v1[0] + v2[0] + xoff - a.rootX, ty = v1[1] + v2[1] - a.rootY - lift;
     const s1 = [v1[0], v1[1] * short], L1 = Math.hypot(s1[0], s1[1]), L2 = Math.hypot(v2[0], v2[1]), t10 = Math.atan2(-s1[0], s1[1]), t20 = Math.atan2(-v2[0], v2[1]);
-    let d = Math.hypot(tx, ty); const dm = clamp(d, Math.abs(L1 - L2) + 2, (L1 + L2) * 0.999); tx *= dm / d; ty *= dm / d; d = dm;
+    let d = Math.hypot(tx, ty); if (d > (L1 + L2) * 0.999) LEGS.over = Math.max(LEGS.over, d / (L1 + L2)); const dm = clamp(d, Math.abs(L1 - L2) + 2, (L1 + L2) * 0.999); tx *= dm / d; ty *= dm / d; d = dm;
     const t1 = Math.atan2(-tx, ty) - Math.acos(clamp((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d), -1, 1)), kx = -Math.sin(t1) * L1, ky = Math.cos(t1) * L1, t2 = Math.atan2(-(tx - kx), ty - ky);
     const r1 = deg(t1 - t10), r2 = deg(t2 - t20);
     a['thigh_' + k] = r1; a['shin_' + k] = r2 - r1; a['foot_' + k] = pitch - r2; a['t' + k] = short;
@@ -91,10 +96,13 @@
     /* running. Each foot is down for a third of the cycle and holds its place on the ground while it is; the cadence follows the speed,
        so a planted foot never slides. Between the two there is a moment with both feet off the floor. */
     const cyc = w / TAU, pn = cyc - Math.floor(cyc), pf = (pn + 0.5) % 1, stride = (TAU / CAD) * DUTY / SMK;
-    const foot = p => { if (p < DUTY) { const u = p / DUTY; return { x: 0.5 - u, lift: 0, pitch: u > 0.7 ? (u - 0.7) / 0.3 * 28 : 0 }; } const v = (p - DUTY) / (1 - DUTY); return { x: -0.5 + ease(v), lift: Math.sin(Math.PI * Math.pow(v, 0.75)), pitch: lerp(34, -16, ease(v)) }; };
-    const fn = foot(pn), ff = foot(pf), fwd = Math.cos(TAU * pn), air = Math.cos(2 * TAU * (pn - 0.425));
+    /* a foot's path with no corners: on the ground it goes back at the ground's own speed; in the air it is a curve that leaves and
+       lands at that same speed, so there is no jerk at toe-off or touchdown. Lift and pitch start and end at rest. */
+    const sv = (1 - DUTY) / DUTY, hm = v => { const v2 = v * v, v3 = v2 * v; return -0.5 * (2 * v3 - 3 * v2 + 1) + 0.5 * (-2 * v3 + 3 * v2) - sv * (v3 - 2 * v2 + v) - sv * (v3 - v2); };
+    const foot = p => { if (p < DUTY) { const u = p / DUTY; const r = 22 * Math.pow(Math.max(0, (u - 0.55) / 0.45), 2); return { x: 0.5 - u, lift: 0, pitch: r, roll: r }; } const v = (p - DUTY) / (1 - DUTY), up = Math.sin(Math.PI * v); const r = 22 * (1 - ease(Math.min(1, v * 2.2))); return { x: hm(v), lift: up * up * (1.15 - 0.3 * v), roll: r, pitch: r + 30 * Math.sin(Math.PI * Math.min(1, v * 1.25)) * (1 - v) - 12 * Math.sin(Math.PI * v) * v }; };
+    const fn = foot(pn), ff = foot(pf), fwd = Math.cos(TAU * pn), air = Math.cos(2 * TAU * (pn - (DUTY + 0.5) / 2));
     if (mv > 0.05) {
-      a.rootY = lerp(a.rootY, 2 - air * 6, mv); a.sy = lerp(a.sy, 1 + air * 0.03, mv); a.sx = lerp(a.sx, 1 - air * 0.02, mv);
+      a.rootY = lerp(a.rootY, Math.max(5, sink(stride * 0.5 * sd) + 2) - air * 5, mv); a.sy = lerp(a.sy, 1 + air * 0.03, mv); a.sx = lerp(a.sx, 1 - air * 0.02, mv);
       a.rootX = lerp(a.rootX, 0, mv); a.torso = lerp(a.torso, 8 * sd + Math.sin(TAU * pn) * 3, mv); a.head = lerp(a.head, -4 * sd - Math.sin(TAU * pn) * 2, mv);
       /* arms: opposite to the legs, elbows bent. Sideways it is a swing; toward or away from the eye it is the forearm shortening. */
       a.uarm_n = lerp(a.uarm_n, 8 - 24 * sd * fwd - 5 * vt * fwd, mv); a.farm_n = lerp(a.farm_n, -58 - 14 * fwd, mv); a.uarm_f = lerp(a.uarm_f, -6 + 24 * sd * fwd - 5 * vt * fwd, mv); a.farm_f = lerp(a.farm_f, -50 + 14 * fwd, mv);
@@ -105,12 +113,16 @@
     a.torso += clamp((H.accS || 0) * 0.012, -10, 12) * sd;
     for (const [k, f] of [['n', fn], ['f', ff]]) {
       const lift = f.lift * (30 + 14 * vt) * mv, depth = f.x * stride * H.dy * 0.2 * mv;
-      leg(a, k, f.x * stride * sd * mv, lift - depth, f.pitch * sd * mv, clamp(1 - vt * lift / 62, 0.55, 1));
+      /* the heel comes up by rolling over the toe, which stays where it is: the ankle is moved to suit */
+      const th = rad(f.roll * sd * mv), rx = 32 - (32 * Math.cos(th) - 45 * Math.sin(th)), ry = 45 - (32 * Math.sin(th) + 45 * Math.cos(th));
+      LEGS[k] = [f.x * stride * sd * mv + rx, lift - depth - ry, f.pitch * sd * mv, clamp(1 - vt * lift / 62, 0.55, 1)];
     }
+    LEGS.on = true;
     /* turning round: the figure closes like a card and opens facing the other way */
     if (H.turn) a.sx *= 1 - 0.7 * Math.sin(Math.PI * clamp(H.turn.t, 0, 1));
     if (H.stance === 'shield') { a.uarm_f = -20; a.farm_f = -80; a.torso += 3; }
     if (H.stance === 'staff' && !H.atk) { a.uarm_n = lerp(0, a.uarm_n, 0.4); a.farm_n = -35; }
+    if (H.dash > 0 || H.atk) LEGS.on = false;
     if (H.dash > 0) { a.torso = 26; a.head = -14; a.sx = 1.16; a.sy = 0.86; a.rootY = 8; a.uarm_n = 70; a.farm_n = -30; a.uarm_f = 60; a.farm_f = -30; a.thigh_n = 34; a.thigh_f = -30; a.shin_f = 50; a.tf = 0.7; }
     const A = H.atk;
     if (A) {
@@ -153,6 +165,7 @@
       for (let i = 0; i < n; i++) { vel[k] += ((a[k] - cur[k]) * st - vel[k] * dp) * h; cur[k] += vel[k] * h; }
     }
     if (cur.sx < 0.2) cur.sx = 0.2;
+    if (LEGS.on) for (const k of ['n', 'f']) { leg(cur, k, ...LEGS[k]); for (const j of ['thigh_', 'shin_', 'foot_']) vel[j + k] = 0; vel['t' + k] = 0; }
     return cur;
   }
   /* how far the hip pivot stands above the soles, measured from the parts themselves */
@@ -278,7 +291,7 @@
     DUMMY.va += (-DUMMY.a * 190 - DUMMY.va * 7) * dt; DUMMY.a += DUMMY.va * dt; if (DUMMY.flash > 0) DUMMY.flash -= real;
     cam.x += (H.x + H.dx * 14 - cam.x) * Math.min(1, dt * 5); cam.y += (H.y + H.dy * 14 - cam.y) * Math.min(1, dt * 5);
     const w = cv.width, h = cv.height, vw = w / S, vh = h / S, shx = (Math.random() - 0.5) * cam.shake, shy = (Math.random() - 0.5) * cam.shake; cam.shake *= Math.exp(-real * 16);
-    const ox = Math.round(vw / 2 - cam.x + shx), oy = Math.round(vh / 2 - cam.y * 0.6 + shy);
+    const snap = v => Math.round(v * S) / S, ox = snap(vw / 2 - cam.x + shx), oy = snap(vh / 2 - cam.y * 0.6 + shy);
     ctx.setTransform(S, 0, 0, S, 0, 0); ctx.imageSmoothingEnabled = false;
     ctx.fillStyle = ctx.createPattern(floor, 'repeat'); ctx.save(); ctx.translate(ox, oy); ctx.scale(1, 0.6); ctx.fillRect(-ox - 4, (-oy) / 0.6 - 4, vw + 8, vh / 0.6 + 8); ctx.restore();
     ctx.fillStyle = 'rgba(8,6,10,.4)'; ctx.fillRect(0, 0, vw, vh);
@@ -303,7 +316,7 @@
     for (let i = parts.length - 1; i >= 0; i--) { const p = parts[i]; p.l -= dt; if (p.l <= 0) { parts.splice(i, 1); continue; } p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vz -= 260 * dt; if (p.z < 0) { p.z = 0; p.vx *= 0.6; p.vy *= 0.6; } ctx.fillStyle = p.col; ctx.fillRect(Math.round(ox + p.x), Math.round(oy + p.y * 0.6 - p.z), 2, 2); }
     ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.beginPath(); ctx.ellipse(hx, hy, 13 * Math.max(0.2, a.sx), 5, 0, 0, TAU); ctx.fill();
     let wp;
-    if (H.px) { wp = small(a, light); ctx.drawImage(buf, Math.round(hx - BW / 2), Math.round(hy - BH + 14)); }
+    if (H.px) { wp = small(a, light); ctx.drawImage(buf, snap(hx - BW / 2), snap(hy - BH + 14)); }
     else { ctx.save(); ctx.imageSmoothingEnabled = true; ctx.base = new DOMMatrix([S, 0, 0, S, 0, 0]).translate(hx, hy).scale(H.flip ? -SM : SM, SM); wp = puppet(ctx, a); ctx.restore(); ctx.setTransform(S, 0, 0, S, 0, 0); ctx.imageSmoothingEnabled = false; }
     /* the smear a fast edge leaves: the last few places the blade was, joined and fading */
     const fl = H.flip ? -1 : 1, T = { tx: hx + wp.tx * SM * fl, ty: hy + wp.ty * SM, gx: hx + wp.gx * SM * fl, gy: hy + wp.gy * SM, l: 0.09 };
@@ -354,7 +367,7 @@
   document.getElementById('px').onclick = e => { H.px = !H.px; e.target.textContent = 'Pixels: ' + (H.px ? 'on' : 'off'); };
   document.getElementById('bones').onclick = e => { H.bones = !H.bones; e.target.textContent = 'Joints: ' + (H.bones ? 'on' : 'off'); };
   document.getElementById('dash').onclick = dash;
-  window.SPIRE = { H, strike, stance, dash, step, dbg: DBG };
+  window.SPIRE = { H, strike, stance, dash, step, dbg: DBG, legs: LEGS };
   /* load every part, then go */
   let left = 0;
   for (const k in P) { left++; const im = new Image(); im.onload = () => { img[k] = im; if (!--left) { trim(); measure(); stance('none'); resize(); addEventListener('resize', resize); window.done = true; requestAnimationFrame(frame); } }; im.src = P[k].src; }
