@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Evolution · 2.5D Dead Cells / Hades Engine</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='%23181b22' stroke='%23e0a458' stroke-width='3'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%2362e3c8'/%3E%3C/svg%3E"
+    />
+  </head>
+  <body>
+    <div id="app">
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-dot"></span>
+          <h1>EVOLUTION</h1>
+          <span class="subtitle">2.5D Cel-Shaded 3D Engine</span>
+        </div>
+
+        <div class="mode-switch" role="tablist" aria-label="Workspace mode">
+          <button id="mode-arena" class="mode-btn active" data-mode="arena">Playable Arena</button>
+          <button id="mode-studio" class="mode-btn" data-mode="studio">Studio Inspector</button>
+        </div>
+
+        <div class="topbar-actions">
+          <span id="fps-badge" class="badge">60 FPS</span>
+          <label class="btn-subtle" title="Drop any free Hunyuan3D / Meshy / Mixamo .glb model here">
+            Import .GLB
+            <input id="glb-file-input" type="file" accept=".glb,.gltf" hidden />
+          </label>
+          <button id="btn-reset-hero" class="btn-subtle hidden">Built-in Hero</button>
+        </div>
+      </header>
+
+      <main class="workspace">
+        <section id="stage-wrap" class="stage-wrap">
+          <canvas id="stage"></canvas>
+
+          <div id="drop-overlay" class="drop-overlay hidden">
+            <div class="drop-card">
+              <h3>Drop .GLB / Mixamo Model</h3>
+              <p>Auto-applies Hand-Painted Cel-Shader + Ink Outlines</p>
+            </div>
+          </div>
+
+          <div id="arena-hud" class="arena-hud">
+            <div class="hud-pill"><kbd>WASD</kbd> 360° Move</div>
+            <div class="hud-pill"><kbd>Shift</kbd> Run</div>
+            <div class="hud-pill"><kbd>Click</kbd> / <kbd>J</kbd> 3-Hit Combo</div>
+            <div class="hud-pill"><kbd>Right Click</kbd> / <kbd>K</kbd> Block</div>
+            <div class="hud-pill"><kbd>Space</kbd> Jump ×2</div>
+            <div class="hud-pill"><kbd>E</kbd> 360° Roll</div>
+            <div class="hud-pill"><kbd>H</kbd> Hit</div>
+          </div>
+
+          <div id="combo-badge" class="combo-badge hidden">COMBO 1</div>
+
+          <div id="timeline-bar" class="timeline-bar hidden">
+            <button id="btn-play" class="icon-btn" title="Play / Pause (Space)">❚❚</button>
+            <button id="btn-step-back" class="icon-btn" title="Step back 5%">◀</button>
+            <button id="btn-step-fwd" class="icon-btn" title="Step forward 5%">▶</button>
+
+            <div class="scrubber-wrap">
+              <input id="timeline-slider" type="range" min="0" max="1000" value="0" />
+              <span id="timeline-readout" class="mono">0%</span>
+            </div>
+
+            <div class="speed-group" role="group" aria-label="Playback speed">
+              <button class="speed-btn" data-speed="0.25">0.25×</button>
+              <button class="speed-btn" data-speed="0.5">0.5×</button>
+              <button class="speed-btn active" data-speed="1">1×</button>
+              <button class="speed-btn" data-speed="1.5">1.5×</button>
+            </div>
+          </div>
+        </section>
+
+        <aside class="inspector">
+          <div class="panel-section">
+            <div class="section-header">
+              <h2>Render Style</h2>
+              <span id="style-label" class="tag">Hades Smooth</span>
+            </div>
+            <div id="style-grid" class="chip-grid cols-2">
+              <button class="chip active" data-style="hades">Hades · 60 FPS</button>
+              <button class="chip" data-style="deadcells">Dead Cells · Crisp</button>
+            </div>
+          </div>
+
+          <div class="panel-section">
+            <div class="section-header">
+              <h2>Animation</h2>
+              <span id="active-state-label" class="tag">Idle</span>
+            </div>
+            <div id="anim-grid" class="chip-grid cols-4">
+              <button class="chip active" data-anim="idle">Idle</button>
+              <button class="chip" data-anim="walk">Walk</button>
+              <button class="chip" data-anim="run">Run</button>
+              <button class="chip" data-anim="attack">Combo</button>
+              <button class="chip" data-anim="block">Block</button>
+              <button class="chip" data-anim="jump">Jump</button>
+              <button class="chip" data-anim="dodge">Roll</button>
+              <button class="chip" data-anim="hit">Hit</button>
+            </div>
+            <div id="glb-clips-wrap" class="hidden">
+              <div class="section-header" style="margin-top:6px;">
+                <h2>Imported Clips</h2>
+              </div>
+              <div id="glb-clips-grid" class="chip-grid cols-2"></div>
+            </div>
+          </div>
+
+          <div class="panel-section">
+            <div class="section-header">
+              <h2>Camera &amp; 360° Angle</h2>
+              <span class="tag-hint">Drag canvas to orbit</span>
+            </div>
+            <div id="angle-grid" class="chip-grid cols-4">
+              <button class="chip active" data-yaw="0.72">Front-R</button>
+              <button class="chip" data-yaw="-0.72">Front-L</button>
+              <button class="chip" data-yaw="2.42">Back-R</button>
+              <button class="chip" data-yaw="-2.42">Back-L</button>
+            </div>
+            <label class="toggle-item" style="margin-top:2px;">
+              <input id="opt-turntable" type="checkbox" />
+              <span>360° Auto-Turntable Spin</span>
+            </label>
+          </div>
+
+          <div class="panel-section">
+            <div class="section-header">
+              <h2>Weapon (3D Socket)</h2>
+            </div>
+            <div id="weapon-grid" class="chip-grid cols-4">
+              <button class="chip" data-weapon="none">None</button>
+              <button class="chip" data-weapon="dagger">Dagger</button>
+              <button class="chip active" data-weapon="sword">Sword</button>
+              <button class="chip" data-weapon="staff">Bell Staff</button>
+            </div>
+          </div>
+
+          <div class="panel-section">
+            <div class="section-header">
+              <h2>Modular 3D Gear</h2>
+            </div>
+            <div class="toggle-grid">
+              <label class="toggle-item">
+                <input id="gear-shield" type="checkbox" checked />
+                <span>3D Shield</span>
+              </label>
+              <label class="toggle-item">
+                <input id="gear-vest" type="checkbox" checked />
+                <span>Leather Vest</span>
+              </label>
+              <label class="toggle-item">
+                <input id="gear-cloak" type="checkbox" checked />
+                <span>Cloth Cape</span>
+              </label>
+              <label class="toggle-item">
+                <input id="gear-hood" type="checkbox" />
+                <span>Hood Cowl</span>
+              </label>
+            </div>
+            <div class="preset-row">
+              <button class="preset-btn" data-preset="drifter">Drifter</button>
+              <button class="preset-btn" data-preset="scout">Scout</button>
+              <button class="preset-btn" data-preset="mystic">Mystic</button>
+              <button class="preset-btn" data-preset="full">Full Gear</button>
+            </div>
+          </div>
+
+          <div class="panel-section">
+            <div class="section-header">
+              <h2>Rig Debug</h2>
+            </div>
+            <div class="toggle-grid">
+              <label class="toggle-item">
+                <input id="dbg-bones" type="checkbox" />
+                <span>3D Skeleton</span>
+              </label>
+              <label class="toggle-item">
+                <input id="dbg-stepped" type="checkbox" />
+                <span>14 FPS Step</span>
+              </label>
+            </div>
+            <div class="slider-row">
+              <span>Zoom</span>
+              <input id="zoom-slider" type="range" min="70" max="150" value="105" />
+              <span id="zoom-val" class="mono">1.05×</span>
+            </div>
+          </div>
+        </aside>
+      </main>
+    </div>
+
+    <div id="toast" class="toast hidden"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
