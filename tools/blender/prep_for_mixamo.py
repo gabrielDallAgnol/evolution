@@ -10,6 +10,7 @@ import math
 import os
 import sys
 
+import bmesh
 import bpy
 from mathutils import Matrix, Vector
 
@@ -87,6 +88,25 @@ def main():
     bpy.context.view_layer.update()
     log(f"normalized: scale x{scale:.4f}, dims={tuple(round(d, 3) for d in hero.dimensions)}")
 
+    # --- weld: GLBs from image-to-3D tools are often triangle soup (no shared vertices), which
+    # decimation shreds into holes and Mixamo can't skin. UVs are per-loop, so they survive.
+    bm = bmesh.new()
+    bm.from_mesh(hero.data)
+    before = len(bm.verts)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+    after = len(bm.verts)
+    bm.to_mesh(hero.data)
+    bm.free()
+    hero.data.update()
+    if after < before:
+        log(f"welded {before} -> {after} vertices")
+
+    # --- drop imported custom normals: decimation scrambles them (speckled, see-through shading),
+    # and Mixamo/the toon shader want plain smooth normals anyway
+    if hero.data.has_custom_normals:
+        bpy.ops.mesh.customdata_custom_splitnormals_clear()
+    hero.data.shade_smooth()
+
     # --- gentle decimation
     tris = tri_count(hero)
     if tris > DECIMATE_ABOVE:
@@ -98,7 +118,17 @@ def main():
     else:
         log(f"tris={tris} (no decimation needed)")
 
-    # --- pack textures and export
+    # --- give every texture a real file (GLB-embedded images have none, and the FBX exporter can
+    # only embed images it can find on disk), then pack and export
+    tex_dir = ensure_dir(os.path.join(args.project, "raw", "textures"))
+    for img in bpy.data.images:
+        if img.source == "FILE" or img.packed_file or img.has_data:
+            if not img.filepath_raw or not os.path.isfile(bpy.path.abspath(img.filepath_raw)):
+                path = os.path.join(tex_dir, bpy.path.clean_name(img.name) + ".png")
+                img.filepath_raw = path
+                img.file_format = "PNG"
+                img.save()
+                log(f"texture -> {path}")
     bpy.ops.file.pack_all()
     bpy.ops.object.select_all(action="DESELECT")
     hero.select_set(True)

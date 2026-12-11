@@ -80,9 +80,19 @@ evolution-3d/
     └── previews/*.png          # with --preview
 ```
 
-## Step 1: Base mesh (outside Blender)
+## Step 1: Base mesh
 
-Use a clean **A-pose** image: plain background, facing front, arms about 45° from the body, legs slightly apart, and **no cloak, sword or shield**, so the shoulders and hands don't fuse. Run it through Hunyuan3D 2 (`tencent/Hunyuan3D-2` on Hugging Face), Tripo3D or Meshy, then save the result as `evolution-3d/raw/hero_apose.glb`.
+The A-pose (front view, arms ~45°, no gear, white background) is `public/assets/reference/hero_apose.png`; copy it to `evolution-3d/raw/hero_apose.png`.
+
+**Shape (Hunyuan3D 2, free).** The `tencent/Hunyuan3D-2` Space has a public Gradio API (`/upload`, then `/call/shape_generation`). Shape-only takes ~8 s of GPU and works without an account. Save the result as `raw/hero_shape_white.glb`.
+
+**Texture.** `/call/generation_all` (shape + texture) runs out of the anonymous ZeroGPU quota. Either run it signed in on the Space page and save the textured file as `raw/hero_apose.glb`, or project the A-pose image on in Blender:
+
+```bash
+blender -b --factory-startup --python-exit-code 1 --python tools/blender/project_texture.py -- --preview
+```
+
+`project_texture.py` maps the image's silhouette box onto the mesh's front box and gives every face planar UVs from the front. It trims the anti-aliased edge and bleeds colour outward, and it paints back-facing head faces with a band of the hair, so there's no face on the back of the head. Front: exact. Sides: stretched. Back: shirt and pants colours carried through. Good enough for rigging and toon-shaded play.
 
 ## Step 2: Checkpoint 1, prep for Mixamo
 
@@ -93,9 +103,10 @@ blender -b --factory-startup --python-exit-code 1 --python tools/blender/prep_fo
 What it does:
 - Imports the GLB and prints every object, its triangle count and the materials.
 - Bakes parent transforms, drops empties and armatures, and joins everything into `Hero_Mesh`.
+- Welds duplicate vertices. Image-to-3D GLBs are often triangle soup, which decimation shreds and Mixamo can't skin. Also clears imported custom normals.
 - Scales the mesh to **1.65 m** tall, centres it on X/Y, puts the feet at Z=0 and applies all transforms.
 - Decimates down to ~14k triangles if the mesh has more than 22k.
-- Packs textures and exports `raw/hero_for_mixamo.fbx` with `path_mode='COPY'` and `embed_textures=True`.
+- Saves GLB-embedded textures to `raw/textures/` (the FBX exporter only embeds files on disk), packs them and exports `raw/hero_for_mixamo.fbx` with `path_mode='COPY'` and `embed_textures=True`.
 
 Check `export/previews/apose.png`: the hero should face the camera (Blender's −Y). If it doesn't, rerun with `--rotate-z 180` (or 90 / −90).
 
