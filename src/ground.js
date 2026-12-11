@@ -64,9 +64,9 @@
     return (c(cx, cy) * (1 - u) + c(cx + 1, cy) * u) * (1 - v) + (c(cx, cy + 1) * (1 - u) + c(cx + 1, cy + 1) * u) * v;
   };
   const KIND = {
-    spring: (F, a, b, c) => { F.m = 0.5 + a * 0.6; F.fl = 4; },
-    summer: (F, a, b, c) => { F.m = 0.25 + a * 0.75; F.fl = 1; },
-    autumn: (F, a, b, c) => { F.m = 0.12 + a * 0.5; F.g = 0.35 + c * 0.6; F.lf = 1 + b; },
+    spring: (F, a, b, c) => { F.m = 0.5 + a * 0.6; F.fl = 1.4; },
+    summer: (F, a, b, c) => { F.m = 0.25 + a * 0.75; F.fl = 0.4; },
+    autumn: (F, a, b, c) => { F.m = 0.12 + a * 0.5; F.g = 0.35 + c * 0.6; F.lf = 0.35 + b * 0.5; },
     frost: (F, a, b, c) => { F.T = -2; F.s = c * 0.1; F.m = 0.5; },
     winter: (F, a, b, c) => { F.T = -6; F.s = 0.07 + a * 0.3; F.m = 0.5; },
   };

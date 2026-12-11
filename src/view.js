@@ -124,6 +124,12 @@
       case 'sit': puff('ember', e.x, e.y, 5, { v: 14, up: 40, g: 10, z: 6 }); break;
       case 'season': groundFrom = groundTo; groundTo = e.v; groundMix = 0; break;
       case 'dead': cam.shake = 8; break;
+      case 'burn': puff('smoke', e.x, e.y, 9, { v: 12, up: 40, g: -14, life: 1.3, z: 6 }); puff('ember', e.x, e.y, 5, { v: 20, up: 50, g: 20, z: 6 }); break;
+      case 'bait': puff('dust', e.x, e.y, 3, { v: 16, up: 10 }); break;
+      case 'nomeat': float(e.x, e.y - 64, 'no meat', '#ffb0a0'); break;
+      case 'ate': float(e.x, e.y - 64, 'ate', '#e8dcc0'); break;
+      case 'starving': float(e.x, e.y - 64, 'hungry -1', '#ff9a8a'); hurtGlow = 0.7; break;
+      case 'grown': puff('heart', e.x, e.y, 5, { v: 16, up: 40, g: 20, life: 1, z: 14 }); break;
     }
   };
 
@@ -155,6 +161,7 @@
     else if (st === 'rest' && !a.pup && ((a.id + (clock / 9 | 0)) & 3) === 0) { pose = 'lie'; fr = 5; }
     const s = coatStrip(kind, pose, coatOf(a), a.dog, a.flash > 0);
     if (!s) return;
+    if (a.dog) { const rw = Math.max(7, (s.right - s.left) * sc * 0.62); ctx.fillStyle = a.pup ? 'rgba(255,214,120,.26)' : 'rgba(255,200,84,.4)'; ctx.beginPath(); ctx.ellipse(x, y, rw, rw * 0.5, 0, 0, TAU); ctx.fill(); }
     G.shadow(ctx, x, y, (s.right - s.left) * sc, st === 'lunge');
     G.draw(ctx, s, fr, x, st === 'lunge' ? y - 5 : y, a.face < 0, sc);
     if (a.bub) bubbleAt(a.bub, x, y - (s.base - s.top) * sc);
@@ -195,13 +202,13 @@
     if (P.sitting && !P.dead) {
       const fx = x + (flip ? -15 : 15), fy = y + 3, f = G.strips[(clock * 5.9 | 0) & 1 ? 'fire_1' : 'fire_0'];
       G.draw(ctx, G.strips.hearth_ring, 0, fx, fy + 4);
-      if (P.sitT > 0.25) G.draw(ctx, f, 0, fx, fy);
+      if (P.sitT >= D.player.fireAfter) G.draw(ctx, f, 0, fx, fy);
     }
     if (knackShow) { const K = D.knacks[knackShow.k], ic = K && G.strips[K.icon]; if (ic) G.draw(ctx, ic, 0, x, y - 52 - Math.min(10, knackShow.t * 20)); }
   }
   function drawMeat(c) {
     const x = c.x, y = c.y * 0.5, m = G.strips.item_meat;
-    if (c.sp !== 'gift') {
+    if (c.sp !== 'gift' && c.sp !== 'bait') {
       const key = c.sp === 'wolf' ? (c.pup ? 'pup_lie' : 'wolf_lie') : c.sp === 'rabbit' ? 'rabbit_lie' : c.kind + '_lie', s = deadStrip(key);
       if (s) G.draw(ctx, s, 5, x, y + 2, c.face < 0, c.sp === 'wolf' && !c.pup ? c.scale : 1);
     }
@@ -236,6 +243,20 @@
       const t = a.st === 'crouch' ? 1 - a.tt / WO.crouch : 1, nx = -a.ly * 5, ny = a.lx * 5, ex = a.x + a.lx * a.ll, ey = a.y + a.ly * a.ll;
       ctx.fillStyle = 'rgba(190,52,40,' + (0.14 + 0.3 * t).toFixed(2) + ')';
       ctx.beginPath(); ctx.moveTo(a.x + nx, (a.y + ny) * 0.5); ctx.lineTo(ex + nx * 0.3, (ey + ny * 0.3) * 0.5); ctx.lineTo(ex - nx * 0.3, (ey - ny * 0.3) * 0.5); ctx.lineTo(a.x - nx, (a.y - ny) * 0.5); ctx.fill();
+    }
+    if (!P.dead) {
+      if (P.sitting) {
+        const fx = P.x + P.face * 15, fy = (P.y + 6) * 0.5, lit = P.sitT >= D.player.fireAfter;
+        ctx.fillStyle = 'rgba(255,170,70,' + (lit ? 0.1 : 0.04) + ')'; ctx.beginPath(); ctx.ellipse(fx, fy, D.player.burnR, D.player.burnR * 0.5, 0, 0, TAU); ctx.fill();
+        ctx.strokeStyle = 'rgba(255,190,90,.5)'; ctx.lineWidth = 1; ctx.setLineDash([3, 4]); ctx.lineDashOffset = -clock * 6;
+        ctx.beginPath(); ctx.ellipse(fx, fy, D.player.burnR, D.player.burnR * 0.5, 0, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+      } else {
+        const r = W.reach, ready = P.spearT <= 0.15;
+        ctx.fillStyle = 'rgba(255,243,196,.05)'; ctx.beginPath(); ctx.ellipse(P.x, P.y * 0.5, r, r * 0.5, 0, 0, TAU); ctx.fill();
+        ctx.strokeStyle = 'rgba(42,28,22,.35)'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.ellipse(P.x, P.y * 0.5, r, r * 0.5, 0, 0, TAU); ctx.stroke();
+        ctx.strokeStyle = 'rgba(255,243,196,' + (ready ? 0.95 : 0.55) + ')'; ctx.lineWidth = 1.2; ctx.setLineDash([4, 4]); ctx.lineDashOffset = -clock * 5;
+        ctx.beginPath(); ctx.ellipse(P.x, P.y * 0.5, r, r * 0.5, 0, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+      }
     }
     for (const g of W.gifts) {
       if (g.gone) continue;
@@ -299,7 +320,7 @@
       ctx.fillRect(Math.round(p.x), Math.round(p.y * 0.5 - p.z), p.s, p.s);
     }
     /* firelight */
-    if (P.sitting && !P.dead && P.sitT > 0.25) {
+    if (P.sitting && !P.dead && P.sitT >= D.player.fireAfter) {
       const b = G.blob(64, '255,190,90'), fx = P.x + (P.face < 0 ? -15 : 15), fl = 0.2 + Math.sin(clock * 11) * 0.03;
       ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = fl;
       ctx.drawImage(b, fx - 64, P.y * 0.5 - 38 - 8, 128, 77);
@@ -358,7 +379,7 @@
       const rgb = V.coatRGB(d.n ? d.F : 0.6, d.H);
       ctx.globalAlpha = d.n ? 0.95 : 0.35;
       ctx.save(); ctx.translate(ax, ay); ctx.rotate(an);
-      ctx.fillStyle = '#2a1c16'; ctx.beginPath(); ctx.moveTo(8 * S, 0); ctx.lineTo(-5 * S, -6 * S); ctx.lineTo(-5 * S, 6 * S); ctx.fill();
+      ctx.fillStyle = d.na >= 2 && d.hunger >= WO.hungryDen ? '#b8342a' : '#2a1c16'; ctx.beginPath(); ctx.moveTo(8 * S, 0); ctx.lineTo(-5 * S, -6 * S); ctx.lineTo(-5 * S, 6 * S); ctx.fill();
       ctx.fillStyle = 'rgb(' + rgb + ')'; ctx.beginPath(); ctx.moveTo(5.5 * S, 0); ctx.lineTo(-3.5 * S, -4 * S); ctx.lineTo(-3.5 * S, 4 * S); ctx.fill();
       ctx.restore();
       const tx = ax - Math.cos(an) * 13 * S, ty = ay - Math.sin(an) * 13 * S;

@@ -50,7 +50,8 @@
     window.addEventListener('keyup', e => { const k = KEYMAP[e.code]; if (k) keys[k] = false; });
     window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; ptr = null; });
     el.addEventListener('pointerdown', e => {
-      if (ptr) return;
+      /* a second finger while the first one steers is a tap of its own */
+      if (ptr) { if (e.pointerId !== ptr.id) I.tap = { x: e.clientX, y: e.clientY }; return; }
       ptr = { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: e.clientX, y: e.clientY, moved: false, t: performance.now() };
       try { el.setPointerCapture(e.pointerId); } catch (err) { /* older browsers */ }
       e.preventDefault();
