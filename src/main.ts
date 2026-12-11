@@ -4,6 +4,7 @@ import { clamp } from './engine/math';
 import type { AnimState, WeaponType } from './engine/types';
 import { ANIM_CLIPS_3D, HeroController3D } from './engine3d/animator3d';
 import { Particles3D, SlashRibbon3D } from './engine3d/fx3d';
+import { GearMount } from './engine3d/gearMount';
 import { loadAndToonifyGlb, type ImportedGlbCharacter } from './engine3d/glbLoader';
 import { buildHeroRig3D } from './engine3d/heroBuilder';
 import { createDungeonStage } from './engine3d/stage3d';
@@ -70,6 +71,15 @@ function bootstrap3D() {
 
   // Optional imported external .GLB / Mixamo character
   let importedGlb: ImportedGlbCharacter | null = null;
+  // Weapons and shield follow whichever hero is active (built-in rig or the GLB's sockets).
+  const gear = new GearMount(hero);
+  const removeImportedGlb = () => {
+    if (!importedGlb) return;
+    gear.unmount(); // before dispose(): the GLB disposes every mesh it contains
+    stage.scene.remove(importedGlb.root);
+    importedGlb.dispose();
+    importedGlb = null;
+  };
 
   let mode: WorkspaceMode = 'arena';
   let renderStyle: RenderStyle = 'hades';
@@ -282,13 +292,10 @@ function bootstrap3D() {
   const handleGlbFile = async (file: File) => {
     try {
       showToast(`Loading & toon-shading ${file.name}…`);
-      if (importedGlb) {
-        stage.scene.remove(importedGlb.root);
-        importedGlb.dispose();
-        importedGlb = null;
-      }
+      removeImportedGlb();
       importedGlb = await loadAndToonifyGlb(file);
       stage.scene.add(importedGlb.root);
+      gear.mount(importedGlb);
       hero.group.visible = false;
       hero.clothCape.mesh.visible = false;
       btnResetHero.classList.remove('hidden');
@@ -322,11 +329,7 @@ function bootstrap3D() {
   });
 
   btnResetHero.addEventListener('click', () => {
-    if (importedGlb) {
-      stage.scene.remove(importedGlb.root);
-      importedGlb.dispose();
-      importedGlb = null;
-    }
+    removeImportedGlb();
     hero.group.visible = true;
     hero.applyEquipment(controller.equipment);
     btnResetHero.classList.add('hidden');
@@ -570,6 +573,20 @@ function bootstrap3D() {
 
   syncUI();
   requestAnimationFrame(tick);
+
+  // Start with the pipeline hero (tools/blender -> public/assets/hero/hero_master.glb);
+  // the built-in procedural hero stays one click away ("Built-in Hero").
+  void (async () => {
+    const url = new URL('assets/hero/hero_master.glb', document.baseURI).href;
+    try {
+      const res = await fetch(url);
+      if (!res.ok) return; // no shipped hero: keep the built-in one
+      const blob = await res.blob();
+      await handleGlbFile(new File([blob], 'hero_master.glb'));
+    } catch (err) {
+      console.warn(`Default hero ${url} not loaded`, err);
+    }
+  })();
 }
 
 bootstrap3D();

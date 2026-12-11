@@ -9,13 +9,15 @@ Turns hand-painted character art into an animated `hero_master.glb` for a live 2
 
 ### In the engine
 
-Drop `export/hero_master.glb` onto the studio (or use **Import .GLB**). `src/engine3d/glbLoader.ts` checks for all 10 pipeline clip names. If they're all there, the model follows `HeroController3D`:
+The engine loads `public/assets/hero/hero_master.glb` on start; copy a new `export/hero_master.glb` there to ship it. **Built-in Hero** switches back to the procedural rig, and you can still drop any GLB onto the studio (or use **Import .GLB**). `src/engine3d/glbLoader.ts` checks for all 10 pipeline clip names. If they're all there, the model follows `HeroController3D`:
 
 | Controller state | Clip |
 |---|---|
 | `idle` / `walk` / `run` / `block` / `jump` / `hit` | same name |
 | `attack`, combo step 0 / 1 / 2 | `attack1` / `attack2` / `attack3` |
 | `dodge` | `roll` |
+
+The weapons (sword, dagger, staff, with the slash-trail markers) and the shield move onto the GLB's `socket_right_hand` and `socket_left_forearm` empties while it's active (`src/engine3d/gearMount.ts`, offsets in `GLB_GEAR_MOUNTS`). Vest, hood and cloak are shaped for the procedural body and stay with it.
 
 Each clip is posed at the controller's normalised time, so combo chaining, hitstop, timeline scrubbing and the stepped "Dead Cells · Crisp" mode all stay in sync. Clicking a clip chip plays that clip until the controller changes state.
 

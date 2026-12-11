@@ -36,6 +36,8 @@ export interface HeroRig3D {
   bellPivot: THREE.Group;
   weaponTipMarker: THREE.Object3D;
   weaponBaseMarker: THREE.Object3D;
+  /** Holds every weapon mesh and the slash markers; re-parented onto an imported GLB's hand socket. */
+  weaponSocket: THREE.Group;
   weaponMeshes: {
     dagger: THREE.Group;
     sword: THREE.Group;
@@ -939,6 +941,7 @@ export function buildHeroRig3D(): HeroRig3D {
     bellPivot,
     weaponTipMarker,
     weaponBaseMarker,
+    weaponSocket,
     weaponMeshes: {
       dagger: daggerGroup,
       sword: swordGroup,
