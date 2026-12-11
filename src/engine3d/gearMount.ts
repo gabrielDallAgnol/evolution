@@ -7,8 +7,11 @@ import type { HeroRig3D } from './heroBuilder';
  * (tools/blender/assemble_master.py puts them on the bone heads). Values are in the socket's
  * own frame as three.js sees it after glTF export, which is rotated relative to the Blender
  * bone, so they were solved from the rest (T-)pose rather than guessed:
- *  - weapon: grip in the fist 7.5 cm past the wrist, 3 cm toward the palm; the handle runs
- *    across the fist so the blade leaves on the thumb side (forward), blade flat along the fingers.
+ *  - weapon: a real fist grip, 7.5 cm past the wrist and 3 cm toward the palm. The handle
+ *    crosses the palm and the blade leaves on the thumb side, with a 30° hammer-grip diagonal
+ *    toward the fingers and a 20° tilt toward the palm side. Scored over all 10 clips (24 poses each)
+ *    against the head and torso: clear in the idle and in 232 of 240 poses (brief contact in
+ *    two slashes and the roll). The big chibi head is why a straight thumb-side grip fails.
  *  - shield: 10 cm down the left forearm from the elbow, 6 cm off the back of the forearm,
  *    painted face (+Z) outward, straps against the arm.
  * Re-solve them if the skeleton or the T-pose changes.
@@ -17,7 +20,7 @@ export const GLB_GEAR_MOUNTS = {
   weapon: {
     socket: 'socket_right_hand',
     position: new THREE.Vector3(0.0198, -0.0301, -0.075),
-    rotation: new THREE.Euler(-Math.PI / 2, -1.1693, Math.PI / 2),
+    rotation: new THREE.Euler(-2.6364, -1.3741, 0.0164),
   },
   shield: {
     socket: 'socket_left_forearm',

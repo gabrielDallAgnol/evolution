@@ -108,7 +108,9 @@ export async function loadAndToonifyGlb(file: File): Promise<ImportedGlbCharacte
       });
       m.material = toon;
     }
-    attachInkOutline(m, outlineThickness);
+    // 5 cm depth push: interior overhangs (hair fringe over the eyes) stop drawing ink bands,
+    // the silhouette against the floor and background keeps its full outline.
+    attachInkOutline(m, outlineThickness, undefined, 0.05);
   }
 
   const mixer = new THREE.AnimationMixer(model);

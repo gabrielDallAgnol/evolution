@@ -85,7 +85,8 @@ export function createToonMaterial(params: {
  */
 export function createInkOutlineMaterial(
   thickness = 0.024,
-  color: THREE.ColorRepresentation = 0x151113
+  color: THREE.ColorRepresentation = 0x151113,
+  depthPush = 0
 ): THREE.MeshBasicMaterial {
   const mat = new THREE.MeshBasicMaterial({
     color,
@@ -94,11 +95,13 @@ export function createInkOutlineMaterial(
 
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uOutlineThickness = { value: thickness };
+    shader.uniforms.uOutlineDepthPush = { value: depthPush };
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
         `#include <common>
-        uniform float uOutlineThickness;`
+        uniform float uOutlineThickness;
+        uniform float uOutlineDepthPush;`
       )
       .replace(
         '#include <begin_vertex>',
@@ -106,6 +109,17 @@ export function createInkOutlineMaterial(
         transformed += normalize(normal) * uOutlineThickness;`
         // 'normal' (the attribute) rather than 'objectNormal': MeshBasicMaterial only declares
         // objectNormal for skinned/env-mapped meshes, so static props failed to compile.
+      )
+      .replace(
+        '#include <project_vertex>',
+        `#include <project_vertex>
+        // Push the hull away from the camera (view space, metres) so it hides behind any surface
+        // in front of it and only shows at the silhouette. Without this, a thin overhang such as
+        // a hair fringe draws its hull as a black band across the face just below it.
+        if (uOutlineDepthPush > 0.0) {
+          mvPosition.z -= uOutlineDepthPush;
+          gl_Position = projectionMatrix * mvPosition;
+        }`
       );
   };
 
@@ -118,9 +132,10 @@ export function createInkOutlineMaterial(
 export function attachInkOutline(
   mesh: THREE.Mesh | THREE.SkinnedMesh,
   thickness = 0.022,
-  color: THREE.ColorRepresentation = 0x141013
+  color: THREE.ColorRepresentation = 0x141013,
+  depthPush = 0
 ): THREE.Mesh {
-  const outlineMat = createInkOutlineMaterial(thickness, color);
+  const outlineMat = createInkOutlineMaterial(thickness, color, depthPush);
   let outline: THREE.Mesh;
 
   if ((mesh as THREE.SkinnedMesh).isSkinnedMesh) {
