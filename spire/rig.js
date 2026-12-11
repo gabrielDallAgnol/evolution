@@ -105,8 +105,8 @@
       a.rootY = lerp(a.rootY, Math.max(5, sink(stride * 0.5 * sd) + 2) - air * 5, mv); a.sy = lerp(a.sy, 1 + air * 0.03, mv); a.sx = lerp(a.sx, 1 - air * 0.02, mv);
       a.rootX = lerp(a.rootX, 0, mv); a.torso = lerp(a.torso, 8 * sd + Math.sin(TAU * pn) * 3, mv); a.head = lerp(a.head, -4 * sd - Math.sin(TAU * pn) * 2, mv);
       /* arms: opposite to the legs, elbows bent. Sideways it is a swing; toward or away from the eye it is the forearm shortening. */
-      a.uarm_n = lerp(a.uarm_n, 8 - 24 * sd * fwd - 5 * vt * fwd, mv); a.farm_n = lerp(a.farm_n, -58 - 14 * fwd, mv); a.uarm_f = lerp(a.uarm_f, -6 + 24 * sd * fwd - 5 * vt * fwd, mv); a.farm_f = lerp(a.farm_f, -50 + 14 * fwd, mv);
-      a.an = 1 - 0.34 * vt * Math.max(0, fwd) * mv; a.af = 1 - 0.34 * vt * Math.max(0, -fwd) * mv;
+      a.uarm_n = lerp(a.uarm_n, lerp(9, 8 - 24 * fwd, sd) - 5 * vt * fwd, mv); a.farm_n = lerp(a.farm_n, lerp(-10 - 8 * fwd, -58 - 14 * fwd, sd), mv); a.uarm_f = lerp(a.uarm_f, lerp(-9, -6 + 24 * fwd, sd) - 5 * vt * fwd, mv); a.farm_f = lerp(a.farm_f, lerp(6 - 8 * fwd, -50 + 14 * fwd, sd), mv);
+      a.an = 1 - 0.4 * vt * Math.max(0, fwd) * mv; a.af = 1 - 0.4 * vt * Math.max(0, -fwd) * mv;
       a.wep += fwd * 10 * mv;
     }
     /* leaning into a start and back against a stop */
