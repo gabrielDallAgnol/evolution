@@ -160,6 +160,7 @@
     let wm = null;
     if (shield && H.back) held('farm_f', 'gear_shield_in', [0.5, 0.5], -(a.farm_f + a.uarm_f + a.torso), 0.95);
     for (const k of ORDER[set]) put(k);
+    DBG.feet = ['foot_n', 'foot_f'].map(k => { const im = P[pic(set, k)], q = mat(k).transformPoint(new DOMPoint(im.w * 0.5, im.h * 0.95)); return [q.x, q.y]; });
     if (H.stance === 'none') { put('hand_n'); put('hand_f'); return { tx: 0, ty: 0, gx: 0, gy: 0 }; }
     wm = held('hand_n', key, staff ? [0.4, 0.58] : [0.5, 0.86], a.wep, staff ? 1.5 : 1.15);
     put('hand_n', H.back ? 'gear_fist_f' : 'gear_fist_n');
@@ -219,8 +220,11 @@
       spark(DUMMY.x, DUMMY.y - 26, heavy ? 16 : 9, staff ? '#7df0df' : '#ffe6a0', 150, 90); spark(DUMMY.x, DUMMY.y - 20, 6, '#c9b089', 70, 50);
     }
   }
+  /* for frame-by-frame study: SPIRE.dbg.manual stops the clock, SPIRE.step(dt) advances it, SPIRE.dbg.force pushes the stick */
+  const DBG = { manual: false, force: null, sx: 0, sy: 0 };
+  function step(dt) { frame.l = 1000; frame(1000 + dt * 1000); }
   function frame(now) {
-    requestAnimationFrame(frame);
+    if (!DBG.manual) requestAnimationFrame(frame);
     const real = Math.min(0.05, (now - (frame.l || now)) / 1000); frame.l = now;
     /* a blow that lands holds the world still for an instant */
     let dt = real; if (H.stop > 0) { H.stop -= real; dt = real * 0.04; }
@@ -262,7 +266,7 @@
     ctx.globalCompositeOperation = 'source-over';
     for (const L of LIGHTS) { const fx = ox + L.x, fy = oy + L.y * 0.6, f = (H.t * 10 | 0) & 1; ctx.fillStyle = '#3b2b1f'; ctx.fillRect(fx - 1, fy - 12, 3, 12); ctx.fillStyle = `rgb(${L.c})`; ctx.fillRect(fx - 2, fy - 17 - f, 5, 6); ctx.fillStyle = '#fff6d0'; ctx.fillRect(fx - 1, fy - 15, 3, 3); }
     const light = { dx: best.dx, dy: best.dy, c: best.c, k: Math.max(0.15, 1 - best.d / 260) };
-    const a = spring(want(), dt), hx = ox + H.x, hy = oy + H.y * 0.6;
+    const a = spring(want(), dt), hx = ox + H.x, hy = oy + H.y * 0.6; DBG.sx = hx * S; DBG.sy = hy * S; DBG.pose = a;
     const drawDummy = () => {
       const x = ox + DUMMY.x, y = oy + DUMMY.y * 0.6; ctx.save(); ctx.translate(x, y); ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.beginPath(); ctx.ellipse(0, 0, 11, 4, 0, 0, TAU); ctx.fill(); ctx.rotate(DUMMY.a * 0.03);
       const fl = DUMMY.flash > 0; ctx.fillStyle = fl ? '#fff' : '#4a3626'; ctx.fillRect(-3, -40, 6, 40); ctx.fillStyle = fl ? '#fff' : '#8a744e'; ctx.fillRect(-9, -36, 18, 20); ctx.fillStyle = fl ? '#fff' : '#6d5a3a'; ctx.fillRect(-9, -22, 18, 3); ctx.fillRect(-13, -31, 26, 4); ctx.fillStyle = fl ? '#fff' : '#a08a60'; ctx.fillRect(-6, -48, 12, 11); ctx.restore();
@@ -307,6 +311,7 @@
   /* input */
   const keys = {}; let ptr = null;
   function input() {
+    if (DBG.force) return DBG.force;
     let x = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0), y = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0);
     if (!x && !y && ptr && ptr.m) { x = (ptr.x - ptr.ox) / 40; y = (ptr.y - ptr.oy) / 40; }
     const m = Math.hypot(x, y); return m > 1 ? { x: x / m, y: y / m } : { x, y };
@@ -322,7 +327,7 @@
   document.getElementById('px').onclick = e => { H.px = !H.px; e.target.textContent = 'Pixels: ' + (H.px ? 'on' : 'off'); };
   document.getElementById('bones').onclick = e => { H.bones = !H.bones; e.target.textContent = 'Joints: ' + (H.bones ? 'on' : 'off'); };
   document.getElementById('dash').onclick = dash;
-  window.SPIRE = { H, strike, stance, dash };
+  window.SPIRE = { H, strike, stance, dash, step, dbg: DBG };
   /* load every part, then go */
   let left = 0;
   for (const k in P) { left++; const im = new Image(); im.onload = () => { img[k] = im; if (!--left) { trim(); measure(); stance('none'); resize(); addEventListener('resize', resize); window.done = true; requestAnimationFrame(frame); } }; im.src = P[k].src; }
