@@ -18,7 +18,7 @@
   }
   Sim.rng = mulberry;
   const gauss = W => { let u = 0; while (!u) u = W.rnd(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(TAU * W.rnd()); };
-  const say = (W, text, kind) => { W.news.push({ t: W.t, text, kind: kind || '' }); if (W.news.length > 60) W.news.shift(); };
+  const say = (W, text, kind) => { W.news.push({ t: W.t, text, kind: kind || '' }); if (W.news.length > 80) W.news.shift(); };
   const ev = (W, k, x, y, v) => { if (W.ev.length < 400) W.ev.push({ k, x, y, v }); };
   const once = (W, key, text, kind) => { if (W.said[key]) return; W.said[key] = 1; say(W, text, kind || 'first'); };
 
@@ -48,7 +48,8 @@
     const a = { id: W.nextId++, sp: 'wolf', x, y, vx: 0, vy: 0, face: W.rnd() < 0.5 ? 1 : -1, odo: 0, g,
       h: 0, hp: 1, fed: false, ready: false, meals: 0, fedT: 0, den, dog: false, name: '', pup: false, grow: 0, mom: null, throwback: false,
       st: 'rest', tgt: null, tt: 0, dir: W.rnd() < 0.5 ? 1 : -1, ang: 0, slot: W.rnd() * TAU, think: W.t + W.rnd() * 0.125,
-      tx: x, ty: y, flash: 0, biteT: 0, bub: '', bubT: 0, noHunt: 0, noRush: 0, De: 0, dead: false, born: W.t, kills: 0 };
+      tx: x, ty: y, flash: 0, biteT: 0, bub: '', bubT: 0, noHunt: 0, noRush: 0, De: 0, scare: 0, rage: false, src: '',
+      lx: 1, ly: 0, ll: 0, lastB: -1, gift: null, heel: 40, dead: false, born: W.t, kills: 0 };
     express(a); a.hp = a.hpMax; a.De = a.D;
     W.wolves.push(a);
     return a;
@@ -61,10 +62,11 @@
   }
   const bubble = (a, k, t) => { a.bub = k; a.bubT = t || 2.5; };
   const setSt = (a, st, tgt) => { a.st = st; a.tgt = tgt || null; a.tt = 0; };
+  const toPace = (W, a) => { setSt(a, 'pace'); a.ang = Math.atan2(a.y - W.player.y, a.x - W.player.x); };
 
   function nameFor(W) {
     const live = {};
-    for (const a of W.wolves) if (a.dog && a.name) live[a.name] = 1;
+    for (const a of W.wolves) if (a.dog && a.name && !a.dead) live[a.name] = 1;
     for (let i = 0; i < 40; i++) { const n = D.NAMES[(W.rnd() * D.NAMES.length) | 0]; if (!live[n]) return n; }
     return D.NAMES[(W.rnd() * D.NAMES.length) | 0];
   }
@@ -72,47 +74,57 @@
   /* ---------- the valley at the start of a year ---------- */
   Sim.create = function (seed, opts) {
     opts = opts || {};
-    const W = { seed: seed | 0, rnd: mulberry((seed | 0) || 1), t: 0, n: 0, nextId: 1, season: 0, R: D.R, year: opts.year || 1,
+    const W = { seed: seed | 0, rnd: mulberry((seed | 0) || 1), t: 0, n: 0, nextId: 1, season: 0, R: D.R, year: opts.year || 1, reach: PL.spear.range,
       wolves: [], prey: [], dens: [], burrows: [], herds: [], meat: [], gifts: [], spears: [], fires: [], bones: [], ev: [], news: [], said: {},
-      over: null, stats: null, hist: [], statT: 0, histT: 0,
-      tally: { kills: 0, dogKills: 0, bitten: 0, bonded: 0, born: 0, wildBorn: 0, throwbacks: 0, lostDogs: 0, taken: 0, left: 0, starved: 0, litters: 0, peakWild: 0, peakPack: 0, dodged: 0, caught: 0, dogsKilled: 0,
-        meals: { own: 0, left: 0, kin: 0, bite: 0, fire: 0 } } };
-    W.player = { x: 0, y: 0, vx: 0, vy: 0, face: 1, odo: 0, hp: PL.hp, hpMax: PL.hp, pouch: 2, pouchMax: PL.pouch, still: 0, sitting: false, sitT: 0,
-      spearT: 0.8, giveT: 0, healT: 0, hurtT: 0, throwT: 0, hides: 0, antler: 0, sinew: 0, bites: 0, misses: 0, swarms: 0, left: 0, swarmT: 0,
-      knacks: {}, dead: !!opts.ghost, whelpAt: 0, body: opts.body || (W.year % 2 ? 'man' : 'woman') };
+      over: null, stats: null, hist: [], statT: 0, histT: 0, onKill: null,
+      tally: { kills: 0, dogKills: 0, preyKills: 0, bitten: 0, bonded: 0, born: 0, wildBorn: 0, throwbacks: 0, lostDogs: 0, dogsKilled: 0, taken: 0, burnt: 0, baits: 0, starved: 0, litters: 0,
+        peakWild: 0, peakPack: 0, dodged: 0, caught: 0, thrown: 0,
+        meals: { own: 0, left: 0, kin: 0, bite: 0, fire: 0 }, raised: { own: 0, left: 0, kin: 0, bite: 0, start: 0 } } };
+    W.player = { x: 0, y: 0, vx: 0, vy: 0, face: 1, odo: 0, hp: PL.hp, hpMax: PL.hp, pouch: PL.startMeat, pouchMax: PL.pouch, sitting: false, sitT: 0,
+      eatT: PL.eatEvery, starving: false, eaten: 0, spearT: 0.8, giveT: 0, healT: 0, burnT: 0, whelpAt: 0, hurtT: 0, throwT: 0, hides: 0, antler: 0, sinew: 0, bites: 0, misses: 0, swarms: 0, left: 0, swarmT: 0,
+      knacks: {}, dead: !!opts.ghost, body: opts.body || (W.year % 2 ? 'man' : 'woman') };
     const f = opts.founders || null;
+    const founderOf = i => {
+      const dd = D.dens[i], base = k => clamp((f && f[i] && f[i].n ? f[i][k] : D.founders[k] + (dd.lean[k] || 0)), 0.05, 0.95), g = [];
+      for (const k of ['F', 'S', 'V', 'L']) g.push(clamp(base(k) + gauss(W) * D.founders.sd, 0, 1), clamp(base(k) + gauss(W) * D.founders.sd, 0, 1));
+      g.push(clamp(dd.hue + gauss(W) * 0.05, 0, 1), clamp(dd.hue + gauss(W) * 0.05, 0, 1));
+      return g;
+    };
     D.dens.forEach((dd, i) => {
-      const den = { i, name: dd.name, x: Math.cos(dd.a) * D.denR, y: Math.sin(dd.a) * D.denR, waiting: null, litters: [], n: 0, F: 0, S: 0, V: 0, L: 0, H: dd.hue, born: 0 };
+      const den = { i, name: dd.name, x: Math.cos(dd.a) * D.denR, y: Math.sin(dd.a) * D.denR, waiting: null, litters: [], n: 0, na: 0, hunger: 0, called: false, F: 0, S: 0, V: 0, L: 0, H: dd.hue, born: 0 };
       W.dens.push(den);
-      const base = k => clamp((f && f[i] ? f[i][k] : D.founders[k]) + (dd.lean[k] || 0), 0.05, 0.95);
-      const founder = () => {
-        const g = [];
-        for (const k of ['F', 'S', 'V', 'L']) { g.push(clamp(base(k) + gauss(W) * D.founders.sd, 0, 1), clamp(base(k) + gauss(W) * D.founders.sd, 0, 1)); }
-        g.push(clamp(dd.hue + gauss(W) * 0.05, 0, 1), clamp(dd.hue + gauss(W) * 0.05, 0, 1));
-        return g;
-      };
       const at = () => [den.x + (W.rnd() - 0.5) * 120, den.y + (W.rnd() - 0.5) * 120];
-      const A = makeWolf(W, founder(), i, ...at()), B = makeWolf(W, founder(), i, ...at());
+      const A = makeWolf(W, founderOf(i), i, ...at()), B = makeWolf(W, founderOf(i), i, ...at());
       /* thin after the winter: they wake hungry */
       A.h = 0.4 + W.rnd() * 0.3; B.h = 0.4 + W.rnd() * 0.3;
       const n = 2 + ((W.rnd() * 2) | 0);
       for (let k = 0; k < n; k++) { const p = makePup(W, breed(W, A.g, B.g), i, ...at(), A); p.grow = 6 + W.rnd() * 14; }
+      W.tally.raised.start += 2 + n;
     });
+    if (!opts.ghost) for (let k = 0; k < D.opening.n; k++) {
+      const O = D.opening, an = W.rnd() * TAU, r = O.from + W.rnd() * (O.to - O.from), a = makeWolf(W, founderOf(O.den), O.den, Math.cos(an) * r, Math.sin(an) * r);
+      a.h = O.h[0] + W.rnd() * (O.h[1] - O.h[0]); W.tally.raised.start++;
+    }
+    /* dogs brought over the pass from last year */
+    for (const d of opts.dogs || []) {
+      const a = makeWolf(W, d.g.slice(), -1, (W.rnd() - 0.5) * 60, (W.rnd() - 0.5) * 60);
+      a.dog = true; a.name = d.name; a.heel = DG.heel(a.F); a.h = 0.2; a.st = 'heel';
+    }
     /* burrows, kept apart from each other and from the dens */
     let tries = 0;
     while (W.burrows.length < D.rabbit.burrows && tries++ < 4000) {
-      const a = W.rnd() * TAU, r = 230 + W.rnd() * (D.R - 420), x = Math.cos(a) * r, y = Math.sin(a) * r;
-      if (W.burrows.some(b => hyp(b.x - x, b.y - y) < 300) || W.dens.some(d => hyp(d.x - x, d.y - y) < 230)) continue;
+      const a = W.rnd() * TAU, r = 230 + W.rnd() * (D.R - 520), x = Math.cos(a) * r, y = Math.sin(a) * r;
+      if (W.burrows.some(b => hyp(b.x - x, b.y - y) < 380) || W.dens.some(d => hyp(d.x - x, d.y - y) < 230)) continue;
       W.burrows.push({ i: W.burrows.length, x, y, inside: 4, out: 0, acc: 0, emergeT: W.rnd() * 3, safeT: 0 });
     }
     for (let h = 0; h < D.deer.herds; h++) {
-      const a = 1.6 + h * Math.PI + (W.rnd() - 0.5), herd = { i: h, x: Math.cos(a) * 620, y: Math.sin(a) * 620, tx: 0, ty: 0, moveT: 0, gone: false };
+      const a = 1.6 + h * Math.PI + (W.rnd() - 0.5), herd = { i: h, x: Math.cos(a) * 620, y: Math.sin(a) * 620, tx: 0, ty: 0, moveT: 0 };
       herd.tx = herd.x; herd.ty = herd.y;
       W.herds.push(herd);
       for (let k = 0; k < D.deer.herd; k++) {
         const kind = k === 0 ? 'deer' : k === D.deer.herd - 1 ? 'fawn' : 'doe';
-        W.prey.push({ id: W.nextId++, sp: 'deer', kind, herd: h, x: herd.x + (W.rnd() - 0.5) * 120, y: herd.y + (W.rnd() - 0.5) * 120, vx: 0, vy: 0, face: 1, odo: 0,
-          hp: kind === 'fawn' ? 2 : D.deer.hp, st: 'graze', tx: herd.x, ty: herd.y, tt: W.rnd() * 3, think: W.rnd() * 0.2, flash: 0, dead: false, out: true, ox: (W.rnd() - 0.5) * 130, oy: (W.rnd() - 0.5) * 130 });
+        W.prey.push({ id: W.nextId++, sp: 'deer', kind, herd: h, x: herd.x + (W.rnd() - 0.5) * 120, y: herd.y + (W.rnd() - 0.5) * 120, vx: 0, vy: 0, face: 1, odo: 0, r: 8,
+          hp: kind === 'fawn' ? 2 : D.deer.hp, st: 'graze', tx: herd.x, ty: herd.y, tt: W.rnd() * 3, think: W.rnd() * 0.2, flash: 0, dead: false, ox: (W.rnd() - 0.5) * 130, oy: (W.rnd() - 0.5) * 130 });
       }
     }
     say(W, 'The wolves are thin after the winter. So are you.', 'first');
@@ -122,26 +134,34 @@
 
   const seasonAt = t => { let s = 0; for (let i = 0; i < D.SEASONS.length; i++) if (t >= D.SEASONS[i].from) s = i; return s; };
 
+  /* how near the man this wolf dares come now: its inherited distance, shrunk by hunger to nothing, stretched for a while by a wound */
+  function fearNow(W, a) {
+    if (W.player.dead || a.rage) return 0;
+    const k = a.h / WO.hGone, De = k >= 1 ? 0 : a.D * (1 - k * k * k * k);
+    return W.t < a.scare ? Math.max(De, W.reach + WO.scareBy) : De;
+  }
+  Sim.fearNow = fearNow;
+
   /* ---------- meat ---------- */
+  function lump(x, y, n, sp) { return { x, y, n, t: 0, sp, kind: '', scale: 1, F: 0, H: 0, face: 1, pup: false, wolf: false, dog: false, stag: false, taken: false, passed: false, gone: false, by: 'man', killer: null, laid: false, far: true }; }
   function carcass(W, a) {
-    const c = { x: a.x, y: a.y, n: a.sp === 'wolf' ? (a.pup ? 1 : WO.portions(a.S)) : a.sp === 'deer' ? (a.kind === 'fawn' ? 1 : D.deer.portions) : D.rabbit.portions,
-      t: 0, sp: a.sp, kind: a.kind || '', scale: a.scale || 1, F: a.F || 0, H: a.H || 0, face: a.face, pup: !!a.pup, wolf: a.sp === 'wolf', dog: !!a.dog,
-      stag: a.kind === 'deer', taken: false, passed: false, gone: false, by: '', killer: null };
+    const n = a.sp === 'wolf' ? (a.pup ? 1 : WO.portions(a.S)) : a.sp === 'deer' ? (a.kind === 'fawn' ? 1 : D.deer.portions) : D.rabbit.portions, c = lump(a.x, a.y, n, a.sp);
+    c.kind = a.kind || ''; c.scale = a.scale || 1; c.F = a.F || 0; c.H = a.H || 0; c.face = a.face; c.pup = !!a.pup; c.wolf = a.sp === 'wolf'; c.dog = !!a.dog; c.stag = a.kind === 'deer';
     W.meat.push(c);
     return c;
   }
   function kill(W, a, by) {
     if (a.dead) return null;
     a.dead = true;
-    const c = carcass(W, a);
-    a.carc = c; c.by = by === 'spear' ? 'man' : 'beast'; c.killer = by && by !== 'spear' ? by : null;
+    const c = carcass(W, a), mans = by === 'spear' || (by && by.dog);
+    a.carc = c; c.by = mans ? 'man' : 'beast'; c.killer = by && by !== 'spear' ? by : null;
     if (W.onKill) W.onKill(a, by);
     if (a.sp === 'wolf') {
       const den = W.dens[a.den];
       if (den && den.waiting === a) den.waiting = null;
       if (a.dog) { W.tally.lostDogs++; W.tally.dogsKilled++; if (!a.pup) say(W, a.name + ' is dead.', 'bad'); ev(W, 'dogdead', a.x, a.y); }
       else if (by === 'spear') W.tally.kills++; else if (by && by.dog) { W.tally.dogKills++; by.kills++; }
-    }
+    } else if (mans) W.tally.preyKills++;
     ev(W, 'kill', a.x, a.y, a.sp);
     return c;
   }
@@ -149,21 +169,30 @@
     if (a.dead) return;
     a.hp -= dmg; a.flash = 0.12;
     ev(W, 'hit', a.x, a.y, a.sp);
-    if (a.hp <= 0) kill(W, a, by);
+    if (a.hp <= 0) { kill(W, a, by); return; }
+    if (by === 'spear' && a.sp === 'wolf' && !a.dog) {
+      /* a speared pup brings its mother, whatever her hunger */
+      if (a.pup) { const m = a.mom; if (m && !m.dead && !m.dog && !m.rage) { m.rage = true; bubble(m, 'grief', 3); m.think = 0; } return; }
+      /* struck and living, a wolf that still has fear gives up what it was doing and stands off */
+      if (a.st !== 'crouch' && a.st !== 'lunge' && !a.rage) {
+        a.scare = W.t + WO.scare;
+        if (a.st === 'go' || a.st === 'eat' || a.st === 'hunt' || a.st === 'pace' || a.st === 'spent' || a.st === 'prowl' || a.st === 'rest') { toPace(W, a); a.De = fearNow(W, a); }
+      }
+    }
   }
   /* an animal has eaten: the second law */
   function feed(W, a, src) {
-    a.h = 0; a.meals++; a.hp = a.pup ? a.hp : a.hpMax;
-    if (src && !a.dog) W.tally.meals[src]++;
+    a.h = 0; a.meals++; a.hp = a.pup ? a.hp : a.hpMax; a.rage = false; a.scare = 0;
     if (a.dog) { a.fedT = DG.fedFor; bubble(a, 'fed', 3); setSt(a, 'heel'); ev(W, 'eat', a.x, a.y, 'dog'); return; }
+    if (src) { W.tally.meals[src]++; a.src = src; }
     ev(W, 'eat', a.x, a.y, 'wolf');
     if (a.meals >= a.need) {
       a.fed = true; a.ready = true;
       let den = W.dens[a.den];
       if (!den || dist(a, den) > WO.farFromHome) { let best = Infinity; for (const d of W.dens) { const q = dist(a, d); if (q < best) { best = q; den = d; } } a.den = den.i; }
-      setSt(a, 'home');
+      setSt(a, 'home'); bubble(a, 'fed', 4);
       once(W, 'fed', 'It ate. It will breed.');
-    } else { a.fed = false; setSt(a, 'rest'); a.tx = W.dens[a.den].x; a.ty = W.dens[a.den].y; }
+    } else { a.fed = false; toPace(W, a); }
   }
 
   /* ---------- the man ---------- */
@@ -175,6 +204,7 @@
       if (P[K.want] >= K.wantN && P[K.means] >= K.meansN) {
         P.knacks[k] = W.t;
         if (k === 'rack') P.pouchMax = 10;
+        if (k === 'coat') { P.hpMax += PL.coatHp; P.hp += PL.coatHp; }
         say(W, K.say, 'idea'); ev(W, 'knack', P.x, P.y, k);
         return;
       }
@@ -182,16 +212,22 @@
   }
   function spearOf(P) {
     const s = PL.spear;
-    return { every: P.knacks.bow ? 0.75 : s.every, dmg: P.knacks.bow ? 3 : s.dmg, range: P.knacks.thrower ? 220 : s.range, speed: P.knacks.thrower ? 600 : s.speed };
+    return { every: P.knacks.bow ? 0.8 : s.every, dmg: s.dmg, range: P.knacks.thrower ? 150 : s.range, speed: P.knacks.thrower ? 600 : s.speed };
   }
   Sim.spearOf = spearOf;
-  const COMING = { rush: 1, crouch: 1, lunge: 1, spent: 1, eat: 1, fight: 1 };
-  const hostile = a => !a.dog && !a.pup && (COMING[a.st] === 1 || (a.st === 'home' && a.fed));
-  function pickTarget(W, P, range) {
-    let best = null, bd = range;
-    for (const a of W.wolves) { if (a.dead || !hostile(a)) continue; const d = dist(a, P); if (d < bd) { bd = d; best = a; } }
+  const COMING = { rush: 1, crouch: 1, lunge: 1, spent: 1, fight: 1 };
+  Sim.coming = a => COMING[a.st] === 1;
+  /* whatever wild thing is inside the reach: first what is coming at him, then what is at his meat, then the nearest */
+  function pickTarget(W, P, reach) {
+    let best = null, bs = Infinity;
+    for (const a of W.wolves) {
+      if (a.dead || a.dog || a.st === 'gift' || a.st === 'bond') continue;
+      const d = dist(a, P); if (d > reach) continue;
+      const s = d - (COMING[a.st] === 1 ? 400 : a.st === 'go' || a.st === 'eat' ? 200 : 0) + (a.pup ? 150 : 0);
+      if (s < bs) { bs = s; best = a; }
+    }
     if (best) return best;
-    for (const q of W.prey) { if (q.dead) continue; const d = dist(q, P); if (d < bd) { bd = d; best = q; } }
+    for (const q of W.prey) { if (q.dead) continue; const d = dist(q, P); if (d < reach && d < bs) { bs = d; best = q; } }
     return best;
   }
   function give(W, P, a) {
@@ -204,13 +240,22 @@
   function stepPlayer(W, inp) {
     const P = W.player;
     if (P.dead) return;
-    const ix = inp ? inp.x || 0 : 0, iy = inp ? inp.y || 0 : 0, m = hyp(ix, iy);
+    const ix = inp ? inp.x || 0 : 0, iy = inp ? inp.y || 0 : 0, m = hyp(ix, iy), act = !!(inp && inp.act);
     if (P.hurtT > 0) P.hurtT -= DT;
     if (P.throwT > 0) P.throwT -= DT;
     if (P.swarmT > 0) P.swarmT -= DT;
+    /* the man eats too: a portion from the pouch every so often, and with none he wastes */
+    P.eatT -= DT;
+    if (P.eatT <= 0) {
+      if (P.pouch > 0) { P.pouch--; P.eaten++; P.eatT = PL.eatEvery; if (P.starving) { P.starving = false; } ev(W, 'ate', P.x, P.y); }
+      else {
+        P.eatT = PL.starveEvery; P.hp -= 1; P.hurtT = 0.3; ev(W, 'starving', P.x, P.y);
+        if (!P.starving) { P.starving = true; say(W, 'Your pouch is empty and you are hungry. Hunger takes what a bite would.', 'bad'); }
+        if (P.hp <= 0) { P.hp = 0; P.dead = true; P.sitting = false; W.over = { why: 'starved', t: W.t }; say(W, 'You starved. There was nothing left to kill.', 'bad'); ev(W, 'dead', P.x, P.y); return; }
+      }
+    }
     if (m > 0.05) {
-      if (P.sitting) { if (P.sitT > 1) W.fires.push({ x: P.x, y: P.y, t: 0 }); P.sitting = false; P.sitT = 0; }
-      P.still = 0;
+      if (P.sitting) { if (P.sitT > 1) W.fires.push({ x: P.x + P.face * 15, y: P.y + 6, t: 0 }); P.sitting = false; P.sitT = 0; }
       /* the stick points on the screen; the ground is twice as deep as it looks */
       let gx = ix, gy = iy * 2; const gm = hyp(gx, gy); gx /= gm; gy /= gm;
       const sp = PL.speed * Math.min(1, m);
@@ -219,16 +264,22 @@
       const d = hyp(P.x, P.y), lim = W.R - 60;
       if (d > lim) { P.x *= lim / d; P.y *= lim / d; }
       if (Math.abs(P.vx) > 6) P.face = P.vx > 0 ? 1 : -1;
-    } else {
-      P.vx = 0; P.vy = 0; P.still += DT;
-      if (P.still >= PL.sitAfter) {
-        if (!P.sitting) { P.sitting = true; P.sitT = 0; P.whelpAt = PL.whelpAfter; P.giveT = 0.25; P.healT = 0.6; ev(W, 'sit', P.x, P.y); learn(W); }
-        P.sitT += DT;
+      /* meat dropped on the run is bait: whatever is coming turns aside for it, and eats */
+      if (act) {
+        if (P.pouch > 0) { const c = lump(P.x - gx * 12, P.y - gy * 12, 1, 'bait'); c.laid = true; c.far = false; c.taken = true; W.meat.push(c); P.pouch--; W.tally.baits++; ev(W, 'bait', c.x, c.y); }
+        else ev(W, 'nomeat', P.x, P.y);
       }
+    } else {
+      P.vx = 0; P.vy = 0;
+      if (act && !P.sitting) { P.sitting = true; P.sitT = 0; P.whelpAt = PL.whelpAfter; P.giveT = 0.3; P.healT = 0.6; P.burnT = PL.burnEvery; ev(W, 'sit', P.x, P.y); learn(W); }
+      if (P.sitting) P.sitT += DT;
     }
     /* meat underfoot is yours */
     for (const c of W.meat) {
-      if (c.gone || c.n <= 0 || hyp(c.x - P.x, c.y - P.y) > PL.takeR) continue;
+      if (c.gone || c.n <= 0) continue;
+      const d = hyp(c.x - P.x, c.y - P.y);
+      if (c.laid && !c.far) { if (d > 44) c.far = true; continue; }
+      if (d > PL.takeR) continue;
       const room = P.pouchMax - P.pouch;
       if (room <= 0) { if (!c.passed) { c.passed = true; P.left++; } continue; }
       const k = Math.min(room, c.n);
@@ -237,38 +288,43 @@
       ev(W, 'take', c.x, c.y, k);
     }
     const sp = spearOf(P);
+    W.reach = sp.range;
     if (!P.sitting) {
       P.spearT -= DT;
       if (P.spearT <= 0) {
         const tg = pickTarget(W, P, sp.range);
         if (tg) {
           const d = dist(tg, P), tl = d / sp.speed, ax = tg.x + tg.vx * tl - P.x, ay = tg.y + tg.vy * tl - P.y, am = hyp(ax, ay) || 1;
-          W.spears.push({ x: P.x, y: P.y, vx: ax / am * sp.speed, vy: ay / am * sp.speed, left: sp.range * 1.2, dmg: sp.dmg, bow: !!P.knacks.bow });
-          P.spearT = sp.every; P.throwT = 0.22;
+          W.spears.push({ x: P.x, y: P.y, vx: ax / am * sp.speed, vy: ay / am * sp.speed, left: sp.range * 1.25, dmg: sp.dmg, bow: !!P.knacks.bow });
+          P.spearT = sp.every; P.throwT = 0.22; W.tally.thrown++;
           if (Math.abs(ax) > 4) P.face = ax > 0 ? 1 : -1;
           ev(W, 'throw', P.x, P.y);
         } else P.spearT = 0;
       }
       return;
     }
-    /* sitting: the fire is lit, the spear is down, and meat can be set down for whoever will come for it */
-    P.giveT -= DT; P.healT -= DT;
-    if (P.giveT <= 0 && P.pouch > 0) {
-      let who = null;
-      /* a wild wolf with its fear gone asks for itself (see thinkWild); here the man's own dogs are fed, hungriest first */
-      {
-        let bh = DG.begAt;
-        for (const a of W.wolves) {
-          if (P.hp <= 4 || a.dead || !a.dog || a.pup || a.gift || dist(a, P) > PL.whelpR + 60) continue;
-          const need = Math.max(a.fedT > 0 ? 0 : a.h, 1 - a.hp / a.hpMax);
-          if (need >= bh) { bh = need; who = a; }
-        }
+    if (P.sitT < PL.fireAfter) return;
+    /* kneeling at a fire: the spear is down. He mends, feeds his dogs, lets them pair, and burns what lies near. */
+    P.giveT -= DT; P.healT -= DT; P.burnT -= DT;
+    if (P.giveT <= 0 && P.pouch > 1 && P.hp > 4) {
+      /* a wild wolf with its fear gone asks for itself (see thinkWild); here the man's own dogs are fed, the neediest first */
+      let who = null, bh = DG.begAt;
+      for (const a of W.wolves) {
+        if (a.dead || !a.dog || a.pup || a.gift || dist(a, P) > PL.whelpR + 60) continue;
+        const need = Math.max(a.fedT > 0 ? 0 : a.h, 1 - a.hp / a.hpMax);
+        if (need >= bh) { bh = need; who = a; }
       }
       if (who) { give(W, P, who); P.giveT = PL.giveEvery; }
     }
     if (P.healT <= 0 && P.pouch > 0 && P.hp < P.hpMax) { P.pouch--; P.hp = Math.min(P.hpMax, P.hp + PL.healBy); P.healT = PL.healEvery; ev(W, 'heal', P.x, P.y); }
-    /* fed dogs pair by the fire: the two nearest it, one pair for each stretch the man stays sitting */
-    if (P.sitT >= P.whelpAt) {
+    if (P.burnT <= 0) {
+      P.burnT = PL.burnEvery;
+      let c = null, bd = PL.burnR;
+      for (const k of W.meat) { if (k.gone || k.n <= 0 || k.laid) continue; const d = hyp(k.x - P.x, k.y - P.y); if (d < bd) { bd = d; c = k; } }
+      if (c) { W.tally.burnt += c.n; c.n = 0; c.gone = true; W.bones.push({ x: c.x, y: c.y, t: 0 }); ev(W, 'burn', c.x, c.y); once(W, 'burn', 'What lies by your fire burns to bones. No wolf will breed on it.'); }
+    }
+    /* fed dogs pair by the fire: the two nearest it, one pair for each stretch the man stays. Every pup is paid for in meat. */
+    if (P.sitT >= P.whelpAt && P.pouch > 1) {
       let A = null, B = null, da = PL.whelpR, db = PL.whelpR;
       for (const a of W.wolves) {
         if (a.dead || !a.dog || a.pup || a.fedT <= 0 || a.st === 'whelp' || a.st === 'fight') continue;
@@ -297,31 +353,35 @@
     const P = W.player, st = a.st;
     if (a.pup || st === 'eat' || st === 'bond' || st === 'gift' || st === 'wait' || st === 'crouch' || st === 'lunge' || st === 'spent') return;
     if (st === 'fight' && a.tgt && !a.tgt.dead && (!a.tgt.dog || a.tgt.pup || (a.tgt.st === 'fight' && a.tgt.tgt === a))) return;
-    if (st === 'fight') { setSt(a, 'pace'); a.ang = Math.atan2(a.y - P.y, a.x - P.x); a.noRush = W.t + 1; }
+    if (st === 'fight') { toPace(W, a); a.noRush = W.t + 1; }
     if (a.fed && a.ready) { if (st !== 'home') setSt(a, 'home'); return; }
-    if (a.h < WO.seekAt) {
+    if (a.h < WO.seekAt && !a.rage) {
+      if (W.t < a.scare) { a.De = fearNow(W, a); if (st !== 'pace' && dist(a, P) < a.De) toPace(W, a); else if (st !== 'rest' && st !== 'pace') setSt(a, 'rest'); return; }
       if (st !== 'rest') { setSt(a, 'rest'); a.tt = 0; }
       return;
     }
     if (a.fed) a.fed = false;
-    const De = P.dead ? 0 : a.D * (1 - a.h * a.h);
+    const De = fearNow(W, a);
     a.De = De;
-    /* fear gone: it comes all the way in, for the man or for a pup of his. A grown dog is fought only when it fights. */
+    /* fear gone: it comes all the way in. For meat lying near it if there is some, else for a pup of the man's, else for the man. */
     if (!P.dead && De < WO.rushD && W.t > a.noRush) {
       if (st === 'rush' && a.tgt && !a.tgt.dead) return;
+      let m = null, md = WO.baitR;
+      for (const c of W.meat) { if (c.gone || c.n <= 0) continue; const d = dist(a, c); if (d < md) { md = d; m = c; } }
+      if (m) { if (a.tgt !== m || st !== 'go') setSt(a, 'go', m); return; }
       let tg = P, bd = dist(a, P);
       for (const b of W.wolves) {
         if (b.dead || !b.dog || !b.pup) continue;
         const d = dist(a, b); if (d < bd) { bd = d; tg = b; }
       }
       if (tg !== P) { setSt(a, 'rush', tg); bubble(a, 'hungry', 2); return; }
-      /* the third law: a man sitting with meat is asked, not bitten */
-      if (P.sitting && P.pouch > 0 && bd < 220) {
+      /* the third law: a man kneeling at his fire with meat is asked, not bitten */
+      if (P.sitting && P.sitT >= PL.fireAfter && P.pouch > 0 && bd < 220) {
         if (P.giveT <= 0 && !a.gift) { give(W, P, a); P.giveT = PL.giveEvery; return; }
-        if (st !== 'pace') { setSt(a, 'pace'); a.ang = Math.atan2(a.y - P.y, a.x - P.x); }
+        if (st !== 'pace') toPace(W, a);
         return;
       }
-      if (bd > WO.lungeFrom) { if (st !== 'pace') { setSt(a, 'pace'); a.ang = Math.atan2(a.y - P.y, a.x - P.x); } return; }
+      if (bd > WO.lungeFrom) { if (st !== 'pace') toPace(W, a); return; }
       /* it sets itself and springs at where the man is going, not where he is: turn, and it lands on grass */
       const lead = (WO.crouch + bd / WO.lungeSpeed) * WO.lead, ax = P.x + P.vx * lead - a.x, ay = P.y + P.vy * lead - a.y, am = hyp(ax, ay) || 1;
       setSt(a, 'crouch', P); a.tt = WO.crouch; a.lx = ax / am; a.ly = ay / am; a.ll = Math.min(WO.lungeMax, am + 55);
@@ -345,7 +405,7 @@
     if (best) { if (a.tgt !== best || st !== kind) setSt(a, kind, best); return; }
     /* nothing to eat in reach: it follows the man if he is near, since meat happens round him; else it works the burrows */
     if (P.dead || dist(a, P) > WO.senseMan) { if (st !== 'prowl') { setSt(a, 'prowl'); a.tt = 0; } return; }
-    if (st !== 'pace') { setSt(a, 'pace'); a.ang = Math.atan2(a.y - P.y, a.x - P.x); }
+    if (st !== 'pace') toPace(W, a);
   }
 
   function thinkDog(W, a) {
@@ -355,16 +415,18 @@
     if (st === 'bond') return;
     /* a torn dog comes back to heel and waits to be fed */
     if (a.hp < a.hpMax * DG.quitAt) { if (st !== 'heel') setSt(a, 'heel'); if (!a.bub) bubble(a, 'ill', 1.5); return; }
-    if (st === 'fight' && a.tgt && !a.tgt.dead && !a.tgt.dog && dist(a.tgt, P) < a.heel + DG.guard + 60) return;
     const reach = a.heel + DG.guard;
-    let best = null, bd = Infinity, kind = '';
+    if (st === 'fight' && a.tgt && !a.tgt.dead && !a.tgt.dog && dist(a.tgt, P) < reach + 50) return;
+    /* it goes for whatever wild thing is inside its own round of the man: first what is coming at him */
+    let best = null, bs = Infinity, kind = '';
     for (const b of W.wolves) {
-      if (b.dead || b.dog || !hostile(b) || b.st === 'crouch' || dist(b, P) > reach) continue;
-      const d = dist(a, b); if (d < bd) { bd = d; best = b; kind = 'fight'; }
+      if (b.dead || b.dog || b.pup || b.st === 'gift' || b.st === 'bond' || dist(b, P) > reach) continue;
+      const s = dist(a, b) - (COMING[b.st] === 1 ? 150 : b.st === 'go' || b.st === 'eat' ? 80 : 0);
+      if (s < bs) { bs = s; best = b; kind = 'fight'; }
     }
     if (!best && (a.h > DG.huntAt || a.hp < a.hpMax * 0.7)) {
-      for (const c of W.meat) { if (c.gone || c.n <= 0 || hyp(c.x - P.x, c.y - P.y) > reach) continue; const d = dist(a, c) * 0.6; if (d < bd) { bd = d; best = c; kind = 'go'; } }
-      if (W.t > a.noHunt) for (const q of W.prey) { if (q.dead || hyp(q.x - P.x, q.y - P.y) > reach) continue; const d = dist(a, q); if (d < bd) { bd = d; best = q; kind = 'hunt'; } }
+      for (const c of W.meat) { if (c.gone || c.n <= 0 || hyp(c.x - P.x, c.y - P.y) > reach) continue; const d = dist(a, c) * 0.6; if (d < bs) { bs = d; best = c; kind = 'go'; } }
+      if (W.t > a.noHunt) for (const q of W.prey) { if (q.dead || hyp(q.x - P.x, q.y - P.y) > reach) continue; const d = dist(a, q); if (d < bs) { bs = d; best = q; kind = 'hunt'; } }
     }
     if (best) { if (a.tgt !== best || st !== kind) setSt(a, kind, best); return; }
     if (st !== 'heel') setSt(a, 'heel');
@@ -377,12 +439,12 @@
         a.dog = false; a.name = ''; a.den = nearestDen(W, a).i; setSt(a, 'rest'); a.throwback = false;
         W.tally.throwbacks++;
         const m = a.mom && a.mom.name ? a.mom.name + "'s pup" : 'A pup of yours';
-        say(W, m + ' turned back to the wild.', 'bad'); ev(W, 'throwback', a.x, a.y);
-      } else { a.name = nameFor(W); setSt(a, 'heel'); a.heel = DG.heel(a.F); say(W, a.name + ' is grown.', ''); }
+        say(W, m + ' was born dark, and has turned back to the wild.', 'bad'); ev(W, 'throwback', a.x, a.y);
+      } else { a.name = nameFor(W); setSt(a, 'heel'); a.heel = DG.heel(a.F); say(W, a.name + ' is grown.', ''); ev(W, 'grown', a.x, a.y); }
     } else setSt(a, 'rest');
   }
   function bond(W, a) {
-    a.dog = true; a.name = nameFor(W); a.heel = DG.heel(a.F); a.fed = false; a.ready = false; a.meals = 0; a.h = 0; a.fedT = DG.fedFor;
+    a.dog = true; a.name = nameFor(W); a.heel = DG.heel(a.F); a.fed = false; a.ready = false; a.meals = 0; a.h = 0; a.hp = a.hpMax; a.fedT = DG.fedFor; a.rage = false; a.scare = 0;
     const den = W.dens[a.den]; if (den && den.waiting === a) den.waiting = null;
     a.den = -1; setSt(a, 'heel'); bubble(a, 'love', 3);
     W.tally.bonded++;
@@ -394,19 +456,18 @@
     a.name = ''; a.den = nearestDen(W, a).i; a.h = 0.6; setSt(a, 'rest');
   }
   function bitePlayer(W, a) {
-    const P = W.player, dmg = Math.max(1, a.bite - (P.knacks.coat ? 1 : 0));
+    const P = W.player, dmg = a.bite;
     P.hp -= dmg; P.hurtT = 0.45; P.bites++; W.tally.bitten++;
     ev(W, 'bite', P.x, P.y, dmg);
     feed(W, a, 'bite');
-    if (a.st !== 'home') { setSt(a, 'pace'); a.ang = Math.atan2(a.y - P.y, a.x - P.x); }
     a.noRush = W.t + 3;
     once(W, 'bit', 'What bit you has eaten. It will breed.', 'bad');
-    if (P.hp <= 0) { P.hp = 0; P.dead = true; W.over = { why: 'died', t: W.t }; say(W, 'You are dead. ' + (a.scale > 1.2 ? 'A great wolf' : 'A wolf') + ' has eaten.', 'bad'); ev(W, 'dead', P.x, P.y); }
+    if (P.hp <= 0) { P.hp = 0; P.dead = true; P.sitting = false; W.over = { why: 'died', t: W.t }; say(W, 'You are dead. ' + (a.scale > 1.2 ? 'A great wolf' : 'A wolf') + ' has eaten.', 'bad'); ev(W, 'dead', P.x, P.y); }
   }
   function arriveDen(W, a, den) {
     const w = den.waiting;
     if (w && w !== a && !w.dead && w.st === 'wait') {
-      den.litters.push({ t: WO.gestate, ga: w.g.slice(), gb: a.g.slice(), mom: w, n: WO.litter((w.L + a.L) / 2) });
+      den.litters.push({ t: WO.gestate, ga: w.g.slice(), gb: a.g.slice(), mom: w, n: WO.litter((w.L + a.L) / 2), sa: w.src || 'own', sb: a.src || 'own', done: false });
       for (const b of [a, w]) { b.meals = 0; b.ready = false; b.fed = false; setSt(b, 'rest'); bubble(b, 'love', 2.5); }
       den.waiting = null; W.tally.litters++;
       ev(W, 'pair', den.x, den.y, den.i);
@@ -415,7 +476,7 @@
 
   function actWolf(W, a) {
     const P = W.player, st = a.st, t = a.tgt;
-    let sp = a.pup ? a.speed * WO.pupSpeed : a.speed;
+    const sp = a.pup ? a.speed * WO.pupSpeed : a.speed;
     switch (st) {
       case 'rest': {
         const den = W.dens[a.den] || nearestDen(W, a);
@@ -444,12 +505,13 @@
         break;
       }
       case 'pace': {
-        const De = a.De + 10, dP = dist(a, P);
+        /* round the man at the edge of its fear; with none left it closes to springing distance */
+        const De = Math.max(a.De + 10, 56), dP = dist(a, P);
         if (dP > De + 90) { a.ang = Math.atan2(a.y - P.y, a.x - P.x); moveTo(a, P.x + Math.cos(a.ang) * De, P.y + Math.sin(a.ang) * De, sp); }
         else {
           a.tt -= DT; if (a.tt <= 0) { a.tt = 2 + W.rnd() * 4; if (W.rnd() < 0.4) a.dir = -a.dir; }
           a.ang += a.dir * (sp * 0.45 / Math.max(70, De)) * DT;
-          moveTo(a, P.x + Math.cos(a.ang) * De, P.y + Math.sin(a.ang) * De, hyp(P.vx, P.vy) > 20 ? sp : sp * 0.5);
+          moveTo(a, P.x + Math.cos(a.ang) * De, P.y + Math.sin(a.ang) * De, hyp(P.vx, P.vy) > 20 || dP < De - 12 ? sp : sp * 0.5);
         }
         break;
       }
@@ -461,7 +523,7 @@
       case 'eat': {
         a.vx = 0; a.vy = 0; a.tt -= DT;
         if (a.tt <= 0) {
-          if (t && !t.gone && t.n > 0) { t.n--; feed(W, a, t.sp === 'gift' ? 'left' : t.wolf ? 'kin' : t.by === 'man' ? 'left' : 'own'); }
+          if (t && !t.gone && t.n > 0) { t.n--; feed(W, a, t.by === 'man' ? 'left' : t.wolf ? 'kin' : 'own'); }
           else { setSt(a, a.dog ? 'heel' : 'rest'); a.think = 0; }
         }
         break;
@@ -501,7 +563,7 @@
       }
       case 'spent': {
         a.vx *= 0.86; a.vy *= 0.86; a.tt -= DT;
-        if (a.tt <= 0) { a.noRush = W.t + WO.again; setSt(a, 'pace'); a.ang = Math.atan2(a.y - P.y, a.x - P.x); }
+        if (a.tt <= 0) { a.noRush = W.t + WO.again; toPace(W, a); }
         break;
       }
       case 'fight': {
@@ -519,7 +581,11 @@
             a.biteT = WO.biteEvery;
             hurt(W, t, a.bite, a);
             if (t.dead) { t.by = a; if (a.dog) ev(W, 'bark', a.x, a.y); }
-            else if (t.sp === 'wolf' && !t.pup && t.st !== 'fight' && !(t.st === 'home' && t.fed) && t.st !== 'whelp' && t.st !== 'eat') setSt(t, 'fight', a);
+            else if (t.sp === 'wolf' && !t.pup && !t.dog && a.dog) {
+              /* a wolf with fear left gives ground to a dog as it does to the man; one with none turns on it */
+              if (COMING[t.st] === 1 || t.st === 'crouch' || t.rage || fearNow(W, t) < WO.rushD) { if (t.st !== 'fight' && t.st !== 'lunge') setSt(t, 'fight', a); }
+              else { t.scare = W.t + WO.scare; if (t.st !== 'home') { toPace(W, t); t.De = fearNow(W, t); } }
+            } else if (t.dog && !t.pup && t.st !== 'fight' && t.st !== 'whelp' && t.st !== 'eat' && t.hp >= t.hpMax * DG.quitAt) setSt(t, 'fight', a);
           }
         }
         break;
@@ -532,7 +598,7 @@
       }
       case 'wait': {
         a.vx = 0; a.vy = 0;
-        if (a.h >= WO.seekAt) { const den = W.dens[a.den]; if (den && den.waiting === a) den.waiting = null; a.fed = false; setSt(a, 'rest'); a.think = 0; }
+        if (a.h >= WO.seekAt) { const den = W.dens[a.den]; if (den && den.waiting === a) den.waiting = null; a.fed = false; a.ready = false; a.meals = 0; setSt(a, 'rest'); a.think = 0; }
         break;
       }
       case 'gift': {
@@ -559,11 +625,12 @@
         if (a.tt <= 0) {
           const B = t;
           if (B && !B.dead) {
-            const n = WO.litter((a.L + B.L) / 2);
+            /* a pup for each portion laid down, up to what the pair would bear */
+            const n = Math.min(WO.litter((a.L + B.L) / 2), Math.max(0, P.pouch - 1));
             let tb = 0;
             for (let k = 0; k < n; k++) { const p = makePup(W, breed(W, a.g, B.g), -1, a.x + (W.rnd() - 0.5) * 24, a.y + (W.rnd() - 0.5) * 24, a, true); p.heel = 26 + W.rnd() * 20; if (p.throwback) tb++; }
-            W.tally.born += n;
-            say(W, a.name + ' and ' + B.name + ': ' + n + (n === 1 ? ' pup' : ' pups') + (tb ? ', ' + tb + ' dark.' : '.'), 'good'); ev(W, 'born', a.x, a.y, n);
+            P.pouch -= n; W.tally.born += n;
+            if (n) { say(W, a.name + ' and ' + B.name + ': ' + n + (n === 1 ? ' pup' : ' pups') + (tb ? ', ' + tb + ' born dark.' : '.'), 'good'); ev(W, 'born', a.x, a.y, n); }
           }
           setSt(a, 'heel');
         }
@@ -574,7 +641,7 @@
           const m = a.mom && !a.mom.dead && a.mom.dog ? a.mom : P, hx = m.x + Math.cos(a.slot) * (a.heel || 30), hy = m.y + Math.sin(a.slot) * (a.heel || 30);
           if (hyp(hx - a.x, hy - a.y) > 10) moveTo(a, hx, hy, sp); else { a.vx *= 0.7; a.vy *= 0.7; }
         } else {
-          const m = a.mom && !a.mom.dead && !a.mom.dog && a.mom.st !== 'rush' && a.mom.st !== 'fight' ? a.mom : W.dens[a.den] || nearestDen(W, a);
+          const m = a.mom && !a.mom.dead && !a.mom.dog && !COMING[a.mom.st] && a.mom.st !== 'crouch' && dist(a.mom, W.dens[a.den] || a.mom) < 300 ? a.mom : W.dens[a.den] || nearestDen(W, a);
           const hx = m.x + Math.cos(a.slot) * 26, hy = m.y + Math.sin(a.slot) * 26;
           if (hyp(hx - a.x, hy - a.y) > 12) moveTo(a, hx, hy, sp); else { a.vx *= 0.7; a.vy *= 0.7; }
         }
@@ -582,25 +649,29 @@
       }
     }
     /* fear: a wild wolf that is not coming in keeps its distance from the man, and gives ground when he walks at it */
-    if (!a.dog && !P.dead && st !== 'rush' && st !== 'gift' && st !== 'bond' && st !== 'fight' && st !== 'eat' && st !== 'crouch' && st !== 'lunge' && st !== 'spent') {
-      const fd = (a.pup ? a.D : a.fed || a.h < WO.seekAt ? a.D : a.De) * 0.92, dx = a.x - P.x, dy = a.y - P.y, d = hyp(dx, dy);
+    if (!a.dog && !P.dead && !a.rage && st !== 'rush' && st !== 'gift' && st !== 'bond' && st !== 'fight' && st !== 'crouch' && st !== 'lunge' && st !== 'spent') {
+      const calm = a.pup || a.fed || (a.h < WO.seekAt && W.t >= a.scare), fd = (calm ? a.D : st === 'eat' || st === 'go' ? Math.min(a.De, 20) : a.De) * 0.92, dx = a.x - P.x, dy = a.y - P.y, d = hyp(dx, dy);
       if (d < fd && d > 0.01) { const k = Math.min(1, 12 * DT); a.vx += (dx / d * sp - a.vx) * k; a.vy += (dy / d * sp - a.vy) * k; }
     }
     a.x += a.vx * DT; a.y += a.vy * DT;
-    const v = hyp(a.vx, a.vy);
-    a.odo += v * DT;
-    if (Math.abs(a.vx) > 8) a.face = a.vx > 0 ? 1 : -1;
+    a.odo += hyp(a.vx, a.vy) * DT;
+    if (st === 'pace' && !P.dead) a.face = P.x >= a.x ? 1 : -1;
+    else if (Math.abs(a.vx) > 8) a.face = a.vx > 0 ? 1 : -1;
     const d = hyp(a.x, a.y), lim = W.R - 30;
     if (d > lim) { a.x *= lim / d; a.y *= lim / d; }
   }
 
   function stepWolf(W, a) {
+    const P = W.player;
     if (a.flash > 0) a.flash -= DT;
     if (a.biteT > 0) a.biteT -= DT;
     if (a.bubT > 0) { a.bubT -= DT; if (a.bubT <= 0) a.bub = ''; }
     if (a.fedT > 0) a.fedT -= DT;
-    if (a.pup) { a.grow -= DT; if (a.grow <= 0) growUp(W, a); }
-    else {
+    if (a.pup) {
+      /* by the fire a pup grows fast */
+      a.grow -= DT * (a.dog && P.sitting && P.sitT >= PL.fireAfter && dist(a, P) < PL.warmR ? PL.warmGrow : 1);
+      if (a.grow <= 0) growUp(W, a);
+    } else {
       a.h += a.hr * DT;
       if (a.h >= 1) {
         if (a.dog) goWild(W, a);
@@ -619,13 +690,13 @@
     const ws = W.wolves;
     for (let i = 0; i < ws.length; i++) {
       const a = ws[i]; if (a.dead) continue;
-      const k = ((a.x / GRID) | 0) * 4096 + ((a.y / GRID) | 0);
+      const k = (((a.x / GRID) | 0) + 64) * 4096 + ((a.y / GRID) | 0) + 64;
       let c = cells.get(k); if (!c) { c = []; cells.set(k, c); }
       c.push(a);
     }
     for (let i = 0; i < ws.length; i++) {
-      const a = ws[i]; if (a.dead || a.st === 'eat' || a.st === 'bond' || a.st === 'whelp' || a.st === 'wait') continue;
-      const cx = (a.x / GRID) | 0, cy = (a.y / GRID) | 0;
+      const a = ws[i]; if (a.dead || a.st === 'eat' || a.st === 'bond' || a.st === 'whelp' || a.st === 'wait' || a.st === 'lunge' || a.st === 'crouch') continue;
+      const cx = ((a.x / GRID) | 0) + 64, cy = ((a.y / GRID) | 0) + 64;
       for (let ox = -1; ox <= 1; ox++) for (let oy = -1; oy <= 1; oy++) {
         const c = cells.get((cx + ox) * 4096 + cy + oy); if (!c) continue;
         for (let j = 0; j < c.length; j++) {
@@ -664,7 +735,7 @@
         const b = W.burrows[q.b], bx = b.x - q.x, by = b.y - q.y, bdist = hyp(bx, by) || 1;
         if (bdist < 14) { q.dead = true; q.hid = true; b.inside++; b.out--; b.safeT = 5; return; }
         dx = dx * 0.55 + bx / bdist * 0.75; dy = dy * 0.55 + by / bdist * 0.75;
-        const z = Math.sin(W.t * 9 + q.id) * 0.5; const nx = -dy, ny = dx; dx += nx * z; dy += ny * z;
+        const z = Math.sin(W.t * 9 + q.id) * 0.5, nx = -dy, ny = dx; dx += nx * z; dy += ny * z;
       }
       const m = hyp(dx, dy) || 1; tx = q.x + dx / m * 40; ty = q.y + dy / m * 40; sp = C.speed;
     } else {
@@ -716,9 +787,9 @@
       const stepLen = hyp(s.vx, s.vy) * DT;
       s.x += s.vx * DT; s.y += s.vy * DT; s.left -= stepLen;
       let hit = null;
-      for (const a of W.wolves) { if (a.dead || a.dog) continue; if (hyp(a.x - s.x, a.y - s.y) < PL.spear.r + a.r * 0.6) { hit = a; break; } }
+      for (const a of W.wolves) { if (a.dead || a.dog || a.st === 'gift' || a.st === 'bond') continue; if (hyp(a.x - s.x, a.y - s.y) < PL.spear.r + a.r * 0.6) { hit = a; break; } }
       if (!hit) for (const q of W.prey) { if (q.dead) continue; if (hyp(q.x - s.x, q.y - s.y) < PL.spear.r + 3) { hit = q; break; } }
-      if (hit) { hurt(W, hit, s.dmg, 'spear'); s.left = -1; s.hit = true; }
+      if (hit) { hurt(W, hit, s.dmg, 'spear'); s.left = -1; }
       else if (s.left <= 0) { P.misses++; ev(W, 'miss', s.x, s.y); }
     }
     if (W.spears.length && W.spears[0].left <= 0) W.spears = W.spears.filter(s => s.left > 0);
@@ -727,7 +798,7 @@
     for (const c of W.meat) {
       if (c.gone) continue;
       c.t += DT;
-      if (c.n <= 0 || c.t > D.meat.rot) { c.gone = true; W.bones.push({ x: c.x, y: c.y, t: 0 }); }
+      if (c.n <= 0 || c.t > D.meat.rot) { c.gone = true; if (c.sp !== 'bait') W.bones.push({ x: c.x, y: c.y, t: 0 }); }
     }
     for (const g of W.gifts) {
       if (g.gone) continue;
@@ -736,7 +807,7 @@
       if (!a || a.dead || g.t > 7 || (!a.dog && hyp(g.x - P.x, g.y - P.y) > 70) || (a.st !== 'gift' && a.st !== 'bond')) {
         /* nobody came for it: it is meat on the ground like any other */
         g.gone = true; if (a) a.gift = null;
-        W.meat.push({ x: g.x, y: g.y, n: 1, t: 0, sp: 'gift', kind: '', scale: 1, F: 0, H: 0, face: 1, pup: false, wolf: false, dog: false, stag: false, taken: true, passed: false, gone: false });
+        const c = lump(g.x, g.y, 1, 'bait'); c.laid = true; c.far = false; c.taken = true; W.meat.push(c);
         if (a && !a.dead && !a.dog && (a.st === 'gift' || a.st === 'bond')) { setSt(a, 'rest'); a.think = 0; }
       }
     }
@@ -748,6 +819,7 @@
           l.done = true;
           for (let k = 0; k < l.n; k++) makePup(W, breed(W, l.ga, l.gb), d.i, d.x + (W.rnd() - 0.5) * 30, d.y + (W.rnd() - 0.5) * 30, l.mom && !l.mom.dead ? l.mom : null, false);
           d.born += l.n; W.tally.wildBorn += l.n; W.stats.wild.n += l.n;
+          W.tally.raised[l.sa] += l.n / 2; W.tally.raised[l.sb] += l.n / 2;
           ev(W, 'litter', d.x, d.y, { den: d.i, n: l.n });
         }
       }
@@ -765,31 +837,33 @@
     }
   }
 
-  /* what the pool of blood looks like now: counts, means, and how the five-step bars stand */
+  /* what the pool of blood looks like now: counts and means */
   function pool(list) {
-    const o = { n: list.length, F: 0, S: 0, V: 0, L: 0, hist: { F: [0, 0, 0, 0, 0], S: [0, 0, 0, 0, 0], V: [0, 0, 0, 0, 0], L: [0, 0, 0, 0, 0] } };
-    for (const a of list) for (const k of ['F', 'S', 'V', 'L']) { o[k] += a[k]; o.hist[k][Math.min(4, (a[k] * 5) | 0)]++; }
-    if (o.n) for (const k of ['F', 'S', 'V', 'L']) o[k] /= o.n;
+    const o = { n: list.length, F: 0, S: 0, V: 0, L: 0 };
+    for (const a of list) { o.F += a.F; o.S += a.S; o.V += a.V; o.L += a.L; }
+    if (o.n) { o.F /= o.n; o.S /= o.n; o.V /= o.n; o.L /= o.n; }
     return o;
   }
   function stats(W) {
     const P = W.player, wild = [], pack = [];
-    let rush = 0, near = 0, pups = 0, hungry = 0;
-    for (const d of W.dens) { d.n = 0; d.F = 0; d.S = 0; d.V = 0; d.L = 0; }
+    let rush = 0, near = 0, pups = 0, hungry = 0, inReach = 0;
+    for (const d of W.dens) { d.n = 0; d.na = 0; d.hunger = 0; d.F = 0; d.S = 0; d.V = 0; d.L = 0; }
     for (const a of W.wolves) {
       if (a.dead) continue;
       if (a.dog) { if (a.pup) pups++; else pack.push(a); continue; }
       wild.push(a);
-      const d = W.dens[a.den]; if (d) { d.n++; d.F += a.F; d.S += a.S; d.V += a.V; d.L += a.L; }
+      const d = W.dens[a.den]; if (d) { d.n++; d.F += a.F; d.S += a.S; d.V += a.V; d.L += a.L; if (!a.pup) { d.na++; d.hunger += a.h; } }
       if (a.st === 'crouch' || a.st === 'lunge' || a.st === 'spent') rush++;
       if (a.h > 0.6) hungry++;
-      if (dist(a, P) < 420) near++;
+      const dp = dist(a, P);
+      if (dp < 420) near++;
+      if (dp < W.reach) inReach++;
     }
-    for (const d of W.dens) if (d.n) { d.F /= d.n; d.S /= d.n; d.V /= d.n; d.L /= d.n; }
+    for (const d of W.dens) { if (d.n) { d.F /= d.n; d.S /= d.n; d.V /= d.n; d.L /= d.n; } if (d.na) d.hunger /= d.na; }
     let rabbits = 0, deer = 0;
     for (const q of W.prey) if (!q.dead) { if (q.sp === 'rabbit') rabbits++; else deer++; }
     for (const b of W.burrows) rabbits += b.inside;
-    W.stats = { wild: pool(wild), pack: pool(pack), pups, rush, near, hungry, rabbits, deer, meat: W.meat.reduce((s, c) => s + (c.gone ? 0 : c.n), 0) };
+    W.stats = { wild: pool(wild), pack: pool(pack), pups, rush, near, hungry, inReach, rabbits, deer, meat: W.meat.reduce((s, c) => s + (c.gone ? 0 : c.n), 0) };
     if (W.stats.wild.n > W.tally.peakWild) W.tally.peakWild = W.stats.wild.n;
     if (pack.length > W.tally.peakPack) W.tally.peakPack = pack.length;
     if (rush >= 4 && P.swarmT <= 0) { P.swarms++; P.swarmT = 8; }
@@ -817,12 +891,17 @@
     W.statT -= DT;
     if (W.statT <= 0) {
       W.statT = 0.5; stats(W);
+      /* a den gone hungry is heard: its wolves will be coming, the boldest first */
+      for (const d of W.dens) {
+        if (!d.called && d.na >= 4 && d.hunger >= WO.hungryDen) { d.called = true; say(W, 'The ' + d.name + ' is hungry. ' + d.na + ' grown wolves, and nothing brought home.', 'bad'); ev(W, 'howl', d.x, d.y, d.i); }
+        else if (d.called && d.hunger < WO.hungryDen - 0.15) d.called = false;
+      }
       W.histT -= 0.5;
       if (W.histT <= 0) { W.histT = 5; const w = W.stats.wild, p = W.stats.pack; W.hist.push({ t: W.t, wn: w.n, wF: w.F, wS: w.S, wV: w.V, wL: w.L, pn: p.n, pF: p.F, pS: p.S, pV: p.V, rabbits: W.stats.rabbits }); }
-      if (!W.over) {
-        if (W.stats.wild.n === 0 && W.t > 5) { W.over = { why: 'quiet', t: W.t }; say(W, 'The valley is quiet. No wild wolf is left in it.', 'good'); ev(W, 'end', 0, 0); }
-        else if (W.t >= D.YEAR) { W.over = { why: 'thaw', t: W.t }; say(W, 'The thaw. The rabbits are up again, and the wolves turn to them.', 'good'); ev(W, 'end', 0, 0); }
-      }
+      if (!W.over && !W.player.dead) {
+        if (W.stats.wild.n === 0 && W.t > 5) once(W, 'quiet', 'The valley is quiet. No wild wolf is left in it, and so no meat but rabbits.', 'bad');
+        if (W.t >= D.YEAR) { W.over = { why: 'thaw', t: W.t }; say(W, 'The thaw. The rabbits are up again, and the wolves turn to them.', 'good'); ev(W, 'end', 0, 0); }
+      } else if (!W.over && W.t >= D.YEAR) W.over = { why: 'thaw', t: W.t };
     }
   };
 
