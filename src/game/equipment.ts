@@ -77,6 +77,8 @@ export const STOW_SLOTS: StowSlot[] = [
   { id: 'back_left', bone: 'Spine2', grip: new THREE.Vector3(0.15, 1.25, -0.16), along: new THREE.Vector3(-0.48, -0.87, -0.03), outward: new THREE.Vector3(0, 0, -1), maxLength: 1.3, hand: 'left' },
   { id: 'hip_left', bone: 'LeftUpLeg', grip: new THREE.Vector3(0.2, 0.8, 0.02), along: new THREE.Vector3(-0.04, -1, -0.12), outward: new THREE.Vector3(1, 0, 0), maxLength: 0.5, hand: 'left' },
 ];
+/** Where a handle sits in a hand with fingers: back from the finger roots and below the palm (metres), and its two angles (radians). */
+const GRIP = { behindFingerRoots: 0.028, belowPalm: 0.03, diagonal: (30 * Math.PI) / 180, tilt: (20 * Math.PI) / 180 };
 /** Gap left between a hanging tool and the body's surface, in metres. */
 const STOW_CLEARANCE = 0.035;
 /** How much easier a place must be to be worth passing the tool from the left hand to the right. */
@@ -260,6 +262,51 @@ export class Equipment {
     this.glb.root.add(object);
     object.updateMatrixWorld(true);
     bone.attach(object); // keeps its place in the world, so it stays where it was modelled
+    return true;
+  }
+
+  /**
+   * Seat held tools in the palm of a hand that has fingers. The grip is worked out from the
+   * hand's own bones in the T-pose, so it follows whatever hand the hero has: the handle lies
+   * across the palm just behind the finger roots, pointing out past the thumb, with a blade's
+   * edge facing the way the knuckles do. Returns false when the hand has no finger bones (the
+   * old fused hand keeps the grip solved for it).
+   */
+  fitGrip(): boolean {
+    const hand = this.bones.get('RightHand');
+    const index = this.bones.get('RightHandIndex1');
+    const rest = this.bones.get('RightHandMiddle1');
+    const thumb = this.bones.get('RightHandThumb1');
+    if (!hand || !index || !rest || !thumb) return false;
+    this.inBindPose(() => {
+      const wrist = hand.getWorldPosition(new THREE.Vector3());
+      const roots = index.getWorldPosition(new THREE.Vector3()).add(rest.getWorldPosition(new THREE.Vector3())).multiplyScalar(0.5);
+      const fingers = roots.clone().sub(wrist).normalize();
+      const palm = new THREE.Vector3(0, -1, 0); // palms face the ground in the T-pose
+      palm.addScaledVector(fingers, -palm.dot(fingers)).normalize();
+      const pastThumb = new THREE.Vector3().crossVectors(palm, fingers).normalize();
+      if (pastThumb.dot(thumb.getWorldPosition(new THREE.Vector3()).sub(wrist)) < 0) pastThumb.negate();
+
+      const socket = this.hero.weaponSocket;
+      this.glb.root.add(socket);
+      socket.scale.set(1, 1, 1);
+      socket.position.copy(roots).addScaledVector(fingers, -GRIP.behindFingerRoots).addScaledVector(palm, GRIP.belowPalm);
+      // A handle does not lie square across the palm: it runs on a diagonal from the heel of
+      // the hand to the base of the index finger, and tips a little toward the palm. The
+      // recorded swings assume that; held square, the blade sweeps through the body.
+      const y = pastThumb
+        .clone()
+        .multiplyScalar(Math.cos(GRIP.diagonal))
+        .addScaledVector(fingers, Math.sin(GRIP.diagonal))
+        .multiplyScalar(Math.cos(GRIP.tilt))
+        .addScaledVector(palm, Math.sin(GRIP.tilt))
+        .normalize();
+      // Tool axes: +Y the working end, +X the edge (toward the knuckles), square to the handle.
+      const x = fingers.clone().addScaledVector(y, -fingers.dot(y)).normalize();
+      socket.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, new THREE.Vector3().crossVectors(x, y)));
+      socket.updateMatrixWorld(true);
+      hand.attach(socket);
+    });
     return true;
   }
 

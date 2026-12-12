@@ -22,6 +22,8 @@ HIPS = "mixamorig:Hips"
 def extra_args(p):
     p.add_argument("--zero-root", action="store_true",
                    help="hard-zero horizontal hips motion on in-place clips (default only removes net drift)")
+    p.add_argument("--hands", action="store_true",
+                   help="replace the fused hands with new ones that have separate fingers and finger bones")
     p.add_argument("--keep-materials", action="store_true",
                    help="leave roughness/metallic untouched (default: matte 0.85 / 0.0 for the cel shader)")
 
@@ -153,6 +155,10 @@ def main():
         bpy.ops.object.join()
     hero = meshes[0]
     hero.name = hero.data.name = f"{args.name.capitalize()}_Mesh"
+    finger_bones = []
+    if args.hands:
+        from hands import add_hands
+        finger_bones = add_hands(arm, hero, log)
     actions = {}
     if idle_action:
         idle_action.name = "idle"
@@ -179,6 +185,20 @@ def main():
                 bpy.data.actions.remove(extra)
         actions[clip] = action
         delete_objects(tmp_objs)
+
+    # The clips were recorded on the old hand, which had one stub bone where the index finger now
+    # is. Its (motionless) track would pin the new finger straight, so every finger track goes:
+    # the game poses the fingers.
+    if finger_bones:
+        from bpy_extras import anim_utils
+        dropped = 0
+        for action in actions.values():
+            for slot in action.slots:
+                bag = anim_utils.action_get_channelbag_for_slot(action, slot)
+                for fc in [fc for fc in (bag.fcurves if bag else []) if any(f'"{name}"' in fc.data_path for name in finger_bones)]:
+                    bag.fcurves.remove(fc)
+                    dropped += 1
+        log(f"hands: dropped {dropped} finger curves from the clips")
 
     # --- one NLA track per clip
     ad = arm.animation_data or arm.animation_data_create()

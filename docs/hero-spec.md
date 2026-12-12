@@ -239,7 +239,7 @@ Open the game with `?verify` (for example `http://localhost:5173/?verify`). It p
 - **What counts as a failure:** deeper than 2 cm.
 - **What it does not test:** tools against each other, armour, or anything against the world.
 
-### Result on 12 December 2026: 11 of 44 clean
+### Result on 12 December 2026: 11 of 44 clean (the same before and after the new hands)
 
 Clean: standing, walking and running in the fighting stance; taking a hit; standing with each tool or none; running with the sword; putting the hammer away.
 
@@ -262,17 +262,30 @@ What these come down to:
 
 Three things the check found were fixed the same day: tools were hanging inside the clothes (they are now placed on the measured surface of the body), a tool at the hip cut into the thigh at every stride (it now rides on the thigh), and touching a tree put the hand in the chest (the hero now stands at a distance that suits the height of the reach).
 
-## Fixing the hands
+## The hands
 
-The hands are the one part of the current model that can be replaced without remaking the hero.
+Done on 12 December 2026, without remaking the hero. The old fused hands were cut off at the wrist wraps and new ones built in their place by `tools/blender/hands.py` (run through `assemble_master.py --hands`).
 
-1. **Make new hands in Blender, by script.** A stylised hand with a separate thumb, a separate index finger and the other three fingers as one, modelled slightly open. No outside asset is needed.
-2. **Graft them on at the wrist wraps.** The hero already wears cloth wraps at both wrists, which hide the join. The old hands are cut away above the wrap and the new ones welded in.
-3. **Add finger bones** with Mixamo's names, so the existing clips still apply. They carry no finger motion, so the game poses the fingers.
-4. **Give each tool a grip pose,** as a row in the tools table: open, fist, wrapped round a handle, pinch.
-5. **Work the grip position out again** from the new hand, so a handle runs through the palm with the fingers closed round it.
+- **Shape:** a palm, a thumb, an index finger, and the other three fingers as one. Each finger is a smooth tube that bends at its joints.
+- **The join** sits under the cloth wraps at the wrists.
+- **Colour:** every part of the new hand samples one texel of painted skin taken from the old hand, so there is no new texture or material.
+- **Bones:** nine per hand, with Mixamo's names (`Thumb1..3`, `Index1..3`, `Middle1..3`; the three joined fingers ride on `Middle`). The hero now has 41 bones.
+- **Clips:** unchanged. They carry no finger motion, so the game shapes the hands.
 
-What it costs: the skin colour and shading of the new hands have to match the painted arms, and the skin weights at the wrist need care. What it fixes: tools sitting in the hand, the open hand when relaxed or reaching, and part of finding 3 above.
+In the game (`src/game/heroAnimator.ts`, `equipment.ts`):
+
+| Hand shape | When |
+|---|---|
+| `relaxed` | Nothing to do |
+| `grip` | A tool in the hand: fingers wrapped round the handle |
+| `fist` | The shield arm |
+| `open` | Reaching for something; flat under something carried |
+| `pinch` | Closed on a small thing just picked up |
+
+- **Tools sit in the palm.** The grip is worked out from the hand's own bones: the handle lies across the palm just behind the finger roots, on the diagonal from the heel of the hand to the base of the index finger, tipped a little toward the palm. The recorded swings assume that diagonal; with the handle held square the blade went 7 to 11 cm into the body, and with it the check is back to 4.7 cm, about where the old hand was.
+- **A different hand needs no retuning:** the grip and the finger axes are read from the bones in the T-pose.
+
+Limits: the hands are simple shapes, with no nails, knuckle creases or painted shading, and the three joined fingers cannot spread. The skin tone is one flat colour beside painted arms. The thumb closes toward the palm but does not truly oppose the fingers.
 
 ## Parked: known and accepted for now
 
@@ -280,7 +293,6 @@ Reviewed on 12 December 2026 and judged good enough to move on. Come back to the
 
 | Issue | What is seen | When to fix |
 |---|---|---|
-| **Tools don't sit in the hand** | A held weapon or tool looks beside or through the fist, not gripped by it. All tools share the grip position solved for the built-in sword, on a hand whose fingers are fused shut | With the new hero: real fingers, a grip pose per tool, and the grip position re-solved for the new hand |
 | **Tool change is not perfect** | Standing, the forearm dips about a quarter of the way into the body in two of the five changes; the elbow moves fast on over-the-shoulder reaches | After the new hero, whose proportions may change the reach. A better body shape near the shoulders would help |
 | **Helmet sits on the hair** | Armour cannot fit the head while the hair is part of it | With the layered hero (see Fit) |
 | **Relaxed pose is stiff** | The standing pose is made in code; relaxed walking uses the fighting walk | When `idle_calm`, `walk_calm` and `run_calm` exist |

@@ -192,6 +192,16 @@ Over MCP, Claude can take viewport screenshots to check the facing direction and
 
 The plan: orthographic camera at a 30° pitch, transparent film, Eevee, 160×160 (or 256×256) frames. Render every 2nd frame (15 fps) at the yaw angles `-45°, +45°, -135°, +135°`, with an albedo pass (cel diffuse + ink line) and a camera-space normal pass (view-space XYZ [−1,1] → RGB [0,1]). Stitch each into `export/sprites/<clip>_albedo.png` / `<clip>_normal.png` plus a `manifest.json` (frame size, fps, clip bounds).
 
+## New hands (`--hands`)
+
+Image-to-3D gives hands as one fused lump. `assemble_master.py --hands` cuts them off just past the wrist and builds new ones with a thumb, an index finger and the other three fingers as one, each on its own chain of bones (`tools/blender/hands.py`). The character must be in a T-pose with something at the wrists to hide the join; the hero has cloth wraps.
+
+```bash
+blender -b --factory-startup --python-exit-code 1 --python tools/blender/assemble_master.py -- --hands
+```
+
+The hero in `public/assets/hero/` is built this way. Sizes in `hands.py` are for a 1.65 m character and scale with height; the proportions (palm width, finger length) are constants at the top of the file.
+
 ## Other characters (enemies, family, NPCs)
 
 Every script takes `--name` (default `hero`). Another name keeps its files apart from the hero's:

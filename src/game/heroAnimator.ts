@@ -42,6 +42,37 @@ export interface LocomotionSet {
 
 export type Hand = 'left' | 'right';
 
+/** How far each part of a hand is closed, in radians per joint. */
+export interface HandPose {
+  index: number;
+  /** The other three fingers, which move as one. */
+  rest: number;
+  thumb: number;
+  /** How far the thumb swings in across the palm, toward the fingers. */
+  thumbIn: number;
+}
+
+export const HAND_POSES = {
+  open: { index: 0.06, rest: 0.06, thumb: 0.05, thumbIn: 0 },
+  relaxed: { index: 0.36, rest: 0.42, thumb: 0.2, thumbIn: 0.25 },
+  /** Wrapped round a handle. */
+  grip: { index: 1.12, rest: 1.15, thumb: 0.55, thumbIn: 0.85 },
+  fist: { index: 1.35, rest: 1.35, thumb: 0.7, thumbIn: 0.7 },
+  /** Thumb and index closed on something small, the rest tucked away. */
+  pinch: { index: 0.72, rest: 1.2, thumb: 0.45, thumbIn: 1.0 },
+} satisfies Record<string, HandPose>;
+export type HandPoseName = keyof typeof HAND_POSES;
+
+/** One finger joint: its bone, its resting rotation, and the axes it closes about, in its own frame. */
+interface FingerJoint {
+  bone: THREE.Bone;
+  rest: THREE.Quaternion;
+  curl: THREE.Vector3;
+  /** Only the thumb's first joint swings in across the palm. */
+  swing: THREE.Vector3 | null;
+  part: 'index' | 'rest' | 'thumb';
+}
+
 export interface ReachSpec {
   hand: Hand;
   /** Where the wrist should go. */
@@ -169,6 +200,9 @@ export class HeroAnimator {
   private hipHeight = 0.68;
   private frame = 0;
   private elbowFrame = new Map<Hand, number>();
+  private fingers = new Map<Hand, FingerJoint[]>();
+  private handTarget = new Map<Hand, HandPose>();
+  private handNow = new Map<Hand, HandPose>();
   /** Off only for comparing against the plain solve. */
   steerElbows = true;
   /** Which way each elbow pointed from its shoulder-wrist line last frame, in the hero's space. */
@@ -216,6 +250,30 @@ export class HeroAnimator {
           fingers: new THREE.Vector3(side === 'Left' ? 1 : -1, 0, 0).applyQuaternion(inverse),
           palm: new THREE.Vector3(0, -1, 0).applyQuaternion(inverse),
         });
+
+        // Finger joints, when the hands have them. Each closes toward the palm, about the axis
+        // that lies across the finger; the thumb's first joint also swings in toward the fingers.
+        const palmNormal = new THREE.Vector3(0, -1, 0);
+        const along = new THREE.Vector3(side === 'Left' ? 1 : -1, 0, 0);
+        const joints: FingerJoint[] = [];
+        for (const [finger, part] of [['Index', 'index'], ['Middle', 'rest'], ['Thumb', 'thumb']] as const) {
+          const chain = [1, 2, 3].map((i) => bone(`${side}Hand${finger}${i}`)).filter((b): b is THREE.Bone => b !== null);
+          const direction = new THREE.Vector3();
+          chain.forEach((b, i) => {
+            const here = b.getWorldPosition(new THREE.Vector3());
+            if (chain[i + 1]) direction.subVectors(chain[i + 1].getWorldPosition(new THREE.Vector3()), here).normalize();
+            const toLocal = b.getWorldQuaternion(new THREE.Quaternion()).invert();
+            const curl = new THREE.Vector3().crossVectors(direction, palmNormal).normalize().applyQuaternion(toLocal);
+            let swing: THREE.Vector3 | null = null;
+            if (part === 'thumb' && i === 0) {
+              // About the palm's normal, in whichever sense carries the thumb toward the fingers.
+              const sense = Math.sign(new THREE.Vector3().crossVectors(palmNormal, direction).dot(along)) || 1;
+              swing = palmNormal.clone().multiplyScalar(sense).applyQuaternion(toLocal);
+            }
+            joints.push({ bone: b, rest: b.quaternion.clone(), curl, swing, part });
+          });
+        }
+        if (joints.length) this.fingers.set(side === 'Left' ? 'left' : 'right', joints);
       }
     });
   }
@@ -342,6 +400,16 @@ export class HeroAnimator {
     return shoulder ? shoulder.getWorldPosition(out) : null;
   }
 
+  /** True when the hero's hands have finger bones to pose. */
+  get hasFingers(): boolean {
+    return this.fingers.size > 0;
+  }
+
+  /** Shape a hand: it eases there over a few frames. */
+  setHandPose(hand: Hand, pose: HandPoseName): void {
+    this.handTarget.set(hand, HAND_POSES[pose]);
+  }
+
   /** The hand bone, for putting something in it. */
   handBone(hand: Hand): THREE.Bone | null {
     return (this.hands.get(hand)?.limb.end as THREE.Bone) ?? null;
@@ -377,6 +445,7 @@ export class HeroAnimator {
     this.turnHead(f, thrown || f.state === 'attack' ? 0 : 1);
     this.measureTorso();
     for (const reach of f.reaches) this.reachWith(reach, f);
+    this.shapeHands(f.dt);
 
     this.lastYaw = f.yaw;
     this.lastVelocity.copy(f.velocity);
@@ -625,6 +694,24 @@ export class HeroAnimator {
       i += 4;
     }
     if (this.hips) this.hips.position.copy(this.clipHips);
+  }
+
+  /** Close each finger joint by its hand's current shape. The clips carry no finger motion. */
+  private shapeHands(dt: number): void {
+    for (const [hand, joints] of this.fingers) {
+      const target = this.handTarget.get(hand) ?? HAND_POSES.relaxed;
+      let now = this.handNow.get(hand);
+      if (!now) {
+        now = { ...target };
+        this.handNow.set(hand, now);
+      }
+      for (const key of ['index', 'rest', 'thumb', 'thumbIn'] as const) now[key] = smooth(now[key], target[key], 16, dt);
+      for (const joint of joints) {
+        joint.bone.quaternion.copy(joint.rest);
+        if (joint.swing) joint.bone.quaternion.multiply(_q.setFromAxisAngle(joint.swing, now.thumbIn));
+        joint.bone.quaternion.multiply(_q.setFromAxisAngle(joint.curl, now[joint.part]));
+      }
+    }
   }
 
   /**

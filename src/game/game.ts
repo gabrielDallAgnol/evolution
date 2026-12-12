@@ -10,7 +10,7 @@ import { clearOfBody } from './bodyShape';
 import { Equipment, PLACEHOLDER_TOOLS, PLACEHOLDER_WEARABLES } from './equipment';
 import { Input, type InputFrame } from './input';
 import { runVerification, showReport } from './verify';
-import { HeroAnimator, type Hand, type ReachSpec } from './heroAnimator';
+import { HeroAnimator, type Hand, type HandPoseName, type ReachSpec } from './heroAnimator';
 import {
   ACTIONS,
   STANCES,
@@ -224,6 +224,7 @@ export function startGame(): void {
       // A calm standing pose made in code; a recorded `idle_calm` in the hero's file replaces it.
       animator.addClip(animator.makeStandClip('stand'));
       equipment = new Equipment(loaded, hero);
+      equipment.fitGrip();
       carryAnchor = equipment.anchor('Spine2', new THREE.Vector3(0, 0.98, 0.3));
       for (const tool of PLACEHOLDER_TOOLS) equipment.carry(tool);
       holdTool('sword');
@@ -243,6 +244,9 @@ export function startGame(): void {
   let camYaw = -Math.PI / 2;
   let camPitch = 0.22;
   let camDist = CAMERA_DISTANCE;
+  /** How far back and how high the camera sits; changed only by checks that need a close look. */
+  let camReach = CAMERA_DISTANCE;
+  let camHeight = CAMERA_FOCUS_HEIGHT;
   const input = new Input(canvas);
   let screen: Screen = 'title';
   const setScreen = (next: Screen) => {
@@ -425,6 +429,9 @@ export function startGame(): void {
   };
   const _axis = new THREE.Vector3();
 
+  /** The wrist stops this far short of what is reached for, so the palm arrives on it. */
+  const REACH_WRIST_BACK = 0.09;
+
   /** Runs once when an action reaches its contact moment. */
   const onContact = (t: UseTask) => {
     if (t.action === 'lift' && t.usable.object && carryAnchor) {
@@ -536,7 +543,8 @@ export function startGame(): void {
       if (t.action === 'reach') {
         const forward = _dir.set(t.toward.x, 0, t.toward.y);
         // The wrist stops short of the point so the hand, not the wrist, arrives on it.
-        reachTarget.copy(t.point).addScaledVector(forward, -0.07);
+        reachTarget.copy(t.point).addScaledVector(forward, -REACH_WRIST_BACK);
+        if (t.usable.kind !== 'tree' && t.usable.height <= 1.25) reachTarget.y += 0.05; // palm down onto it
         // Palm to the bark for a tree, down onto a thing lying below the shoulder, forward for one above.
         if (t.usable.kind === 'tree' || t.usable.height > 1.25) palm.copy(forward);
         else palm.set(0, -1, 0);
@@ -794,9 +802,29 @@ export function startGame(): void {
     controller.yaw = heroYaw;
   };
 
+  /** Shape each hand for what it is doing: holding, reaching, carrying or at rest. */
+  const shapeHands = () => {
+    if (!animator?.hasFingers) return;
+    const reaching = (hand: Hand) => reaches.some((r) => r.hand === hand && r.weight > 0.25);
+    const picked = task?.action === 'reach' && task.contactDone;
+    let right: HandPoseName = equipment?.held ? 'grip' : 'relaxed';
+    let left: HandPoseName = controller.equipment.shield ? 'fist' : 'relaxed';
+    if (carried) {
+      // Flat under what is carried.
+      right = 'open';
+      left = 'open';
+    } else {
+      if (reaching('right') && !equipment?.held) right = picked && task?.hand === 'right' ? 'pinch' : 'open';
+      if (reaching('left') && !controller.equipment.shield) left = picked && task?.hand === 'left' ? 'pinch' : 'open';
+    }
+    animator.setHandPose('right', right);
+    animator.setHandPose('left', left);
+  };
+
   const groundUnderHero = (x: number, z: number) => groundHeight(level, x, z, body.y);
   const syncGlb = (dt: number) => {
     if (!animator) return;
+    shapeHands();
     // The hero looks at what they are using; otherwise where the camera is looking.
     if (task) lookTarget.copy(task.point);
     else lookTarget.copy(camFocus).addScaledVector(camDir, -9);
@@ -841,15 +869,15 @@ export function startGame(): void {
     // The focus follows the drawn hero closely; a little lag takes the edge off stairs and rolls.
     const k = snap ? 1 : 1 - Math.exp(-14 * dt);
     camFocus.x += (body.x - camFocus.x) * k;
-    camFocus.y += (drawY + CAMERA_FOCUS_HEIGHT - camFocus.y) * k;
+    camFocus.y += (drawY + camHeight - camFocus.y) * k;
     camFocus.z += (body.z - camFocus.z) * k;
 
     // From the focus back to where the camera wants to be; anything solid in between pulls it in.
     camDir.set(Math.cos(camPitch) * Math.sin(camYaw), Math.sin(camPitch), Math.cos(camPitch) * Math.cos(camYaw));
     raycaster.set(camFocus, camDir);
-    raycaster.far = CAMERA_DISTANCE + CAMERA_WALL_GAP;
+    raycaster.far = camReach + CAMERA_WALL_GAP;
     const hit = raycaster.intersectObjects(level.cameraSolids, false)[0];
-    const wanted = hit ? Math.max(0.5, hit.distance - CAMERA_WALL_GAP) : CAMERA_DISTANCE;
+    const wanted = hit ? Math.max(0.5, hit.distance - CAMERA_WALL_GAP) : camReach;
     // Pull in at once (never show the inside of a wall), ease back out.
     camDist = wanted < camDist || snap ? wanted : camDist + (wanted - camDist) * (1 - Math.exp(-6 * dt));
 
@@ -953,9 +981,11 @@ export function startGame(): void {
     },
     camera,
     step,
-    setCamera: (yaw: number, pitch: number) => {
+    setCamera: (yaw: number, pitch: number, distance = CAMERA_DISTANCE, height = CAMERA_FOCUS_HEIGHT) => {
       camYaw = yaw;
       camPitch = pitch;
+      camReach = distance;
+      camHeight = height;
     },
     setScreen,
     get screen() {
