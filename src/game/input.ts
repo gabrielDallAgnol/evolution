@@ -1,0 +1,233 @@
+/**
+ * Keyboard + gamepad input, read once per frame as game actions.
+ * `pressed` flags are true only on the frame the action went down.
+ */
+export interface InputFrame {
+  /** -1 (left of the camera) .. 1 (right of it) */
+  moveX: number;
+  /** -1 (away from the camera) .. 1 (toward it) */
+  moveZ: number;
+  /** Mouse movement since the last frame, in pixels (only while the pointer is captured). */
+  lookDX: number;
+  lookDY: number;
+  /** Camera turn from the arrow keys or the right stick, -1 .. 1 on each axis. */
+  lookRateX: number;
+  lookRateY: number;
+  attackPressed: boolean;
+  rollPressed: boolean;
+  blockHeld: boolean;
+  /** Enter / Start: begin from the title, confirm */
+  confirmPressed: boolean;
+  /** Esc / Select: pause */
+  pausePressed: boolean;
+  /** Dev key (G): open or shut every gate */
+  debugGatesPressed: boolean;
+  /** Shift: walk instead of run (a stick does this by how far it is pushed) */
+  walkHeld: boolean;
+  /** E / pad Y: use what the hero is facing */
+  usePressed: boolean;
+  /** Q / pad up: take the next carried tool in hand */
+  toolPressed: boolean;
+  /** Dev key (T): put on the next placeholder armour piece */
+  debugArmourPressed: boolean;
+  /** Dev keys: take a hit (H), get knocked down (N) */
+  debugHitPressed: boolean;
+  debugKnockPressed: boolean;
+}
+
+const KEY_ACTIONS: Record<string, keyof Held> = {
+  KeyA: 'left',
+  KeyD: 'right',
+  KeyW: 'up',
+  KeyS: 'down',
+  ArrowLeft: 'lookLeft',
+  ArrowRight: 'lookRight',
+  ArrowUp: 'lookUp',
+  ArrowDown: 'lookDown',
+  KeyJ: 'attack',
+  Space: 'roll',
+  KeyL: 'roll',
+  ShiftLeft: 'walk',
+  ShiftRight: 'walk',
+  KeyE: 'use',
+  KeyK: 'block',
+  Enter: 'confirm',
+  Escape: 'pause',
+  KeyG: 'debugGates',
+  KeyQ: 'tool',
+  KeyT: 'debugArmour',
+  KeyH: 'debugHit',
+  KeyN: 'debugKnock',
+};
+
+interface Held {
+  left: boolean;
+  right: boolean;
+  up: boolean;
+  down: boolean;
+  lookLeft: boolean;
+  lookRight: boolean;
+  lookUp: boolean;
+  lookDown: boolean;
+  attack: boolean;
+  roll: boolean;
+  block: boolean;
+  confirm: boolean;
+  pause: boolean;
+  debugGates: boolean;
+  tool: boolean;
+  debugArmour: boolean;
+  debugHit: boolean;
+  debugKnock: boolean;
+  walk: boolean;
+  use: boolean;
+}
+
+const emptyHeld = (): Held => ({
+  left: false,
+  right: false,
+  up: false,
+  down: false,
+  lookLeft: false,
+  lookRight: false,
+  lookUp: false,
+  lookDown: false,
+  attack: false,
+  roll: false,
+  block: false,
+  confirm: false,
+  pause: false,
+  debugGates: false,
+  tool: false,
+  debugArmour: false,
+  debugHit: false,
+  debugKnock: false,
+  walk: false,
+  use: false,
+});
+
+export class Input {
+  private keys = emptyHeld();
+  private mouse = emptyHeld();
+  private prev = emptyHeld();
+  private dragging = false;
+  private mouseDX = 0;
+  private mouseDY = 0;
+
+  constructor(target: HTMLElement) {
+    window.addEventListener('keydown', (e) => {
+      const action = KEY_ACTIONS[e.code];
+      if (!action) return;
+      e.preventDefault();
+      this.keys[action] = true;
+    });
+    window.addEventListener('keyup', (e) => {
+      const action = KEY_ACTIONS[e.code];
+      if (action) this.keys[action] = false;
+    });
+    // Losing focus mid-press would leave keys stuck down.
+    window.addEventListener('blur', () => {
+      this.keys = emptyHeld();
+      this.mouse = emptyHeld();
+      this.dragging = false;
+    });
+    // With the mouse captured, left click attacks and right click blocks. Where the browser
+    // refuses to capture it (an embedded preview, for one), dragging turns the camera instead.
+    target.addEventListener('mousedown', (e) => {
+      const captured = document.pointerLockElement === target;
+      if (!captured) this.dragging = true;
+      if (e.button === 0 && captured) this.mouse.attack = true;
+      if (e.button === 2 && captured) this.mouse.block = true;
+    });
+    window.addEventListener('mouseup', (e) => {
+      this.dragging = false;
+      if (e.button === 0) this.mouse.attack = false;
+      if (e.button === 2) this.mouse.block = false;
+    });
+    target.addEventListener('contextmenu', (e) => e.preventDefault());
+    window.addEventListener('mousemove', (e) => {
+      if (document.pointerLockElement !== target && !this.dragging) return;
+      this.mouseDX += e.movementX;
+      this.mouseDY += e.movementY;
+    });
+  }
+
+  /** Call once per frame. */
+  poll(): InputFrame {
+    const now = emptyHeld();
+    let stickX = 0;
+    let stickZ = 0;
+    let lookRateX = 0;
+    let lookRateY = 0;
+
+    for (const key of Object.keys(now) as Array<keyof Held>) {
+      now[key] = this.keys[key] || this.mouse[key];
+    }
+
+    // Standard-mapping gamepad: X attack, Y use, A or B roll, bumpers/triggers block, d-pad up next tool.
+    const pad = navigator.getGamepads?.().find((p) => p && p.connected && p.mapping === 'standard');
+    if (pad) {
+      const b = (i: number) => Boolean(pad.buttons[i]?.pressed);
+      const ax = pad.axes[0] ?? 0;
+      const ay = pad.axes[1] ?? 0;
+      if (Math.hypot(ax, ay) > 0.25) {
+        stickX = ax;
+        stickZ = ay;
+      }
+      const rx = pad.axes[2] ?? 0;
+      const ry = pad.axes[3] ?? 0;
+      if (Math.abs(rx) > 0.2) lookRateX = rx;
+      if (Math.abs(ry) > 0.2) lookRateY = ry;
+      now.left ||= b(14);
+      now.right ||= b(15);
+      now.use ||= b(3);
+      now.tool ||= b(12);
+      now.attack ||= b(2);
+      now.roll ||= b(0) || b(1);
+      now.block ||= b(4) || b(5) || b(6) || b(7);
+      now.confirm ||= b(9);
+      now.pause ||= b(8);
+    }
+
+    let moveX = (now.right ? 1 : 0) - (now.left ? 1 : 0);
+    let moveZ = (now.down ? 1 : 0) - (now.up ? 1 : 0);
+    if (moveX === 0 && moveZ === 0) {
+      moveX = stickX;
+      moveZ = stickZ;
+    }
+    // Diagonals are no faster than straight lines.
+    const len = Math.hypot(moveX, moveZ);
+    if (len > 1) {
+      moveX /= len;
+      moveZ /= len;
+    }
+
+    if (now.lookLeft !== now.lookRight) lookRateX = now.lookRight ? 1 : -1;
+    if (now.lookUp !== now.lookDown) lookRateY = now.lookDown ? 1 : -1;
+
+    const frame: InputFrame = {
+      moveX,
+      moveZ,
+      lookDX: this.mouseDX,
+      lookDY: this.mouseDY,
+      lookRateX,
+      lookRateY,
+      attackPressed: now.attack && !this.prev.attack,
+      rollPressed: now.roll && !this.prev.roll,
+      blockHeld: now.block,
+      confirmPressed: now.confirm && !this.prev.confirm,
+      pausePressed: now.pause && !this.prev.pause,
+      debugGatesPressed: now.debugGates && !this.prev.debugGates,
+      toolPressed: now.tool && !this.prev.tool,
+      debugHitPressed: now.debugHit && !this.prev.debugHit,
+      debugKnockPressed: now.debugKnock && !this.prev.debugKnock,
+      walkHeld: now.walk,
+      usePressed: now.use && !this.prev.use,
+      debugArmourPressed: now.debugArmour && !this.prev.debugArmour,
+    };
+    this.mouseDX = 0;
+    this.mouseDY = 0;
+    this.prev = now;
+    return frame;
+  }
+}

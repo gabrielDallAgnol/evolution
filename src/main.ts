@@ -589,4 +589,9 @@ function bootstrap3D() {
   })();
 }
 
-bootstrap3D();
+// The game is the default; the character studio (for checking assets) lives at ?studio.
+if (new URLSearchParams(location.search).has('studio')) {
+  bootstrap3D();
+} else {
+  void import('./game/game').then((m) => m.startGame());
+}

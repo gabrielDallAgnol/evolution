@@ -1,0 +1,117 @@
+#game {
+  position: fixed;
+  inset: 0;
+  background: #0d0f14;
+  color: #efe7d6;
+  font-family: ui-serif, Georgia, 'Times New Roman', serif;
+  user-select: none;
+}
+
+#game .hidden {
+  display: none;
+}
+
+#game-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+#game-hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+#hud-place {
+  position: absolute;
+  top: 20px;
+  left: 24px;
+  font-size: 20px;
+  letter-spacing: 0.06em;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.7);
+}
+
+#hud-hint {
+  position: absolute;
+  bottom: 16px;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font: 13px ui-sans-serif, system-ui, sans-serif;
+  color: rgba(239, 231, 214, 0.75);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
+}
+
+#game .overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  background: radial-gradient(ellipse at center, rgba(13, 15, 20, 0.3), rgba(13, 15, 20, 0.62));
+  text-align: center;
+}
+
+#game .overlay.hidden {
+  display: none;
+}
+
+#game h1 {
+  margin: 0;
+  font-size: clamp(48px, 9vw, 104px);
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  text-shadow: 0 4px 30px rgba(0, 0, 0, 0.6);
+}
+
+#game h2 {
+  margin: 0;
+  font-size: 40px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+}
+
+#game .tagline {
+  margin: 0;
+  font-size: 18px;
+  font-style: italic;
+  color: rgba(239, 231, 214, 0.8);
+}
+
+#game .prompt {
+  margin: 26px 0 0;
+  font: 15px ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  animation: game-pulse 1.8s ease-in-out infinite;
+}
+
+#game .studio-link {
+  position: absolute;
+  bottom: 18px;
+  right: 22px;
+  font: 12px ui-sans-serif, system-ui, sans-serif;
+  color: rgba(239, 231, 214, 0.55);
+}
+
+@keyframes game-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+#hud-prompt {
+  position: absolute;
+  left: 50%;
+  bottom: 22%;
+  transform: translateX(-50%);
+  padding: 6px 14px;
+  border-radius: 6px;
+  background: rgba(13, 15, 20, 0.6);
+  font: 600 15px ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: 0.04em;
+}

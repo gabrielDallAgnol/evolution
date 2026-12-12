@@ -1,0 +1,967 @@
+import './game.css';
+import * as THREE from 'three';
+import { HeroController3D } from '../engine3d/animator3d';
+import { Particles3D, SlashRibbon3D } from '../engine3d/fx3d';
+import { GearMount } from '../engine3d/gearMount';
+import { loadAndToonifyGlb, type ImportedGlbCharacter } from '../engine3d/glbLoader';
+import { buildHeroRig3D } from '../engine3d/heroBuilder';
+import { fetchAsset, loadStaticGlb } from './assets';
+import { clearOfBody } from './bodyShape';
+import { Equipment, PLACEHOLDER_TOOLS, PLACEHOLDER_WEARABLES } from './equipment';
+import { Input, type InputFrame } from './input';
+import { HeroAnimator, type Hand, type ReachSpec } from './heroAnimator';
+import {
+  ACTIONS,
+  STANCES,
+  TOOLS,
+  freeHand,
+  locomotionFor,
+  postureForHeight,
+  resolveClip,
+  type ActionId,
+  type StanceId,
+} from './heroBehaviour';
+import { buildLevel, groundHeight, moveBody, type Body, type Usable } from './level';
+
+type Screen = 'title' | 'playing' | 'paused';
+
+// Movement tuning (metres, seconds).
+const ACCEL = 18;
+const ROLL_SPEED = 6.4;
+
+// Free third-person camera: it orbits the hero, turned with the mouse, arrows or right stick.
+const CAMERA_FOV = 50;
+const CAMERA_DISTANCE = 5.2;
+const CAMERA_FOCUS_HEIGHT = 1.45;
+const CAMERA_PITCH_MIN = -0.25; // radians; negative looks up from below the hero's shoulder
+const CAMERA_PITCH_MAX = 1.25;
+const MOUSE_SENSITIVITY = 0.0026; // radians per pixel
+const LOOK_RATE = 2.4; // radians per second from keys or stick
+/** Keep this far from any wall the camera is pushed against. */
+const CAMERA_WALL_GAP = 0.3;
+
+const HINT = 'Click to look with the mouse · Move WASD · Walk Shift · Use E · Attack J or click · Block K · Roll Space · Tool Q · Pause Esc';
+
+export function startGame(): void {
+  // The studio's markup shares index.html; the game replaces it on screen.
+  document.getElementById('app')?.remove();
+  document.getElementById('toast')?.remove();
+  document.title = 'The Spire';
+
+  const root = document.createElement('div');
+  root.id = 'game';
+  root.innerHTML = `
+    <canvas id="game-canvas"></canvas>
+    <div id="game-hud" class="hidden">
+      <div id="hud-place"></div>
+      <div id="hud-prompt" class="hidden"></div>
+      <div id="hud-hint">${HINT}</div>
+    </div>
+    <div id="title-screen" class="overlay">
+      <h1>The Spire</h1>
+      <p class="tagline">Every floor has a bell. Silence it.</p>
+      <p class="prompt">Press Enter</p>
+      <a class="studio-link" href="?studio">Character studio</a>
+    </div>
+    <div id="pause-screen" class="overlay hidden">
+      <h2>Paused</h2>
+      <p class="prompt">Esc to resume</p>
+      <a class="studio-link" href="?studio">Character studio</a>
+    </div>`;
+  document.body.appendChild(root);
+
+  const canvas = root.querySelector<HTMLCanvasElement>('#game-canvas')!;
+  const hud = root.querySelector<HTMLElement>('#game-hud')!;
+  const hudPlace = root.querySelector<HTMLElement>('#hud-place')!;
+  const hudHint = root.querySelector<HTMLElement>('#hud-hint')!;
+  const hudPrompt = root.querySelector<HTMLElement>('#hud-prompt')!;
+  const titleScreen = root.querySelector<HTMLElement>('#title-screen')!;
+  const pauseScreen = root.querySelector<HTMLElement>('#pause-screen')!;
+
+  // ----- Renderer, scene, light -----
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.1;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+  const scene = new THREE.Scene();
+  const sky = new THREE.Color(0x8a93a6);
+  scene.background = sky;
+  scene.fog = new THREE.Fog(sky, 60, 520);
+
+  scene.add(new THREE.HemisphereLight(0xc4d0e6, 0x4a433c, 1.7));
+  const keyLight = new THREE.DirectionalLight(0xfff0dc, 2.3);
+  keyLight.castShadow = true;
+  keyLight.shadow.mapSize.set(2048, 2048);
+  keyLight.shadow.camera.near = 1;
+  keyLight.shadow.camera.far = 60;
+  keyLight.shadow.camera.left = -18;
+  keyLight.shadow.camera.right = 18;
+  keyLight.shadow.camera.top = 14;
+  keyLight.shadow.camera.bottom = -14;
+  keyLight.shadow.bias = -0.0006;
+  scene.add(keyLight, keyLight.target);
+  /** The light comes in through the tower's open front, so every storey is lit the same way. */
+  const keyOffset = new THREE.Vector3(-9, 18, 12);
+
+  const camera = new THREE.PerspectiveCamera(CAMERA_FOV, 16 / 9, 0.1, 700);
+
+  const resize = () => {
+    const w = Math.max(320, window.innerWidth);
+    const h = Math.max(240, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  };
+  resize();
+  window.addEventListener('resize', resize);
+
+  // ----- World -----
+  const level = buildLevel();
+  scene.add(level.group);
+  // Floor 1's bell is not in the game yet (step 2), so its gate starts open; floor 2's stays shut.
+  for (const gate of level.gates) level.setGateOpen(gate, gate.floor === 1);
+
+  // Real assets replace placeholders when their files exist (paths from docs/demo-plan.md).
+  void loadStaticGlb('props/bell.glb').then((bell) => {
+    if (!bell) return;
+    for (const floor of level.floors) {
+      const placeholder = level.group.getObjectByName(`Bell_${floor.n}`);
+      if (placeholder) placeholder.visible = false;
+      const copy = bell.clone();
+      copy.position.copy(floor.bell);
+      level.group.add(copy);
+    }
+  });
+
+  // ----- Hero -----
+  // The built-in rig owns the weapons, shield and slash markers; the pipeline GLB (when present)
+  // is the visible body and the gear is mounted on its sockets, exactly as in the studio.
+  const hero = buildHeroRig3D();
+  const slashRibbon = new SlashRibbon3D();
+  const particles = new Particles3D();
+  const controller = new HeroController3D(hero, slashRibbon, particles);
+  controller.equipment = { weapon: 'sword', shield: true, vest: false, cloak: false, hood: false };
+  hero.applyEquipment(controller.equipment);
+  controller.setState('idle', true, 0.01);
+  scene.add(hero.group, hero.clothCape.mesh, slashRibbon.mesh, particles.group);
+  hero.skeletonHelper.visible = false;
+
+  const gear = new GearMount(hero);
+  let glb: ImportedGlbCharacter | null = null;
+  let equipment: Equipment | null = null;
+  let animator: HeroAnimator | null = null;
+  /** What the hero is carrying in both arms, and the point in front of the chest it rides at. */
+  let carried: Usable | null = null;
+  let carryAnchor: THREE.Object3D | null = null;
+  /** The built-in sword and its slash trail show only while the sword is the tool in hand. */
+  const holdTool = (id: string | null) => {
+    equipment?.hold(id);
+    controller.equipment.weapon = id === 'sword' || !equipment ? 'sword' : 'none';
+    // The shield goes on the arm with a tool that uses it, and back on the back otherwise.
+    const shieldOnArm = !equipment || equipment.usesShield(id);
+    controller.equipment.shield = shieldOnArm;
+    equipment?.setShieldStowed(!shieldOnArm);
+    hero.applyEquipment(controller.equipment);
+  };
+  // The stance sets the shield each time it changes; start without it.
+  let armourStep = 0;
+  /**
+   * Changing tools is two reaches: to where the tool in hand hangs, to put it away, then to
+   * where the next one hangs, to take it. The hand travels round the body, not through it, the
+   * chest turns to help, and a tool that comes with a shield has the left hand fetch or stow
+   * the shield at the same moment. The legs are not involved, so the hero can keep walking.
+   */
+  interface ToolSwitch {
+    from: string | null;
+    to: string | null;
+    phase: 'stow' | 'draw';
+    time: number;
+    /** How long this phase takes, set when it begins (0 until then). */
+    seconds: number;
+    /** How many of this phase's swap moments have happened. */
+    step: number;
+    /** Where each hand was when the reach began, in the torso's own space. */
+    start: { left: THREE.Vector3; right: THREE.Vector3 } | null;
+    /** Where the left hand was when it took or let go of the tool, in the torso's own space. */
+    grabbedAt: THREE.Vector3;
+  }
+  let toolSwitch: ToolSwitch | null = null;
+  const SWITCH_REACH_SECONDS = 0.5;
+  /** From the shield's centre out to where the hand takes hold of it, in metres. */
+  const SHIELD_RIM = 0.2;
+  /** Closest the wrist comes to its own shoulder joint while travelling, in metres. */
+  const SHOULDER_GAP = 0.27;
+  const _shoulder = new THREE.Vector3();
+  /** A tool that passes between the hands takes longer. */
+  const HAND_OVER_SECONDS = 1.0;
+  /** Where the hands meet in front of the chest, in the torso's own space: the left's wrist and the right's. */
+  const HAND_OVER_POINT = new THREE.Vector3(0.1, 1.02, 0.33);
+  const HAND_OVER_POINT_RIGHT = new THREE.Vector3(-0.1, 0.98, 0.33);
+
+  void (async () => {
+    const buffer = await fetchAsset('hero/hero_master.glb');
+    if (!buffer) return; // no shipped hero: the built-in one stays visible
+    try {
+      const loaded = await loadAndToonifyGlb(new File([buffer], 'hero_master.glb'));
+      if (!loaded.hasPipelineClips) {
+        loaded.dispose();
+        return;
+      }
+      scene.add(loaded.root);
+      gear.mount(loaded);
+      hero.group.visible = false;
+      hero.clothCape.mesh.visible = false;
+      glb = loaded;
+      animator = new HeroAnimator(loaded);
+      // A calm standing pose made in code; a recorded `idle_calm` in the hero's file replaces it.
+      animator.addClip(animator.makeStandClip('stand'));
+      equipment = new Equipment(loaded, hero);
+      carryAnchor = equipment.anchor('Spine2', new THREE.Vector3(0, 0.98, 0.3));
+      for (const tool of PLACEHOLDER_TOOLS) equipment.carry(tool);
+      holdTool('sword');
+    } catch (err) {
+      console.warn('hero_master.glb could not be loaded; using the built-in hero', err);
+    }
+  })();
+
+  const body: Body = { ...level.spawn, vx: 0, vz: 0, radius: 0.22, height: 1.6 };
+  /** Unit direction the hero faces on the floor plane (x, z). Starts facing the tower. */
+  const facing = new THREE.Vector2(1, 0);
+  const rollDir = new THREE.Vector2(1, 0);
+  /** Drawn height: follows the body but eases, so stairs read as a slope rather than a judder. */
+  let drawY = body.y;
+
+  /** Camera orbit: yaw 0 puts the camera on the +z side; it starts behind the hero, facing the tower. */
+  let camYaw = -Math.PI / 2;
+  let camPitch = 0.22;
+  let camDist = CAMERA_DISTANCE;
+  const input = new Input(canvas);
+  let screen: Screen = 'title';
+  const setScreen = (next: Screen) => {
+    if (screen === 'title' && next === 'playing') camYaw = -Math.PI / 2; // end the title drift behind the hero
+    screen = next;
+    titleScreen.classList.toggle('hidden', next !== 'title');
+    pauseScreen.classList.toggle('hidden', next !== 'paused');
+    hud.classList.toggle('hidden', next === 'title');
+    if (next !== 'playing' && document.pointerLockElement === canvas) document.exitPointerLock();
+  };
+
+  // Clicking the view captures the mouse for looking around. The browser releases it on Esc
+  // (without sending the key), so losing the capture mid-game is how Esc pauses.
+  root.addEventListener('click', (e) => {
+    if ((e.target as HTMLElement).closest('a')) return;
+    if (screen !== 'playing') setScreen('playing');
+    if (document.pointerLockElement !== canvas && !captureRefused) {
+      // Some hosts (an embedded preview pane) refuse mouse capture; dragging turns the camera there.
+      void (async () => {
+        try {
+          await canvas.requestPointerLock?.();
+        } catch {
+          captureRefused = true;
+          hudHint.textContent = HINT.replace('Click to look with the mouse', 'Drag to look').replace('J or click', 'J');
+        }
+      })();
+    }
+  });
+  let captureRefused = false;
+  document.addEventListener('pointerlockchange', () => {
+    if (document.pointerLockElement !== canvas && screen === 'playing') {
+      setScreen('paused');
+      pausedAt = performance.now();
+    }
+  });
+  /** When the mouse release paused the game; a stray Esc key event right after must not resume it. */
+  let pausedAt = 0;
+
+  /** Stick/WASD input turned into a world direction relative to where the camera looks. */
+  const move = new THREE.Vector2();
+  const toWorld = (frame: InputFrame) => {
+    const sin = Math.sin(camYaw);
+    const cos = Math.cos(camYaw);
+    move.set(cos * frame.moveX + sin * frame.moveZ, -sin * frame.moveX + cos * frame.moveZ);
+  };
+
+  // ----- Stance and tool decide how the hero moves -----
+  let stance: StanceId = 'relaxed';
+  let locomotion = { walkSpeed: 1.8, runSpeed: 4.6 };
+  let stanceKey = '';
+  const toolInHand = () => equipment?.held ?? 'empty';
+  /** Knocked down: seconds since the blow, or -1 when on their feet. */
+  let downTime = -1;
+  const DOWN = { fall: 0.4, lie: 1.5, rise: 0.7 };
+
+  const refreshStance = () => {
+    const tool = toolInHand();
+    stance = downTime >= 0 ? 'down' : carried ? 'carrying' : (TOOLS[tool]?.stance ?? 'relaxed');
+    const key = `${stance}/${tool}`;
+    if (key === stanceKey || !animator) return;
+    stanceKey = key;
+    const set = locomotionFor(stance, tool, (name) => animator!.has(name));
+    animator.setLocomotion(set);
+    locomotion = set;
+  };
+
+  // ----- Using things -----
+  // Use runs one short sequence whatever the thing is: walk to the right spot, turn to face it,
+  // act. The action comes from what the thing is and what is in hand (see heroBehaviour.ts).
+  interface UseTask {
+    usable: Usable;
+    action: ActionId;
+    stand: THREE.Vector2;
+    /** Where the tool lands or the hand goes. */
+    point: THREE.Vector3;
+    toward: THREE.Vector2;
+    hand: Hand;
+    phase: 'approach' | 'turn' | 'act';
+    time: number;
+    seconds: number;
+    /** A clip played through the animator for this action, when one exists. */
+    clip: string | null;
+    contactDone: boolean;
+  }
+  let task: UseTask | null = null;
+
+  const actionFor = (usable: Usable): ActionId =>
+    usable.kind === 'notice' ? 'inspect' : usable.kind === 'carry' ? 'lift' : usable.kind === 'tree' && equipment?.held ? 'strike' : 'reach';
+  const promptFor = (usable: Usable) => {
+    if (usable.kind === 'notice') return 'Inspect';
+    if (usable.kind === 'carry') return `Lift ${usable.label}`;
+    if (usable.kind === 'item') return `Pick up ${usable.label}`;
+    return TOOLS[toolInHand()]?.strikeVerb ?? 'Touch';
+  };
+
+  const nearestUsable = () => {
+    let best: Usable | null = null;
+    let bestScore = Infinity;
+    for (const usable of level.usables) {
+      if (usable.taken) continue;
+      const dx = usable.x - body.x;
+      const dz = usable.z - body.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist > 2.6 + usable.radius) continue;
+      // Prefer what the hero is facing.
+      const ahead = (dx * facing.x + dz * facing.y) / (dist || 1);
+      const score = dist - ahead * 0.8;
+      if (score < bestScore) {
+        bestScore = score;
+        best = usable;
+      }
+    }
+    return best;
+  };
+
+  const startUse = () => {
+    const usable = nearestUsable();
+    if (!usable || !animator) return;
+    const action = actionFor(usable);
+    const def = ACTIONS[action];
+    const toward = new THREE.Vector2(usable.x - body.x, usable.z - body.z);
+    if (toward.lengthSq() < 1e-6) toward.copy(facing);
+    toward.normalize();
+    // A tree is touched on its bark; anything else at its centre.
+    const surface = usable.kind === 'tree' ? usable.radius : 0;
+    const tool = toolInHand();
+    const has = (name: string) => animator!.has(name);
+    task = {
+      usable,
+      action,
+      stand: new THREE.Vector2(usable.x - toward.x * (usable.radius + def.standOff), usable.z - toward.y * (usable.radius + def.standOff)),
+      point: new THREE.Vector3(usable.x - toward.x * surface, body.y + usable.height, usable.z - toward.y * surface),
+      toward,
+      hand: freeHand(equipment?.held ?? null),
+      phase: 'approach',
+      time: 0,
+      seconds: def.seconds,
+      clip: resolveClip(action === 'strike' ? (TOOLS[tool]?.strike ?? []) : def.clip, stance, tool, has),
+      contactDone: false,
+    };
+  };
+
+  /** Put down what is carried: no walking up to anything, the act starts where the hero stands. */
+  const startDrop = () => {
+    if (!carried || !animator) return;
+    const tool = toolInHand();
+    const clip = resolveClip(ACTIONS.drop.clip, stance, tool, (name) => animator!.has(name));
+    task = {
+      usable: carried,
+      action: 'drop',
+      stand: new THREE.Vector2(body.x, body.z),
+      point: new THREE.Vector3(body.x + facing.x * 0.45, body.y + 0.11, body.z + facing.y * 0.45),
+      toward: facing.clone(),
+      hand: 'right',
+      phase: 'act',
+      time: 0,
+      seconds: clip ? Infinity : ACTIONS.drop.seconds,
+      clip,
+      contactDone: false,
+    };
+    if (clip) animator.perform(clip);
+  };
+
+  /** The two hands under the ends of a thing held in both arms. */
+  const holdTargets = { left: new THREE.Vector3(), right: new THREE.Vector3() };
+  const palmUp = new THREE.Vector3(0, 1, 0);
+  const holdWithBothHands = (object: THREE.Object3D, weight: number) => {
+    if (weight <= 0.001) return;
+    object.updateWorldMatrix(true, false);
+    const centre = object.getWorldPosition(_dir);
+    // The thing's own long axis, pointing toward the hero's left.
+    const axis = _axis.set(1, 0, 0).transformDirection(object.matrixWorld);
+    if (axis.x * Math.cos(heroYaw) - axis.z * Math.sin(heroYaw) < 0) axis.negate();
+    holdTargets.left.copy(centre).addScaledVector(axis, 0.2).y -= 0.06;
+    holdTargets.right.copy(centre).addScaledVector(axis, -0.2).y -= 0.06;
+    reaches.push({ hand: 'left', target: holdTargets.left, weight, palm: palmUp });
+    reaches.push({ hand: 'right', target: holdTargets.right, weight, palm: palmUp });
+  };
+  const _axis = new THREE.Vector3();
+
+  /** Runs once when an action reaches its contact moment. */
+  const onContact = (t: UseTask) => {
+    if (t.action === 'lift' && t.usable.object && carryAnchor) {
+      // Taken up: from here it rides in front of the chest (and eases into place there).
+      if (equipment?.held) holdTool(null);
+      carryAnchor.attach(t.usable.object);
+      t.usable.taken = true;
+      carried = t.usable;
+    } else if (t.action === 'drop' && t.usable.object) {
+      // Set down on the ground just ahead, where it can be lifted again.
+      const object = t.usable.object;
+      level.group.attach(object);
+      object.position.copy(t.point);
+      object.rotation.set(0, heroYaw, 0);
+      t.usable.x = t.point.x;
+      t.usable.z = t.point.z;
+      t.usable.taken = false;
+      carried = null;
+    } else if (t.action === 'strike') {
+      particles.spawnSparks(t.point, 10, 0xd9c7a0);
+    } else if (t.action === 'reach' && t.usable.kind === 'item' && t.usable.object) {
+      // The item changes hands: from here on it moves with the hand.
+      animator?.handBone(t.hand)?.attach(t.usable.object);
+      t.usable.taken = true;
+    }
+  };
+  const finishUse = (t: UseTask) => {
+    if (t.usable.kind === 'item' && t.usable.taken) t.usable.object?.removeFromParent(); // into the bag
+    task = null;
+  };
+
+  /** What the animator should look at, reach for and how the body is shaped, this frame. */
+  const lookTarget = new THREE.Vector3();
+  const reaches: ReachSpec[] = [];
+  const reachTarget = new THREE.Vector3();
+  const palm = new THREE.Vector3();
+  let crouch = 0;
+  let leanForward = 0;
+  let twist = 0;
+  let heroYaw = Math.PI / 2;
+
+  const switchGrip = { left: new THREE.Vector3(), right: new THREE.Vector3() };
+  const switchLocal = { left: new THREE.Vector3(), right: new THREE.Vector3() };
+  const switchPoint = { left: new THREE.Vector3(), right: new THREE.Vector3() };
+
+  /** Steers the hero through a use. Returns true while the use owns the hero's movement. */
+  const runTask = (dt: number): boolean => {
+    const t = task;
+    if (!t) return false;
+    t.time += dt;
+    if (t.phase === 'approach') {
+      const dx = t.stand.x - body.x;
+      const dz = t.stand.y - body.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist > 0.06 && t.time < 2.5) {
+        // Ease in over the last half metre so the hero stops on the spot.
+        const pace = Math.min(1, dist / 0.5 + 0.2) * (locomotion.walkSpeed / locomotion.runSpeed);
+        move.set(dx, dz).multiplyScalar(pace / dist);
+      } else {
+        t.phase = 'turn';
+        t.time = 0;
+      }
+      return true;
+    }
+    move.set(0, 0);
+    if (t.phase === 'turn') {
+      facing.copy(t.toward);
+      const off = Math.atan2(facing.x, facing.y) - heroYaw;
+      if (Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) < 0.12 || t.time > 0.8) {
+        t.phase = 'act';
+        t.time = 0;
+        const swing = t.clip && /^attack([123])$/.exec(t.clip);
+        if (swing) {
+          // A combat swing goes through the game's state machine, which owns its trail and timing.
+          controller.setState('attack', true, 0.06);
+          controller.comboStep = Number(swing[1]) - 1;
+          t.clip = null;
+        } else if (t.clip) {
+          animator?.perform(t.clip);
+          t.seconds = Infinity; // the clip decides when it is over
+        }
+      }
+      return true;
+    }
+
+    // ----- act -----
+    let progress: number;
+    if (t.action === 'strike' && !t.clip) progress = controller.state === 'attack' ? controller.time : 1;
+    else if (t.clip) progress = animator?.performing ?? 1;
+    else progress = Math.min(1, t.time / t.seconds);
+
+    const def = ACTIONS[t.action];
+    if (!t.contactDone && progress >= def.contact) {
+      t.contactDone = true;
+      onContact(t);
+    }
+
+    if (t.action !== 'strike') {
+      // Out, hold through the contact, and back.
+      const shape = THREE.MathUtils.smoothstep(Math.min(progress / 0.38, (1 - progress) / 0.38, 1), 0, 1);
+      if (t.usable.object) {
+        // Lifting: the hands go under it before it leaves the ground. Putting down: they let go after.
+        if (t.action === 'lift' && !t.contactDone) holdWithBothHands(t.usable.object, THREE.MathUtils.smoothstep(progress / def.contact, 0.2, 1));
+        if (t.action === 'drop' && t.contactDone) holdWithBothHands(t.usable.object, 1 - THREE.MathUtils.smoothstep((progress - def.contact) / (1 - def.contact), 0, 0.6));
+      }
+      const posture = postureForHeight(t.usable.height);
+      crouch = posture.crouch * shape;
+      leanForward = (t.action === 'inspect' ? posture.lean + 0.32 : posture.lean) * shape;
+      if (t.action === 'reach') {
+        const forward = _dir.set(t.toward.x, 0, t.toward.y);
+        // The wrist stops short of the point so the hand, not the wrist, arrives on it.
+        reachTarget.copy(t.point).addScaledVector(forward, -0.07);
+        // Palm to the bark for a tree, down onto a thing lying below the shoulder, forward for one above.
+        if (t.usable.kind === 'tree' || t.usable.height > 1.25) palm.copy(forward);
+        else palm.set(0, -1, 0);
+        reaches.push({ hand: t.hand, target: reachTarget, weight: shape, palm });
+      }
+    }
+    if (progress >= 1) finishUse(t);
+    return true;
+  };
+  const _dir = new THREE.Vector3();
+  const _identity = new THREE.Quaternion();
+
+  const updateHero = (dt: number, frame: InputFrame) => {
+    // Hitstop freezes the hero for a few frames on a heavy hit; the world waits with it.
+    if (controller.hitstopTimer > 0) {
+      controller.update(dt, true);
+      return;
+    }
+    reaches.length = 0;
+    crouch = 0;
+    leanForward = 0;
+    twist = 0;
+
+    // ----- Knocked down: fall, lie, get up. Nothing else happens meanwhile -----
+    if (frame.debugKnockPressed && downTime < 0) {
+      downTime = 0;
+      task = null;
+      controller.setState('hit', true, 0.05);
+    }
+    if (downTime >= 0) {
+      downTime += dt;
+      if (downTime > DOWN.fall + DOWN.lie + DOWN.rise) downTime = -1;
+    }
+    if (frame.debugHitPressed && downTime < 0) {
+      task = null;
+      controller.setState('hit', true, 0.05);
+    }
+    refreshStance();
+    const rules = STANCES[stance];
+
+    toWorld(frame);
+    if (frame.walkHeld) move.multiplyScalar(locomotion.walkSpeed / locomotion.runSpeed);
+    if (!rules.canMove) move.set(0, 0);
+    const before = controller.state;
+    const locked = before === 'attack' || before === 'dodge' || before === 'hit';
+
+    // ----- A use in progress steers the hero; input from the player takes over again -----
+    if (frame.usePressed && !task && !locked && !toolSwitch && rules.canMove) {
+      if (carried) startDrop();
+      else startUse();
+    }
+    if (task && task.phase !== 'act' && (move.length() > 0.01 || frame.rollPressed || frame.attackPressed)) task = null;
+    const using = runTask(dt);
+    if (carried?.object) {
+      // The carried thing settles into the arms, and both hands stay under it.
+      const k = 1 - Math.exp(-9 * dt);
+      carried.object.position.multiplyScalar(1 - k);
+      carried.object.quaternion.slerp(_identity, k);
+      holdWithBothHands(carried.object, 1);
+    }
+
+    if (toolSwitch && equipment && animator) {
+      const sw = toolSwitch;
+      const id = sw.phase === 'stow' ? sw.from : sw.to;
+      if (!sw.start) {
+        sw.start = { left: new THREE.Vector3(), right: new THREE.Vector3() };
+        for (const hand of ['left', 'right'] as const) {
+          const bone = animator.handBone(hand);
+          if (bone) animator.worldToTorso(bone.getWorldPosition(_dir), sw.start[hand]);
+        }
+      }
+      const handOver = id !== null && equipment.stowHand(id) === 'left';
+      if (sw.seconds === 0) {
+        // A long way to reach takes longer: over the shoulder for a sword is not a flick to the hip.
+        const grip = id ? equipment.stowPoint(id, switchGrip.right) : null;
+        const far = grip ? animator.worldToTorso(grip, switchLocal.right).distanceTo(sw.start.right) : 0;
+        sw.seconds = handOver ? HAND_OVER_SECONDS : THREE.MathUtils.clamp(SWITCH_REACH_SECONDS + (far - 0.2) * 0.75, SWITCH_REACH_SECONDS, 1);
+      }
+      sw.time += dt;
+      const u = Math.min(1, sw.time / sw.seconds);
+      const start = sw.start;
+      /** Send a hand along a body-clearing path, `s` of the way from one place to another. */
+      const send = (hand: Hand, from: THREE.Vector3, to: THREE.Vector3, s: number, weight: number) => {
+        if (weight <= 0.001) return;
+        const eased = THREE.MathUtils.smootherstep(s, 0, 1);
+        const point = clearOfBody(from, to, eased, hand === 'left' ? 1 : -1, switchPoint[hand]);
+        // Keep the hand out from its own shoulder on the way: passing close to the joint folds
+        // the arm right up and whips the elbow round. The ends are left where they are.
+        const shoulder = animator!.shoulderPosition(hand, _dir);
+        if (shoulder) {
+          animator!.worldToTorso(shoulder, _shoulder);
+          const gap = point.distanceTo(_shoulder);
+          if (gap < SHOULDER_GAP && gap > 1e-4) {
+            _dir.subVectors(point, _shoulder).multiplyScalar(SHOULDER_GAP / gap).add(_shoulder);
+            point.lerp(_dir, Math.sin(Math.PI * eased));
+          }
+        }
+        // Handed over in the torso's own space: the animator places it on this frame's body.
+        reaches.push({ hand, target: point, weight, space: 'torso' });
+      };
+      /** 0..1 across the part of the move between two moments. */
+      const part = (from: number, to: number) => THREE.MathUtils.clamp((u - from) / (to - from), 0, 1);
+      const fire = (step: number, at: number, event: () => void) => {
+        if (sw.step === step && u >= at) {
+          sw.step++;
+          event();
+        }
+      };
+      const ends = THREE.MathUtils.smoothstep(Math.min(u / 0.18, (1 - u) / 0.18, 1), 0, 1);
+      const bell = Math.sin(Math.PI * u);
+
+      if (!handOver) {
+        // ----- The right hand goes to the tool and back; the left fetches or stows a shield -----
+        const withShield = equipment.usesShield(id);
+        const grips: Array<[Hand, THREE.Vector3 | null]> = [
+          ['right', id ? equipment.stowPoint(id, switchGrip.right) : null],
+          ['left', withShield ? equipment.shieldStowPoint(switchGrip.left) : null],
+        ];
+        let behind = false;
+        for (const [hand, grip] of grips) {
+          if (!grip) continue;
+          const gripLocal = animator.worldToTorso(grip, switchLocal[hand]);
+          // The shield is taken by its rim at the left shoulder blade: no arm reaches the middle of the back.
+          if (hand === 'left') gripLocal.x += SHIELD_RIM;
+          behind ||= gripLocal.z < 0;
+          if (u < 0.5) send(hand, start[hand], gripLocal, part(0, 0.5), ends);
+          else send(hand, gripLocal, start[hand], part(0.5, 1), ends);
+        }
+        // One hand reaching behind turns the chest that way; both at once bend forward instead.
+        if (withShield) leanForward = Math.max(leanForward, 0.14 * bell);
+        else if (behind) twist = -0.42 * bell;
+        fire(0, 0.5, () => holdTool(sw.phase === 'stow' ? null : sw.to));
+      } else if (id) {
+        // ----- The tool hangs where only the left hand reaches: it passes between the hands -----
+        const leftHand = animator.handBone('left');
+        const gripLocal = animator.worldToTorso(equipment.stowPoint(id, switchGrip.left)!, switchLocal.left);
+        if (sw.phase === 'draw') {
+          // Left hand to the tool, then both hands to the front, where the right takes it.
+          if (sw.step === 0) send('left', start.left, gripLocal, part(0, 0.4), ends);
+          else if (u < 0.76) send('left', sw.grabbedAt, HAND_OVER_POINT, part(0.4, 0.76), 1);
+          else send('left', HAND_OVER_POINT, start.left, part(0.76, 1), ends);
+          if (u >= 0.4) send('right', start.right, HAND_OVER_POINT_RIGHT, part(0.4, 0.76), THREE.MathUtils.smoothstep(Math.min(part(0.4, 0.58), (1 - u) / 0.14), 0, 1));
+          fire(0, 0.4, () => {
+            sw.grabbedAt.copy(gripLocal);
+            if (leftHand) equipment!.grab(id, leftHand);
+          });
+          fire(1, 0.76, () => {
+            holdTool(sw.to);
+            equipment!.release();
+          });
+          twist = 0.42 * Math.sin(Math.PI * part(0, 0.76)); // toward the left shoulder
+        } else {
+          // Both hands to the front, the left takes it, then carries it to where it hangs.
+          if (u < 0.34) send('left', start.left, HAND_OVER_POINT, part(0, 0.34), ends);
+          else if (sw.step < 2) send('left', HAND_OVER_POINT, gripLocal, part(0.34, 0.76), 1);
+          else send('left', sw.grabbedAt, start.left, part(0.76, 1), ends);
+          send('right', start.right, HAND_OVER_POINT_RIGHT, part(0, 0.34), THREE.MathUtils.smoothstep(Math.min(u / 0.16, (0.58 - u) / 0.2, 1), 0, 1));
+          fire(0, 0.34, () => {
+            holdTool(null);
+            if (leftHand) equipment!.grab(id, leftHand, true);
+          });
+          fire(1, 0.76, () => {
+            sw.grabbedAt.copy(gripLocal);
+            equipment!.release();
+          });
+          twist = 0.42 * Math.sin(Math.PI * part(0.3, 1));
+        }
+      }
+
+      if (u >= 1) {
+        if (sw.phase === 'stow' && sw.to) {
+          sw.phase = 'draw';
+          sw.time = 0;
+          sw.seconds = 0;
+          sw.step = 0;
+          sw.start = null;
+        } else {
+          toolSwitch = null;
+        }
+      }
+    }
+
+    const moving = move.length() > 0.01;
+    if (!locked && moving) facing.copy(move).normalize();
+
+    // ----- Actions -----
+    const armed = toolInHand() !== 'empty' && !toolSwitch;
+    if (using || !rules.canMove) {
+      // nothing else starts mid-use or on the floor
+    } else if (frame.rollPressed && rules.canRoll && before !== 'dodge' && before !== 'hit') {
+      // Roll where the stick points, or the way the hero faces.
+      if (moving) rollDir.copy(move).normalize();
+      else rollDir.copy(facing);
+      facing.copy(rollDir);
+      controller.setState('dodge', true, 0.05);
+    } else if (frame.attackPressed && armed && before !== 'dodge' && before !== 'hit') {
+      // Each swing can be aimed: turn to the held direction before it starts.
+      if (moving) facing.copy(move).normalize();
+      controller.setState('attack', true, 0.06);
+    }
+
+    // ----- Velocity -----
+    const state = controller.state;
+    const blocking = frame.blockHeld && rules.canBlock && !using && state !== 'attack' && state !== 'dodge' && state !== 'hit';
+    const ease = (tx: number, tz: number, rate: number) => {
+      const k = 1 - Math.exp(-rate * dt);
+      body.vx += (tx - body.vx) * k;
+      body.vz += (tz - body.vz) * k;
+    };
+    if (state === 'dodge') {
+      body.vx = rollDir.x * ROLL_SPEED;
+      body.vz = rollDir.y * ROLL_SPEED;
+    } else if (state === 'attack') {
+      if (controller.time > 0.24 && controller.time < 0.52 && !using) {
+        const lunge = controller.comboStep === 2 ? 2.6 : 1.8;
+        body.vx = facing.x * lunge;
+        body.vz = facing.y * lunge;
+      } else {
+        ease(0, 0, 14);
+      }
+    } else if (state === 'hit') {
+      ease(0, 0, 14);
+    } else {
+      // `move` is 0..1 of the stance's run speed. The shield stays up while walking: the legs
+      // keep moving under a blocking upper body.
+      const top = blocking ? locomotion.walkSpeed * 0.8 : locomotion.runSpeed;
+      const wanted = Math.min(move.length() * locomotion.runSpeed, top);
+      const scale = moving ? wanted / move.length() : 0;
+      ease(move.x * scale, move.y * scale, ACCEL);
+    }
+
+    moveBody(body, level, dt);
+
+    // ----- State for the game's own events (footstep dust, slash trail) -----
+    if (state !== 'attack' && state !== 'dodge' && state !== 'hit') {
+      const speed = Math.hypot(body.vx, body.vz);
+      if (blocking) controller.setState('block', false, 0.1);
+      else if (speed > (locomotion.walkSpeed + locomotion.runSpeed) / 2) controller.setState('run', false, 0.1);
+      else if (speed > 0.25) controller.setState('walk', false, 0.1);
+      else controller.setState('idle', false, 0.14);
+    }
+
+    // ----- Facing: each stance turns at its own rate -----
+    if (rules.turnRate > 0) {
+      const off = Math.atan2(facing.x, facing.y) - heroYaw;
+      heroYaw += Math.atan2(Math.sin(off), Math.cos(off)) * (1 - Math.exp(-rules.turnRate * dt));
+    }
+
+    // ----- Hand the body to the game's state machine -----
+    drawY += (body.y - drawY) * (1 - Math.exp(-30 * dt));
+    controller.pos.set(body.x, drawY, body.z);
+    controller.vel.set(body.vx, 0, body.vz);
+    controller.targetYaw = heroYaw;
+    controller.update(dt, true);
+    controller.yaw = heroYaw;
+  };
+
+  const groundUnderHero = (x: number, z: number) => groundHeight(level, x, z, body.y);
+  const syncGlb = (dt: number) => {
+    if (!animator) return;
+    // The hero looks at what they are using; otherwise where the camera is looking.
+    if (task) lookTarget.copy(task.point);
+    else lookTarget.copy(camFocus).addScaledVector(camDir, -9);
+    // 0 upright .. 1 flat, through the fall, the lie and the get-up.
+    const fall =
+      downTime < 0
+        ? 0
+        : downTime < DOWN.fall
+          ? downTime / DOWN.fall
+          : downTime < DOWN.fall + DOWN.lie
+            ? 1
+            : Math.max(0, 1 - (downTime - DOWN.fall - DOWN.lie) / DOWN.rise);
+    animator.update({
+      dt,
+      state: controller.state,
+      comboStep: controller.comboStep,
+      time01: controller.time,
+      position: controller.pos,
+      yaw: heroYaw,
+      velocity: controller.vel,
+      groundAt: groundUnderHero,
+      lookAt: screen === 'title' || downTime >= 0 ? null : lookTarget,
+      lookFocused: task !== null,
+      reaches,
+      crouch,
+      leanForward,
+      twist,
+      fall,
+    });
+  };
+
+  // ----- Camera -----
+  const camFocus = new THREE.Vector3(body.x, body.y + CAMERA_FOCUS_HEIGHT, body.z);
+  const camDir = new THREE.Vector3();
+  const raycaster = new THREE.Raycaster();
+  const updateCamera = (dt: number, frame: InputFrame | null, snap = false) => {
+    if (frame) {
+      camYaw -= frame.lookDX * MOUSE_SENSITIVITY + frame.lookRateX * LOOK_RATE * dt;
+      camPitch += frame.lookDY * MOUSE_SENSITIVITY + frame.lookRateY * LOOK_RATE * dt;
+      camPitch = Math.min(CAMERA_PITCH_MAX, Math.max(CAMERA_PITCH_MIN, camPitch));
+    }
+    // The focus follows the drawn hero closely; a little lag takes the edge off stairs and rolls.
+    const k = snap ? 1 : 1 - Math.exp(-14 * dt);
+    camFocus.x += (body.x - camFocus.x) * k;
+    camFocus.y += (drawY + CAMERA_FOCUS_HEIGHT - camFocus.y) * k;
+    camFocus.z += (body.z - camFocus.z) * k;
+
+    // From the focus back to where the camera wants to be; anything solid in between pulls it in.
+    camDir.set(Math.cos(camPitch) * Math.sin(camYaw), Math.sin(camPitch), Math.cos(camPitch) * Math.cos(camYaw));
+    raycaster.set(camFocus, camDir);
+    raycaster.far = CAMERA_DISTANCE + CAMERA_WALL_GAP;
+    const hit = raycaster.intersectObjects(level.cameraSolids, false)[0];
+    const wanted = hit ? Math.max(0.5, hit.distance - CAMERA_WALL_GAP) : CAMERA_DISTANCE;
+    // Pull in at once (never show the inside of a wall), ease back out.
+    camDist = wanted < camDist || snap ? wanted : camDist + (wanted - camDist) * (1 - Math.exp(-6 * dt));
+
+    const shake = controller.cameraShake > 0 ? controller.cameraShake * 0.12 : 0;
+    camera.position.copy(camFocus).addScaledVector(camDir, camDist);
+    camera.position.x += (Math.random() - 0.5) * shake;
+    camera.position.y += (Math.random() - 0.5) * shake;
+    camera.lookAt(camFocus);
+
+    keyLight.target.position.copy(camFocus);
+    keyLight.position.copy(camFocus).add(keyOffset);
+  };
+  updateCamera(0, null, true);
+
+  // ----- Loop -----
+  const noInput: InputFrame = { ...input.poll(), moveX: 0, moveZ: 0 };
+  let titleTime = 0;
+
+  const step = (dt: number) => {
+    const frame = input.poll();
+
+    if (screen === 'title') {
+      if (frame.confirmPressed || frame.rollPressed) setScreen('playing');
+      updateHero(dt, noInput);
+      // A slow drift around the hero while the title is up.
+      titleTime += dt;
+      camYaw = -Math.PI / 2 - 0.35 + Math.sin(titleTime * 0.15) * 0.25;
+    } else if (screen === 'paused') {
+      const stray = frame.pausePressed && performance.now() - pausedAt < 400;
+      if ((frame.pausePressed && !stray) || frame.confirmPressed) setScreen('playing');
+    } else if (frame.pausePressed) {
+      setScreen('paused');
+    } else {
+      if (frame.toolPressed && equipment && !toolSwitch && !task && !carried && downTime < 0) {
+        const to = equipment.nextTool();
+        const from = equipment.held;
+        // Put away what is in hand first (if anything), then take the next (if any).
+        toolSwitch = { from, to, phase: from ? 'stow' : 'draw', time: 0, seconds: 0, step: 0, start: null, grabbedAt: new THREE.Vector3() };
+      }
+      if (frame.debugArmourPressed && equipment) {
+        // Dev: one more placeholder piece per press, then all off.
+        armourStep = (armourStep + 1) % (PLACEHOLDER_WEARABLES.length + 1);
+        if (armourStep === 0) for (const w of PLACEHOLDER_WEARABLES) equipment.unwear(w.slot);
+        else equipment.wear(PLACEHOLDER_WEARABLES[armourStep - 1]);
+      }
+      if (frame.debugGatesPressed) {
+        const open = !level.gates.every((g) => g.open);
+        for (const gate of level.gates) level.setGateOpen(gate, open);
+      }
+      updateHero(dt, frame);
+    }
+
+    if (screen !== 'paused') {
+      syncGlb(dt);
+      updateCamera(dt, screen === 'playing' ? frame : null);
+      hudPlace.textContent = level.placeName(body.x, body.y);
+      const free = screen === 'playing' && !task && downTime < 0;
+      const usable = free && !carried ? nearestUsable() : null;
+      const prompt = free && carried ? `Put down ${carried.label}` : usable ? promptFor(usable) : '';
+      hudPrompt.textContent = prompt ? `E  ${prompt}` : '';
+      hudPrompt.classList.toggle('hidden', !prompt);
+    }
+    renderer.render(scene, camera);
+  };
+
+  let lastTs = performance.now();
+  const tick = (now: number) => {
+    const dt = Math.min((now - lastTs) / 1000, 0.05);
+    lastTs = now;
+    step(dt);
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+
+  // Handle for automated checks and for poking at the game from the console.
+  (window as unknown as Record<string, unknown>).__GAME__ = {
+    body,
+    controller,
+    level,
+    get equipment() {
+      return equipment;
+    },
+    get animator() {
+      return animator;
+    },
+    get heroModel() {
+      return glb?.root ?? null;
+    },
+    get task() {
+      return task;
+    },
+    get carried() {
+      return carried;
+    },
+    get stance() {
+      return stance;
+    },
+    get toolSwitch() {
+      return toolSwitch;
+    },
+    camera,
+    step,
+    setCamera: (yaw: number, pitch: number) => {
+      camYaw = yaw;
+      camPitch = pitch;
+    },
+    setScreen,
+    get screen() {
+      return screen;
+    },
+    teleport: (x: number, y: number, z = 0) => {
+      body.x = x;
+      body.y = y;
+      body.z = z;
+      body.vx = 0;
+      body.vz = 0;
+      drawY = y;
+      updateCamera(0, null, true);
+    },
+  };
+}
