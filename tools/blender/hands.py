@@ -39,12 +39,12 @@ WRIST_SETS = (262, 287)
 
 # How the hand sits on a 1.65 m character; lengths scale with the character's height.
 CUT = 0.047           # the old hand is removed beyond this far past the wrist joint
-WRIST_INSET = 0.024   # the new hand's wrist end sits this far past the wrist joint, inside the arm
+WRIST_INSET = 0.012   # the new hand's wrist end sits this far past the wrist joint, well inside the wrap
 LENGTH = 0.215        # from the new hand's wrist end to the tip of the middle finger
 THICKEN = 1.25        # the character is chunky: the hand is this much thicker than the source
 WIDEN = 1.08
-ARM_RADIUS = 0.043    # the arm at the wrist, which the hand's wrist end flares out to meet
-FLARE_LENGTH = 0.045  # how much of the source hand's wrist takes part in that flare
+WRIST_FIT = 0.97      # the hand's wrist end is this fraction of the arm's own size at the cut: just inside it
+FLARE_LENGTH = 0.045  # how much of the source hand's wrist takes part in meeting the arm
 
 
 def _load():
@@ -67,13 +67,19 @@ def _source_frame(verts, faces, sets):
     return wrist, fingers, palm, thumb, abs((middle_tip - wrist).dot(fingers))
 
 
-def _shape(verts, faces, sets, scale):
-    """The source hand, resized for the character, as offsets from its wrist in hand axes (along, palm, thumb)."""
+def _shape(verts, faces, sets, scale, arm_half_thick, arm_half_wide):
+    """The source hand, resized for the character, as offsets from its wrist in hand axes (along, palm, thumb).
+
+    `arm_half_thick` and `arm_half_wide` are the arm's own half sizes at the cut, top to bottom
+    and front to back: the hand's wrist end is widened to exactly those, so the two meet.
+    """
     wrist, fingers, palm, thumb, length = _source_frame(verts, faces, sets)
     size = LENGTH * scale / length
-    wrist_ring = {i for f, s in zip(faces, sets) if s in WRIST_SETS for i in f}
-    source_radius = max(((verts[i] - wrist) - fingers * (verts[i] - wrist).dot(fingers)).length for i in wrist_ring)
-    flare = max(1.0, ARM_RADIUS * scale / (source_radius * size))
+    cap = {i for f, s in zip(faces, sets) if s == WRIST_SETS[1] for i in f}
+    source_thick = max(abs((verts[i] - wrist).dot(palm)) for i in cap) * size
+    source_wide = max(abs((verts[i] - wrist).dot(thumb)) for i in cap) * size
+    flare_thick = arm_half_thick * WRIST_FIT / source_thick
+    flare_wide = arm_half_wide * WRIST_FIT / source_wide
     shaped = []
     for v in verts:
         d = v - wrist
@@ -81,8 +87,8 @@ def _shape(verts, faces, sets, scale):
         # Near the wrist the hand widens to the thickness of the character's arm, so the join closes.
         t = max(0.0, 1.0 - along / FLARE_LENGTH)
         t = t * t * (3 - 2 * t)
-        out = d.dot(palm) * (THICKEN + (max(THICKEN, flare) - THICKEN) * t)
-        side = d.dot(thumb) * (WIDEN + (max(WIDEN, flare) - WIDEN) * t)
+        out = d.dot(palm) * (THICKEN + (flare_thick - THICKEN) * t)
+        side = d.dot(thumb) * (WIDEN + (flare_wide - WIDEN) * t)
         shaped.append(Vector((along, out, side)) * size)
     return shaped
 
@@ -148,20 +154,53 @@ def _graft(mesh_obj, arm_obj, side, scale, uv, source, log):
     sign = 1.0 if side == "Left" else -1.0
     hand_bone = arm_obj.data.bones[f"mixamorig:{side}Hand"]
     wrist = arm_obj.matrix_world @ hand_bone.head_local
-    shaped = _shape(verts, faces, sets, scale)
+    me = mesh_obj.data
+    cut_x = wrist.x * sign + CUT * scale
+
+    # The arm's real cross-section where the hand joins it. The bone runs near the arm's middle
+    # but not on it, so the hand is centred on the arm as it is modelled, not on the bone.
+    ring = [mesh_obj.matrix_world @ v.co for v in me.vertices]
+    # A band just behind the cut, clear of the old hand's bulge. Image-to-3D leaves stray spikes
+    # on cloth, so the size is taken between the 8th and 92nd percentile, not the extremes.
+    ring = [c for c in ring if cut_x - 0.05 * scale < c.x * sign < cut_x - 0.008 * scale and abs(c.z - wrist.z) < 0.15 * scale]
+    if len(ring) >= 12:
+        def span(values):
+            values = sorted(values)
+            return values[int(len(values) * 0.08)], values[int(len(values) * 0.92)]
+        y0, y1 = span([c.y for c in ring])
+        z0, z1 = span([c.z for c in ring])
+        centre_y, centre_z = (y0 + y1) / 2, (z0 + z1) / 2
+        half_wide, half_thick = (y1 - y0) / 2, (z1 - z0) / 2
+    else:
+        centre_y, centre_z, half_wide, half_thick = wrist.y, wrist.z, 0.043 * scale, 0.043 * scale
+    log(f"{side} arm at the cut: centre y={centre_y:.3f} z={centre_z:.3f} (bone y={wrist.y:.3f} z={wrist.z:.3f}), "
+        f"{half_wide * 2:.3f} front to back, {half_thick * 2:.3f} top to bottom")
+    shaped = _shape(verts, faces, sets, scale, half_thick, half_wide)
+    origin = Vector((wrist.x, centre_y, centre_z))
 
     # Hand axes -> the world, for this side of a T-pose: fingers out along the arm, palm down,
     # thumb forward (-Y). The source is a right hand; the left is its mirror.
     def to_world(p):
-        return wrist + Vector((sign * (WRIST_INSET * scale + p.x), -p.z, -p.y))
+        return origin + Vector((sign * (WRIST_INSET * scale + p.x), -p.z, -p.y))
 
     world = [to_world(p) for p in shaped]
-    me = mesh_obj.data
     bm = bmesh.new()
     bm.from_mesh(me)
-    cut_x = wrist.x * sign + CUT * scale
-    doomed = [v for v in bm.verts if (mesh_obj.matrix_world @ v.co).x * sign > cut_x]
-    bmesh.ops.delete(bm, geom=doomed, context="VERTS")
+    # Slice the old hand off with a flat cut, so the wrap ends in a clean straight edge.
+    # (Deleting vertices past the line instead leaves a ragged, spiky rim.)
+    to_local = mesh_obj.matrix_world.inverted()
+    before = len(bm.verts)
+    near = [v for v in bm.verts if (mesh_obj.matrix_world @ v.co).x * sign > cut_x - 0.08 * scale]
+    near_set = set(near)
+    geom = near + [e for e in bm.edges if e.verts[0] in near_set and e.verts[1] in near_set]
+    geom += [f for f in bm.faces if all(v in near_set for v in f.verts)]
+    bmesh.ops.bisect_plane(
+        bm, geom=geom, dist=1e-5,
+        plane_co=to_local @ Vector((cut_x * sign, wrist.y, wrist.z)),
+        plane_no=(to_local.to_3x3() @ Vector((sign, 0, 0))).normalized(),
+        clear_outer=True, clear_inner=False,
+    )
+    doomed = range(max(0, before - len(bm.verts)))
 
     deform = bm.verts.layers.deform.verify()
     uv_layer = bm.loops.layers.uv.verify()
@@ -199,7 +238,7 @@ def _graft(mesh_obj, arm_obj, side, scale, uv, source, log):
         for i in range(3):
             parent = f"mixamorig:{side}Hand{name}{i}" if i else f"mixamorig:{side}Hand"
             bones.append((f"mixamorig:{side}Hand{name}{i + 1}", points[i], points[i + 1], parent))
-    log(f"{side} hand: removed {len(doomed)} old vertices, added {len(new_verts)} with {len(new_faces)} faces and {len(bones)} finger bones")
+    log(f"{side} hand: old hand sliced off ({len(doomed)} fewer vertices), added {len(new_verts)} with {len(new_faces)} faces and {len(bones)} finger bones")
     return bones
 
 
