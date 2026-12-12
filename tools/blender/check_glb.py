@@ -1,7 +1,7 @@
-"""Re-imports export/hero_master.glb in a clean scene and checks clips, sockets and root drift.
+"""Re-imports export/<name>_master.glb (default hero) in a clean scene and checks clips, sockets and root drift.
 
 Exits non-zero if anything is off, so it can gate a commit or CI step.
-  blender -b --factory-startup --python tools/blender/check_glb.py -- --project ~/evolution-3d
+  blender -b --factory-startup --python tools/blender/check_glb.py -- --project ~/evolution-3d [--name husk]
 """
 import os
 import sys
@@ -9,12 +9,16 @@ import sys
 import bpy
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from _common import CLIPS, IN_PLACE_CLIPS, SOCKETS, clear_scene, log, parse_args  # noqa: E402
+from _common import (CLIPS, IN_PLACE_CLIPS, SOCKETS, CharPaths, clear_scene, clip_names, log,  # noqa: E402
+                     parse_args)
 
 
 def main():
     args = parse_args()
-    path = os.path.join(args.project, "export", "hero_master.glb")
+    paths = CharPaths(args)
+    path = paths.master_glb
+    if not os.path.isfile(path):
+        sys.exit(f"[evolution] missing: {path}")
     clear_scene()
     bpy.context.scene.render.fps = 30  # match the export so clip frames land on integers
     bpy.ops.import_scene.gltf(filepath=path)
@@ -26,7 +30,8 @@ def main():
         problems.append("armature or mesh missing")
 
     # Mixamo route: expect the clips that were downloaded. Cut-out route (no mixamo/): expect all of them.
-    expected = [c for c in CLIPS if os.path.isfile(os.path.join(args.project, "mixamo", f"{c}.fbx"))] or CLIPS
+    names, _ = clip_names(args)
+    expected = [c for c in names if os.path.isfile(os.path.join(paths.mixamo_dir, f"{c}.fbx"))] or CLIPS
     for c in expected:
         if not any(a.name == c or a.name.startswith(c + "_") for a in bpy.data.actions):
             problems.append(f"clip missing: {c}")

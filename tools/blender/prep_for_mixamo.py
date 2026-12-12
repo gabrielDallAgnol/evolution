@@ -15,23 +15,23 @@ import bpy
 from mathutils import Matrix, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from _common import clear_scene, ensure_dir, log, parse_args, render_preview, tri_count  # noqa: E402
+from _common import CharPaths, clear_scene, ensure_dir, log, parse_args, render_preview, tri_count  # noqa: E402
 
-TARGET_HEIGHT = 1.65
 DECIMATE_ABOVE = 22_000
 DECIMATE_TARGET = 14_000
 
 
 def extra_args(p):
-    p.add_argument("--input", default=None, help="override raw/hero_apose.glb")
+    p.add_argument("--input", default=None, help="override raw/<name>_apose.glb")
     p.add_argument("--rotate-z", type=float, default=0.0,
                    help="extra Z rotation in degrees if the model does not face -Y after import")
 
 
 def main():
     args = parse_args(extra_args)
-    src = args.input or os.path.join(args.project, "raw", "hero_apose.glb")
-    dst = os.path.join(args.project, "raw", "hero_for_mixamo.fbx")
+    paths = CharPaths(args)
+    src = args.input or paths.apose_glb
+    dst = paths.for_mixamo_fbx
     if not os.path.isfile(src):
         sys.exit(f"[evolution] missing input: {src}")
 
@@ -69,7 +69,7 @@ def main():
     if len(meshes) > 1:
         bpy.ops.object.join()
     hero = bpy.context.view_layer.objects.active
-    hero.name = hero.data.name = "Hero_Mesh"
+    hero.name = hero.data.name = f"{args.name.capitalize()}_Mesh"
     for key in list(hero.data.shape_keys.key_blocks) if hero.data.shape_keys else []:
         hero.shape_key_remove(key)
 
@@ -81,7 +81,7 @@ def main():
     verts = [v.co for v in hero.data.vertices]
     lo = Vector((min(v.x for v in verts), min(v.y for v in verts), min(v.z for v in verts)))
     hi = Vector((max(v.x for v in verts), max(v.y for v in verts), max(v.z for v in verts)))
-    scale = TARGET_HEIGHT / (hi.z - lo.z)
+    scale = args.height / (hi.z - lo.z)
     offset = Vector(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, lo.z))
     hero.data.transform(Matrix.Scale(scale, 4) @ Matrix.Translation(-offset))
     hero.data.update()
@@ -139,7 +139,7 @@ def main():
     log(f"exported {dst}")
 
     if args.preview:
-        render_preview(os.path.join(ensure_dir(os.path.join(args.project, "export", "previews")), "apose.png"), hero)
+        render_preview(os.path.join(ensure_dir(paths.preview_dir), "apose.png"), hero)
 
     log("CHECKPOINT 1 DONE. Check that the hero faces -Y (front view), then upload the FBX to mixamo.com.")
 

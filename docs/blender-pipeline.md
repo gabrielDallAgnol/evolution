@@ -192,10 +192,33 @@ Over MCP, Claude can take viewport screenshots to check the facing direction and
 
 The plan: orthographic camera at a 30° pitch, transparent film, Eevee, 160×160 (or 256×256) frames. Render every 2nd frame (15 fps) at the yaw angles `-45°, +45°, -135°, +135°`, with an albedo pass (cel diffuse + ink line) and a camera-space normal pass (view-space XYZ [−1,1] → RGB [0,1]). Stitch each into `export/sprites/<clip>_albedo.png` / `<clip>_normal.png` plus a `manifest.json` (frame size, fps, clip bounds).
 
+## Other characters (enemies, family, NPCs)
+
+Every script takes `--name` (default `hero`). Another name keeps its files apart from the hero's:
+
+| | Hero | `--name husk` |
+|---|---|---|
+| Inputs | `raw/hero_apose.png`, `raw/hero_shape_white.glb` | `raw/husk_apose.png`, `raw/husk_shape_white.glb` |
+| Mixamo clips | `mixamo/<clip>.fbx` | `mixamo/husk/<clip>.fbx` |
+| Output | `export/hero_master.glb` | `export/husk_master.glb` |
+| Previews | `export/previews/` | `export/previews/husk/` |
+
+```bash
+blender -b --factory-startup --python-exit-code 1 --python tools/blender/prep_for_mixamo.py -- --name husk --height 1.4
+blender -b --factory-startup --python-exit-code 1 --python tools/blender/assemble_master.py -- --name husk
+blender -b --factory-startup --python-exit-code 1 --python tools/blender/check_glb.py -- --name husk
+```
+
+- **Clips:** every `<clip>.fbx` in the character's Mixamo folder is assembled, named after its file, with `idle` (downloaded With Skin) first. `--clips idle,walk,attack` makes those required, so a missing one is reported. The same holds for the hero: drop `cast.fbx` into `mixamo/` and it is added after the 10 standard clips.
+- **In place:** clips named `walk`, `run`, `roll` or `jump` get their root drift removed.
+- **Height:** `--height` sets the size in metres (the hero is 1.65).
+- **Rigging:** Mixamo's auto-rigger only takes two-legged humanoids. `rig_for_mixamo.py` places its joints for the hero's proportions, scaled to the mesh height; for a very different body, use Mixamo's own auto-rigger or adjust `JOINTS`.
+- **Shipping:** copy `export/<name>_master.glb` to the path the game loads, as listed in [demo-plan.md](demo-plan.md) (for example `public/assets/enemies/husk.glb`).
+
 ## Testing without real art
 
 ```bash
 blender -b --factory-startup --python tools/blender/tests/make_fixtures.py -- --project /tmp/e3d
 ```
 
-This writes a stand-in mesh and 10 fake mixamorig clips (walk and run drift 0.8 m on purpose), so both checkpoints and `check_glb.py` can run end to end.
+This writes a stand-in mesh and 10 fake mixamorig clips (walk and run drift 0.8 m on purpose), so both checkpoints and `check_glb.py` can run end to end. Add `--name husk` for a second character with an enemy's clips (`idle walk attack hit death`).

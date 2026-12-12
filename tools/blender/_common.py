@@ -31,11 +31,61 @@ def parse_args(extra=None):
     p.add_argument("--project", default=os.environ.get("EVOLUTION_3D_DIR", DEFAULT_PROJECT),
                    help="evolution-3d working folder (raw/, mixamo/, export/)")
     p.add_argument("--preview", action="store_true", help="render preview PNGs (needs a GPU session)")
+    p.add_argument("--name", default="hero",
+                   help="character to process (default hero). Other names use raw/<name>_*, "
+                        "mixamo/<name>/ and export/<name>_master.glb")
+    p.add_argument("--clips", default=None,
+                   help="comma-separated clip names, idle first (default: the hero's 10 clips for "
+                        "the hero, plus every other <clip>.fbx found in the character's mixamo folder)")
+    p.add_argument("--height", type=float, default=1.65, help="height in metres to normalise the mesh to")
     if extra:
         extra(p)
     args = p.parse_args(argv)
     args.project = os.path.abspath(os.path.expanduser(args.project))
+    if not args.name.replace("_", "").isalnum():
+        sys.exit(f"[evolution] --name must be letters, digits and underscores: {args.name!r}")
     return args
+
+
+class CharPaths:
+    """Where one character's files live inside the project folder.
+
+    The hero keeps its original layout (mixamo/idle.fbx, export/previews/*.png); every other
+    character gets its own mixamo/<name>/ and export/previews/<name>/ so nothing collides.
+    """
+
+    def __init__(self, args):
+        n, proj = args.name, args.project
+        raw = os.path.join(proj, "raw")
+        export = os.path.join(proj, "export")
+        hero = n == "hero"
+        self.shape_glb = os.path.join(raw, f"{n}_shape_white.glb")
+        self.apose_png = os.path.join(raw, f"{n}_apose.png")
+        self.apose_glb = os.path.join(raw, f"{n}_apose.glb")
+        self.for_mixamo_fbx = os.path.join(raw, f"{n}_for_mixamo.fbx")
+        self.rigged_fbx = os.path.join(raw, f"{n}_rigged_for_mixamo.fbx")
+        self.mixamo_dir = os.path.join(proj, "mixamo") if hero else os.path.join(proj, "mixamo", n)
+        self.export_dir = export
+        self.master_glb = os.path.join(export, f"{n}_master.glb")
+        self.report_json = os.path.join(export, f"{n}_master.report.json")
+        self.rigged_blend = os.path.join(export, f"{n}_rigged.blend")
+        self.preview_dir = os.path.join(export, "previews") if hero else os.path.join(export, "previews", n)
+
+
+def clip_names(args):
+    """(clips to assemble in order, clips that must exist). idle always comes first."""
+    paths = CharPaths(args)
+    if args.clips:
+        required = [c.strip() for c in args.clips.split(",") if c.strip()]
+    else:
+        required = list(CLIPS) if args.name == "hero" else ["idle"]
+    found = []
+    if os.path.isdir(paths.mixamo_dir):
+        found = sorted(f[:-4] for f in os.listdir(paths.mixamo_dir) if f.lower().endswith(".fbx"))
+    names = required + [c for c in found if c not in required]
+    if "idle" in names:
+        names.remove("idle")
+    return ["idle"] + names, required
 
 
 def log(msg):

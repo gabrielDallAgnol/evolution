@@ -11,7 +11,7 @@ import bpy
 from mathutils import Vector
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-from _common import CLIPS, clear_scene, ensure_dir, log, parse_args  # noqa: E402
+from _common import CharPaths, clear_scene, clip_names, ensure_dir, log, parse_args  # noqa: E402
 
 BONES = [  # name, head, tail, parent
     ("mixamorig:Hips", (0, 0, 0.95), (0, 0, 1.05), None),
@@ -95,13 +95,18 @@ def animate(arm, clip):
 
 def main():
     args = parse_args()
-    raw = ensure_dir(os.path.join(args.project, "raw"))
-    mixamo = ensure_dir(os.path.join(args.project, "mixamo"))
+    paths = CharPaths(args)
+    ensure_dir(os.path.dirname(paths.apose_glb))
+    mixamo = ensure_dir(paths.mixamo_dir)
+    # The hero gets its 10 clips; another character gets --clips (default: an enemy's set).
+    if args.name != "hero" and not args.clips:
+        args.clips = "idle,walk,attack,hit,death"
+    CLIPS, _ = clip_names(args)
 
     clear_scene()
     make_body()
-    bpy.ops.export_scene.gltf(filepath=os.path.join(raw, "hero_apose.glb"), export_format="GLB")
-    log("fixture raw/hero_apose.glb")
+    bpy.ops.export_scene.gltf(filepath=paths.apose_glb, export_format="GLB")
+    log(f"fixture {paths.apose_glb}")
 
     for clip in CLIPS:
         clear_scene()

@@ -23,12 +23,12 @@ import numpy as np
 from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from _common import clear_scene, ensure_dir, log, parse_args, render_preview  # noqa: E402
+from _common import CharPaths, clear_scene, ensure_dir, log, parse_args, render_preview  # noqa: E402
 
 
 def extra_args(p):
-    p.add_argument("--mesh", default=None, help="default raw/hero_shape_white.glb")
-    p.add_argument("--image", default=None, help="default raw/hero_apose.png")
+    p.add_argument("--mesh", default=None, help="default raw/<name>_shape_white.glb")
+    p.add_argument("--image", default=None, help="default raw/<name>_apose.png")
     p.add_argument("--neck", type=float, default=0.285,
                    help="chin/neck height as a fraction of image height from the top (head = above)")
     p.add_argument("--hair-band", type=float, nargs=2, default=[0.13, 0.185],
@@ -80,10 +80,10 @@ def bleed(px, mask, iterations, trim=4):
 
 def main():
     args = parse_args(extra_args)
-    raw = os.path.join(args.project, "raw")
-    mesh_path = args.mesh or os.path.join(raw, "hero_shape_white.glb")
-    img_path = args.image or os.path.join(raw, "hero_apose.png")
-    out = os.path.join(raw, "hero_apose.glb")
+    paths = CharPaths(args)
+    mesh_path = args.mesh or paths.shape_glb
+    img_path = args.image or paths.apose_png
+    out = paths.apose_glb
 
     clear_scene()
     _, px = load_pixels(img_path)
@@ -94,7 +94,7 @@ def main():
     log(f"image {W}x{H}, silhouette x {ix0}-{ix1}, y {iy0}-{iy1}")
 
     tex = bleed(px, mask, args.bleed)
-    tex_img = bpy.data.images.new("hero_apose_projected", W, H, alpha=False)
+    tex_img = bpy.data.images.new(f"{args.name}_apose_projected", W, H, alpha=False)
     tex_img.pixels[:] = tex[::-1].ravel()
     tex_img.pack()
 
@@ -160,7 +160,7 @@ def main():
     uv.data.foreach_set("uv", uvs.ravel())
     log(f"projected {len(me.polygons)} faces, {int(back_head.sum())} back-of-head faces use the hair band")
 
-    mat = bpy.data.materials.new("hero_projected")
+    mat = bpy.data.materials.new(f"{args.name}_projected")
     nt = mat.node_tree
     bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
     texnode = nt.nodes.new("ShaderNodeTexImage")
@@ -170,7 +170,7 @@ def main():
     bsdf.inputs["Metallic"].default_value = 0.0
     me.materials.clear()
     me.materials.append(mat)
-    hero.name = me.name = "Hero_Mesh"
+    hero.name = me.name = f"{args.name.capitalize()}_Mesh"
 
     bpy.ops.object.select_all(action="DESELECT")
     hero.select_set(True)
@@ -178,7 +178,7 @@ def main():
     log(f"exported {out} ({os.path.getsize(out) / 1e6:.1f} MB)")
 
     if args.preview:
-        prev = ensure_dir(os.path.join(args.project, "export", "previews"))
+        prev = ensure_dir(paths.preview_dir)
         for name, yaw in (("projected_front", 0), ("projected_side", 70), ("projected_back", 180)):
             render_preview(os.path.join(prev, f"{name}.png"), hero, yaw_deg=yaw)
 

@@ -20,7 +20,7 @@ import bpy
 from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(__file__))
-from _common import clear_scene, ensure_dir, log, parse_args, render_preview  # noqa: E402
+from _common import CharPaths, clear_scene, ensure_dir, log, parse_args, render_preview  # noqa: E402
 
 H = 1.65  # prep_for_mixamo normalises the hero to this height
 
@@ -182,15 +182,16 @@ def test_pose(arm, on):
 
 def main():
     args = parse_args()
-    src = os.path.join(args.project, "raw", "hero_for_mixamo.fbx")
-    dst = os.path.join(args.project, "raw", "hero_rigged_for_mixamo.fbx")
+    paths = CharPaths(args)
+    src = paths.for_mixamo_fbx
+    dst = paths.rigged_fbx
     clear_scene()
     bpy.ops.import_scene.fbx(filepath=src)
     meshes = [o for o in bpy.context.scene.objects if o.type == "MESH"]
     if len(meshes) != 1:
         raise SystemExit(f"expected one mesh in {src}, found {len(meshes)}")
     mesh = meshes[0]
-    mesh.name = "Hero_Mesh"
+    mesh.name = f"{args.name.capitalize()}_Mesh"
     height = max((mesh.matrix_world @ Vector(c)).z for c in mesh.bound_box)
     scale = height / H
     log(f"mesh height {height:.3f} m, joint scale {scale:.3f}")
@@ -211,13 +212,13 @@ def main():
     log(f"exported {dst}")
 
     if args.preview:
-        out = ensure_dir(os.path.join(args.project, "export", "previews"))
+        out = ensure_dir(paths.preview_dir)
         render_preview(os.path.join(out, "rig_tpose.png"), mesh, yaw_deg=0.0)
         test_pose(arm, True)
         render_preview(os.path.join(out, "rig_testpose.png"), mesh, yaw_deg=0.0)
         render_preview(os.path.join(out, "rig_testpose_side.png"), mesh, yaw_deg=60.0)
         test_pose(arm, False)
-        bpy.ops.wm.save_as_mainfile(filepath=os.path.join(args.project, "export", "hero_rigged.blend"))
+        bpy.ops.wm.save_as_mainfile(filepath=paths.rigged_blend)
 
 
 if __name__ == "__main__":

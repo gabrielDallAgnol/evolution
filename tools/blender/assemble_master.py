@@ -1,4 +1,4 @@
-"""Checkpoint 2: merge Mixamo clips into one armature, add sockets, export hero_master.glb.
+"""Checkpoint 2: merge Mixamo clips into one armature, add sockets, export <name>_master.glb.
 
 Input:  <project>/mixamo/idle.fbx (With Skin) + the other clips (Without Skin)
 Output: <project>/export/hero_master.glb (+ export/previews/*.png with --preview)
@@ -13,7 +13,7 @@ import sys
 import bpy
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from _common import (CLIPS, IN_PLACE_CLIPS, SOCKETS, clear_scene, ensure_dir,  # noqa: E402
+from _common import (IN_PLACE_CLIPS, SOCKETS, CharPaths, clear_scene, clip_names, ensure_dir,  # noqa: E402
                      fcurves, log, parse_args, render_preview, tri_count)
 
 HIPS = "mixamorig:Hips"
@@ -123,11 +123,14 @@ def flatten_materials(mesh_obj):
 
 def main():
     args = parse_args(extra_args)
-    mixamo_dir = os.path.join(args.project, "mixamo")
-    export_dir = ensure_dir(os.path.join(args.project, "export"))
-    out_glb = os.path.join(export_dir, "hero_master.glb")
+    paths = CharPaths(args)
+    mixamo_dir = paths.mixamo_dir
+    export_dir = ensure_dir(paths.export_dir)
+    out_glb = paths.master_glb
+    CLIPS, required = clip_names(args)
+    log(f"character '{args.name}': clips {CLIPS}")
 
-    missing = [c for c in CLIPS if not os.path.isfile(os.path.join(mixamo_dir, f"{c}.fbx"))]
+    missing = [c for c in ["idle", *required] if not os.path.isfile(os.path.join(mixamo_dir, f"{c}.fbx"))]
     if "idle" in missing:
         sys.exit(f"[evolution] need {mixamo_dir}/idle.fbx (downloaded With Skin)")
     if missing:
@@ -138,7 +141,7 @@ def main():
 
     # --- master rig from idle
     arm, objs, _, idle_action = import_fbx(os.path.join(mixamo_dir, "idle.fbx"))
-    arm.name = "Hero_Armature"
+    arm.name = f"{args.name.capitalize()}_Armature"
     meshes = [o for o in objs if o.type == "MESH"]
     if not meshes:
         sys.exit("[evolution] idle.fbx has no mesh: download it With Skin")
@@ -149,7 +152,7 @@ def main():
         bpy.context.view_layer.objects.active = meshes[0]
         bpy.ops.object.join()
     hero = meshes[0]
-    hero.name = hero.data.name = "Hero_Mesh"
+    hero.name = hero.data.name = f"{args.name.capitalize()}_Mesh"
     actions = {}
     if idle_action:
         idle_action.name = "idle"
@@ -226,13 +229,13 @@ def main():
             report["clips"].append({"name": name, "frames": [int(s), int(e)],
                                     "seconds": round((e - s) / fps, 3)})
     log("VERIFY " + json.dumps(report, indent=2))
-    with open(os.path.join(export_dir, "hero_master.report.json"), "w") as f:
+    with open(paths.report_json, "w") as f:
         json.dump(report, f, indent=2)
 
     if args.preview:
-        prev_dir = ensure_dir(os.path.join(export_dir, "previews"))
+        prev_dir = ensure_dir(paths.preview_dir)
         ad.use_nla = False
-        for name, at in [("idle", 0.0), ("run", 0.5), ("attack1", 0.5)]:
+        for name, at in [("idle", 0.0), ("run", 0.5), ("walk", 0.5), ("attack1", 0.5), ("attack", 0.5)]:
             a = actions.get(name)
             if not a:
                 continue
