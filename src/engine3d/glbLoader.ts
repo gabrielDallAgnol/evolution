@@ -44,6 +44,30 @@ export interface ImportedGlbCharacter {
   dispose: () => void;
 }
 
+/** Decode raw image bytes directly without URL.createObjectURL (which sandboxed webviews can block). */
+async function decodeImageBytes(bytes: Uint8Array, mimeType: string): Promise<ImageBitmap | HTMLImageElement> {
+  if (typeof createImageBitmap === 'function') {
+    try {
+      const ab = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+      return await createImageBitmap(new Blob([ab], { type: mimeType }), { imageOrientation: 'none' });
+    } catch {
+      // fall through to data-URL HTMLImageElement
+    }
+  }
+  let binary = '';
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
+  const dataUrl = `data:${mimeType};base64,${btoa(binary)}`;
+  return await new Promise<HTMLImageElement>((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = (e) => reject(e);
+    img.src = dataUrl;
+  });
+}
+
 /**
  * Load any external .glb / .gltf (from free Hunyuan3D 2.0, Meshy, Tripo3D, Blender, or Mixamo),
  * auto-scale to 1.65m grounded at y=0, and automatically apply our Hand-Painted Cel-Shader + Ink Outlines!
@@ -51,6 +75,30 @@ export interface ImportedGlbCharacter {
 export async function loadAndToonifyGlb(file: File): Promise<ImportedGlbCharacter> {
   const buffer = await file.arrayBuffer();
   const loader = new GLTFLoader();
+  // Decode embedded bufferView images directly so sandboxed/proxied previews never stall on fetch('blob:...').
+  loader.register((parser) => ({
+    name: 'direct_bufferview_texture',
+    loadTexture(textureIndex: number) {
+      const json = parser.json;
+      const texDef = json.textures?.[textureIndex];
+      const srcDef = texDef?.source !== undefined ? json.images?.[texDef.source] : undefined;
+      if (!srcDef || srcDef.bufferView === undefined) return null;
+      return parser.getDependency('bufferView', srcDef.bufferView).then(async (bv: ArrayBuffer) => {
+        const mime = srcDef.mimeType || 'image/png';
+        const source = await decodeImageBytes(new Uint8Array(bv), mime);
+        const tex = new THREE.Texture(source);
+        tex.flipY = false;
+        tex.name = texDef.name || srcDef.name || `tex_${textureIndex}`;
+        const sampler = texDef.sampler !== undefined ? json.samplers?.[texDef.sampler] : undefined;
+        if (sampler?.wrapS) tex.wrapS = sampler.wrapS;
+        else tex.wrapS = THREE.RepeatWrapping;
+        if (sampler?.wrapT) tex.wrapT = sampler.wrapT;
+        else tex.wrapT = THREE.RepeatWrapping;
+        tex.needsUpdate = true;
+        return tex;
+      });
+    },
+  }));
 
   const gltf = await new Promise<{ scene: THREE.Group; animations: THREE.AnimationClip[] }>(
     (resolve, reject) => {
@@ -85,7 +133,8 @@ export async function loadAndToonifyGlb(file: File): Promise<ImportedGlbCharacte
     }
   });
 
-  const outlineThickness = 0.018 / Math.max(scale, 0.05);
+  // Crisp illustrated ink outline (~9.5 mm) so fingers, neck, and hair tips stay clean without heavy blobs.
+  const outlineThickness = 0.0095 / Math.max(scale, 0.05);
   for (const m of meshes) {
     m.castShadow = true;
     m.receiveShadow = true;
@@ -104,13 +153,13 @@ export async function loadAndToonifyGlb(file: File): Promise<ImportedGlbCharacte
         alphaTest: orig.alphaTest,
         side: orig.side,
         rimColor: 0xffe9c8,
-        rimStrength: 0.18,
+        rimStrength: 0.16,
       });
       m.material = toon;
     }
-    // 5 cm depth push: interior overhangs (hair fringe over the eyes) stop drawing ink bands,
-    // the silhouette against the floor and background keeps its full outline.
-    attachInkOutline(m, outlineThickness, undefined, 0.05);
+    // 4.5 cm depth push: interior overhangs (hair fringe over the eyes, chin over neck) stop drawing ink bands,
+    // while the outer silhouette against the floor and background keeps its full crisp outline.
+    attachInkOutline(m, outlineThickness, 0x1b1412, 0.045);
   }
 
   const mixer = new THREE.AnimationMixer(model);

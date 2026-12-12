@@ -247,13 +247,24 @@ export function startGame(): void {
   const RIGHT_SWITCH_PALM = new THREE.Vector3(-0.22, -0.22, -0.95).normalize();
   const LEFT_SWITCH_PALM = new THREE.Vector3(-0.88, -0.22, 0.42).normalize();
 
+  // Hide the built-in procedural fallback while hero_master.glb downloads so the player never flashes.
+  hero.group.visible = false;
+  hero.clothCape.mesh.visible = false;
+
   void (async () => {
     const buffer = await fetchAsset('hero/hero_master.glb');
-    if (!buffer) return; // no shipped hero: the built-in one stays visible
+    if (!buffer) {
+      // No shipped hero: fall back to the built-in procedural rig.
+      hero.group.visible = true;
+      hero.applyEquipment(controller.equipment);
+      return;
+    }
     try {
       const loaded = await loadAndToonifyGlb(new File([buffer], 'hero_master.glb'));
       if (!loaded.hasPipelineClips) {
         loaded.dispose();
+        hero.group.visible = true;
+        hero.applyEquipment(controller.equipment);
         return;
       }
       scene.add(loaded.root);
@@ -271,6 +282,8 @@ export function startGame(): void {
       holdTool('sword');
     } catch (err) {
       console.warn('hero_master.glb could not be loaded; using the built-in hero', err);
+      hero.group.visible = true;
+      hero.applyEquipment(controller.equipment);
     }
   })();
 

@@ -2,8 +2,38 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { attachInkOutline, createToonMaterial } from '../engine3d/toonMaterial';
 
+function baseWithTrailingSlash(): string {
+  const u = new URL(document.baseURI);
+  // If opened behind a proxy at e.g. /proxy/5173 (without trailing slash), append '/'
+  // so relative asset paths stay inside the app prefix instead of escaping up one segment.
+  if (!u.pathname.endsWith('/') && !/\.[a-z0-9]+$/i.test(u.pathname)) {
+    u.pathname += '/';
+  }
+  return u.href;
+}
+
 /** URL of a file under public/assets/ (paths as listed in docs/demo-plan.md). */
-export const assetUrl = (path: string) => new URL(`assets/${path}`, document.baseURI).href;
+export const assetUrl = (path: string) => new URL(`assets/${path}`, baseWithTrailingSlash()).href;
+
+function candidateAssetUrls(path: string): string[] {
+  const urls = new Set<string>();
+  // In Vite dev mode, import.meta.url is <prefix>/src/game/assets.ts -> ../../assets/<path>
+  // always preserves any reverse-proxy subpath prefix regardless of document.baseURI.
+  try {
+    const mod = new URL(import.meta.url);
+    if (mod.pathname.includes('/src/game/')) {
+      urls.add(new URL(`../../assets/${path}`, mod).href);
+    } else if (mod.pathname.includes('/assets/')) {
+      urls.add(new URL(`../assets/${path}`, mod).href);
+    }
+  } catch {
+    // ignore
+  }
+  urls.add(assetUrl(path));
+  urls.add(new URL(`assets/${path}`, document.baseURI).href);
+  urls.add(`/assets/${path}`);
+  return [...urls];
+}
 
 /**
  * Fetch an asset that may not exist yet. Returns null when the file is missing, so the caller
@@ -11,14 +41,29 @@ export const assetUrl = (path: string) => new URL(`assets/${path}`, document.bas
  * content-type check.)
  */
 export async function fetchAsset(path: string): Promise<ArrayBuffer | null> {
-  try {
-    const res = await fetch(assetUrl(path));
-    if (!res.ok) return null;
-    if ((res.headers.get('content-type') ?? '').includes('text/html')) return null;
-    return await res.arrayBuffer();
-  } catch {
-    return null;
+  const isGlb = /\.glb$/i.test(path);
+  for (const url of candidateAssetUrls(path)) {
+    const ac = new AbortController();
+    const timer = window.setTimeout(() => ac.abort(), 8000);
+    try {
+      const res = await fetch(url, { credentials: 'same-origin', signal: ac.signal });
+      if (!res.ok) continue;
+      if ((res.headers.get('content-type') ?? '').includes('text/html')) continue;
+      const buf = await res.arrayBuffer();
+      if (buf.byteLength < 4) continue;
+      // Guard against proxy HTML/text fallback pages that omit text/html content-type
+      if (isGlb) {
+        const hdr = new Uint8Array(buf, 0, 4);
+        if (hdr[0] !== 0x67 || hdr[1] !== 0x6c || hdr[2] !== 0x54 || hdr[3] !== 0x46) continue;
+      }
+      return buf;
+    } catch {
+      // try next candidate URL
+    } finally {
+      window.clearTimeout(timer);
+    }
   }
+  return null;
 }
 
 /**

@@ -209,11 +209,17 @@ function bootstrap3D() {
     turntable = optTurntable.checked;
   });
 
+  const applyActiveEquipment = () => {
+    hero.applyEquipment(controller.equipment);
+    // The built-in Verlet cape belongs to the procedural rig; keep it hidden while an imported GLB hero is active.
+    if (importedGlb) hero.clothCape.mesh.visible = false;
+  };
+
   // Weapon selector
   document.querySelectorAll<HTMLButtonElement>('#weapon-grid .chip').forEach((btn) => {
     btn.addEventListener('click', () => {
       controller.equipment.weapon = btn.dataset.weapon as WeaponType;
-      hero.applyEquipment(controller.equipment);
+      applyActiveEquipment();
       syncUI();
     });
   });
@@ -223,7 +229,7 @@ function bootstrap3D() {
     const el = document.getElementById(id) as HTMLInputElement;
     el.addEventListener('change', () => {
       controller.equipment[key] = el.checked;
-      hero.applyEquipment(controller.equipment);
+      applyActiveEquipment();
     });
   };
   bindGear('gear-shield', 'shield');
@@ -243,7 +249,7 @@ function bootstrap3D() {
       const p = presets[btn.dataset.preset!];
       if (p) {
         controller.equipment = { ...p };
-        hero.applyEquipment(controller.equipment);
+        applyActiveEquipment();
         syncUI();
       }
     });
@@ -577,14 +583,13 @@ function bootstrap3D() {
   // Start with the pipeline hero (tools/blender -> public/assets/hero/hero_master.glb);
   // the built-in procedural hero stays one click away ("Built-in Hero").
   void (async () => {
-    const url = new URL('assets/hero/hero_master.glb', document.baseURI).href;
     try {
-      const res = await fetch(url);
-      if (!res.ok) return; // no shipped hero: keep the built-in one
-      const blob = await res.blob();
-      await handleGlbFile(new File([blob], 'hero_master.glb'));
+      const { fetchAsset } = await import('./game/assets');
+      const buffer = await fetchAsset('hero/hero_master.glb');
+      if (!buffer) return; // no shipped hero: keep the built-in one
+      await handleGlbFile(new File([buffer], 'hero_master.glb'));
     } catch (err) {
-      console.warn(`Default hero ${url} not loaded`, err);
+      console.warn('Default hero_master.glb not loaded', err);
     }
   })();
 }

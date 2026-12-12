@@ -94,8 +94,8 @@ export const STOW_SLOTS: StowSlot[] = [
 const GRIP = { behindFingerRoots: 0.02, belowPalm: 0.04, diagonal: (30 * Math.PI) / 180, tilt: (20 * Math.PI) / 180 };
 /** How much easier a place must be to be worth passing the tool from the left hand to the right. */
 const HAND_OVER_COST = 0.25;
-/** Where the shield rides when it is not on the arm: flat on the back, under anything slung there. */
-const SHIELD_STOW = { bone: 'Spine2', position: new THREE.Vector3(0.02, 1.03, -0.17), clearance: 0.052, radius: 0.25, pitch: -0.16 };
+/** Where the shield rides when it is not on the arm: flat on the back, cleanly layered over slung tools. */
+const SHIELD_STOW = { bone: 'Spine2', position: new THREE.Vector3(0.02, 1.03, -0.17), clearance: 0.088, radius: 0.25, pitch: -0.16 };
 
 const metal = () => createToonMaterial({ color: 0x8c9199, rimColor: 0xfff0d4, rimStrength: 0.16 });
 const darkMetal = () => createToonMaterial({ color: 0x4d535c, rimColor: 0xdce7f5, rimStrength: 0.14 });

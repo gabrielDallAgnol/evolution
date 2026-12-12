@@ -7,11 +7,11 @@ let sharedToonGradient: THREE.DataTexture | null = null;
  */
 export function getToonGradientMap(): THREE.DataTexture {
   if (sharedToonGradient) return sharedToonGradient;
-  // Crisp anime/Hades-style cel bands
+  // Crisp anime/Hades-style cel bands (shadow floor lifted so hand-painted textures never crush to black)
   const colors = new Uint8Array([
-    68, 68, 68, 255,
-    132, 132, 132, 255,
-    208, 208, 208, 255,
+    108, 108, 108, 255,
+    166, 166, 166, 255,
+    222, 222, 222, 255,
     255, 255, 255, 255,
   ]);
   const tex = new THREE.DataTexture(colors, 4, 1, THREE.RGBAFormat);
@@ -132,6 +132,53 @@ export function createInkOutlineMaterial(
 }
 
 /**
+ * Build an outline geometry whose normals are averaged across vertices that share the same
+ * 3D position (UV/hard-edge seams). Without welding, inverted-hull extrusion splits open at seams.
+ */
+function buildSmoothOutlineGeometry(src: THREE.BufferGeometry): THREE.BufferGeometry {
+  const pos = src.getAttribute('position');
+  const nrm = src.getAttribute('normal');
+  if (!pos || !nrm) return src;
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', pos);
+  const skinIndex = src.getAttribute('skinIndex');
+  const skinWeight = src.getAttribute('skinWeight');
+  if (skinIndex) geo.setAttribute('skinIndex', skinIndex);
+  if (skinWeight) geo.setAttribute('skinWeight', skinWeight);
+  if (src.index) geo.setIndex(src.index);
+
+  const count = pos.count;
+  const sums = new Map<string, [number, number, number]>();
+  const keys = new Array<string>(count);
+  for (let i = 0; i < count; i++) {
+    const k = `${Math.round(pos.getX(i) * 1e4)},${Math.round(pos.getY(i) * 1e4)},${Math.round(pos.getZ(i) * 1e4)}`;
+    keys[i] = k;
+    let acc = sums.get(k);
+    if (!acc) {
+      acc = [0, 0, 0];
+      sums.set(k, acc);
+    }
+    acc[0] += nrm.getX(i);
+    acc[1] += nrm.getY(i);
+    acc[2] += nrm.getZ(i);
+  }
+
+  const smooth = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) {
+    const acc = sums.get(keys[i])!;
+    const len = Math.hypot(acc[0], acc[1], acc[2]) || 1;
+    smooth[i * 3] = acc[0] / len;
+    smooth[i * 3 + 1] = acc[1] / len;
+    smooth[i * 3 + 2] = acc[2] / len;
+  }
+  geo.setAttribute('normal', new THREE.BufferAttribute(smooth, 3));
+  geo.boundingBox = src.boundingBox;
+  geo.boundingSphere = src.boundingSphere;
+  return geo;
+}
+
+/**
  * Attach a synced inverted-hull ink outline child to any Mesh or SkinnedMesh.
  */
 export function attachInkOutline(
@@ -141,15 +188,16 @@ export function attachInkOutline(
   depthPush = 0
 ): THREE.Mesh {
   const outlineMat = createInkOutlineMaterial(thickness, color, depthPush);
+  const outlineGeo = buildSmoothOutlineGeometry(mesh.geometry);
   let outline: THREE.Mesh;
 
   if ((mesh as THREE.SkinnedMesh).isSkinnedMesh) {
     const sm = mesh as THREE.SkinnedMesh;
-    const outlineSkinned = new THREE.SkinnedMesh(sm.geometry, outlineMat);
+    const outlineSkinned = new THREE.SkinnedMesh(outlineGeo, outlineMat);
     outlineSkinned.bind(sm.skeleton, sm.bindMatrix);
     outline = outlineSkinned;
   } else {
-    outline = new THREE.Mesh(mesh.geometry, outlineMat);
+    outline = new THREE.Mesh(outlineGeo, outlineMat);
   }
 
   outline.name = `${mesh.name}_outline`;

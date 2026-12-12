@@ -83,6 +83,20 @@ function getImageSizes(gltf, bin) {
       if (slice.length >= 24 && slice[0] === 0x89 && slice[1] === 0x50 && slice[2] === 0x4e && slice[3] === 0x47) {
         width = slice.readUInt32BE(16);
         height = slice.readUInt32BE(20);
+      } else if (slice.length >= 4 && slice[0] === 0xff && slice[1] === 0xd8) {
+        // JPEG SOF0/SOF2 marker width/height
+        let o = 2;
+        while (o + 9 < slice.length) {
+          if (slice[o] !== 0xff) break;
+          const marker = slice[o + 1];
+          const segLen = slice.readUInt16BE(o + 2);
+          if ((marker >= 0xc0 && marker <= 0xc3) || (marker >= 0xc5 && marker <= 0xc7)) {
+            height = slice.readUInt16BE(o + 5);
+            width = slice.readUInt16BE(o + 7);
+            break;
+          }
+          o += 2 + segLen;
+        }
       }
     }
     results.push({ name: img.name || '(unnamed)', mime: img.mimeType || 'unknown', width, height });
