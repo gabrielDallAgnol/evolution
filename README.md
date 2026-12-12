@@ -2,7 +2,8 @@
 
 Dark-fantasy 2.5D character pipeline: hand-painted art → one animated `hero_master.glb` (10 clips, 4 equipment sockets) for a Three.js renderer. It goes either through a 2D cut-out rig built from part sheets, or through image-to-3D + Mixamo.
 
-- **Engine** (`src/`): Vite + Three.js 2.5D cel-shaded studio (`npm install`, then `npm run dev`)
+- **Game** (`src/game/`): *The Spire*, a third-person game about rebuilding a home beside a tower (`npm install`, then `npm run dev`). Concept in [`docs/concept.md`](docs/concept.md), demo scope and asset list in [`docs/demo-plan.md`](docs/demo-plan.md), how assets are reused and upgraded in [`docs/asset-system.md`](docs/asset-system.md), the hero, tools and armour in [`docs/hero-spec.md`](docs/hero-spec.md)
+- **Character studio** (`src/main.ts`, at `/?studio`): the Vite + Three.js 2.5D cel-shaded studio for checking assets
   - `src/engine3d/`: skinned 3D hero, toon + ink-outline shader, Verlet cape, combat controller, FX
   - `src/engine3d/glbLoader.ts`: drag-and-drop `.glb` import. Pipeline GLBs (the 10 clip names below) follow the controller: WASD walk/run, 3-hit combo → `attack1..3`, roll → `roll`, block, jump, hit
   - `src/engine/`: the earlier 2D cut-out (paper-doll) studio
