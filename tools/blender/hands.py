@@ -1,194 +1,205 @@
-"""New hands with separate fingers, grafted onto a rigged character at the wrists.
+"""New hands with five fingers, grafted onto a rigged character at the wrists.
 
 Image-to-3D gives hands as one fused lump, which cannot open, close or grip. This cuts the
-old hands off just past the wrist and builds new ones in their place: a palm, a thumb, an
-index finger and the other three fingers together as one, each a smooth tube skinned to its
-own chain of bones. The join sits under the character's wrist wraps.
+old hands off just past the wrist and puts a properly modelled hand in their place: the
+stylized hand from Blender Studio's Human Base Meshes bundle (CC0), kept in
+assets/hand_stylized.json (see extract_hand_base.py). The join sits under the character's
+wrist wraps.
+
+That hand comes divided into one region per finger segment. Those regions give both the
+finger joints (where two regions meet) and the skinning (each region follows its bone, eased
+across the joints), so nothing is placed or painted by hand.
 
 The finger bones use Mixamo's names (`mixamorig:LeftHandThumb1..3`, `...Index1..3`,
-`...Middle1..3`; the three joined fingers ride on `Middle`), so finger animation from Mixamo
-would apply later. The clips made so far carry none, so the game poses the fingers itself.
+`...Middle1..3`, `...Ring1..3`, `...Pinky1..3`), so finger animation from Mixamo would apply
+later. The clips made so far carry none, so the game poses the fingers itself.
 
-Called from assemble_master.py (`--hands`); not a script on its own. Everything is laid out
-in world space relative to each hand bone, in metres for a 1.65 m character, and scaled by the
-character's real height. The character must be in a T-pose: arms out along X, palms down.
+Called from assemble_master.py (`--hands`); not a script on its own. The character must be in
+a T-pose: arms out along X, palms down, facing -Y.
 """
-import math
+import json
+import os
 
 import bmesh
 import bpy
 from mathutils import Vector
 
-RING = 10  # vertices round each tube
+ASSET = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "hand_stylized.json")
 
-# Offsets from the wrist (the hand bone's head), for the LEFT hand of a 1.65 m character:
-# x runs out along the arm, y is toward the back (the thumb is on the -y side), z is up.
-CUT = 0.047          # the old hand is removed beyond this far past the wrist
-WRIST_RADIUS = 0.044
-PALM = {"start": 0.037, "full": 0.085, "end": 0.150, "centre": (-0.022, -0.003), "half_width": 0.054, "half_thick": 0.021}
-FINGERS = {
-    # name: (root offset from wrist, direction, segment length, half width, half thickness)
-    "Index": ((0.148, -0.058, -0.003), (1.0, -0.04, 0.0), 0.027, 0.0165, 0.0165),
-    "Middle": ((0.150, -0.003, -0.003), (1.0, 0.03, 0.0), 0.028, 0.0335, 0.0170),
-    "Thumb": ((0.075, -0.066, -0.008), (0.55, -0.83, -0.08), 0.024, 0.0175, 0.0175),
+# The regions (sculpt face sets) of the source hand, root to tip.
+FINGER_SETS = {
+    "Thumb": [288, 285, 284],
+    "Index": [278, 283, 282],
+    "Middle": [277, 279, 272],
+    "Ring": [280, 274, 275],
+    "Pinky": [281, 286, 276],
 }
-SEGMENTS = 3
+PALM_SET = 273
+WRIST_SETS = (262, 287)
+
+# How the hand sits on a 1.65 m character; lengths scale with the character's height.
+CUT = 0.047           # the old hand is removed beyond this far past the wrist joint
+WRIST_INSET = 0.024   # the new hand's wrist end sits this far past the wrist joint, inside the arm
+LENGTH = 0.215        # from the new hand's wrist end to the tip of the middle finger
+THICKEN = 1.25        # the character is chunky: the hand is this much thicker than the source
+WIDEN = 1.08
+ARM_RADIUS = 0.043    # the arm at the wrist, which the hand's wrist end flares out to meet
+FLARE_LENGTH = 0.045  # how much of the source hand's wrist takes part in that flare
 
 
-def _ring(bm, centre, axis, up, half_width, half_thick):
-    """A ring of vertices: an oval across `axis`, `half_thick` along `up`."""
-    side = axis.cross(up).normalized()
-    up = side.cross(axis).normalized()
-    verts = []
-    for i in range(RING):
-        a = 2 * math.pi * i / RING
-        verts.append(bm.verts.new(centre + side * (math.cos(a) * half_width) + up * (math.sin(a) * half_thick)))
-    return verts
+def _load():
+    with open(ASSET) as f:
+        data = json.load(f)
+    verts = [Vector(v) for v in data["vertices"]]
+    return verts, data["faces"], data["face_sets"]
 
 
-def _bridge(bm, ring_a, ring_b):
-    for i in range(RING):
-        j = (i + 1) % RING
-        bm.faces.new((ring_a[i], ring_a[j], ring_b[j], ring_b[i]))
+def _source_frame(verts, faces, sets):
+    """The source hand's wrist centre, and its own axes: along the fingers, out of the palm, toward the thumb."""
+    wrist_verts = {i for f, s in zip(faces, sets) if s == WRIST_SETS[1] for i in f}
+    wrist = sum((verts[i] for i in wrist_verts), Vector()) / len(wrist_verts)
+    middle_tip = min((verts[i] for f, s in zip(faces, sets) if s == FINGER_SETS["Middle"][2] for i in f), key=lambda v: v.z)
+    fingers = Vector((0, 0, -1))
+    thumb_centre = sum((verts[i] for f, s in zip(faces, sets) if s == FINGER_SETS["Thumb"][2] for i in f), Vector())
+    thumb_centre /= sum(len(f) for f, s in zip(faces, sets) if s == FINGER_SETS["Thumb"][2])
+    palm = Vector((0, 1, 0)) if thumb_centre.y > wrist.y else Vector((0, -1, 0))  # the thumb curls to the palm side
+    thumb = Vector((1, 0, 0)) if thumb_centre.x > wrist.x else Vector((-1, 0, 0))
+    return wrist, fingers, palm, thumb, abs((middle_tip - wrist).dot(fingers))
 
 
-def _cap(bm, ring, tip):
-    apex = bm.verts.new(tip)
-    for i in range(RING):
-        bm.faces.new((ring[i], ring[(i + 1) % RING], apex))
-    return apex
+def _shape(verts, faces, sets, scale):
+    """The source hand, resized for the character, as offsets from its wrist in hand axes (along, palm, thumb)."""
+    wrist, fingers, palm, thumb, length = _source_frame(verts, faces, sets)
+    size = LENGTH * scale / length
+    wrist_ring = {i for f, s in zip(faces, sets) if s in WRIST_SETS for i in f}
+    source_radius = max(((verts[i] - wrist) - fingers * (verts[i] - wrist).dot(fingers)).length for i in wrist_ring)
+    flare = max(1.0, ARM_RADIUS * scale / (source_radius * size))
+    shaped = []
+    for v in verts:
+        d = v - wrist
+        along = d.dot(fingers)
+        # Near the wrist the hand widens to the thickness of the character's arm, so the join closes.
+        t = max(0.0, 1.0 - along / FLARE_LENGTH)
+        t = t * t * (3 - 2 * t)
+        out = d.dot(palm) * (THICKEN + (max(THICKEN, flare) - THICKEN) * t)
+        side = d.dot(thumb) * (WIDEN + (max(WIDEN, flare) - WIDEN) * t)
+        shaped.append(Vector((along, out, side)) * size)
+    return shaped
 
 
-def _build_side(mesh_obj, arm_obj, side, scale, uv, log):
-    """Build one hand in world space and return (new bone specs, per-vertex weights)."""
+def _joints(shaped, faces, sets):
+    """For each finger: root, two knuckles and tip, found where the finger's regions meet."""
+    verts_of = {}
+    for face, s in zip(faces, sets):
+        verts_of.setdefault(s, set()).update(face)
+
+    def meeting(a, b):
+        shared = verts_of[a] & verts_of[b]
+        return sum((shaped[i] for i in shared), Vector()) / len(shared)
+
+    chains = {}
+    for name, (first, second, third) in FINGER_SETS.items():
+        root = meeting(PALM_SET, first)
+        k1 = meeting(first, second)
+        k2 = meeting(second, third)
+        tip = max((shaped[i] for i in verts_of[third]), key=lambda v: (v - k2).length)
+        chains[name] = [root, k1, k2, tip]
+    return chains
+
+
+def _weights(shaped, faces, sets, side):
+    """Per vertex: {group name: weight}. A region follows its bone; shared and nearby vertices are blended."""
+    bone_of = {PALM_SET: f"mixamorig:{side}Hand", WRIST_SETS[0]: f"mixamorig:{side}Hand", WRIST_SETS[1]: f"mixamorig:{side}Hand"}
+    for name, chain in FINGER_SETS.items():
+        for i, s in enumerate(chain):
+            bone_of[s] = f"mixamorig:{side}Hand{name}{i + 1}"
+    raw = [dict() for _ in shaped]
+    neighbours = [set() for _ in shaped]
+    for face, s in zip(faces, sets):
+        for i in face:
+            raw[i][bone_of[s]] = raw[i].get(bone_of[s], 0.0) + 1.0
+            neighbours[i].update(face)
+
+    def normalised(w):
+        total = sum(w.values())
+        return {k: v / total for k, v in w.items()}
+
+    raw = [normalised(w) for w in raw]
+    # One pass of averaging with the neighbours softens each joint over a ring or two of vertices.
+    smooth = []
+    for i, w in enumerate(raw):
+        mixed = dict(w)
+        others = [j for j in neighbours[i] if j != i]
+        for j in others:
+            for k, v in raw[j].items():
+                mixed[k] = mixed.get(k, 0.0) + v / len(others)
+        smooth.append(normalised(mixed))
+    # The wrist end is shared with the forearm, so the join bends with the arm on both sides.
+    fore = f"mixamorig:{side}ForeArm"
+    for i, v in enumerate(shaped):
+        share = 0.45 * max(0.0, 1.0 - v.x / 0.03)
+        if share > 0:
+            smooth[i] = {**{k: w * (1 - share) for k, w in smooth[i].items()}, fore: share}
+    return smooth
+
+
+def _graft(mesh_obj, arm_obj, side, scale, uv, source, log):
+    verts, faces, sets = source
     sign = 1.0 if side == "Left" else -1.0
     hand_bone = arm_obj.data.bones[f"mixamorig:{side}Hand"]
     wrist = arm_obj.matrix_world @ hand_bone.head_local
-    up = Vector((0, 0, 1))
+    shaped = _shape(verts, faces, sets, scale)
 
-    def at(offset):
-        return wrist + Vector((offset[0] * sign, offset[1], offset[2])) * scale
+    # Hand axes -> the world, for this side of a T-pose: fingers out along the arm, palm down,
+    # thumb forward (-Y). The source is a right hand; the left is its mirror.
+    def to_world(p):
+        return wrist + Vector((sign * (WRIST_INSET * scale + p.x), -p.z, -p.y))
 
-    def direction(d):
-        return Vector((d[0] * sign, d[1], d[2])).normalized()
-
-    world_to_mesh = mesh_obj.matrix_world.inverted()
+    world = [to_world(p) for p in shaped]
     me = mesh_obj.data
-    hand_group = f"mixamorig:{side}Hand"
-    fore_group = f"mixamorig:{side}ForeArm"
-
-    # --- remove the old hand: everything past the cut on this side
     bm = bmesh.new()
     bm.from_mesh(me)
-    cut_x = (wrist.x * sign) + CUT * scale
+    cut_x = wrist.x * sign + CUT * scale
     doomed = [v for v in bm.verts if (mesh_obj.matrix_world @ v.co).x * sign > cut_x]
-    log(f"{side} hand: removing {len(doomed)} old vertices past x={cut_x * sign:.3f}")
     bmesh.ops.delete(bm, geom=doomed, context="VERTS")
 
     deform = bm.verts.layers.deform.verify()
     uv_layer = bm.loops.layers.uv.verify()
+    weights = _weights(shaped, faces, sets, side)
+    for name in {k for w in weights for k in w}:
+        if name not in mesh_obj.vertex_groups:
+            mesh_obj.vertex_groups.new(name=name)
     groups = {g.name: g.index for g in mesh_obj.vertex_groups}
 
-    def weigh(verts, weights):
-        for v in verts:
-            for name, w in weights.items():
-                if w > 0:
-                    v[deform][groups[name]] = w
-
-    def place(verts):
-        for v in verts:
-            v.co = world_to_mesh @ v.co
-
-    made = []  # every new vertex, to convert to mesh space once at the end
-
-    # --- wrist and palm: one tube, round at the wrist and widening into a flat palm
-    arm_axis = Vector((sign, 0, 0))
-    palm_centre = Vector((0, PALM["centre"][0], PALM["centre"][1])) * scale
-    stations = [
-        # (how far out, centre shift 0..1 toward the palm's centre, half width, half thickness, forearm weight)
-        (CUT - 0.022, 0.0, WRIST_RADIUS, WRIST_RADIUS, 0.45),
-        (CUT + 0.004, 0.0, WRIST_RADIUS * 0.98, WRIST_RADIUS * 0.93, 0.15),
-        (PALM["start"] + 0.030, 0.6, PALM["half_width"] * 0.92, PALM["half_thick"] * 1.25, 0.0),
-        (PALM["full"], 1.0, PALM["half_width"], PALM["half_thick"], 0.0),
-        (PALM["end"] - 0.012, 1.0, PALM["half_width"], PALM["half_thick"], 0.0),
-        (PALM["end"] + 0.004, 1.0, PALM["half_width"] * 0.86, PALM["half_thick"] * 0.8, 0.0),
-    ]
-    previous = None
-    for out, shift, hw, ht, fore in stations:
-        ring = _ring(bm, wrist + arm_axis * (out * scale) + palm_centre * shift, arm_axis, up, hw * scale, ht * scale)
-        weigh(ring, {hand_group: 1 - fore, fore_group: fore})
-        made += ring
-        if previous:
-            _bridge(bm, previous, ring)
-        previous = ring
-    out, shift = PALM["end"] + 0.010, 1.0
-    apex = _cap(bm, previous, wrist + arm_axis * (out * scale) + palm_centre * shift)
-    weigh([apex], {hand_group: 1})
-    made.append(apex)
-    # close the wrist end too, inside the arm, so the hand is a sealed shape
-    first = [v for v in made[:RING]]
-    back = bm.verts.new(wrist + arm_axis * ((CUT - 0.03) * scale))
-    for i in range(RING):
-        bm.faces.new((first[(i + 1) % RING], first[i], back))
-    weigh([back], {hand_group: 0.5, fore_group: 0.5})
-    made.append(back)
-
-    # --- fingers: a tube per finger, bending at each joint
-    bones = []
-    for name, (root, d, seg, hw, ht) in FINGERS.items():
-        axis = direction(d)
-        start = at(root)
-        joints = [start + axis * (seg * scale * i) for i in range(SEGMENTS + 1)]
-        bone_names = [f"mixamorig:{side}Hand{name}{i + 1}" for i in range(SEGMENTS)]
-        for n in bone_names:
-            if n not in groups:
-                groups[n] = mesh_obj.vertex_groups.new(name=n).index
-        for i, n in enumerate(bone_names):
-            bones.append((n, joints[i], joints[i + 1], bone_names[i - 1] if i else hand_group))
-
-        previous = None
-        # rooted a little inside the palm so there is no gap when the finger bends
-        ring = _ring(bm, start - axis * (0.014 * scale), axis, up, hw * scale, ht * scale)
-        weigh(ring, {hand_group: 0.5, bone_names[0]: 0.5})
-        made += ring
-        previous = ring
-        for i in range(SEGMENTS):
-            taper = 1.0 - 0.07 * i
-            # the middle of each segment belongs to its bone alone...
-            mid = _ring(bm, (joints[i] + joints[i + 1]) / 2, axis, up, hw * scale * taper, ht * scale * taper)
-            weigh(mid, {bone_names[i]: 1})
-            made += mid
-            _bridge(bm, previous, mid)
-            previous = mid
-            # ...and each knuckle is shared by the two bones that meet there
-            if i < SEGMENTS - 1:
-                knuckle = _ring(bm, joints[i + 1], axis, up, hw * scale * taper * 0.97, ht * scale * taper * 0.97)
-                weigh(knuckle, {bone_names[i]: 0.5, bone_names[i + 1]: 0.5})
-                made += knuckle
-                _bridge(bm, previous, knuckle)
-                previous = knuckle
-        end = _ring(bm, joints[-1] - axis * (0.004 * scale), axis, up, hw * scale * 0.72, ht * scale * 0.72)
-        weigh(end, {bone_names[-1]: 1})
-        made += end
-        _bridge(bm, previous, end)
-        tip = _cap(bm, end, joints[-1] + axis * (0.006 * scale))
-        weigh([tip], {bone_names[-1]: 1})
-        made.append(tip)
-
-    place(made)
-    bm.verts.ensure_lookup_table()
-    made_set = set(made)
-    new_faces = [f for f in bm.faces if all(v in made_set for v in f.verts)]
+    to_mesh = mesh_obj.matrix_world.inverted()
+    new_verts = []
+    for p, w in zip(world, weights):
+        v = bm.verts.new(to_mesh @ p)
+        for name, value in w.items():
+            if value > 0.001:
+                v[deform][groups[name]] = value
+        new_verts.append(v)
+    new_faces = []
+    for face in faces:
+        corners = [new_verts[i] for i in face]
+        # Mirroring turns the faces inside out; reversing the corners turns them back.
+        new_faces.append(bm.faces.new(corners if side == "Right" else corners[::-1]))
     bmesh.ops.recalc_face_normals(bm, faces=new_faces)
     for f in new_faces:
         f.smooth = True
-        # every corner samples one patch of painted skin
         for loop in f.loops:
-            loop[uv_layer].uv = uv
+            loop[uv_layer].uv = uv  # every corner samples one patch of painted skin
     bm.to_mesh(me)
     bm.free()
     me.update()
-    log(f"{side} hand: {len(made)} new vertices, {len(new_faces)} faces, bones {[b[0].split(':')[1] for b in bones]}")
+
+    bones = []
+    for name, chain in _joints(shaped, faces, sets).items():
+        points = [to_world(p) for p in chain]
+        for i in range(3):
+            parent = f"mixamorig:{side}Hand{name}{i}" if i else f"mixamorig:{side}Hand"
+            bones.append((f"mixamorig:{side}Hand{name}{i + 1}", points[i], points[i + 1], parent))
+    log(f"{side} hand: removed {len(doomed)} old vertices, added {len(new_verts)} with {len(new_faces)} faces and {len(bones)} finger bones")
     return bones
 
 
@@ -209,29 +220,29 @@ def _skin_uv(mesh_obj, wrist_x):
             if abs(co.x) > wrist_x + 0.06:
                 u, v = uv_data[li].uv
                 i = (min(h - 1, max(0, int(v * h))) * w + min(w - 1, max(0, int(u * w)))) * 4
-                samples.append((pixels[i] + pixels[i + 1] + pixels[i + 2], pixels[i:i + 3], (u, v)))
+                samples.append((pixels[i] + pixels[i + 1] + pixels[i + 2], (u, v)))
     if not samples:
         return (0.5, 0.5)
     # skin is the lighter part of the hand; take a texel two thirds of the way up in brightness
     samples.sort(key=lambda s: s[0])
-    return samples[len(samples) * 2 // 3][2]
+    return samples[len(samples) * 2 // 3][1]
 
 
 def add_hands(arm_obj, mesh_obj, log):
-    """Replace both hands on `mesh_obj` and add their finger bones to `arm_obj`."""
+    """Replace both hands on `mesh_obj` and add their finger bones to `arm_obj`. Returns the bone names."""
     arm_obj.data.pose_position = "REST"
     bpy.context.view_layer.update()
-    verts_z = [(mesh_obj.matrix_world @ v.co).z for v in mesh_obj.data.vertices]
-    scale = (max(verts_z) - min(verts_z)) / 1.65
+    heights = [(mesh_obj.matrix_world @ v.co).z for v in mesh_obj.data.vertices]
+    scale = (max(heights) - min(heights)) / 1.65
     wrist_x = abs((arm_obj.matrix_world @ arm_obj.data.bones["mixamorig:LeftHand"].head_local).x)
     uv = _skin_uv(mesh_obj, wrist_x)
-    log(f"hands: character scale {scale:.3f}, skin texel at uv {uv[0]:.3f},{uv[1]:.3f}")
+    source = _load()
+    log(f"hands: character scale {scale:.3f}, skin texel at uv {uv[0]:.3f},{uv[1]:.3f}, source hand {len(source[0])} vertices")
 
     specs = []
     for side in ("Left", "Right"):
-        specs += _build_side(mesh_obj, arm_obj, side, scale, uv, log)
+        specs += _graft(mesh_obj, arm_obj, side, scale, uv, source, log)
 
-    # --- the finger bones
     bpy.ops.object.select_all(action="DESELECT")
     arm_obj.select_set(True)
     bpy.context.view_layer.objects.active = arm_obj

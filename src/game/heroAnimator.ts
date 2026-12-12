@@ -45,7 +45,7 @@ export type Hand = 'left' | 'right';
 /** How far each part of a hand is closed, in radians per joint. */
 export interface HandPose {
   index: number;
-  /** The other three fingers, which move as one. */
+  /** The middle, ring and little fingers, which close together. */
   rest: number;
   thumb: number;
   /** How far the thumb swings in across the palm, toward the fingers. */
@@ -256,7 +256,8 @@ export class HeroAnimator {
         const palmNormal = new THREE.Vector3(0, -1, 0);
         const along = new THREE.Vector3(side === 'Left' ? 1 : -1, 0, 0);
         const joints: FingerJoint[] = [];
-        for (const [finger, part] of [['Index', 'index'], ['Middle', 'rest'], ['Thumb', 'thumb']] as const) {
+        const FINGERS = [['Index', 'index'], ['Middle', 'rest'], ['Ring', 'rest'], ['Pinky', 'rest'], ['Thumb', 'thumb']] as const;
+        for (const [finger, part] of FINGERS) {
           const chain = [1, 2, 3].map((i) => bone(`${side}Hand${finger}${i}`)).filter((b): b is THREE.Bone => b !== null);
           const direction = new THREE.Vector3();
           chain.forEach((b, i) => {

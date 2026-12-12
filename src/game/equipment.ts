@@ -78,7 +78,7 @@ export const STOW_SLOTS: StowSlot[] = [
   { id: 'hip_left', bone: 'LeftUpLeg', grip: new THREE.Vector3(0.2, 0.8, 0.02), along: new THREE.Vector3(-0.04, -1, -0.12), outward: new THREE.Vector3(1, 0, 0), maxLength: 0.5, hand: 'left' },
 ];
 /** Where a handle sits in a hand with fingers: back from the finger roots and below the palm (metres), and its two angles (radians). */
-const GRIP = { behindFingerRoots: 0.028, belowPalm: 0.03, diagonal: (30 * Math.PI) / 180, tilt: (20 * Math.PI) / 180 };
+const GRIP = { behindFingerRoots: 0.02, belowPalm: 0.04, diagonal: (30 * Math.PI) / 180, tilt: (20 * Math.PI) / 180 };
 /** Gap left between a hanging tool and the body's surface, in metres. */
 const STOW_CLEARANCE = 0.035;
 /** How much easier a place must be to be worth passing the tool from the left hand to the right. */
@@ -275,7 +275,8 @@ export class Equipment {
   fitGrip(): boolean {
     const hand = this.bones.get('RightHand');
     const index = this.bones.get('RightHandIndex1');
-    const rest = this.bones.get('RightHandMiddle1');
+    // The far end of the knuckle line: the little finger on a five-finger hand.
+    const rest = this.bones.get('RightHandPinky1') ?? this.bones.get('RightHandMiddle1');
     const thumb = this.bones.get('RightHandThumb1');
     if (!hand || !index || !rest || !thumb) return false;
     this.inBindPose(() => {

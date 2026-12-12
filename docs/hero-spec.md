@@ -264,13 +264,17 @@ Three things the check found were fixed the same day: tools were hanging inside 
 
 ## The hands
 
-Done on 12 December 2026, without remaking the hero. The old fused hands were cut off at the wrist wraps and new ones built in their place by `tools/blender/hands.py` (run through `assemble_master.py --hands`).
+Replaced on 12 December 2026, without remaking the hero. The old fused hands are cut off at the wrist wraps and a modelled hand grafted in their place by `tools/blender/hands.py` (run through `assemble_master.py --hands`).
 
-- **Shape:** a palm, a thumb, an index finger, and the other three fingers as one. Each finger is a smooth tube that bends at its joints.
+- **The hand** is the stylized hand from Blender Studio's Human Base Meshes bundle, which is released as CC0. It has five separate fingers and a natural thumb. A copy of just that mesh is kept in `tools/blender/assets/hand_stylized.json`; `extract_hand_base.py` shows how it was taken from the bundle.
+- **Fitted to the hero:** scaled to the hero's size, made a quarter thicker to suit the chunky proportions, and flared at the wrist to meet the thickness of the arm.
 - **The join** sits under the cloth wraps at the wrists.
+- **Joints and skinning come from the mesh itself.** It is divided into one region per finger segment; a joint is where two regions meet, and each region follows its bone, eased across the joint. Nothing is placed or painted by hand.
+- **Bones:** fifteen per hand, with Mixamo's names (`Thumb`, `Index`, `Middle`, `Ring`, `Pinky`, three each). The hero now has 53 bones.
 - **Colour:** every part of the new hand samples one texel of painted skin taken from the old hand, so there is no new texture or material.
-- **Bones:** nine per hand, with Mixamo's names (`Thumb1..3`, `Index1..3`, `Middle1..3`; the three joined fingers ride on `Middle`). The hero now has 41 bones.
 - **Clips:** unchanged. They carry no finger motion, so the game shapes the hands.
+
+A first attempt the same day built the hands from simple tubes (thumb, index, and three fingers as one). It worked but looked crude and was replaced by this.
 
 In the game (`src/game/heroAnimator.ts`, `equipment.ts`):
 
@@ -282,10 +286,11 @@ In the game (`src/game/heroAnimator.ts`, `equipment.ts`):
 | `open` | Reaching for something; flat under something carried |
 | `pinch` | Closed on a small thing just picked up |
 
-- **Tools sit in the palm.** The grip is worked out from the hand's own bones: the handle lies across the palm just behind the finger roots, on the diagonal from the heel of the hand to the base of the index finger, tipped a little toward the palm. The recorded swings assume that diagonal; with the handle held square the blade went 7 to 11 cm into the body, and with it the check is back to 4.7 cm, about where the old hand was.
+- **Tools sit in the palm.** The grip is worked out from the hand's own bones: the handle lies across the palm just behind the finger roots, on the diagonal from the heel of the hand to the base of the index finger, tipped a little toward the palm. The recorded swings assume that diagonal; held square, the blade went 7 to 11 cm into the body.
 - **A different hand needs no retuning:** the grip and the finger axes are read from the bones in the T-pose.
+- **The animation check** stands at 9 of 44 clean with these hands, against 11 with the old fused ones. Running in the fighting stance now fails by a small margin, since the hands are larger than the old fists; the sword swings improved from 4.4 to 3.3 cm.
 
-Limits: the hands are simple shapes, with no nails, knuckle creases or painted shading, and the three joined fingers cannot spread. The skin tone is one flat colour beside painted arms. The thumb closes toward the palm but does not truly oppose the fingers.
+Limits: the skin is one flat colour beside painted arms, with no nails or painted shading; painting the back and the palm in the hero's style and projecting them on would fix that. The middle, ring and little fingers close together, not one by one. The thumb closes toward the palm but does not truly oppose the fingers.
 
 ## Parked: known and accepted for now
 

@@ -194,13 +194,17 @@ The plan: orthographic camera at a 30° pitch, transparent film, Eevee, 160×160
 
 ## New hands (`--hands`)
 
-Image-to-3D gives hands as one fused lump. `assemble_master.py --hands` cuts them off just past the wrist and builds new ones with a thumb, an index finger and the other three fingers as one, each on its own chain of bones (`tools/blender/hands.py`). The character must be in a T-pose with something at the wrists to hide the join; the hero has cloth wraps.
+Image-to-3D gives hands as one fused lump. `assemble_master.py --hands` cuts them off just past the wrist and grafts on a modelled hand with five fingers, each on its own chain of bones (`tools/blender/hands.py`). The character must be in a T-pose with something at the wrists to hide the join; the hero has cloth wraps.
 
 ```bash
 blender -b --factory-startup --python-exit-code 1 --python tools/blender/assemble_master.py -- --hands
 ```
 
-The hero in `public/assets/hero/` is built this way. Sizes in `hands.py` are for a 1.65 m character and scale with height; the proportions (palm width, finger length) are constants at the top of the file.
+- **The hand** is the stylized hand from Blender Studio's Human Base Meshes bundle (CC0), kept as `tools/blender/assets/hand_stylized.json`. To take it from the bundle again, download the bundle from download.blender.org and run `extract_hand_base.py` on its `.blend`.
+- **Fit:** the constants at the top of `hands.py` set the hand's length, how much thicker and wider it is than the source, and the arm radius its wrist flares out to. Lengths are for a 1.65 m character and scale with height.
+- **Joints and weights** are derived from the regions the source hand is divided into, so a different hand mesh needs its regions listed in `FINGER_SETS`.
+
+The hero in `public/assets/hero/` is built this way.
 
 ## Other characters (enemies, family, NPCs)
 
