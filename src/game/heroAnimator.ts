@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import type { AnimState } from '../engine/types';
 import { clipNameForState, type ImportedGlbCharacter } from '../engine3d/glbLoader';
-import { bodyPenetrationPush, clearance } from './bodyShape';
-import { Limb, rotateBoneWorld, setBoneWorldQuaternion } from './ik';
+import { ARM, BodyCollider, PART, discOf, samplePoints, shown, type Contact, type Disc } from './bodyCollider';
+import { Limb, limitSwingTwist, rotateBoneWorld, setBoneWorldQuaternion, type JointMemory } from './ik';
 
 /**
- * Animates the hero model directly, in five passes each frame:
+ * Animates the hero model directly, in six passes each frame:
  *
  *  1. **Movement** blends a stance's idle, walk and run by speed, with walk and run kept in
  *     step so feet do not slide. Changing stance cross-fades from one set of clips to another.
@@ -13,12 +13,13 @@ import { Limb, rotateBoneWorld, setBoneWorldQuaternion } from './ik';
  *     action takes both halves, an upper-body one (block, hold_axe, etc.) leaves the legs walking.
  *  3. **Posture** on top of the clips: lean into turns, a crouch, a forward lean, falling
  *     over, feet placed on and aligned to the ground they are over, the head turned to look.
- *  4. **Reaching & body clearance**: hands brought to world/torso targets, smooth elbow steering,
- *     and a gentle arm/tool clearance pass so larger hands, shields and swinging tools glide clear
- *     of the body.
- *  5. **Hands**: cascading five-finger poses with thumb opposition and per-tool grip scaling.
+ *  4. **Reaching**: either hand brought to a point in the world or on the body, with the palm
+ *     turned to face it; the body goes after what the arm alone cannot reach.
+ *  5. **Keeping clear**: the arms, whatever a hand holds and the shield on the arm are moved
+ *     out of the body and off the things hanging on it. The wrist turns only as far as a wrist can.
+ *  6. **Hands**: cascading five-finger poses with thumb opposition and per-tool grip scaling.
  *
- * Passes 3–5 are computed, so they work with any clip and any two-legged character on the
+ * Passes 3–6 are computed, so they work with any clip and any two-legged character on the
  * same skeleton. Which clips to use is decided outside, in heroBehaviour.ts.
  */
 
@@ -27,12 +28,52 @@ const UPPER_ONLY_STATES = new Set(['block']);
 const STATE_CLIPS = ['attack1', 'attack2', 'attack3', 'roll', 'hit', 'block'];
 const FADE_SECONDS: Record<string, number> = { attack1: 0.07, attack2: 0.07, attack3: 0.07, hit: 0.06, roll: 0.1, block: 0.14 };
 /** How far the hips come down at a full crouch, in metres. */
-const CROUCH_DEPTH = 0.44;
+const CROUCH_DEPTH = 0.53;
 const STANCE_FADE_SECONDS = 0.3;
 /** Fastest the elbow swings round the shoulder-wrist line, in radians per second. */
 const ELBOW_SWING_SPEED = 5.5;
 /** Natural per-phalanx curl ratios (proximal -> medial -> distal). */
 const PHALANX_WEIGHT = [1.0, 0.92, 0.72] as const;
+/** How far a wrist bends away from the forearm's line, and how far the forearm turns it, in radians. */
+const WRIST_SWING = 1.05;
+const WRIST_TWIST = 1.5;
+/** How far the wrist may turn in one frame to carry a held thing clear of the body, in radians. */
+const WRIST_DEFLECT = 0.7;
+/**
+ * Where along the arm it is tested against the body: on the upper arm (how far down it from
+ * the shoulder), on the forearm (how far down it from the elbow), and on the hand (the wrist,
+ * then the knuckles and the fingers this far along, in metres).
+ */
+const ARM_POINTS = [
+  { on: 'upper', at: 0.6 },
+  { on: 'fore', at: 0 },
+  { on: 'fore', at: 0.35 },
+  { on: 'fore', at: 0.7 },
+  { on: 'hand', at: 0 },
+  { on: 'hand', at: 0.07 },
+  { on: 'hand', at: 0.13 },
+] as const;
+/** How thick a hand is, palm to back, in metres. */
+const HAND_THICK = 0.034;
+/**
+ * How far apart the feet land, as a share of the distance between the hip joints: walking,
+ * and running. Feet land nearly under the body, closer the faster it goes; the recorded
+ * walk and run straddle a line wider than the hips.
+ */
+const STEP_WIDTH = { walk: 0.95, run: 0.8 };
+/** Most a correction to an arm bone may change in one frame, in radians (about 5°: an arm can still be moved 300° a second). */
+const FIX_STEP = 0.09;
+/** The share of the way a correction goes toward what is wanted each frame, at each of its two stages of easing. */
+const FIX_EASE = 0.35;
+/** Furthest a held tool is moved out of the shield in one frame, in metres. */
+const SHIELD_STEP = 0.03;
+/** Gap kept between a held tool and the face of the shield, in metres. */
+const SHIELD_GAP = 0.035;
+/** How quickly a correction lets go once nothing is in the way, per second. */
+const RELEASE_RATE = 10;
+/** How far from upright the arms hang at rest, in radians, and the bend kept in the elbow. */
+const ARM_HANG = 0.33;
+const ELBOW_REST = 0.28;
 
 /** The clips and speeds a stance moves with. Names must exist on the animator (see `has`). */
 export interface LocomotionSet {
@@ -42,6 +83,11 @@ export interface LocomotionSet {
   /** Ground speed the walk and run clips look right at, in m/s. */
   walkSpeed: number;
   runSpeed: number;
+  /**
+   * `swing`: the arms hang and swing against the legs, worked out each frame, for a stance
+   * whose clips were recorded with the arms doing something else (a guard). Default: the clips' arms.
+   */
+  arms?: 'clip' | 'swing';
 }
 
 export type Hand = 'left' | 'right';
@@ -98,6 +144,29 @@ export interface ReachSpec {
   weight: number;
   /** Direction the palm should face, in the world (or torso space when `space === 'torso'`). Omit to keep the clip's hand angle. */
   palm?: THREE.Vector3;
+  /**
+   * How the hand itself should be turned (the hand bone's orientation), in the same space as
+   * `target`: to line a held tool up with where it hangs. The wrist goes as far as it can.
+   */
+  grip?: THREE.Quaternion;
+  /** 0..1: how much of `grip` to take. Default 1. */
+  gripWeight?: number;
+  /**
+   * False for a target that rides on the hero's own body (a thing carried against the chest):
+   * the chest and back do not go after it, since turning them moves it. Default true.
+   */
+  follow?: boolean;
+  /**
+   * The point of the hand that is to arrive on `target`, in the hand bone's own space: where
+   * the palm holds a handle. Omit for the wrist.
+   */
+  at?: THREE.Vector3;
+  /**
+   * 0..1: how nearly what the hand holds is in the place it is being put, or still in the
+   * place it is being taken from. A tool sliding into its loop lies against the body, so it
+   * is kept out of the body less and less as it goes home.
+   */
+  seat?: number;
 }
 
 export type HoldStyle = 'none' | 'axe' | 'pick' | 'hammer';
@@ -134,12 +203,6 @@ export interface AnimatorFrame {
   fall: number;
   /** Optional procedural working-tool hold posture when no `hold_<tool>` clip exists yet. */
   holdStyle?: HoldStyle;
-  /** Optional world-space sample points along the currently held tool, kept clear of the torso. */
-  heldToolPoints?: THREE.Vector3[];
-  /** Optional world-space sample points on the forearm-mounted shield, kept clear of the ribs. */
-  shieldArmPoints?: THREE.Vector3[];
-  /** 0..1 strength for tool/arm clearance on each hand (lowered near exact stow-grip contact). */
-  clearWeight?: { left: number; right: number };
   /** Called right when a foot plants during walk/run, with the planted foot's world position and 0..1 speed. */
   onFootstep?: (footPos: THREE.Vector3, speed01: number, foot: Hand) => void;
 }
@@ -164,6 +227,37 @@ interface HandRig {
   /** Which way the fingers and the palm point, in the hand bone's own frame (from the T-pose). */
   fingers: THREE.Vector3;
   palm: THREE.Vector3;
+  /** The hand's rotation on the forearm with the wrist straight (from the T-pose). */
+  rest: THREE.Quaternion;
+  /** The arm's parts of the body, to leave out when testing the arm against the body. */
+  own: number;
+  /** The same and the shoulder it hangs from: left out for the upper arm and forearm, which join it. */
+  whole: number;
+  /** How thick the arm is at each of ARM_POINTS, measured from the mesh, in metres. */
+  radii: number[];
+  /**
+   * How deep the body's shapes say each of ARM_POINTS is with the arm hanging at rest, where
+   * the real mesh has it clear: the shapes are ovals round clothes that are not oval, and
+   * they are widest just where the arm hangs. That much is taken off what they say.
+   */
+  slack: number[];
+  /** Shoulder to wrist with the arm straight, in metres. */
+  length: number;
+  /** How the wrist last turned and bent, so it keeps going the same way round. */
+  wrist: JointMemory;
+  /** The collar bone, which carries the shoulder joint. */
+  collar: THREE.Bone | null;
+}
+
+/** Something rigid riding on an arm: a tool in the hand, a shield on the forearm. */
+interface Rider {
+  object: THREE.Object3D;
+  /** Points spread over it, in its own space. */
+  points: Float32Array;
+  /** Held in the hand, so the wrist can turn it; otherwise strapped to the forearm. */
+  inHand: boolean;
+  /** A thing strapped to the forearm is flat: its disc, which what the other hand holds must stay on one side of. */
+  disc: Disc | null;
 }
 
 const _v = new THREE.Vector3();
@@ -185,12 +279,21 @@ const _offset = new THREE.Vector3();
 const _elbow = new THREE.Vector3();
 const _natural = new THREE.Vector3();
 const _target = new THREE.Vector3();
-const _push = new THREE.Vector3();
-const _maxPush = new THREE.Vector3();
 const _footPos = new THREE.Vector3();
 const _m = new THREE.Matrix4();
 const _m2 = new THREE.Matrix4();
+const _q3 = new THREE.Quaternion();
+const _q4 = new THREE.Quaternion();
+const _w = new THREE.Vector3();
+const _s = new THREE.Vector3();
+const _n = new THREE.Vector3();
+const _hit = new THREE.Vector3();
+const _arm = new THREE.Vector3();
+const _identityQ = new THREE.Quaternion();
+const _contact: Contact = { depth: 0, normal: new THREE.Vector3(), bone: '' };
+const _contact2: Contact = { depth: 0, normal: new THREE.Vector3(), bone: '' };
 const UP = new THREE.Vector3(0, 1, 0);
+const _clipArm = [new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion()];
 
 const smooth = (current: number, target: number, rate: number, dt: number) =>
   current + (target - current) * (1 - Math.exp(-rate * dt));
@@ -228,6 +331,10 @@ export class HeroAnimator {
   private torsoInverse = new THREE.Matrix4();
   /** Height of the hip joint above the feet when standing straight (from the T-pose). */
   private hipHeight = 0.68;
+  /** Distance between the two hip joints (from the T-pose). */
+  private hipWidth = 0.2;
+  /** Which side of the shield what the other hand holds was last kept to. */
+  private shieldSide = 0;
   private frame = 0;
   private elbowFrame = new Map<Hand, number>();
   private fingers = new Map<Hand, FingerJoint[]>();
@@ -236,10 +343,58 @@ export class HeroAnimator {
   private handGripScale = new Map<Hand, number>();
   /** Off only for comparing against the plain solve. */
   steerElbows = true;
+  /** For checks: what keeping clear did this frame. */
+  debug = { side: 0, restored: { left: false, right: false }, raw: { left: 0, right: 0 }, after: { left: 0, right: 0 } };
+  /** How a tool is turned at the wrist when carried on the move beside a shield, in radians: over to the right, and forward and down. */
+  carry = { tilt: 0.6, drop: 0 };
+  private carryShare = 0;
+  /** Off only for comparing: the held tool is not kept out of the shield. */
+  keepClearOfShield = true;
+  /** For checks: set to an array to have every contact found while keeping clear written into it. */
+  trace: string[] | null = null;
+  /** Off only for comparing: leaves arms and held things wherever the clips and reaches put them. */
+  keepClearOfBody = true;
+  /** How far a wrist bends away from the forearm's line, and how far the forearm turns it, in radians. */
+  wrist = { swing: WRIST_SWING, twist: WRIST_TWIST };
+  /** For checks: how far short of the wanted turn the wrist stopped on each hand's last reach, in radians. */
+  wristShort = { left: 0, right: 0 };
+  /** The body as solid shapes, measured from the mesh; things hanging on the hero rest against it. */
+  collider!: BodyCollider;
+  private torsoQ = new THREE.Quaternion();
+  private riders = new Map<Hand, Rider>();
+  private obstacles: Rider[] = [];
+  private ignored = new Map<Hand, THREE.Object3D>();
+  /** How far each hand is into a reach that ends with the hand on something, 0..1, this frame. */
+  private touching = { left: 0, right: 0 };
+  private clipHandAt = { left: new THREE.Vector3(), right: new THREE.Vector3() };
+  /** How the clips have each hand turned on its forearm, before anything reaches. */
+  private clipHandTurn = { left: new THREE.Quaternion(), right: new THREE.Quaternion() };
+  /** The point of each hand that a reach is landing on something this frame (in the hand bone's own space), if any. */
+  private landing: { left: THREE.Vector3 | null; right: THREE.Vector3 | null } = { left: null, right: null };
+  private seated = { left: 0, right: 0 };
+  /** For checks: how far beyond the arm's comfortable reach each hand's target still was, in metres. */
+  reachLack = { left: 0, right: 0 };
+  /** Off only for comparing: the arm alone goes after what is reached for. */
+  followReaches = true;
+  /** What keeping clear added to each arm bone last frame, so it lets go gradually. */
+  private armFix = new Map<Hand, [THREE.Quaternion, THREE.Quaternion, THREE.Quaternion]>();
+  private rawDepth = { left: 0, right: 0 };
+  private armSoft = {
+    left: [new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion()],
+    right: [new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion()],
+  };
+  private armBefore = {
+    left: [new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion()],
+    right: [new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion()],
+  };
+  /** The arm bones' rotations with the arms hanging at the sides, per side: shoulder, arm, forearm, hand. */
+  private armHang = new Map<Hand, Array<{ bone: THREE.Bone; hang: THREE.Quaternion }>>();
+  private armSwing = 0;
+  private moveShare = 1;
+  private runShare = 0;
+  private load = new Map<Hand, number>();
   /** Which way each elbow pointed from its shoulder-wrist line last frame, in the hero's space. */
   private elbowDir = new Map<Hand, THREE.Vector3>();
-  /** Smoothed per-hand outward push (in torso space) to keep arms/tools from entering the torso. */
-  private armClearPush: Record<Hand, THREE.Vector3> = { left: new THREE.Vector3(), right: new THREE.Vector3() };
 
   private lean = new THREE.Vector2();
   private lastYaw = 0;
@@ -274,6 +429,7 @@ export class HeroAnimator {
     // In the T-pose the arms run along X and the palms face the ground: read the hand axes there.
     this.inBindPose(() => {
       if (this.hips) this.hipHeight = this.hips.getWorldPosition(new THREE.Vector3()).y;
+      if (this.legs.length === 2) this.hipWidth = this.legs[0].limb.root.getWorldPosition(new THREE.Vector3()).distanceTo(this.legs[1].limb.root.getWorldPosition(new THREE.Vector3()));
       for (const side of ['Left', 'Right'] as const) {
         const [arm, fore, hand] = [bone(`${side}Arm`), bone(`${side}ForeArm`), bone(`${side}Hand`)];
         if (!arm || !fore || !hand) continue;
@@ -282,6 +438,14 @@ export class HeroAnimator {
           limb: new Limb(arm, fore, hand),
           fingers: new THREE.Vector3(side === 'Left' ? 1 : -1, 0, 0).applyQuaternion(inverse),
           palm: new THREE.Vector3(0, -1, 0).applyQuaternion(inverse),
+          rest: hand.quaternion.clone(),
+          own: side === 'Left' ? ARM.left : ARM.right,
+          whole: side === 'Left' ? ARM.leftWhole : ARM.rightWhole,
+          radii: [],
+          slack: [],
+          wrist: { way: 0, bend: new THREE.Vector3() },
+          length: 0.4,
+          collar: null,
         });
 
         // Finger joints, when the hands have them. Each closes toward the palm, about the axis
@@ -318,7 +482,85 @@ export class HeroAnimator {
         }
         if (joints.length) this.fingers.set(side === 'Left' ? 'left' : 'right', joints);
       }
+      this.collider = new BodyCollider(glb.root, this.bones);
+      for (const [hand, rig] of this.hands) {
+        const side = hand === 'left' ? 'Left' : 'Right';
+        // The upper arm lies against the chest by nature (and its sleeve is wide): only its
+        // core is kept out of the body. The forearm is tested at nearly its full thickness.
+        rig.radii = ARM_POINTS.map((p) =>
+          p.on === 'hand' ? HAND_THICK : p.on === 'upper' ? this.collider.thickness(`${side}Arm`, p.at) * 0.4 : this.collider.thickness(`${side}ForeArm`, p.at) * 0.85
+        );
+        const [a, b, c] = [rig.limb.root, rig.limb.mid, rig.limb.end].map((joint) => joint.getWorldPosition(new THREE.Vector3()));
+        rig.length = a.distanceTo(b) + b.distanceTo(c);
+        rig.collar = bone(`${side}Shoulder`);
+      }
     });
+    // The arms hanging at the sides, for the standing pose and for arms that swing by themselves.
+    this.inBindPose(() => {
+      this.lowerArms();
+      // In this pose the arms are clear of the real body (checked on the mesh): whatever the
+      // shapes report here is their own error, at each point of the arm.
+      this.collider.update();
+      for (const rig of this.hands.values()) {
+        const { root, mid, end } = rig.limb;
+        const [shoulder, elbow, wrist] = [root, mid, end].map((joint) => joint.getWorldPosition(new THREE.Vector3()));
+        rig.slack = ARM_POINTS.map(({ on, at }, i) => {
+          if (on === 'upper') _p.lerpVectors(shoulder, elbow, at);
+          else if (on === 'fore') _p.lerpVectors(elbow, wrist, at);
+          else _p.copy(rig.fingers).transformDirection(end.matrixWorld).multiplyScalar(at).add(wrist);
+          // (Less is taken off for the hand: it is the hand that goes into a thigh in a swing.)
+          return Math.min(this.collider.probe(_p, rig.radii[i], on === 'hand' ? rig.own : rig.whole) + 0.004, on === 'hand' ? 0.03 : 0.045);
+        });
+      }
+      for (const side of ['Left', 'Right'] as const) {
+        const chain = [`${side}Shoulder`, `${side}Arm`, `${side}ForeArm`, `${side}Hand`].map(bone).filter((b): b is THREE.Bone => b !== null);
+        this.armHang.set(side === 'Left' ? 'left' : 'right', chain.map((b) => ({ bone: b, hang: b.quaternion.clone() })));
+      }
+    });
+  }
+
+  /** From the T-pose: bring both arms down to hang at the sides, elbows a little bent. */
+  private lowerArms(): void {
+    const turn = (boneName: string, axis: THREE.Vector3, angle: number) => {
+      const b = this.bones.get(boneName);
+      if (b) rotateBoneWorld(b, _q.setFromAxisAngle(axis, angle));
+    };
+    const forward = _v.set(0, 0, 1);
+    const side = _v2.set(1, 0, 0);
+    turn('LeftArm', forward, -(Math.PI / 2 - ARM_HANG));
+    turn('RightArm', forward, Math.PI / 2 - ARM_HANG);
+    turn('LeftForeArm', side, -ELBOW_REST);
+    turn('RightForeArm', side, -ELBOW_REST);
+  }
+
+  /** Say what rides on an arm (a tool in the right hand, a shield on the left forearm), or null for nothing. */
+  setRider(hand: Hand, object: THREE.Object3D | null, inHand = true): void {
+    if (!object) this.riders.delete(hand);
+    else if (this.riders.get(hand)?.object !== object) {
+      const points = samplePoints(object, 16);
+      this.riders.set(hand, { object, points, inHand, disc: inHand ? null : discOf(points) });
+    }
+  }
+
+  /** What rides on an arm now, to put back after something else has been in that hand. */
+  riderOf(hand: Hand): THREE.Object3D | null {
+    return this.riders.get(hand)?.object ?? null;
+  }
+
+  /** The rigid things hanging on the body, which the arms go round. Hidden ones are skipped. */
+  setObstacles(objects: THREE.Object3D[]): void {
+    this.obstacles = objects.map((object) => ({ object, points: samplePoints(object, 8), inHand: false, disc: null }));
+  }
+
+  /** A hand on its way to take hold of a hanging thing is allowed to touch it. */
+  allowTouch(hand: Hand, object: THREE.Object3D | null): void {
+    if (object) this.ignored.set(hand, object);
+    else this.ignored.delete(hand);
+  }
+
+  /** How heavy the thing in a hand is, in kilograms: a loaded arm swings less. */
+  setLoad(hand: Hand, kilograms: number): void {
+    this.load.set(hand, kilograms);
   }
 
   // ---------------------------------------------------------------------------------------
@@ -352,21 +594,17 @@ export class HeroAnimator {
   makeStandClip(name: string, seconds = 3.6): THREE.AnimationClip {
     const tracks: THREE.KeyframeTrack[] = [];
     this.inBindPose(() => {
+      const side = new THREE.Vector3(1, 0, 0);
+      const forward = new THREE.Vector3(0, 0, 1);
+      const up = new THREE.Vector3(0, 1, 0);
       const turn = (boneName: string, axis: THREE.Vector3, angle: number) => {
         const b = this.bones.get(boneName);
         if (b) rotateBoneWorld(b, _q.setFromAxisAngle(axis, angle));
       };
-      const forward = new THREE.Vector3(0, 0, 1);
-      const side = new THREE.Vector3(1, 0, 0);
-      const up = new THREE.Vector3(0, 1, 0);
 
-      // Natural relaxed base posture: arms lowered clear of hips, subtle elbow flex, light stance.
-      turn('LeftArm', forward, -1.12);
-      turn('RightArm', forward, 1.12);
-      turn('LeftArm', up, -0.08);
-      turn('RightArm', up, 0.08);
-      turn('LeftForeArm', side, -0.34);
-      turn('RightForeArm', side, -0.32);
+      // Arms hanging at the sides. Keeping clear moves them out wherever the clothes or a tool
+      // on the hip are in the way, so the pose itself need not hold them off the body.
+      this.lowerArms();
       turn('Spine', side, 0.03);
       turn('Head', side, 0.03);
 
@@ -462,6 +700,17 @@ export class HeroAnimator {
     const forward = _elbow.crossVectors(across, up);
     this.torsoMatrix.makeBasis(across, up, forward).setPosition(hips.addScaledVector(up, -this.hipHeight));
     this.torsoInverse.copy(this.torsoMatrix).invert();
+    this.torsoQ.setFromRotationMatrix(this.torsoMatrix);
+  }
+
+  /** An orientation in the torso's own space, in the world, as of the last update. */
+  torsoToWorldQuaternion(local: THREE.Quaternion, out: THREE.Quaternion): THREE.Quaternion {
+    return out.copy(this.torsoQ).multiply(local);
+  }
+
+  /** An orientation in the world, in the torso's own space, as of the last update. */
+  worldToTorsoQuaternion(world: THREE.Quaternion, out: THREE.Quaternion): THREE.Quaternion {
+    return out.copy(this.torsoQ).invert().multiply(world);
   }
 
   /** A point in the world, in the torso's own space (see `measureTorso`), as of the last update. */
@@ -488,6 +737,21 @@ export class HeroAnimator {
   setHandPose(hand: Hand, pose: HandPoseName, gripScale = 1): void {
     this.handTarget.set(hand, HAND_POSES[pose]);
     this.handGripScale.set(hand, gripScale);
+  }
+
+  /** Where a point of a hand (in the hand bone's own space) is in the world right now. */
+  handPoint(hand: Hand, at: THREE.Vector3 | null, out: THREE.Vector3): THREE.Vector3 | null {
+    const bone = this.hands.get(hand)?.limb.end;
+    if (!bone) return null;
+    return at ? out.copy(at).applyMatrix4(bone.matrixWorld) : bone.getWorldPosition(out);
+  }
+
+  /**
+   * Where the clips alone have a hand (its wrist), in the torso's own space, as of the last
+   * update: the place a hand returns to after a reach, whatever stance it left from.
+   */
+  clipHand(hand: Hand, out: THREE.Vector3): THREE.Vector3 {
+    return out.copy(this.clipHandAt[hand]);
   }
 
   /** The hand bone, for putting something in it. */
@@ -527,11 +791,41 @@ export class HeroAnimator {
       const chest = this.bones.get('Spine1');
       if (chest) rotateBoneWorld(chest, _q.setFromAxisAngle(UP, f.twist));
     }
-    this.applyHoldStyle(f, thrown);
     this.turnHead(f, thrown || f.state === 'attack' ? 0 : 1);
+    this.swingArms(f);
+    // (After the arms are hung: the way a working tool is carried is a bias on the hanging arm.)
+    this.applyHoldStyle(f, thrown);
+    this.carryClear(f);
     this.measureTorso();
+    // Where the clips have each hand, before anything reaches: a hand coming back from a reach comes back to this.
+    for (const [hand, rig] of this.hands) {
+      this.worldToTorso(rig.limb.end.getWorldPosition(_v), this.clipHandAt[hand]);
+      this.clipHandTurn[hand].copy(rig.limb.end.quaternion);
+    }
+    this.touching.left = this.touching.right = 0;
+    this.landing.left = this.landing.right = null;
+    this.seated.left = this.seated.right = 0;
+    this.collider.update();
+    // The body goes after what is reached for first, for every hand, and only then are the
+    // arms placed: with both hands reaching, one hand's turn of the chest must not carry the
+    // other shoulder away after its arm has been set.
+    if (this.followReaches) {
+      for (let round = 0; round < 2; round++) {
+        for (const reach of f.reaches) {
+          const rig = this.hands.get(reach.hand);
+          if (!rig || reach.weight <= 0.001) continue;
+          const target = reach.space === 'torso' ? this.torsoToWorld(reach.target, _target) : reach.target;
+          // A place on the hero's own body moves with the chest, so only the shoulder goes after it.
+          this.reachLack[reach.hand] = this.followReach(rig, target, reach.weight, f.yaw, reach.space !== 'torso' && reach.follow !== false, round === 0 ? 1 : 0.5);
+        }
+        if (f.reaches.length < 2) break;
+      }
+    }
     for (const reach of f.reaches) this.reachWith(reach, f);
-    if (f.fall < 0.05) this.clearArmsAndGear(f);
+    // A swing is over in a few frames: a correction eased in at the usual pace arrives after
+    // the tool has already been through the head, so in a swing it comes in fast. (Not in a
+    // roll: there it drove the blade further into the shield.)
+    if (this.keepClearOfBody) this.keepClear(f.dt, f.state === 'attack');
     this.shapeHands(f.dt);
 
     this.lastYaw = f.yaw;
@@ -630,10 +924,13 @@ export class HeroAnimator {
     // --- Movement fills the rest ---
     const lowerMove = Math.max(0, 1 - fullBody);
     const upperMove = Math.max(0, 1 - fullBody - upperOnly);
+    this.moveShare = upperMove;
+    this.armSwing = smooth(this.armSwing, this.set.arms === 'swing' ? 1 : 0, 1 / STANCE_FADE_SECONDS * 3, dt);
     this.setBlend = Math.min(1, this.setBlend + dt / STANCE_FADE_SECONDS);
     if (this.setBlend >= 1) this.previousSet = null;
 
     const runT = THREE.MathUtils.clamp((this.speed - this.set.walkSpeed) / Math.max(this.set.runSpeed - this.set.walkSpeed, 0.01), 0, 1);
+    this.runShare = runT * THREE.MathUtils.clamp(this.speed / Math.max(this.set.walkSpeed * 0.7, 0.01), 0, 1);
     const walk = this.clips.get(this.set.walk);
     const run = this.clips.get(this.set.run);
     this.prevStride = this.stride;
@@ -701,7 +998,8 @@ export class HeroAnimator {
       !rightBusy &&
       f.holdStyle &&
       f.holdStyle !== 'none';
-    this.holdStyleWeight = smooth(this.holdStyleWeight, active ? 1 : 0, 9, f.dt);
+    // (Let go of quickly when a swing begins: carried into the swing, it puts the tool through the head.)
+    this.holdStyleWeight = smooth(this.holdStyleWeight, active ? 1 : 0, active ? 9 : f.state === 'attack' ? 40 : 14, f.dt);
     if (this.holdStyleWeight < 0.01 || !f.holdStyle || f.holdStyle === 'none') return;
 
     const arm = this.bones.get('RightArm');
@@ -759,10 +1057,19 @@ export class HeroAnimator {
       this.hips.position.copy(_v2);
       this.hips.updateWorldMatrix(false, true);
     }
+    // Moving, each foot is brought in toward the line the body travels along: a foot that
+    // would land wider than a stride's width is carried most of the way back in.
+    const moving = THREE.MathUtils.clamp(this.speed / Math.max(this.set.walkSpeed * 0.6, 0.01), 0, 1);
+    const half = (this.hipWidth * THREE.MathUtils.lerp(STEP_WIDTH.walk, STEP_WIDTH.run, this.runShare)) / 2;
+    const left = _axis.set(Math.cos(f.yaw), 0, -Math.sin(f.yaw));
+    const middle = this.hips.getWorldPosition(_v2);
     this.legs.forEach(({ foot, limb }, i) => {
       const t = targets[i];
-      if (Math.abs(t.offset) >= 0.005 || Math.abs(drop) >= 0.005) {
+      const out = _v3.subVectors(t.position, middle).dot(left) * (i === 0 ? 1 : -1); // how far to its own side
+      const narrow = out > half ? (half + (out - half) * 0.2 - out) * moving : 0;
+      if (Math.abs(t.offset) >= 0.005 || Math.abs(drop) >= 0.005 || Math.abs(narrow) >= 0.003) {
         t.position.y += t.offset;
+        t.position.addScaledVector(left, narrow * (i === 0 ? 1 : -1));
         limb.reach(t.position, this.footWeight);
       }
       if (t.normal) {
@@ -827,8 +1134,51 @@ export class HeroAnimator {
     const rig = this.hands.get(reach.hand);
     if (!rig || reach.weight <= 0.001) return;
     const target = reach.space === 'torso' ? this.torsoToWorld(reach.target, _target) : reach.target;
-    rig.limb.reach(target, reach.weight);
-    if (this.steerElbows) this.steerElbow(rig, reach.hand, reach.weight, f.dt);
+    const hand = rig.limb.end;
+    if (reach.at || reach.palm) this.touching[reach.hand] = Math.max(this.touching[reach.hand], reach.weight);
+    if (reach.at) this.landing[reach.hand] = reach.at;
+    this.seated[reach.hand] = Math.max(this.seated[reach.hand], (reach.seat ?? 0) * reach.weight);
+    // With a point of the hand named, that point is what arrives: this far of the way there.
+    const wanted = _hit;
+    if (reach.at) wanted.copy(reach.at).applyMatrix4(hand.matrixWorld).lerp(target, reach.weight);
+    /** Move the wrist so the named point of the hand lands where it is wanted. */
+    const land = () => {
+      const off = _w.copy(reach.at!).applyMatrix4(hand.matrixWorld).sub(wanted);
+      rig.limb.reach(hand.getWorldPosition(_s).sub(off), 1);
+      return off.length();
+    };
+    if (reach.at) land();
+    else rig.limb.reach(target, reach.weight);
+    // How the hand is to be turned, if the reach says: the elbow is placed with that in mind.
+    let grip: THREE.Quaternion | null = null;
+    const gripWeight = reach.weight * (reach.gripWeight ?? 1);
+    // (Even at no weight at all: a reach that turns the hand at the wrist does so from start
+    // to finish, so nothing changes at the moment the turn fades out.)
+    if (reach.grip) {
+      grip = _q4.copy(reach.grip);
+      if (reach.space === 'torso') grip.premultiply(this.torsoQ);
+    }
+    if (this.steerElbows) this.steerElbow(rig, reach.hand, reach.weight, f.dt, grip, gripWeight);
+    if (grip) {
+      // The turn is made at the wrist, as a wrist makes it: from how the clips have the hand
+      // on the forearm, toward the nearest the wrist can get to the grip's own turn, by the
+      // share asked for. Both of those are turns within a wrist's range, so going from one to
+      // the other is a short and settled way. (Blending the hand's turn in the world, between
+      // where the clips point it and where the grip wants it, is neither: those can be half a
+      // circle apart, with no one shortest way round, and the tool flips over between frames.)
+      const clipTurn = this.clipHandTurn[reach.hand];
+      let swing = this.wrist.swing;
+      for (let pass = 0; pass < 4; pass++) {
+        this.turnHand(rig, _q2.copy(grip), swing);
+        hand.quaternion.copy(_q.copy(clipTurn).slerp(hand.quaternion, gripWeight));
+        hand.updateWorldMatrix(false, true);
+        if (!reach.at) break;
+        // Getting the point of the hand that holds onto its target comes first: the further
+        // short it still is, the more of its turn the wrist gives back. (A smooth measure, the
+        // same number of times every frame, so the answer does not change from frame to frame.)
+        swing *= 1 - 0.5 * THREE.MathUtils.smoothstep(land(), 0.004, 0.04);
+      }
+    }
     if (!reach.palm) return;
 
     // Fingers point up along the surface the palm faces; for a palm facing the ground or the
@@ -848,86 +1198,399 @@ export class HeroAnimator {
     _m2.makeBasis(rig.fingers, rig.palm, _v3.crossVectors(rig.fingers, rig.palm));
     _q.setFromRotationMatrix(_m).multiply(_q2.setFromRotationMatrix(_m2).invert());
 
-    const hand = rig.limb.end;
     hand.getWorldQuaternion(_q2);
-    setBoneWorldQuaternion(hand, _q2.slerp(_q, reach.weight));
+    this.turnHand(rig, _q2.slerp(_q, reach.weight));
   }
 
   /**
-   * Keeps hands, forearms, held tools and the arm-mounted shield clear of the torso/head envelope.
-   * Mixamo clips are authored for slender bodies, while this hero has chunky proportions and
-   * five-fingered hands; nudging penetrating points smoothly outward eliminates chest/rib clipping
-   * in runs, swings, rolls and tool changes without disturbing exact grip arrivals.
+   * A reach is made with more than the arm. When the target is further than the arm is long,
+   * the body goes after it the way a body does: the shoulder is carried toward it on the
+   * collar bone, the chest turns to bring that shoulder round, and the back bends toward it.
+   * Each does only as much as is still needed, within its own range.
    */
-  private clearArmsAndGear(f: AnimatorFrame): void {
-    const activeMotion = f.state === 'attack' || f.state === 'dodge' || f.reaches.length > 0 || this.speed > 1.8;
-    for (const hand of ['left', 'right'] as const) {
-      const rig = this.hands.get(hand);
-      if (!rig) continue;
-      const side = hand === 'left' ? 1 : -1;
-      const cw = activeMotion ? (f.clearWeight ? f.clearWeight[hand] : 1) : 0;
-      _maxPush.set(0, 0, 0);
+  private followReach(rig: HandRig, target: THREE.Vector3, weight: number, yaw: number, wholeBody: boolean, range = 1): number {
+    const shoulder = rig.limb.root;
+    // The arm reaches comfortably to a little short of straight.
+    const comfortable = rig.length * 0.94;
+    const short = () => shoulder.getWorldPosition(_a).distanceTo(target) - comfortable;
+    let lack = short();
+    if (lack <= 0) return lack;
 
-      if (cw > 0.01) {
-        const { mid, end } = rig.limb;
-        mid.getWorldPosition(_b);
-        end.getWorldPosition(_c);
-        // Check wrist, knuckle-end of the hand, and mid-forearm against the contoured body.
-        const wristLocal = this.worldToTorso(_c, _a);
-        const handTip = _v.copy(rig.fingers).transformDirection(end.matrixWorld).multiplyScalar(0.11).add(_c);
-        const tipLocal = this.worldToTorso(handTip, _v2);
-        const midForeLocal = this.worldToTorso(_v3.lerpVectors(_b, _c, 0.55), _v3);
-
-        const limbMargin = f.state === 'dodge' ? 1.06 : 1.16;
-        for (const pt of [wristLocal, tipLocal, midForeLocal]) {
-          if (bodyPenetrationPush(pt, side, limbMargin, _push)) {
-            // Never push a wrist across the midline toward the opposite side: steer forward and out to its own side instead.
-            if (_push.x * side < 0 && pt.z > -0.05) {
-              _push.z = Math.max(_push.z, Math.abs(_push.x) * 0.85 + 0.03);
-              _push.x = side * 0.04;
-            }
-            if (_push.lengthSq() > _maxPush.lengthSq()) _maxPush.copy(_push);
-          }
-        }
-
-        // Check held tool sample points (right hand) or shield/handover tool points (left hand)
-        // during active motions (swings, switches, running) so calm idle stances stay untouched.
-        const gearPoints = hand === 'right' ? f.heldToolPoints : f.shieldArmPoints;
-        if (activeMotion && gearPoints && gearPoints.length > 0) {
-          const gearMargin = f.state === 'attack' ? 1.22 : 1.16;
-          for (const worldPt of gearPoints) {
-            this.worldToTorso(worldPt, _p);
-            if (bodyPenetrationPush(_p, side, gearMargin, _push)) {
-              // If a long tool blade/head crosses in front of the opposite side of the torso, pull
-              // the wrist forward (+Z) and toward its own side rather than pushing further across the chest.
-              if (_push.x * side < 0 && _p.z > -0.05) {
-                _push.z = Math.max(_push.z, Math.abs(_push.x) * 0.95 + 0.04);
-                _push.x = side * 0.05;
-              }
-              if (_push.lengthSq() > _maxPush.lengthSq()) _maxPush.copy(_push);
-            }
-          }
-        }
-
-        // Cap maximum single-frame outward correction so the arm stays natural.
-        const len = _maxPush.length();
-        if (len > 0.3) _maxPush.multiplyScalar(0.3 / len);
-        _maxPush.multiplyScalar(cw);
+    /** Turn `bone` about its own joint so the shoulder moves toward the target, by what is lacking, up to `limit`. Returns the turn used. */
+    const toward = (bone: THREE.Object3D, limit: number, axisOnly: THREE.Vector3 | null) => {
+      const lever = _b.subVectors(_a, bone.getWorldPosition(_v));
+      const pull = _c.subVectors(target, _a);
+      const axis = _axis.crossVectors(lever, pull);
+      // How much a turn about the one axis allowed would help, -1..1: nothing when the target
+      // is square to it. (Not just which way: a turn that is all one way or all the other
+      // flips the whole chest over the moment the target crosses in front of the shoulder.)
+      let use = 1;
+      if (axisOnly) {
+        use = THREE.MathUtils.clamp((3 * axis.dot(axisOnly)) / Math.max(lever.length() * pull.length(), 1e-6), -1, 1);
+        axis.copy(axisOnly);
       }
+      const arm = axisOnly ? lever.addScaledVector(axisOnly, -lever.dot(axisOnly)).length() : lever.length();
+      if (limit <= 0.001 || axis.lengthSq() < 1e-8 || arm < 0.03) return 0;
+      const angle = Math.min(limit, lack / arm) * weight * use;
+      rotateBoneWorld(bone, _q.setFromAxisAngle(axis.normalize(), angle));
+      lack = short();
+      return Math.abs(angle);
+    };
 
-      // Fast response when clearing penetration, smooth release when returning to the clip pose.
-      const prev = this.armClearPush[hand];
-      const rate = _maxPush.lengthSq() > prev.lengthSq() ? 32 : 12;
-      const k = 1 - Math.exp(-rate * Math.max(f.dt, 1e-4));
-      prev.lerp(_maxPush, k);
+    // Each joint has its range; a turn moves the shoulder along an arc, so go round a few times.
+    const chest = wholeBody ? this.bones.get('Spine1') : null;
+    const spine = wholeBody ? this.bones.get('Spine') : null;
+    const sideways = _v2.set(Math.cos(yaw), 0, -Math.sin(yaw));
+    let collarLeft = 0.38 * range;
+    let chestLeft = 0.5 * range;
+    let spineLeft = 0.6 * range;
+    for (let round = 0; round < 3 && lack > 0.002; round++) {
+      // The collar bone lifts or carries the shoulder forward; the chest turns about the
+      // upright axis; the back bends about the hero's own left-right axis.
+      if (rig.collar) collarLeft -= toward(rig.collar, collarLeft, null);
+      if (lack > 0 && chest) chestLeft -= toward(chest, chestLeft, UP);
+      if (lack > 0 && spine) spineLeft -= toward(spine, spineLeft, sideways);
+    }
+    return lack;
+  }
 
-      if (prev.lengthSq() > 1e-5) {
-        const { end } = rig.limb;
-        end.getWorldPosition(_c);
-        const desiredLocal = this.worldToTorso(_c, _a).add(prev);
-        this.torsoToWorld(desiredLocal, _target);
-        rig.limb.reach(_target, 1, true);
-        if (this.steerElbows) this.steerElbow(rig, hand, 1, f.dt);
+  /** Turn a hand to an orientation in the world, as far as the wrist goes. */
+  private turnHand(rig: HandRig, world: THREE.Quaternion, swing = this.wrist.swing): void {
+    const hand = rig.limb.end;
+    hand.parent!.getWorldQuaternion(_q3);
+    // The turn away from a straight wrist, in the hand's own frame, kept within the wrist's range.
+    const bend = _q3.invert().multiply(world).premultiply(_q.copy(rig.rest).invert());
+    limitSwingTwist(bend, rig.fingers, swing, this.wrist.twist, rig.wrist);
+    hand.quaternion.copy(rig.rest).multiply(bend);
+    hand.updateWorldMatrix(false, true);
+    this.wristShort[rig.own === ARM.left ? 'left' : 'right'] = hand.getWorldQuaternion(_q3).angleTo(world);
+  }
+
+  // ----- arms that hang and swing by themselves -----
+  /**
+   * For a stance whose clips have the arms up in a guard: let them hang, and swing each one
+   * against the leg on its side, as arms do. The swing is read from where the feet are, so it
+   * stays in step at any speed. A loaded arm swings less; running bends the elbows.
+   */
+  private swingArms(f: AnimatorFrame): void {
+    const share = this.armSwing * this.moveShare;
+    if (share < 0.01 || !this.hips || this.legs.length < 2) return;
+    const forward = _v.set(Math.sin(f.yaw), 0, Math.cos(f.yaw));
+    const hips = this.hips.getWorldPosition(_a);
+    const ahead = this.legs.map(({ foot }) => foot.getWorldPosition(_b).sub(hips).dot(forward));
+    // Left foot ahead of the right swings the right arm forward.
+    const stride = THREE.MathUtils.clamp((ahead[0] - ahead[1]) / (2 * this.hipHeight), -0.5, 0.5);
+    const side = _axis.set(Math.cos(f.yaw), 0, -Math.sin(f.yaw));
+    for (const hand of ['left', 'right'] as const) {
+      const chain = this.armHang.get(hand);
+      if (!chain || chain.length < 4) continue;
+      const [, arm, fore] = chain;
+      const light = 1 / (1 + (this.load.get(hand) ?? 0) / 1.5);
+      // Walking, the hand swings from just behind the hip to just ahead of it; running, the
+      // elbow bends toward a right angle and the hand comes up to the chest, no higher.
+      const swing = (hand === 'right' ? stride : -stride) * (1.0 + 0.3 * this.runShare) * light;
+      const bend = (0.95 * this.runShare + 0.35 * Math.max(0, swing)) * (0.4 + 0.6 * light) + (1 - light) * 0.35;
+      // Where the clips have the arm, to blend from.
+      const clip = chain.map(({ bone }) => _clipArm[chain.findIndex((c) => c.bone === bone)].copy(bone.quaternion));
+      for (const { bone, hang } of chain) bone.quaternion.copy(hang);
+      chain[0].bone.updateWorldMatrix(false, true);
+      // An arm hangs from the shoulder by its own weight, whichever way the chest is tipped:
+      // straight down and a little out, not along a leaning body.
+      const down = _b.subVectors(fore.bone.getWorldPosition(_b), arm.bone.getWorldPosition(_c)).normalize();
+      const plumb = _c.copy(side).multiplyScalar((hand === 'left' ? 1 : -1) * Math.sin(ARM_HANG));
+      plumb.y = -Math.cos(ARM_HANG);
+      rotateBoneWorld(arm.bone, _q.setFromUnitVectors(down, plumb));
+      rotateBoneWorld(arm.bone, _q.setFromAxisAngle(side, -swing));
+      rotateBoneWorld(fore.bone, _q.setFromAxisAngle(side, -bend));
+      chain.forEach(({ bone }, i) => bone.quaternion.copy(clip[i].slerp(bone.quaternion, share)));
+      chain[0].bone.updateWorldMatrix(false, true);
+    }
+  }
+
+  // ----- a long tool carried clear of the shield -----
+  /**
+   * The walk and run were recorded with a smaller shield: with this one, the blade crosses
+   * the shield's face for part of every stride. Moving with a tool in one hand and a shield
+   * on the other arm, the tool is carried turned a little away from the shield, the same
+   * amount all through the stride, so there is nothing for the two to meet over.
+   */
+  private carryClear(f: AnimatorFrame): void {
+    const tool = this.riders.get('right');
+    const shield = this.riders.get('left');
+    const rig = this.hands.get('right');
+    const wanted = tool?.inHand && shield?.disc && shown(tool.object) && shown(shield.object) ? THREE.MathUtils.clamp(this.speed / Math.max(this.set.walkSpeed * 0.6, 0.01), 0, 1) * this.moveShare : 0;
+    this.carryShare = smooth(this.carryShare, wanted, 8, f.dt);
+    if (!rig || this.carryShare < 0.01) return;
+    const forward = _v.set(Math.sin(f.yaw), 0, Math.cos(f.yaw));
+    const side = _v2.set(Math.cos(f.yaw), 0, -Math.sin(f.yaw));
+    // Tip the blade over toward the hero's right, and forward and down.
+    rotateBoneWorld(rig.limb.end, _q.setFromAxisAngle(forward, this.carry.tilt * this.carryShare));
+    rotateBoneWorld(rig.limb.end, _q.setFromAxisAngle(side, this.carry.drop * this.carryShare));
+  }
+
+  // ----- nothing inside the body -----
+  /**
+   * Move each arm, and what rides on it, out of the body and off the things hanging on the
+   * body. Whatever is deepest is dealt with first, a few times over:
+   *  - a tool in the hand turns at the wrist, as far as a wrist turns;
+   *  - the elbow swings round the shoulder-wrist line, which leaves the hand where it is;
+   *  - the hand is drawn back along the way out, bending the elbow;
+   *  - otherwise the whole arm turns at the shoulder.
+   * What was added last frame is let go of gradually, so an arm does not snap back the moment it is clear.
+   */
+  private keepClear(dt: number, fast = false): void {
+    const ease = fast ? 0.8 : FIX_EASE;
+    const step = fast ? FIX_STEP * 5 : FIX_STEP;
+    const release = Math.exp(-RELEASE_RATE * Math.max(dt, 1e-3));
+    const found = { depth: 0, index: -1, ridden: false };
+    // Twice round: an arm moved out of the way of one thing may have moved into the other arm's.
+    for (let round = 0; round < 2; round++) {
+      for (const [hand, rig] of this.hands) {
+        this.collider.update();
+        const { root, mid, end } = rig.limb;
+        const bones = [root, mid, end] as const;
+        let fix = this.armFix.get(hand);
+        if (!fix) this.armFix.set(hand, (fix = [new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion()]));
+        const rider = this.riders.get(hand);
+        const riding = rider && shown(rider.object) ? rider : null;
+        const allowed = this.ignored.get(hand) ?? null;
+        // A hand that is reaching for something on the body is meant to end up against it: its
+        // own thickness stops counting as the reach completes, and it may press in a little.
+        const thin = 1 - this.touching[hand];
+        const shoulder = _a;
+        const elbow = _b;
+        const wrist = _c;
+
+        /** The deepest thing in the way of the arm or of what rides on it, as it is posed now. */
+        const deepest = () => {
+          root.getWorldPosition(shoulder);
+          mid.getWorldPosition(elbow);
+          end.getWorldPosition(wrist);
+          found.depth = 0;
+          found.index = -1;
+          found.ridden = false;
+          for (let i = 0; i < ARM_POINTS.length; i++) {
+            const { on, at } = ARM_POINTS[i];
+            if (on === 'upper') _p.lerpVectors(shoulder, elbow, at);
+            else if (on === 'fore') _p.lerpVectors(elbow, wrist, at);
+            else _p.copy(rig.fingers).transformDirection(end.matrixWorld).multiplyScalar(at).add(wrist);
+            const isHand = on === 'hand';
+            const radius = rig.radii[i] * (isHand ? thin : 1);
+            // The hand can come down on its own shoulder; the rest of the arm grows out of it.
+            let d = this.collider.probe(_p, radius, isHand ? rig.own : rig.whole, _contact) - rig.slack[i] - (isHand ? 0.02 * (1 - thin) : 0);
+            if (this.trace && d > 0.002) this.trace.push(`${hand} ${on}@${at} ${(d * 100).toFixed(1)}cm in ${_contact.bone}`);
+            if (d > found.depth) {
+              found.depth = d;
+              found.index = i;
+              _n.copy(_contact.normal);
+              _hit.copy(_p);
+            }
+            for (const thing of this.obstacles) {
+              // Not what this arm itself carries, and the hand may touch what it is going for.
+              // (and the forearm behind that hand comes in beside it).
+              if (!shown(thing.object) || thing.object === rider?.object || (thing.object === allowed && (isHand || (on === 'fore' && at >= 0.5)))) continue;
+              for (let k = 0; k < thing.points.length; k += 3) {
+                _w.set(thing.points[k], thing.points[k + 1], thing.points[k + 2]).applyMatrix4(thing.object.matrixWorld);
+                const gap = _w.distanceTo(_p);
+                // Against a hard thing the upper arm counts at its full thickness, sleeve and all.
+                d = (on === 'upper' ? rig.radii[i] * 2.2 : radius) + 0.03 - gap;
+                if (this.trace && d > 0.002) this.trace.push(`${hand} ${on}@${at} ${(d * 100).toFixed(1)}cm on ${thing.object.name}`);
+                if (d > found.depth && gap > 1e-4) {
+                  found.depth = d;
+                  found.index = i;
+                  _n.subVectors(_p, _w).divideScalar(gap);
+                  _hit.copy(_p);
+                }
+              }
+            }
+          }
+          if (riding) {
+            const skip = rig.own | ARM.hands;
+            // A shield is wide and the body under it is only roughly known: keep it a little further off.
+            const margin = (riding.inHand ? 0.012 : 0.025) * thin;
+            for (let k = 0; k < riding.points.length; k += 3) {
+              _w.set(riding.points[k], riding.points[k + 1], riding.points[k + 2]).applyMatrix4(riding.object.matrixWorld);
+              // Hair stands out past the head's measured shape: a thing in the hand is kept further off the head.
+              const body = this.collider.probe(_w, margin, skip, _contact);
+              const hair = riding.inHand ? this.collider.probe(_w, margin + 0.045, ~PART.head, _contact2) : 0;
+              if (hair > body) {
+                _contact.normal.copy(_contact2.normal);
+                _contact.bone = _contact2.bone;
+              }
+              const d = Math.max(body, hair) * (1 - this.seated[hand]);
+              if (this.trace && d > 0.002) this.trace.push(`${hand} rider ${(d * 100).toFixed(1)}cm in ${_contact.bone}`);
+              if (d > found.depth) {
+                found.depth = d;
+                found.ridden = true;
+                _n.copy(_contact.normal);
+                _hit.copy(_w);
+              }
+            }
+            // A thing in this hand stays on one side of the shield strapped to the other arm.
+            const shield = riding.inHand ? this.riders.get(hand === 'left' ? 'right' : 'left') : null;
+            if (shield?.disc && shown(shield.object) && this.keepClearOfShield) {
+              const { centre, axis, radius, half } = shield.disc;
+              _m.copy(shield.object.matrixWorld).invert();
+              // How far each side's face is past the worst point within the shield's rim, and
+              // whether the thing is in or through the shield at all.
+              let front = 0;
+              let back = 0;
+              let frontAt = -1;
+              let backAt = -1;
+              let inside = false;
+              let ahead = false;
+              let behind = false;
+              for (let k = 0; k < riding.points.length; k += 3) {
+                _w.set(riding.points[k], riding.points[k + 1], riding.points[k + 2]).applyMatrix4(riding.object.matrixWorld).applyMatrix4(_m).sub(centre);
+                const along = _w.dot(axis);
+                if (_w.addScaledVector(axis, -along).length() > radius + SHIELD_GAP) continue;
+                if (Math.abs(along) < half) inside = true;
+                if (along > 0) ahead = true;
+                else behind = true;
+                if (half + SHIELD_GAP - along > front) {
+                  front = half + SHIELD_GAP - along;
+                  frontAt = k;
+                }
+                if (half + SHIELD_GAP + along > back) {
+                  back = half + SHIELD_GAP + along;
+                  backAt = k;
+                }
+              }
+              if (inside || (ahead && behind)) {
+                // Keep to the side that takes the smaller move, and do not change sides lightly.
+                let side = front <= back ? 1 : -1;
+                if (this.shieldSide !== 0 && (this.shieldSide > 0 ? front : back) < (this.shieldSide > 0 ? back : front) + 0.03) side = this.shieldSide;
+                this.shieldSide = side;
+                // Only so much a frame: the tool is eased out of the shield over a few frames, not
+                // thrown clear in one, which reads as a flicker. (What is added carries over.)
+                const d = Math.min(side > 0 ? front : back, SHIELD_STEP);
+                const at = side > 0 ? frontAt : backAt;
+                if (this.trace && d > 0.002) this.trace.push(`${hand} rider ${(d * 100).toFixed(1)}cm through the shield`);
+                if (d > found.depth && at >= 0) {
+                  found.depth = d;
+                  found.ridden = true;
+                  _n.copy(axis).multiplyScalar(side).transformDirection(shield.object.matrixWorld);
+                  _hit.set(riding.points[at], riding.points[at + 1], riding.points[at + 2]).applyMatrix4(riding.object.matrixWorld);
+                }
+              } else {
+                this.shieldSide = 0;
+              }
+            }
+          }
+          return found.depth;
+        };
+        /** Turn `bone` about its joint at `pivot` to carry the point that is in the way out of it. */
+        const turnOut = (bone: THREE.Object3D, pivot: THREE.Vector3, most: number): boolean => {
+          const lever = _arm.subVectors(_hit, pivot);
+          const length = lever.length();
+          const axis = _s.crossVectors(lever, _n);
+          const square = axis.length() / Math.max(length, 1e-6); // 1 when the way out is square to the lever
+          if (length < 0.08 || square < 0.35) return false;
+          rotateBoneWorld(bone, _q.setFromAxisAngle(axis.normalize(), Math.min(found.depth / (length * square), most)));
+          return true;
+        };
+
+        const before = this.armBefore[hand];
+        const soft = this.armSoft[hand];
+        if (round === 0) {
+          bones.forEach((b, i) => before[i].copy(b.quaternion));
+          this.rawDepth[hand] = deepest();
+          // Start from a fading share of last frame's correction.
+          bones.forEach((b, i) => b.quaternion.premultiply(_q.copy(_identityQ).slerp(fix![i], release)));
+          root.updateWorldMatrix(false, true);
+        }
+
+        let wristLeft = WRIST_DEFLECT;
+        for (let pass = 0; pass < 10; pass++) {
+          const depth = deepest();
+          if (depth < 0.002) break;
+          const point = found.ridden ? null : ARM_POINTS[found.index];
+
+          if (found.ridden && riding!.inHand) {
+            // A thing in the hand: turn the wrist, while it has turn left.
+            const fromWrist = _arm.subVectors(_hit, wrist);
+            const axis = _s.crossVectors(fromWrist, _n);
+            if (wristLeft > 0.01 && fromWrist.length() > 0.1 && axis.lengthSq() > 1e-8) {
+              const angle = Math.min(depth / fromWrist.length() / Math.max(axis.length() / fromWrist.length(), 0.3), wristLeft, 0.3);
+              wristLeft -= angle;
+              rotateBoneWorld(end, _q.setFromAxisAngle(axis.normalize(), angle));
+              continue;
+            }
+          } else if (found.ridden) {
+            // A thing strapped to the forearm: open or close the elbow, or else turn the shoulder.
+            if (pass % 2 === 0 ? turnOut(mid, elbow, 0.15) || turnOut(root, shoulder, 0.15) : turnOut(root, shoulder, 0.15) || turnOut(mid, elbow, 0.15)) continue;
+            break;
+          }
+          // The upper arm or forearm: swing the elbow round the shoulder-wrist line.
+          if (point && point.on !== 'hand') {
+            const line = _s.subVectors(wrist, shoulder);
+            const span = line.length();
+            if (span > 0.02) {
+              line.divideScalar(span);
+              const radial = _w.subVectors(elbow, shoulder);
+              radial.addScaledVector(line, -radial.dot(line));
+              const radius = radial.length();
+              const tangent = _p.crossVectors(line, radial).normalize();
+              const along = _n.dot(tangent);
+              const lever = radius * (point.on === 'upper' ? point.at : 1 - point.at);
+              if (lever > 0.02 && Math.abs(along) > 0.3) {
+                const angle = THREE.MathUtils.clamp(depth / (lever * along), -0.3, 0.3);
+                end.getWorldQuaternion(_q2);
+                rotateBoneWorld(root, _q.setFromAxisAngle(line, angle));
+                setBoneWorldQuaternion(end, _q2);
+                continue;
+              }
+            }
+          }
+          // The hand: draw it back the way out.
+          if (point && point.on === 'hand') {
+            rig.limb.reach(_w.copy(wrist).addScaledVector(_n, depth), 1);
+            continue;
+          }
+          // Anything else: the whole arm turns at the shoulder.
+          if (!turnOut(root, shoulder, 0.2)) break;
+        }
+
+        if (round === 1) {
+          // A wrist bends only so far, whatever put the hand where it is.
+          end.getWorldQuaternion(_q2);
+          this.turnHand(rig, _q2);
+          // First, do no harm: has all this left more in the way than the clips had?
+          const after = deepest();
+          this.debug.raw[hand] = this.rawDepth[hand];
+          this.debug.after[hand] = after;
+          this.debug.side = this.shieldSide;
+          this.debug.restored[hand] = after > this.rawDepth[hand] + 0.004;
+          const harm = after > this.rawDepth[hand] + 0.004;
+          // What was added on top of the pose it started from changes only so fast from one
+          // frame to the next: a correction eases in over a few frames and never snaps, in or
+          // out. An arm thrown clear in one frame reads as a flicker, which is worse than the
+          // moment of overlap it avoids. The same limit holds for an arm in the middle of a reach.
+          bones.forEach((b, i) => {
+            // Harm done: what was added stays as it was this frame (going back and forth
+            // between two answers on alternate frames is itself a flicker).
+            // Eased twice over (toward a value that is itself eased), so a correction starts
+            // gently as well as stopping gently, and never faster than the limit.
+            if (!harm) {
+              soft[i].slerp(_q.copy(b.quaternion).multiply(_q3.copy(before[i]).invert()), ease);
+              _q.copy(fix![i]).slerp(soft[i], ease);
+              fix![i].rotateTowards(_q, step);
+            }
+            b.quaternion.copy(fix![i]).multiply(before[i]);
+          });
+          root.updateWorldMatrix(false, true);
+          // The wrist's range is not eased: a wrist is never past it, even for a frame. Turning
+          // the hand back into range moves the point of it that was landing on a grip: the
+          // wrist is carried the same way back, so the palm stays where it had got to.
+          const at = this.landing[hand];
+          if (at) _hit.copy(at).applyMatrix4(end.matrixWorld);
+          end.getWorldQuaternion(_q2);
+          this.turnHand(rig, _q2);
+          if (at) {
+            const moved = _w.copy(at).applyMatrix4(end.matrixWorld).sub(_hit);
+            rig.limb.reach(end.getWorldPosition(_s).sub(moved), 1);
+          }
+        }
       }
     }
   }
@@ -982,7 +1645,7 @@ export class HeroAnimator {
    * shoulder to wrist. Pick the position on that circle that keeps the whole arm clearest of
    * the body, leaning toward a natural one (out and down) and toward where it was last frame.
    */
-  private steerElbow(rig: HandRig, hand: Hand, weight: number, dt: number): void {
+  private steerElbow(rig: HandRig, hand: Hand, weight: number, dt: number, grip: THREE.Quaternion | null = null, gripWeight = 0): void {
     const { root, mid, end } = rig.limb;
     const a = root.getWorldPosition(_a);
     const b = mid.getWorldPosition(_b);
@@ -999,8 +1662,10 @@ export class HeroAnimator {
     const radius = radial.length();
     if (radius < 0.01) return; // arm dead straight: nothing to swing
 
-    // Everything is judged in the torso's own space, so it holds when the hero leans or crouches.
-    const toHero = (world: THREE.Vector3, out: THREE.Vector3) => this.worldToTorso(world, out);
+    // Directions are kept in the torso's own space, so they hold when the hero leans or crouches.
+    // How clear a point is of the body: 1.7 at a hand's breadth or more, 0.7 touching, less inside.
+    const clearOf = (world: THREE.Vector3) => 1.7 - Math.min(this.collider.probe(world, 0.1, rig.whole), 0.2) / 0.1;
+    const foreQ = mid.getWorldQuaternion(_q3);
     const dirToHero = (world: THREE.Vector3, out: THREE.Vector3) => out.copy(world).transformDirection(this.torsoInverse);
 
     const natural = _natural.set(hand === 'left' ? 0.65 : -0.65, -0.52, -0.28).normalize();
@@ -1021,12 +1686,18 @@ export class HeroAnimator {
       const offset = _offset.copy(radial).applyAxisAngle(axis, angle);
       const elbow = _elbow.copy(centre).add(offset);
       // Clear at the elbow and halfway along each bone.
-      let clear = clearance(toHero(elbow, _p));
-      clear = Math.min(clear, clearance(toHero(_p.lerpVectors(elbow, c, 0.5), _p)));
-      clear = Math.min(clear, clearance(toHero(_p.lerpVectors(a, elbow, 0.5), _p)));
+      let clear = clearOf(elbow);
+      clear = Math.min(clear, clearOf(_p.lerpVectors(elbow, c, 0.5)));
+      clear = Math.min(clear, clearOf(_p.lerpVectors(a, elbow, 0.5)));
       const dir = dirToHero(offset, _p).divideScalar(radius);
-      // Being clear matters most, up to comfortably clear; higher continuity prevents elbow flicks.
-      const score = 3.2 * Math.min(clear, 1.75) + 0.55 * dir.dot(natural) + 1.65 * dir.dot(previous);
+      // Being clear matters most, up to comfortably clear; past that it is no better; staying near where it was keeps the elbow from flicking.
+      let score = 3.2 * Math.min(clear, 1.75) + 0.55 * dir.dot(natural) + 1.65 * dir.dot(previous);
+      if (grip) {
+        // With the hand to be turned a set way, prefer the elbow that asks least of the wrist.
+        const fore = _q.setFromAxisAngle(axis, angle).multiply(foreQ);
+        const bend = fore.invert().multiply(grip).premultiply(_q2.copy(rig.rest).invert());
+        score -= 1.6 * gripWeight * Math.max(0, 2 * Math.acos(Math.min(1, Math.abs(bend.w))) - this.wrist.swing);
+      }
       if (score > bestScore) {
         bestScore = score;
         bestAngle = angle;

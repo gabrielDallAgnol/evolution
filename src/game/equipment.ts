@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import type { ImportedGlbCharacter } from '../engine3d/glbLoader';
 import type { HeroRig3D } from '../engine3d/heroBuilder';
 import { attachInkOutline, createToonMaterial } from '../engine3d/toonMaterial';
+import { ARM, PART, discOf, samplePoints, type BodyCollider, type Contact } from './bodyCollider';
+import { turnToward } from './ik';
 
 /**
  * What the hero wears and carries.
@@ -54,6 +56,8 @@ export interface ToolDef {
   withShield?: boolean;
   /** Grip thickness multiplier for procedural finger closing (1 = standard handle). */
   gripScale?: number;
+  /** What it weighs, in kilograms: a heavier tool is slower to swing and steadies the arm that carries it. */
+  mass: number;
 }
 
 /**
@@ -72,6 +76,8 @@ export interface StowSlot {
   outward: THREE.Vector3;
   /** Longest tool that fits without sticking out or dragging. */
   maxLength: number;
+  /** Shortest tool worth hanging here: a short thing across the back only sticks out past the body. */
+  minLength?: number;
   /** The hand that takes from here. */
   hand: 'left' | 'right';
   /** Extra breathing room between the tool's body-facing surface and the clothes, in metres. */
@@ -79,21 +85,56 @@ export interface StowSlot {
 }
 
 export const STOW_SLOTS: StowSlot[] = [
-  // Hanging at the back-right hip: tucked behind where the arm hangs naturally at rest and
-  // angled slightly out/back so the head stays clear of both the thigh and the hanging arm.
-  { id: 'hip_right', bone: 'RightUpLeg', grip: new THREE.Vector3(-0.19, 0.79, -0.1), along: new THREE.Vector3(-0.04, -1, -0.14), outward: new THREE.Vector3(-0.78, 0, -0.62), maxLength: 0.5, hand: 'right', clearance: 0.036 },
+  // Hanging at the right hip: short things only, or they hit the knee. It hangs from the
+  // belt, so the hand finds it in the same place at any stride, and the thigh coming up under
+  // it tips it outward about the loop it hangs from (see `settle`).
+  // It sits just behind the side seam, where a hammer loop is: the arm hangs and swings in front of it.
+  { id: 'hip_right', bone: 'Hips', grip: new THREE.Vector3(-0.19, 0.8, -0.07), along: new THREE.Vector3(0.04, -1, -0.12), outward: new THREE.Vector3(-0.8, 0, -0.6), maxLength: 0.5, hand: 'right', clearance: 0.036 },
   // Across the small of the back, grip toward the right hand.
-  { id: 'lower_back', bone: 'Hips', grip: new THREE.Vector3(-0.17, 0.79, -0.16), along: new THREE.Vector3(1, -0.08, -0.03), outward: new THREE.Vector3(0, 0, -1), maxLength: 0.72, hand: 'right', clearance: 0.038 },
-  // Slung across the back, grip up behind the right shoulder: snug against the back with a slight outward pitch.
-  { id: 'back_right', bone: 'Spine2', grip: new THREE.Vector3(-0.16, 1.25, -0.16), along: new THREE.Vector3(0.48, -0.87, -0.09), outward: new THREE.Vector3(0, 0, -1), maxLength: 1.3, hand: 'right', clearance: 0.038 },
-  // The same over the left shoulder and at the back-left hip, for the left hand.
-  { id: 'back_left', bone: 'Spine2', grip: new THREE.Vector3(0.16, 1.25, -0.16), along: new THREE.Vector3(-0.48, -0.87, -0.09), outward: new THREE.Vector3(0, 0, -1), maxLength: 1.3, hand: 'left', clearance: 0.038 },
-  { id: 'hip_left', bone: 'LeftUpLeg', grip: new THREE.Vector3(0.19, 0.79, -0.1), along: new THREE.Vector3(0.04, -1, -0.14), outward: new THREE.Vector3(0.78, 0, -0.62), maxLength: 0.5, hand: 'left', clearance: 0.036 },
+  { id: 'lower_back', bone: 'Hips', grip: new THREE.Vector3(-0.17, 0.78, -0.15), along: new THREE.Vector3(1, -0.1, 0), outward: new THREE.Vector3(0, 0, -1), maxLength: 0.72, minLength: 0.5, hand: 'right', clearance: 0.038 },
+  // Slung across the back, grip up behind the right shoulder: the only place long things fit.
+  // The grip stands up past the shoulder, a forearm's length from the joint, where a hand
+  // coming over the shoulder closes on it without the arm having to fold right up.
+  { id: 'back_right', bone: 'Spine2', grip: new THREE.Vector3(-0.19, 1.31, -0.17), along: new THREE.Vector3(0.48, -0.87, -0.03), outward: new THREE.Vector3(0, 0, -1), maxLength: 1.3, hand: 'right', clearance: 0.038 },
+  // The same over the left shoulder and at the left hip, for the left hand.
+  { id: 'back_left', bone: 'Spine2', grip: new THREE.Vector3(0.19, 1.31, -0.17), along: new THREE.Vector3(-0.48, -0.87, -0.03), outward: new THREE.Vector3(0, 0, -1), maxLength: 1.3, hand: 'left', clearance: 0.038 },
+  { id: 'hip_left', bone: 'Hips', grip: new THREE.Vector3(0.19, 0.8, -0.07), along: new THREE.Vector3(-0.04, -1, -0.12), outward: new THREE.Vector3(0.8, 0, -0.6), maxLength: 0.5, hand: 'left', clearance: 0.036 },
 ];
 /** Where a handle sits in a hand with fingers: back from the finger roots and below the palm (metres), and its two angles (radians). */
 const GRIP = { behindFingerRoots: 0.02, belowPalm: 0.04, diagonal: (30 * Math.PI) / 180, tilt: (20 * Math.PI) / 180 };
+/** Gap kept between a hanging thing and the moving body, in metres. */
+const REST_GAP = 0.014;
+/** Extra gap kept from the head, whose hair the body's shapes only roughly cover, in metres. */
+const HAIR_GAP = 0.07;
+/** How quickly a hanging thing settles back once the body is out of its way, per second. */
+const REST_RELEASE = 8;
+
+/** A rigid thing hanging on the body: where it hangs on its bone, and how far the body has pushed it off that. */
+interface Hanging {
+  object: THREE.Object3D;
+  bone: THREE.Object3D;
+  position: THREE.Vector3;
+  quaternion: THREE.Quaternion;
+  points: Float32Array;
+  pushed: THREE.Vector3;
+  turned: THREE.Quaternion;
+}
+
+const _P = new THREE.Vector3();
+const _Q = new THREE.Quaternion();
+const _pt = new THREE.Vector3();
+const _hitAt = new THREE.Vector3();
+const _out = new THREE.Vector3();
+const _lever = new THREE.Vector3();
+const _turnAxis = new THREE.Vector3();
+const _dq = new THREE.Quaternion();
+const _parentQ = new THREE.Quaternion();
+const _noTurn = new THREE.Quaternion();
+const _mat = new THREE.Matrix4();
+const _scale = new THREE.Vector3();
+const _touch: Contact = { depth: 0, normal: new THREE.Vector3(), bone: '' };
 /** How much easier a place must be to be worth passing the tool from the left hand to the right. */
-const HAND_OVER_COST = 0.25;
+const HAND_OVER_COST = 0.6;
 /** Where the shield rides when it is not on the arm: flat on the back, cleanly layered over slung tools. */
 const SHIELD_STOW = { bone: 'Spine2', position: new THREE.Vector3(0.02, 1.03, -0.17), clearance: 0.088, radius: 0.25, pitch: -0.16 };
 
@@ -182,16 +223,22 @@ export const PLACEHOLDER_TOOLS: ToolDef[] = [
     build: null,
     withShield: true,
     gripScale: 1.0,
+    mass: 1.3,
   },
   {
     id: 'axe',
     gripScale: 1.05,
+    mass: 1.4,
     build: () => {
       const axe = new THREE.Group();
-      const handle = part(new THREE.CylinderGeometry(0.017, 0.021, 0.61, 8), wood(), [0, 0.16, 0]);
-      const wrap = part(new THREE.CylinderGeometry(0.022, 0.022, 0.13, 8), leather(), [0, 0.0, 0]);
-      const collar = part(new THREE.BoxGeometry(0.055, 0.085, 0.036), darkMetal(), [0, 0.41, 0]);
-      const blade = part(new THREE.BoxGeometry(0.145, 0.135, 0.02), metal(), [0.075, 0.41, 0]);
+      // A hand axe: short enough to hang from the belt without reaching the knee. A long axe
+      // has nowhere to hang on this hero that the swinging arms do not pass through.
+      // It is held at the very end of the handle: a butt sticking out past the hand runs up
+      // into the forearm when the hand closes on the axe where it hangs.
+      const handle = part(new THREE.CylinderGeometry(0.017, 0.021, 0.44, 8), wood(), [0, 0.175, 0]);
+      const wrap = part(new THREE.CylinderGeometry(0.022, 0.022, 0.11, 8), leather(), [0, 0.012, 0]);
+      const collar = part(new THREE.BoxGeometry(0.055, 0.085, 0.036), darkMetal(), [0, 0.335, 0]);
+      const blade = part(new THREE.BoxGeometry(0.145, 0.125, 0.02), metal(), [0.075, 0.335, 0]);
       blade.rotation.z = -0.06;
       axe.add(handle, wrap, collar, blade);
       return axe;
@@ -200,6 +247,7 @@ export const PLACEHOLDER_TOOLS: ToolDef[] = [
   {
     id: 'pick',
     gripScale: 1.05,
+    mass: 2.4,
     build: () => {
       const pick = new THREE.Group();
       const handle = part(new THREE.CylinderGeometry(0.017, 0.021, 0.71, 8), wood(), [0, 0.25, 0]);
@@ -220,6 +268,7 @@ export const PLACEHOLDER_TOOLS: ToolDef[] = [
   {
     id: 'hammer',
     gripScale: 0.95,
+    mass: 0.9,
     build: () => {
       const hammer = new THREE.Group();
       const handle = part(new THREE.CylinderGeometry(0.015, 0.018, 0.39, 8), wood(), [0, 0.08, 0]);
@@ -240,11 +289,6 @@ interface StowedToolEntry {
   length: number;
   box: THREE.Box3;
   slot: StowSlot | null;
-  basePos: THREE.Vector3;
-  baseQuat: THREE.Quaternion;
-  outwardLocal: THREE.Vector3;
-  swayOffset: number;
-  swayVel: number;
 }
 
 export class Equipment {
@@ -253,12 +297,15 @@ export class Equipment {
   private worn = new Map<WearSlot, { id: string; hides?: string[]; objects: THREE.Object3D[] }>();
   private tools = new Map<string, StowedToolEntry>();
   private shieldStowed: THREE.Object3D | null = null;
-  private shieldStowedBasePos = new THREE.Vector3();
-  private shieldStowedBaseQuat = new THREE.Quaternion();
-  private shieldStowedOutward = new THREE.Vector3();
-  private shieldArmBasePos: THREE.Vector3 | null = null;
-  private shieldArmOffset = 0;
+  /** A third copy of the shield, shown only while it travels between the back and the arm. */
+  private shieldTransit: THREE.Object3D | null = null;
+  private shieldSize = 0;
   private heldId: string | null = null;
+  private hanging = new Map<THREE.Object3D, Hanging>();
+  /** How each in-hand copy sits in the hand for use. */
+  private heldHome = new Map<THREE.Object3D, THREE.Quaternion>();
+  /** The axis the handle is turning about in the hand during the slide in progress (zero: none). */
+  private slideAxis = new THREE.Vector3();
 
   constructor(
     private glb: ImportedGlbCharacter,
@@ -474,11 +521,6 @@ export class Equipment {
       length,
       box,
       slot: null,
-      basePos: new THREE.Vector3(),
-      baseQuat: new THREE.Quaternion(),
-      outwardLocal: new THREE.Vector3(),
-      swayOffset: 0,
-      swayVel: 0,
     });
     if (def.withShield && !this.shieldStowed) {
       const shield = this.hero.shieldMesh.clone();
@@ -486,6 +528,12 @@ export class Equipment {
       shield.visible = true;
       shield.scale.set(1, 1, 1);
       this.shieldStowed = shield;
+      const transit = this.hero.shieldMesh.clone();
+      transit.name = 'shield:hand';
+      transit.visible = false;
+      transit.scale.set(1, 1, 1);
+      this.glb.root.add(transit);
+      this.shieldTransit = transit;
     }
     this.arrange();
   }
@@ -543,14 +591,8 @@ export class Equipment {
         this.shieldStowed.position.copy(SHIELD_STOW.position).addScaledVector(outward, Math.max(0, inside + shieldHalfDepth + SHIELD_STOW.clearance));
         this.shieldStowed.rotation.set(SHIELD_STOW.pitch, Math.PI, 0);
         this.shieldStowed.scale.set(1, 1, 1);
-        this.follow(SHIELD_STOW.bone, this.shieldStowed);
-        this.shieldStowedBasePos.copy(this.shieldStowed.position);
-        this.shieldStowedBaseQuat.copy(this.shieldStowed.quaternion);
-        const bone = this.bones.get(SHIELD_STOW.bone);
-        if (bone) {
-          const inv = bone.matrixWorld.clone().invert();
-          this.shieldStowedOutward.copy(outward).transformDirection(inv).normalize();
-        }
+        // From here it rests against the back as the back moves (see `settle`).
+        if (this.follow(SHIELD_STOW.bone, this.shieldStowed)) this.hangs(this.shieldStowed);
       }
 
       const free = new Set(STOW_SLOTS);
@@ -558,7 +600,7 @@ export class Equipment {
       for (const tool of byLength) {
         // A tool that brings the shield keeps the left hand busy, so it must hang on the right.
         const fits = [...free]
-          .filter((slot) => slot.maxLength >= tool.length && !(tool.def.withShield && slot.hand === 'left'))
+          .filter((slot) => slot.maxLength >= tool.length && (slot.minLength ?? 0) <= tool.length && !(tool.def.withShield && slot.hand === 'left'))
           .sort((x, y) => worth(y) - worth(x));
         // Nothing long enough left: take the roomiest place there is rather than vanish.
         const slot = fits[0] ?? [...free].sort((x, y) => y.maxLength - x.maxLength)[0] ?? null;
@@ -589,14 +631,7 @@ export class Equipment {
         tool.stowed.position.copy(grip);
         tool.stowed.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
         tool.stowed.scale.set(1, 1, 1);
-        this.follow(slot.bone, tool.stowed);
-        tool.basePos.copy(tool.stowed.position);
-        tool.baseQuat.copy(tool.stowed.quaternion);
-        const bone = this.bones.get(slot.bone);
-        if (bone) {
-          const inv = bone.matrixWorld.clone().invert();
-          tool.outwardLocal.copy(outward).transformDirection(inv).normalize();
-        }
+        if (this.follow(slot.bone, tool.stowed)) this.hangs(tool.stowed);
         // An empty point at the same grip, which stays on the body while the tool is in a hand.
         tool.marker.removeFromParent();
         tool.marker.position.copy(grip);
@@ -606,86 +641,173 @@ export class Equipment {
     this.hold(this.heldId);
   }
 
+  /** Note where a thing hangs on its bone, as it has just been placed. */
+  private hangs(object: THREE.Object3D): void {
+    const old = this.hanging.get(object);
+    this.hanging.set(object, {
+      object,
+      bone: object.parent!,
+      position: object.position.clone(),
+      quaternion: object.quaternion.clone(),
+      points: old?.points ?? samplePoints(object, 8),
+      pushed: new THREE.Vector3(),
+      turned: new THREE.Quaternion(),
+    });
+  }
+
   /**
-   * Subtle secondary motion & dynamic body clearance for rigid stowed gear: as the hero runs,
-   * leans, crouches or rolls, hanging tools and the back shield ease slightly outward with a
-   * damped spring so rigid shafts never bite into a curving spine or swinging thigh.
+   * Rest every hanging thing against the body as it is posed now. A thing hangs where it was
+   * placed on its bone, but the body under it bends: where the body's surface comes up
+   * through it, it is lifted off and tipped, as a strapped shield tips on a bent back. Call
+   * once the hero is posed for the frame.
    */
-  updateStowedGear(dt: number, speed: number, spineFlex: number, rolling: boolean, shieldOutwardExtra = 0): void {
-    const moveFactor = THREE.MathUtils.clamp(speed / 4.5, 0, 1);
-    const flexFactor = THREE.MathUtils.clamp(spineFlex, 0, 1);
-    const stepDt = Math.min(dt, 0.05);
-
-    if (this.shieldStowed && this.shieldStowed.visible) {
-      const extra = (rolling ? 0.035 : 0) + flexFactor * 0.025 + moveFactor * 0.015;
-      this.shieldStowed.position.copy(this.shieldStowedBasePos).addScaledVector(this.shieldStowedOutward, extra);
-    }
-
-    for (const tool of this.tools.values()) {
-      if (!tool.slot || !tool.stowed.visible) continue;
-      // Only adjust tools currently parented to their stow bone (not mid-handover in a hand).
-      const bone = this.bones.get(tool.slot.bone);
-      if (tool.stowed.parent !== bone) continue;
-      const isHip = tool.slot.id.startsWith('hip_');
-      const targetOut =
-        (rolling ? 0.03 : 0) +
-        (isHip ? moveFactor * 0.018 + flexFactor * 0.025 : moveFactor * 0.015 + flexFactor * 0.022);
-      // Critically damped spring toward target clearance for subtle secondary feel without floating.
-      const stiffness = 70;
-      const damping = 16;
-      const accel = (targetOut - tool.swayOffset) * stiffness - tool.swayVel * damping;
-      tool.swayVel += accel * stepDt;
-      tool.swayOffset = THREE.MathUtils.clamp(tool.swayOffset + tool.swayVel * stepDt, -0.005, 0.042);
-      tool.stowed.position.copy(tool.basePos).addScaledVector(tool.outwardLocal, tool.swayOffset);
-    }
-
-    // Keep the shield on the left forearm clear of the ribs during tight tuck poses (roll / draw).
-    // Multiply by shield.scale.z because GearMount scales the shield by 1/boneScale (e.g. 100 for Mixamo cm rigs).
-    const shield = this.hero.shieldMesh;
-    if (shield.parent && shield.visible) {
-      if (!this.shieldArmBasePos) this.shieldArmBasePos = shield.position.clone();
-      const target = (rolling ? 0.045 : 0) + shieldOutwardExtra * 0.65;
-      this.shieldArmOffset += (target - this.shieldArmOffset) * (1 - Math.exp(-22 * stepDt));
-      const outward = new THREE.Vector3(0, 0, 1).applyQuaternion(shield.quaternion);
-      shield.position.copy(this.shieldArmBasePos).addScaledVector(outward, this.shieldArmOffset * shield.scale.z);
+  settle(collider: BodyCollider, dt: number): void {
+    const release = Math.exp(-REST_RELEASE * Math.max(dt, 1e-3));
+    for (const item of this.hanging.values()) {
+      const { object, bone } = item;
+      if (object.parent !== bone) continue; // in a hand just now
+      // From where it hangs, plus a fading share of how far it was pushed last frame.
+      object.position.copy(item.position).addScaledVector(item.pushed, release);
+      object.quaternion.copy(_noTurn).slerp(item.turned, release).multiply(item.quaternion);
+      object.updateWorldMatrix(false, false);
+      object.matrixWorld.decompose(_P, _Q, _scale);
+      for (let pass = 0; pass < 10; pass++) {
+        let depth = 0;
+        for (let k = 0; k < item.points.length; k += 3) {
+          _pt.set(item.points[k], item.points[k + 1], item.points[k + 2]).applyQuaternion(_Q).add(_P);
+          let d = collider.probe(_pt, REST_GAP, ARM.left | ARM.right, _touch);
+          if (d > depth) {
+            depth = d;
+            _hitAt.copy(_pt);
+            _out.copy(_touch.normal);
+          }
+          // Hair stands out past the head's measured shape: keep further off the head.
+          d = collider.probe(_pt, REST_GAP + HAIR_GAP, ~PART.head, _touch);
+          if (d > depth) {
+            depth = d;
+            _hitAt.copy(_pt);
+            _out.copy(_touch.normal);
+          }
+        }
+        if (depth < 0.001) break;
+        // Part of the way by lifting off, the rest by tipping about where it is held.
+        _lever.subVectors(_hitAt, _P);
+        _turnAxis.crossVectors(_lever, _out);
+        const reach = _lever.length();
+        if (reach > 0.1 && _turnAxis.lengthSq() > 1e-8) {
+          _P.addScaledVector(_out, depth * 0.55);
+          _Q.premultiply(_dq.setFromAxisAngle(_turnAxis.normalize(), Math.min((depth * 0.5) / reach, 0.2)));
+        } else {
+          _P.addScaledVector(_out, depth);
+        }
+      }
+      // Back into the bone's space, and remember how far it has been moved.
+      bone.getWorldQuaternion(_parentQ);
+      object.position.copy(bone.worldToLocal(_P));
+      object.quaternion.copy(_parentQ.invert()).multiply(_Q);
+      item.pushed.subVectors(object.position, item.position);
+      item.turned.copy(object.quaternion).multiply(_dq.copy(item.quaternion).invert());
+      object.updateWorldMatrix(false, true);
     }
   }
 
-  /** World-space sample points along the currently held tool (for tool-aware body clearance). */
-  heldToolPoints(id: string | null, out: THREE.Vector3[]): THREE.Vector3[] {
-    out.length = 0;
-    if (!id) return out;
+  /**
+   * Show the shield on its way between the back and the arm, at a place and turn in the
+   * world. With no place, it is put away (it is then on the back or on the arm instead).
+   */
+  shieldInTransit(position: THREE.Vector3 | null, quaternion?: THREE.Quaternion): void {
+    const shield = this.shieldTransit;
+    if (!shield) return;
+    shield.visible = position !== null;
+    if (!position || !quaternion) return;
+    const root = this.glb.root;
+    root.updateWorldMatrix(true, false);
+    shield.position.copy(root.worldToLocal(_P.copy(position)));
+    root.getWorldQuaternion(_parentQ);
+    shield.quaternion.copy(_parentQ.invert()).multiply(quaternion);
+    shield.updateMatrixWorld(true);
+  }
+
+  /** The rigid things hanging on the body, for the arms to go round. */
+  obstacles(): THREE.Object3D[] {
+    return [...this.hanging.keys()];
+  }
+
+  /** The hanging copy of a carried tool. */
+  stowedObject(id: string): THREE.Object3D | null {
+    return this.tools.get(id)?.stowed ?? null;
+  }
+
+  /** How far the shield's rim is from its middle, in metres. */
+  get shieldRadius(): number {
+    if (this.shieldSize === 0 && this.shieldStowed) this.shieldSize = discOf(samplePoints(this.shieldStowed, 16))?.radius ?? 0.3;
+    return this.shieldSize || 0.3;
+  }
+
+  get shieldOnBack(): THREE.Object3D | null {
+    return this.shieldStowed;
+  }
+
+  /** The thing in the hand right now, or null for empty hands. */
+  heldObject(): THREE.Object3D | null {
+    const tool = this.heldId ? this.tools.get(this.heldId) : null;
+    return tool ? (tool.held ?? this.hero.weaponMeshes.sword) : null;
+  }
+
+  /** What the thing in the hand weighs, in kilograms. */
+  get heldMass(): number {
+    return this.heldId ? (this.tools.get(this.heldId)?.def.mass ?? 0) : 0;
+  }
+
+  massOf(id: string | null): number {
+    return id ? (this.tools.get(id)?.def.mass ?? 0) : 0;
+  }
+
+  /**
+   * What it takes for the in-hand copy of a tool to lie exactly on its other copy, wherever
+   * that is (hanging in its place, or held in the other hand): the point in the world where
+   * the tool's grip is, how the hand bone must be turned (in the world), and which point of
+   * the hand (in the hand bone's own space) is the one that holds the grip.
+   */
+  handAim(id: string, hand: THREE.Object3D, point: THREE.Vector3, quaternion: THREE.Quaternion, at: THREE.Vector3): boolean {
     const tool = this.tools.get(id);
-    if (!tool) return out;
-    const obj = tool.held ?? this.hero.weaponMeshes.sword;
-    if (!obj || !obj.visible) return out;
-    return this.sampleToolObject(obj, tool.box, out);
+    if (!tool) return false;
+    const inHand = tool.held ?? this.hero.weaponMeshes.sword;
+    inHand.updateWorldMatrix(true, false);
+    tool.stowed.updateWorldMatrix(true, false);
+    hand.updateWorldMatrix(true, false);
+    // hand' = other copy * (in-hand copy)^-1 * hand
+    _mat.copy(inHand.matrixWorld).invert().premultiply(tool.stowed.matrixWorld).multiply(hand.matrixWorld);
+    _mat.decompose(_P, quaternion, _scale);
+    point.setFromMatrixPosition(tool.stowed.matrixWorld);
+    hand.worldToLocal(at.setFromMatrixPosition(inHand.matrixWorld));
+    return true;
   }
 
-  /** World-space sample points along a stowed copy currently carried in a hand during handover. */
-  stowedToolPoints(id: string | null, out: THREE.Vector3[]): THREE.Vector3[] {
-    out.length = 0;
-    if (!id) return out;
-    const tool = this.tools.get(id);
-    if (!tool || !tool.stowed.visible) return out;
-    return this.sampleToolObject(tool.stowed, tool.box, out);
-  }
-
-  private sampleToolObject(obj: THREE.Object3D, box: THREE.Box3, out: THREE.Vector3[]): THREE.Vector3[] {
-    obj.updateWorldMatrix(true, false);
-    const { min, max } = box;
-    const samples: Array<[number, number, number]> = [
-      [0, min.y, 0],
-      [0, THREE.MathUtils.lerp(min.y, max.y, 0.45), 0],
-      [0, THREE.MathUtils.lerp(min.y, max.y, 0.78), 0],
-      [0, max.y, 0],
-      [max.x, max.y * 0.85, 0],
-      [min.x, max.y * 0.85, 0],
-    ];
-    for (const [sx, sy, sz] of samples) {
-      out.push(new THREE.Vector3(sx, sy, sz).applyMatrix4(obj.matrixWorld));
+  /**
+   * Turn a tool in the hand toward the way its other copy lies, by `amount` (0: as it is held
+   * for use; 1: lying exactly as it hangs). A handle turns in the fingers as it is slid into
+   * its place or drawn out of it; the wrist alone cannot take it all the way.
+   */
+  slide(id: string | null, amount: number): void {
+    const tool = id ? this.tools.get(id) : null;
+    if (!tool) return;
+    const inHand = tool.held ?? this.hero.weaponMeshes.sword;
+    let home = this.heldHome.get(inHand);
+    if (!home) this.heldHome.set(inHand, (home = inHand.quaternion.clone()));
+    inHand.quaternion.copy(home);
+    if (amount <= 0.001 || !inHand.parent) {
+      this.slideAxis.set(0, 0, 0);
+      return;
     }
-    return out;
+    inHand.parent.updateWorldMatrix(true, false);
+    tool.stowed.updateWorldMatrix(true, false);
+    inHand.parent.getWorldQuaternion(_parentQ);
+    tool.stowed.getWorldQuaternion(_Q);
+    // The handle turns the same way round all through one slide. Left to take the shorter way
+    // each frame, it flips to the other way round whenever the two come out about equal, and
+    // the tool jumps half a turn.
+    turnToward(home, _parentQ.invert().multiply(_Q), Math.min(1, amount), this.slideAxis, inHand.quaternion);
   }
 
   /** World-space tip & base of the held tool, for swing trails on every weapon/tool. */

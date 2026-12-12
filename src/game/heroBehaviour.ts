@@ -35,6 +35,8 @@ export interface StanceDef {
   canMove: boolean;
   canRoll: boolean;
   canBlock: boolean;
+  /** The arms are held up in a guard, as the plain walk and run clips have them. */
+  guard?: boolean;
 }
 
 export const STANCES: Record<StanceId, StanceDef> = {
@@ -61,6 +63,7 @@ export const STANCES: Record<StanceId, StanceDef> = {
     canMove: true,
     canRoll: true,
     canBlock: true,
+    guard: true,
   },
   // Something heavy in both arms: no running, no rolling.
   carrying: {
@@ -160,12 +163,16 @@ export function resolveClip(chain: ClipChain, stance: StanceId, tool: string, ha
 export function locomotionFor(stance: StanceId, tool: string, has: (name: string) => boolean): LocomotionSet {
   const def = STANCES[stance];
   const speed = TOOLS[tool]?.speed ?? 1;
+  const walk = resolveClip(def.walk, stance, tool, has) ?? 'walk';
   return {
     idle: resolveClip(def.idle, stance, tool, has) ?? 'idle',
-    walk: resolveClip(def.walk, stance, tool, has) ?? 'walk',
+    walk,
     run: resolveClip(def.run, stance, tool, has) ?? 'run',
     walkSpeed: Math.max(def.walkSpeed * speed, 0.01),
     runSpeed: Math.max(def.runSpeed * speed, 0.02),
+    // The plain walk and run were recorded with sword and shield up. A stance that is not a
+    // fighting one, and has no walk of its own yet, lets the arms hang and swing instead.
+    arms: def.guard || walk !== 'walk' ? 'clip' : 'swing',
   };
 }
 
@@ -177,7 +184,9 @@ export function postureForHeight(height: number): { crouch: number; lean: number
   const low = Math.min(1, Math.max(0, (0.85 - height) / 0.7));
   // A little forward bend even at waist height: the hero's arms are short.
   const mid = height < 1.2 ? 0.22 : 0;
-  return { crouch: low, lean: mid + low * 0.7 };
+  // Only part of the bend is set here; the body bends further by itself if the arm still
+  // cannot reach (see `followReach` in heroAnimator.ts).
+  return { crouch: low, lean: mid + low * 0.4 };
 }
 
 /**

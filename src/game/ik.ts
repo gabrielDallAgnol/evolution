@@ -36,6 +36,100 @@ export function setBoneWorldQuaternion(bone: THREE.Object3D, world: THREE.Quater
 }
 
 const clampUnit = (v: number) => Math.min(1, Math.max(-1, v));
+/** The smallest angle left between the two bones of a fully bent elbow or knee, in radians. */
+export const MIN_JOINT_ANGLE = 0.52;
+
+const _twist = new THREE.Quaternion();
+const _swing = new THREE.Quaternion();
+const _still = new THREE.Quaternion();
+
+/** Shorten a rotation to at most `limit` radians, keeping its axis. */
+function limitAngle(q: THREE.Quaternion, limit: number): void {
+  if (q.w < 0) q.set(-q.x, -q.y, -q.z, -q.w);
+  const angle = 2 * Math.acos(clampUnit(q.w));
+  if (angle > limit) q.copy(_still.identity().slerp(q, limit / angle));
+}
+
+/** What a joint did last time it was brought into its range: which way it turned, and the axis it bent about. */
+export interface JointMemory {
+  /** +1 or -1: the way round it last turned about its own length (0: not yet). */
+  way: number;
+  /** The axis it last bent about, away from its own length (all zero: not yet). */
+  bend: THREE.Vector3;
+}
+
+/**
+ * Keep a rotation within a joint's range: at most `twistLimit` radians of turning about
+ * `axis` (the bone's own length) and at most `swingLimit` radians of bending away from it.
+ * `q` and `axis` are in the same frame; `q` is changed in place.
+ *
+ * A turn or a bend of nearly half a circle can be made either way round, and which way is
+ * shorter can change from one frame to the next, which would throw the joint from one end of
+ * its range to the other. `memory` (what it did last time) settles it: it keeps going the
+ * way it went. It is brought up to date.
+ */
+export function limitSwingTwist(q: THREE.Quaternion, axis: THREE.Vector3, swingLimit: number, twistLimit: number, memory?: JointMemory): void {
+  const along = q.x * axis.x + q.y * axis.y + q.z * axis.z;
+  _twist.set(axis.x * along, axis.y * along, axis.z * along, q.w);
+  if (_twist.lengthSq() < 1e-10) _twist.identity();
+  else _twist.normalize();
+  _swing.copy(q).multiply(_still.copy(_twist).invert());
+
+  // The bend, as an angle about an axis; near half a circle, about the axis it bent about before.
+  if (_swing.w < 0) _swing.set(-_swing.x, -_swing.y, -_swing.z, -_swing.w);
+  const sin = Math.sqrt(Math.max(0, 1 - _swing.w * _swing.w));
+  if (sin > 1e-5) {
+    let bend = 2 * Math.acos(clampUnit(_swing.w));
+    _bendAxis.set(_swing.x / sin, _swing.y / sin, _swing.z / sin);
+    if (memory && memory.bend.lengthSq() > 0.5 && bend > AMBIGUOUS_TURN && _bendAxis.dot(memory.bend) < 0) {
+      _bendAxis.negate();
+      bend = 2 * Math.PI - bend;
+    }
+    memory?.bend.copy(_bendAxis);
+    _swing.setFromAxisAngle(_bendAxis, Math.min(bend, swingLimit));
+  }
+
+  // The turn about the axis, as an angle with a sign, between -pi and pi.
+  let turn = 2 * Math.atan2(_twist.x * axis.x + _twist.y * axis.y + _twist.z * axis.z, _twist.w);
+  if (turn > Math.PI) turn -= 2 * Math.PI;
+  if (turn < -Math.PI) turn += 2 * Math.PI;
+  // Near half a circle, go the way it went before.
+  const way = memory?.way ?? 0;
+  if (way !== 0 && Math.abs(turn) > AMBIGUOUS_TURN && Math.sign(turn) !== way) turn += way * 2 * Math.PI;
+  if (memory) memory.way = Math.sign(turn) || way;
+  turn = Math.min(twistLimit, Math.max(-twistLimit, turn));
+  _twist.setFromAxisAngle(axis, turn);
+  q.copy(_swing).multiply(_twist);
+}
+const _bendAxis = new THREE.Vector3();
+/** Beyond this much turn (radians), which way round is the shorter is too close to call from frame to frame. */
+const AMBIGUOUS_TURN = 2.2;
+
+const _delta = new THREE.Quaternion();
+const _about = new THREE.Vector3();
+
+/**
+ * Turn `from` a share `t` of the way to `to`, into `out` (which may be `from`). Between two
+ * orientations nearly half a turn apart, the shorter way round can switch from one frame to
+ * the next, and a thing part of the way there jumps to the other side. So the turn keeps
+ * going the way it went: `axis` holds the axis it last turned about (all zero for none yet)
+ * and is brought up to date.
+ */
+export function turnToward(from: THREE.Quaternion, to: THREE.Quaternion, t: number, axis: THREE.Vector3, out: THREE.Quaternion): THREE.Quaternion {
+  _delta.copy(to).multiply(_still.copy(from).invert()); // to = delta * from
+  if (_delta.w < 0) _delta.set(-_delta.x, -_delta.y, -_delta.z, -_delta.w);
+  const sin = Math.sqrt(Math.max(0, 1 - _delta.w * _delta.w));
+  if (sin < 1e-5) return out.copy(to);
+  let angle = 2 * Math.acos(clampUnit(_delta.w));
+  _about.set(_delta.x / sin, _delta.y / sin, _delta.z / sin);
+  if (axis.lengthSq() > 0.5 && angle > AMBIGUOUS_TURN && _about.dot(axis) < 0) {
+    _about.negate();
+    angle = 2 * Math.PI - angle;
+  }
+  axis.copy(_about);
+  _delta.setFromAxisAngle(_about, angle * t).multiply(from);
+  return out.copy(_delta);
+}
 
 /**
  * Two-bone IK: bend the chain root -> mid -> end (hip-knee-ankle, shoulder-elbow-wrist) so the
@@ -51,7 +145,9 @@ export function solveTwoBone(root: THREE.Object3D, mid: THREE.Object3D, end: THR
   const lcb = _cb.subVectors(_b, _c).length();
   const reach = (lab + lcb) * 0.999;
   _at.subVectors(target, _a);
-  const lat = Math.min(Math.max(_at.length(), Math.abs(lab - lcb) * 1.001 + 1e-5), reach);
+  // A joint folds only so far: flesh meets flesh with about half a radian still between the bones.
+  const folded = Math.sqrt(lab * lab + lcb * lcb - 2 * lab * lcb * Math.cos(MIN_JOINT_ANGLE));
+  const lat = Math.min(Math.max(_at.length(), folded), reach);
 
   _ac.subVectors(_c, _a);
   const acN = _ac.clone().normalize();

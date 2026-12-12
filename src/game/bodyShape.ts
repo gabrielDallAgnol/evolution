@@ -39,44 +39,14 @@ export function clearance(p: THREE.Vector3): number {
 const _push = new THREE.Vector3();
 
 /**
- * If `p` (in torso space) lies closer than `margin` body-thicknesses, writes the minimum
- * outward push vector (in torso space) into `out` and returns true. Otherwise sets `out` to
- * zero and returns false.
+ * `x`, kept from falling below 1, with a rounded corner: well below 1 it comes out as 1, well
+ * above it comes out as itself, and in between it bends smoothly from one to the other
+ * (`round` is how wide the bend is). A hard floor would turn a hand's path at a sharp corner
+ * where it meets the body's margin, and a sharp corner in a path is a jolt in the hand.
  */
-export function bodyPenetrationPush(
-  p: THREE.Vector3,
-  side: number,
-  margin: number,
-  out: THREE.Vector3
-): boolean {
-  out.set(0, 0, 0);
-  let pushed = false;
-
-  if (p.y > TORSO.bottom && p.y < TORSO.top) {
-    const [baseRx, baseRz] = torsoRadii(p.y);
-    const rx = baseRx * margin;
-    const rz = baseRz * margin;
-    const inside = Math.hypot(p.x / rx, p.z / rz);
-    if (inside < 1) {
-      const px = inside < 1e-3 ? side * rx : p.x / inside;
-      const pz = inside < 1e-3 ? 0 : p.z / inside;
-      out.x = px - p.x;
-      out.z = pz - p.z;
-      pushed = true;
-    }
-  }
-
-  const headR = HEAD.radius * margin * 0.94;
-  const fromHead = p.distanceTo(HEAD.centre);
-  if (fromHead < headR && fromHead > 1e-4) {
-    _push.subVectors(p, HEAD.centre).multiplyScalar((headR - fromHead) / fromHead);
-    if (_push.lengthSq() > out.lengthSq()) {
-      out.copy(_push);
-      pushed = true;
-    }
-  }
-
-  return pushed;
+export function softFloor(x: number, round = 0.3): number {
+  const h = Math.min(1, Math.max(0, 0.5 + (0.5 * (1 - x)) / round));
+  return x + (1 - x) * h + round * h * (1 - h);
 }
 
 /**
@@ -98,24 +68,28 @@ export function clearOfBody(
   // hand leaves the body's side early and only closes in on the grip at the very end.
   const edge = Math.min(s, 1 - s) / 0.18;
   const bend = edge >= 1 ? 1 : edge <= 0 ? 0 : edge * edge * (3 - 2 * edge);
-  if (out.y > TORSO.bottom && out.y < TORSO.top) {
+  // The column of the torso fades in over a hand's breadth at its top and bottom, not all at once.
+  const within = Math.min(1, Math.max(0, Math.min(out.y - TORSO.bottom, TORSO.top - out.y) / 0.1));
+  if (within > 0) {
     const [baseRx, baseRz] = torsoRadii(out.y);
     const rx = baseRx * margin;
     const rz = baseRz * margin;
     const inside = Math.hypot(out.x / rx, out.z / rz);
-    if (inside < 1) {
-      const px = inside < 1e-3 ? side * rx : out.x / inside;
-      const pz = inside < 1e-3 ? 0 : out.z / inside;
-      // Gently favour going round the hand's own side when nearly straight behind/front.
-      const sideBias = Math.abs(out.x) < 0.06 ? side * rx * 0.35 : 0;
-      out.x += (px + sideBias - out.x) * bend;
-      out.z += (pz - out.z) * bend;
+    // How far out it should be, as a share of the margin: at least all the way, with a rounded corner.
+    const wanted = softFloor(inside);
+    if (wanted > inside) {
+      const px = inside < 1e-3 ? side * rx * wanted : (out.x / inside) * wanted;
+      const pz = inside < 1e-3 ? 0 : (out.z / inside) * wanted;
+      const k = bend * within * within * (3 - 2 * within);
+      out.x += (px - out.x) * k;
+      out.z += (pz - out.z) * k;
     }
   }
   const radius = HEAD.radius * margin * 0.92;
   const fromHead = out.distanceTo(HEAD.centre);
-  if (fromHead < radius && fromHead > 1e-4) {
-    _push.subVectors(out, HEAD.centre).multiplyScalar(radius / fromHead).add(HEAD.centre);
+  const wantedHead = softFloor(fromHead / radius) * radius;
+  if (wantedHead > fromHead && fromHead > 1e-4) {
+    _push.subVectors(out, HEAD.centre).multiplyScalar(wantedHead / fromHead).add(HEAD.centre);
     out.lerp(_push, bend);
   }
   return out;

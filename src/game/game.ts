@@ -7,7 +7,7 @@ import { loadAndToonifyGlb, setGlbRimLight, type ImportedGlbCharacter } from '..
 import { buildHeroRig3D } from '../engine3d/heroBuilder';
 import { fetchAsset, loadStaticGlb } from './assets';
 import { HeroAudio, type SurfaceKind } from './audio';
-import { clearOfBody } from './bodyShape';
+import { clearOfBody, softFloor } from './bodyShape';
 import { Equipment, PLACEHOLDER_TOOLS, PLACEHOLDER_WEARABLES } from './equipment';
 import { Input, type InputFrame } from './input';
 import { runVerification, showReport } from './verify';
@@ -208,6 +208,105 @@ export function startGame(): void {
     controller.equipment.shield = shieldOnArm;
     equipment?.setShieldStowed(!shieldOnArm);
     hero.applyEquipment(controller.equipment);
+    // What rides on each arm is kept out of the body, and its weight steadies the arm.
+    animator?.setRider('right', equipment?.heldObject() ?? null);
+    animator?.setRider('left', shieldOnArm && equipment ? hero.shieldMesh : null, false);
+    animator?.setLoad('right', equipment?.heldMass ?? 0);
+    animator?.setLoad('left', shieldOnArm && equipment ? SHIELD_MASS : 0);
+  };
+  const SHIELD_MASS = 2.2;
+  /** When in a change the shield sets off and arrives (0..1 of the change): taking the sword, and putting it away. */
+  const SHIELD_WAY = { draw: [0.3, 0.92], stow: [0, 0.62] } as const;
+  /** How much wider than a straight line the shield swings round the body at the middle of its way, in metres. */
+  const SHIELD_SWING = 0.2;
+  /** True while the shield is travelling between the back and the arm; how far along (0 back .. 1 arm), or null at rest. */
+  let shieldOnWay = false;
+  let shieldWay: number | null = null;
+  /** How far the shield's place on the arm is taken from the arm as it is now (1) and not as it last rested (0). */
+  let shieldLive = 0;
+  /** Where the shield sat on the arm, in the torso's own space, the last time the arm held it at rest. */
+  const guardPlace = new THREE.Vector3(0.24, 1.0, 0.24);
+  const guardTurn = new THREE.Quaternion();
+  const shieldPlace = new THREE.Vector3();
+  const shieldTurn = new THREE.Quaternion();
+  const _hung = { p: new THREE.Vector3(), q: new THREE.Quaternion(), tq: new THREE.Quaternion() };
+  const _onArm = { p: new THREE.Vector3(), q: new THREE.Quaternion(), tq: new THREE.Quaternion() };
+  const _unused = new THREE.Vector3();
+  const _face = new THREE.Vector3();
+  const _unused2 = new THREE.Vector3();
+  const shieldTurnWorld = new THREE.Quaternion();
+  /** Put the shield on the arm, on the back, or on its way between them. */
+  const shieldAt = (where: 'arm' | 'back' | 'way') => {
+    if (!equipment) return;
+    shieldOnWay = where === 'way';
+    if (!shieldOnWay) {
+      shieldWay = null;
+      equipment.shieldInTransit(null);
+    }
+    controller.equipment.shield = where === 'arm';
+    equipment.setShieldStowed(where === 'back');
+    hero.applyEquipment(controller.equipment);
+    animator?.setRider('left', where === 'arm' ? hero.shieldMesh : null, false);
+    animator?.setLoad('left', where === 'back' ? 0 : SHIELD_MASS);
+  };
+  /**
+   * Where the shield is, `sigma` of the way from hanging on the back (0) to sitting on the
+   * arm (1), in the torso's own space: it goes round the upright line through the body, by
+   * the left side, swinging wide in the middle, and turns from facing back to facing front as
+   * it goes. Also gives where its leading rim is, for the hand that goes with it.
+   */
+  const shieldArc = (sigma: number, live: number, place: THREE.Vector3, turn: THREE.Quaternion, rim: THREE.Vector3) => {
+    const back = equipment?.shieldOnBack;
+    if (!back || !animator) return;
+    back.updateWorldMatrix(true, false);
+    hero.shieldMesh.updateWorldMatrix(true, false);
+    back.matrixWorld.decompose(_hung.p, _hung.q, _unused);
+    hero.shieldMesh.matrixWorld.decompose(_onArm.p, _onArm.q, _unused);
+    animator.worldToTorso(_hung.p, _hung.p);
+    animator.worldToTorso(_onArm.p, _onArm.p);
+    animator.worldToTorsoQuaternion(_hung.q, _hung.tq);
+    animator.worldToTorsoQuaternion(_onArm.q, _onArm.tq);
+    // Where the shield sits on the arm is taken from when the arm was last holding it at rest,
+    // not from the arm as it is now: now, the arm is following the shield's rim, and a shield
+    // that goes to where the arm is while the arm goes to where the shield is never settles.
+    // Only once the hand has let go (`live` rising to 1) does the arm itself take over.
+    _onArm.p.lerpVectors(guardPlace, _onArm.p, live);
+    _onArm.tq.copy(guardTurn).slerp(_onArm.tq, live);
+    // Round the upright line: the back is half a turn from the front, reached by the left.
+    let fromAngle = Math.atan2(_hung.p.x, _hung.p.z);
+    if (fromAngle < 0) fromAngle += Math.PI * 2;
+    const toAngle = Math.atan2(_onArm.p.x, _onArm.p.z);
+    const angle = THREE.MathUtils.lerp(fromAngle, toAngle, sigma);
+    const out = THREE.MathUtils.lerp(Math.hypot(_hung.p.x, _hung.p.z), Math.hypot(_onArm.p.x, _onArm.p.z), sigma) + SHIELD_SWING * Math.sin(Math.PI * sigma);
+    // A little lower in the middle of its way, so its top edge passes under the hair.
+    place.set(Math.sin(angle) * out, THREE.MathUtils.lerp(_hung.p.y, _onArm.p.y, sigma) - 0.06 * Math.sin(Math.PI * sigma), Math.cos(angle) * out);
+    turn.copy(_hung.tq).slerp(_onArm.tq, sigma);
+    // The leading rim: the very edge toward the front, where the hand closes on it. (Further in
+    // would put the hand under a shield that lies against the back.)
+    _face.set(0, 0, 1).applyQuaternion(turn);
+    rim.set(-_face.z, 0, _face.x).normalize().multiplyScalar(equipment!.shieldRadius - 0.02).add(place);
+  };
+  /** What the hero sets out with. Everything carried hangs on the body in plain sight, so the list is short. */
+  const STARTING_TOOLS = ['sword', 'axe'];
+  /**
+   * How fast a swing plays for a tool of this weight, against the recorded speed. The clips
+   * were recorded with the sword (1.3 kg): a pick of nearly twice that takes about a third longer.
+   */
+  const swingRate = (kilograms: number) => THREE.MathUtils.clamp(1 / (0.62 + 0.29 * kilograms), 0.6, 1.08);
+  /** How close the wrist must come to where it was sent for the hand to take or leave something, in metres. */
+  const ARRIVE = 0.07;
+  /** Every take and put-away, and how far off the hand was: for the animation check. */
+  const takes: Array<{ what: string; cm: number; ok: boolean }> = [];
+  const _wrist = new THREE.Vector3();
+  /** True when a hand has come to a point in the world, near enough to take what is there. */
+  /** How far a hand (or a point of it) is from a point in the world, in metres. */
+  const offBy = (hand: Hand, target: THREE.Vector3, at: THREE.Vector3 | null = null) => animator?.handPoint(hand, at, _wrist)?.distanceTo(target) ?? 0;
+  const arrived = (what: string, hand: Hand, target: THREE.Vector3, tolerance = ARRIVE, at: THREE.Vector3 | null = null) => {
+    if (!animator) return true;
+    const off = offBy(hand, target, at);
+    takes.push({ what, cm: off * 100, ok: off <= tolerance });
+    if (takes.length > 400) takes.shift();
+    return off <= tolerance;
   };
   // The stance sets the shield each time it changes; start without it.
   let armourStep = 0;
@@ -230,11 +329,19 @@ export function startGame(): void {
     start: { left: THREE.Vector3; right: THREE.Vector3 } | null;
     /** Where the left hand was when it took or let go of the tool, in the torso's own space. */
     grabbedAt: THREE.Vector3;
+    /** The hand did not get there: nothing changes hands, and the change ends when the hand is back. */
+    failed: boolean;
+    /** How long the hand has waited at the tool for the moving body to bring it into reach, in seconds. */
+    waited: number;
+    /** Whether the tool's place is behind the hero (so the chest turns to help), settled when the reach begins. */
+    behind: boolean | null;
   }
+  /** Longest a hand waits at a tool that is just out of reach before giving up. */
+  const SWITCH_WAIT = 0.3;
   let toolSwitch: ToolSwitch | null = null;
   const SWITCH_REACH_SECONDS = 0.5;
-  /** From the shield's centre out to where the hand takes hold of it, in metres. */
-  const SHIELD_RIM = 0.24;
+  /** How wide of the body a hand travels in a tool change, in body-thicknesses. */
+  const SWITCH_MARGIN = 1.35;
   /** Closest the wrist comes to its own shoulder joint while travelling, in metres. */
   const SHOULDER_GAP = 0.28;
   const _shoulder = new THREE.Vector3();
@@ -243,9 +350,6 @@ export function startGame(): void {
   /** Where the hands meet in front of the chest, in the torso's own space: the left's wrist and the right's. */
   const HAND_OVER_POINT = new THREE.Vector3(0.18, 1.04, 0.42);
   const HAND_OVER_POINT_RIGHT = new THREE.Vector3(-0.14, 0.99, 0.42);
-  /** Outward palm targets (torso space) during tool switches so shafts & shields sweep outside the body. */
-  const RIGHT_SWITCH_PALM = new THREE.Vector3(-0.22, -0.22, -0.95).normalize();
-  const LEFT_SWITCH_PALM = new THREE.Vector3(-0.88, -0.22, 0.42).normalize();
 
   // Hide the built-in procedural fallback while hero_master.glb downloads so the player never flashes.
   hero.group.visible = false;
@@ -273,12 +377,17 @@ export function startGame(): void {
       hero.clothCape.mesh.visible = false;
       glb = loaded;
       animator = new HeroAnimator(loaded);
+      // `?noclear` turns keeping clear off, to see what the clips and reaches do by themselves.
+      if (new URLSearchParams(location.search).has('noclear')) animator.keepClearOfBody = false;
       // A calm standing pose made in code; a recorded `idle_calm` in the hero's file replaces it.
       animator.addClip(animator.makeStandClip('stand'));
       equipment = new Equipment(loaded, hero);
       equipment.fitGrip();
       carryAnchor = equipment.anchor('Spine2', new THREE.Vector3(0, 0.98, 0.34));
-      for (const tool of PLACEHOLDER_TOOLS) equipment.carry(tool);
+      // The hero carries little: the sword and shield, and one working tool. The other tools
+      // exist (see PLACEHOLDER_TOOLS) and can be handed over with `equipment.carry`.
+      for (const tool of PLACEHOLDER_TOOLS) if (STARTING_TOOLS.includes(tool.id)) equipment.carry(tool);
+      animator.setObstacles(equipment.obstacles());
       holdTool('sword');
     } catch (err) {
       console.warn('hero_master.glb could not be loaded; using the built-in hero', err);
@@ -394,9 +503,16 @@ export function startGame(): void {
   /** Cleanly finish an in-progress tool switch if interrupted by a dodge or hit. */
   const abortToolSwitch = () => {
     if (!toolSwitch || !equipment) return;
-    const target = toolSwitch.phase === 'stow' ? toolSwitch.from : toolSwitch.to;
+    const id = toolSwitch.phase === 'stow' ? toolSwitch.from : toolSwitch.to;
+    // Interrupted (a roll, a hit): the tool being put away stays in hand; the one being taken is in hand.
+    const target = id;
+    equipment.slide(id, 0);
     equipment.release();
     holdTool(target);
+    // A shield on its way round goes straight to where it belongs with what is now in hand.
+    shieldAt(equipment.usesShield(equipment.held) ? 'arm' : 'back');
+    animator?.allowTouch('left', null);
+    animator?.allowTouch('right', null);
     toolSwitch = null;
   };
 
@@ -455,7 +571,9 @@ export function startGame(): void {
     const action = actionFor(usable);
     const def = ACTIONS[action];
     // Reaching stands at the distance that suits the height; other actions use their own.
-    const standOff = action === 'reach' ? reachStandOff(usable.height) : def.standOff;
+    // Something on the ground is picked up from right beside the foot.
+    const low = action === 'reach' ? postureForHeight(usable.height).crouch : 0;
+    const standOff = action === 'reach' ? THREE.MathUtils.lerp(reachStandOff(usable.height), LOW_REACH_AHEAD, low) : def.standOff;
     const toward = new THREE.Vector2(usable.x - body.x, usable.z - body.z);
     if (toward.lengthSq() < 1e-6) toward.copy(facing);
     toward.normalize();
@@ -463,13 +581,20 @@ export function startGame(): void {
     const surface = usable.kind === 'tree' ? usable.radius : 0;
     const tool = toolInHand();
     const has = (name: string) => animator!.has(name);
+    const hand = freeHand(equipment?.held ?? null);
+    // Something low is picked up from beside the foot, not from between the knees: the hero
+    // stands a little to one side of it, so the arm comes down outside the bent leg.
+    const aside = low * LOW_REACH_ASIDE * (hand === 'right' ? 1 : -1);
     task = {
       usable,
       action,
-      stand: new THREE.Vector2(usable.x - toward.x * (usable.radius + standOff), usable.z - toward.y * (usable.radius + standOff)),
+      stand: new THREE.Vector2(
+        usable.x - toward.x * (usable.radius + standOff) + toward.y * aside,
+        usable.z - toward.y * (usable.radius + standOff) - toward.x * aside
+      ),
       point: new THREE.Vector3(usable.x - toward.x * surface, body.y + usable.height, usable.z - toward.y * surface),
       toward,
-      hand: freeHand(equipment?.held ?? null),
+      hand,
       phase: 'approach',
       time: 0,
       seconds: def.seconds,
@@ -499,30 +624,40 @@ export function startGame(): void {
     if (clip) animator.perform(clip);
   };
 
+  /** A thing just put down, on the last of its way to where it will lie. */
+  let settling: { object: THREE.Object3D; to: THREE.Vector3; turn: THREE.Quaternion } | null = null;
   /** The two hands under the ends of a thing held in both arms. */
   const holdTargets = { left: new THREE.Vector3(), right: new THREE.Vector3() };
   const palmUp = new THREE.Vector3(0, 1, 0);
-  const holdWithBothHands = (object: THREE.Object3D, weight: number) => {
+  const palmLeft = new THREE.Vector3();
+  const palmRight = new THREE.Vector3();
+  const holdWithBothHands = (object: THREE.Object3D, weight: number, follow = true) => {
     if (weight <= 0.001) return;
     object.updateWorldMatrix(true, false);
     const centre = object.getWorldPosition(_dir);
     // The thing's own long axis, pointing toward the hero's left.
     const axis = _axis.set(1, 0, 0).transformDirection(object.matrixWorld);
     if (axis.x * Math.cos(heroYaw) - axis.z * Math.sin(heroYaw) < 0) axis.negate();
-    holdTargets.left.copy(centre).addScaledVector(axis, 0.2).y -= 0.06;
-    holdTargets.right.copy(centre).addScaledVector(axis, -0.2).y -= 0.06;
-    reaches.push({ hand: 'left', target: holdTargets.left, weight, palm: palmUp });
-    reaches.push({ hand: 'right', target: holdTargets.right, weight, palm: palmUp });
+    // The hands cup its ends from below and outside: palms turned up and in toward it.
+    holdTargets.left.copy(centre).addScaledVector(axis, 0.22).y -= 0.03;
+    holdTargets.right.copy(centre).addScaledVector(axis, -0.22).y -= 0.03;
+    reaches.push({ hand: 'left', target: holdTargets.left, weight, follow, palm: palmLeft.copy(axis).multiplyScalar(-0.7).add(palmUp).normalize() });
+    reaches.push({ hand: 'right', target: holdTargets.right, weight, follow, palm: palmRight.copy(axis).multiplyScalar(0.7).add(palmUp).normalize() });
   };
   const _axis = new THREE.Vector3();
 
+  /** How far to one side of a thing on the ground the hero stands to pick it up, and how far short of it, in metres. */
+  const LOW_REACH_ASIDE = 0.32;
+  const LOW_REACH_AHEAD = 0.26;
   /** The wrist stops this far short of what is reached for, so the palm arrives on it. */
   const REACH_WRIST_BACK = 0.09;
 
   /** Runs once when an action reaches its contact moment. */
   const onContact = (t: UseTask) => {
     if (t.action === 'lift' && t.usable.object && carryAnchor) {
-      // Taken up: from here it rides in front of the chest (and eases into place there).
+      // Both hands must be under it. Taken up: from here it rides in front of the chest (and eases into place there).
+      const under = arrived(`lift ${t.usable.label}, left`, 'left', holdTargets.left, 0.12);
+      if (!arrived(`lift ${t.usable.label}, right`, 'right', holdTargets.right, 0.12) || !under) return;
       if (equipment?.held) holdTool(null);
       carryAnchor.attach(t.usable.object);
       t.usable.taken = true;
@@ -530,10 +665,11 @@ export function startGame(): void {
       audio.liftOrDrop(true);
     } else if (t.action === 'drop' && t.usable.object) {
       // Set down on the ground just ahead, where it can be lifted again.
+      // It is let down the last of the way, not put there in one frame: the hands are under it,
+      // and a thing that jumps to the ground takes them with it.
       const object = t.usable.object;
       level.group.attach(object);
-      object.position.copy(t.point);
-      object.rotation.set(0, heroYaw, 0);
+      settling = { object, to: t.point.clone(), turn: new THREE.Quaternion().setFromEuler(new THREE.Euler(0, heroYaw, 0)) };
       t.usable.x = t.point.x;
       t.usable.z = t.point.z;
       t.usable.taken = false;
@@ -549,7 +685,8 @@ export function startGame(): void {
       controller.hitstopTimer = Math.max(controller.hitstopTimer, 0.045);
       triggerShake(0.08);
     } else if (t.action === 'reach' && t.usable.kind === 'item' && t.usable.object) {
-      // The item changes hands: from here on it moves with the hand.
+      // The item changes hands, if the hand is on it: from here on it moves with the hand.
+      if (!arrived(`pick up ${t.usable.label}`, t.hand, reachTarget, ARRIVE + 0.03)) return;
       animator?.handBone(t.hand)?.attach(t.usable.object);
       t.usable.taken = true;
       audio.pickup();
@@ -569,19 +706,20 @@ export function startGame(): void {
   let leanForward = 0;
   let twist = 0;
   let heroYaw = Math.PI / 2;
-  let clearWeightLeft = 1;
-  let clearWeightRight = 1;
-  let shieldSwitchExtra = 0;
 
   const switchGrip = { left: new THREE.Vector3(), right: new THREE.Vector3() };
   const switchLocal = { left: new THREE.Vector3(), right: new THREE.Vector3() };
   const switchPoint = { left: new THREE.Vector3(), right: new THREE.Vector3() };
-  const heldToolPts: THREE.Vector3[] = [];
-  const shieldArmPts: THREE.Vector3[] = [];
   const _toolTip = new THREE.Vector3();
   const _toolBase = new THREE.Vector3();
   const _gripL = new THREE.Vector3();
   const _gripLLocal = new THREE.Vector3();
+  const rest = { left: new THREE.Vector3(), right: new THREE.Vector3() };
+  /** How the right hand must be turned for the tool in it to lie where the tool hangs: in the world, and in the torso's space. */
+  const switchAim = new THREE.Quaternion();
+  const switchAimLocal = new THREE.Quaternion();
+  /** The point of the right hand that holds a handle, in the hand bone's own space. */
+  const switchAt = new THREE.Vector3();
 
   /** Steers the hero through a use. Returns true while the use owns the hero's movement. */
   const runTask = (dt: number): boolean => {
@@ -678,9 +816,6 @@ export function startGame(): void {
     crouch = 0;
     leanForward = 0;
     twist = 0;
-    clearWeightLeft = 1;
-    clearWeightRight = 1;
-    shieldSwitchExtra = 0;
 
     // Tick input buffers so presses just before an action ends execute seamlessly.
     bufAttack = frame.attackPressed ? INPUT_BUFFER_SECONDS : Math.max(0, bufAttack - dt);
@@ -722,7 +857,8 @@ export function startGame(): void {
       bufTool = 0;
       const to = equipment.nextTool();
       const from = equipment.held;
-      toolSwitch = { from, to, phase: from ? 'stow' : 'draw', time: 0, seconds: 0, step: 0, start: null, grabbedAt: new THREE.Vector3() };
+      // Put away what is in hand first (if anything), then take the next (if any).
+      toolSwitch = { from, to, phase: from ? 'stow' : 'draw', time: 0, seconds: 0, step: 0, start: null, grabbedAt: new THREE.Vector3(), failed: false, waited: 0, behind: null };
     }
 
     // ----- A use in progress steers the hero; input from the player takes over again -----
@@ -733,12 +869,23 @@ export function startGame(): void {
     }
     if (task && task.phase !== 'act' && (move.length() > 0.01 || bufRoll > 0 || bufAttack > 0)) task = null;
     const using = runTask(dt);
+    if (settling) {
+      const k = 1 - Math.exp(-14 * dt);
+      settling.object.position.lerp(settling.to, k);
+      settling.object.quaternion.slerp(settling.turn, k);
+      if (settling.object.position.distanceTo(settling.to) < 0.003) {
+        settling.object.position.copy(settling.to);
+        settling.object.quaternion.copy(settling.turn);
+        settling = null;
+      }
+    }
     if (carried?.object) {
       // The carried thing settles into the arms, and both hands stay under it.
       const k = 1 - Math.exp(-9 * dt);
       carried.object.position.multiplyScalar(1 - k);
       carried.object.quaternion.slerp(_identity, k);
-      holdWithBothHands(carried.object, 1);
+      // (It rides on the chest, so the chest does not go after it: see `follow`.)
+      holdWithBothHands(carried.object, 1, false);
     }
 
     if (toolSwitch && equipment && animator) {
@@ -761,32 +908,35 @@ export function startGame(): void {
       sw.time += dt;
       const u = Math.min(1, sw.time / sw.seconds);
       const start = sw.start;
+      // A hand comes back to where the clips have it now, not to where it set off from: the
+      // stance may have changed in between (a guard taken up, or let down), and a hand sent
+      // back to the old place has to hurry on to the new one.
+      animator.clipHand('left', rest.left);
+      animator.clipHand('right', rest.right);
       /** Send a hand along a body-clearing path, `s` of the way from one place to another. */
-      const send = (
-        hand: Hand,
-        from: THREE.Vector3,
-        to: THREE.Vector3,
-        s: number,
-        weight: number,
-        opts: { margin?: number; palm?: THREE.Vector3 } = {}
-      ) => {
+      const send = (hand: Hand, from: THREE.Vector3, to: THREE.Vector3, s: number, weight: number, grip?: THREE.Quaternion, gripWeight = 1, at?: THREE.Vector3, seat = 0) => {
         if (weight <= 0.001) return;
         const eased = THREE.MathUtils.smootherstep(s, 0, 1);
-        const point = clearOfBody(from, to, eased, hand === 'left' ? 1 : -1, switchPoint[hand], opts.margin ?? 1.56);
+        const point = clearOfBody(from, to, eased, hand === 'left' ? 1 : -1, switchPoint[hand], SWITCH_MARGIN);
         // Keep the hand out from its own shoulder on the way: passing close to the joint folds
         // the arm right up and whips the elbow round. The ends are left where they are.
         const shoulder = animator!.shoulderPosition(hand, _dir);
         if (shoulder) {
           animator!.worldToTorso(shoulder, _shoulder);
           const gap = point.distanceTo(_shoulder);
-          if (gap < SHOULDER_GAP && gap > 1e-4) {
-            _dir.subVectors(point, _shoulder).multiplyScalar(SHOULDER_GAP / gap).add(_shoulder);
+          // (With a rounded corner where the path meets that distance: a sharp one is a jolt in the hand.)
+          const wanted = softFloor(gap / SHOULDER_GAP) * SHOULDER_GAP;
+          if (wanted > gap && gap > 1e-4) {
+            _dir.subVectors(point, _shoulder).multiplyScalar(wanted / gap).add(_shoulder);
             point.lerp(_dir, Math.sin(Math.PI * eased));
           }
         }
         // Handed over in the torso's own space: the animator places it on this frame's body.
-        reaches.push({ hand, target: point, weight, space: 'torso', palm: opts.palm });
+        reaches.push({ hand, target: point, weight, space: 'torso', grip, gripWeight, at, seat });
       };
+      // The hand may touch the thing it is going for; everything else hanging on the body it goes round.
+      animator.allowTouch(handOver ? 'left' : 'right', id ? equipment.stowedObject(id) : null);
+      animator.allowTouch(handOver ? 'right' : 'left', !handOver && equipment.usesShield(id) ? equipment.shieldOnBack : id && handOver ? equipment.stowedObject(id) : null);
       /** 0..1 across the part of the move between two moments. */
       const part = (from: number, to: number) => THREE.MathUtils.clamp((u - from) / (to - from), 0, 1);
       const fire = (step: number, at: number, event: () => void) => {
@@ -801,92 +951,150 @@ export function startGame(): void {
       if (!handOver) {
         // ----- The right hand goes to the tool and back; the left fetches or stows a shield -----
         const withShield = equipment.usesShield(id);
-        const grips: Array<[Hand, THREE.Vector3 | null]> = [
-          ['right', id ? equipment.stowPoint(id, switchGrip.right) : null],
-          ['left', withShield ? equipment.shieldStowPoint(switchGrip.left) : null],
-        ];
-        // Ease clearance off right at the grab/release instant (u ~ 0.5) so the wrist still lands cleanly on the grip.
-        const nearContact = 1 - THREE.MathUtils.smoothstep(Math.abs(u - 0.5), 0.03, 0.14);
-        clearWeightRight = 1 - nearContact;
-        if (withShield) {
-          clearWeightLeft = 1 - nearContact;
-          shieldSwitchExtra = 0.095 * bell;
-        }
-        const rightHasTool = (sw.phase === 'stow' && u < 0.5) || (sw.phase === 'draw' && u >= 0.5);
-        const leftHasShield = withShield && ((sw.phase === 'stow' && u < 0.5) || (sw.phase === 'draw' && u >= 0.5));
+        // The right hand goes to where it must be, and turns as it must, for the tool in it to
+        // lie exactly where the tool hangs: a sword is slid home, not let go of somewhere near.
+        const rightHand = animator.handBone('right');
+        const aimed = id !== null && rightHand !== null && equipment.handAim(id, rightHand, switchGrip.right, switchAim, switchAt);
+        if (aimed) animator.worldToTorsoQuaternion(switchAim, switchAimLocal);
+        // What the wrist cannot do, the fingers do: the handle turns in the hand over the last
+        // of the way in, and back to how it is held for use over the first of the way out.
+        const slide = u < 0.5 ? THREE.MathUtils.smootherstep(part(0, 0.5), 0.2, 0.85) : 1 - THREE.MathUtils.smootherstep(part(0.5, 1), 0, 0.7);
         let behind = false;
-        for (const [hand, grip] of grips) {
-          if (!grip) continue;
-          const gripLocal = animator.worldToTorso(grip, switchLocal[hand]);
-          // The shield is taken by its rim at the left shoulder blade: no arm reaches the middle of the back.
-          if (hand === 'left') gripLocal.x += SHIELD_RIM;
-          behind ||= gripLocal.z < 0;
-          const margin = hand === 'right' ? (rightHasTool ? 1.82 : 1.56) : leftHasShield ? 1.78 : 1.56;
-          const switchPalm = hand === 'right' && rightHasTool ? RIGHT_SWITCH_PALM : hand === 'left' && leftHasShield ? LEFT_SWITCH_PALM : undefined;
-          if (u < 0.5) send(hand, start[hand], gripLocal, part(0, 0.5), ends, { margin, palm: switchPalm });
-          else send(hand, gripLocal, start[hand], part(0.5, 1), ends, { margin, palm: switchPalm });
+        let shieldSigma = 0;
+        if (aimed) {
+          const gripLocal = animator.worldToTorso(switchGrip.right, switchLocal.right);
+          // Whether the grip is behind the hero is settled once, when the reach begins: turning
+          // the chest toward it moves it, and asking again every frame turns the chest back and forth.
+          if (sw.behind === null) sw.behind = gripLocal.z < 0;
+          behind = sw.behind;
+
+          // The hand turns to the tool's line over the approach, and lets go of it on the way back.
+          // What a hand carries to its place lies against the body over the last of the way in,
+          // and as it first comes away.
+          const seat = u < 0.5 ? THREE.MathUtils.smoothstep(part(0, 0.5), 0.7, 1) : 1 - THREE.MathUtils.smoothstep(part(0.5, 1), 0, 0.3);
+          // (The turn is begun at once and done by two thirds of the way in: a long blade must
+          // be lying along its place before the hand carries it past the head.)
+          if (u < 0.5) send('right', start.right, gripLocal, part(0, 0.5), ends, switchAimLocal, THREE.MathUtils.smootherstep(part(0, 0.5), 0, 0.66), switchAt, seat);
+          else send('right', gripLocal, rest.right, part(0.5, 1), ends, switchAimLocal, 1 - THREE.MathUtils.smootherstep(part(0.5, 1), 0.05, 0.8), switchAt, seat);
+        }
+        equipment.slide(id, slide);
+
+        // ----- The shield goes round the left side of the body, between the back and the arm -----
+        // It is not swung through the air on the end of the arm: it travels a set way round the
+        // body, face outward, wide of the shoulder, and the left hand goes with its leading rim.
+        if (withShield) {
+          const drawing = sw.phase === 'draw';
+          const [from, to] = drawing ? SHIELD_WAY.draw : SHIELD_WAY.stow;
+          const along = THREE.MathUtils.smootherstep(u, from, to);
+          const sigma = drawing ? along : 1 - along;
+          // The hand lets go before the shield arrives; with the arm free again, the shield
+          // comes onto the forearm where the forearm really is.
+          shieldLive = drawing ? THREE.MathUtils.smootherstep(u, to - 0.2, to) : 0;
+          shieldArc(sigma, shieldLive, shieldPlace, shieldTurn, switchLocal.left);
+          shieldSigma = sigma;
+          if (drawing && u < from) {
+            // To the rim of the shield where it hangs: at the left shoulder blade, since no arm reaches the middle of the back.
+            send('left', start.left, switchLocal.left, part(0, from), ends);
+          } else if (!drawing && u > to) {
+            send('left', switchLocal.left, rest.left, part(to, 1), ends);
+          } else {
+            // With the rim, all the way round; the hand lets go as the shield comes onto the forearm.
+            const letGo = drawing ? 1 - THREE.MathUtils.smootherstep(u, to - 0.46, to - 0.1) : 1;
+            reaches.push({ hand: 'left', target: switchLocal.left, weight: ends * letGo, space: 'torso' });
+          }
         }
         // One hand reaching behind turns the chest that way; both at once bend forward instead.
         if (withShield) leanForward = Math.max(leanForward, 0.14 * bell);
         else if (behind) twist = -0.42 * bell;
-        fire(0, 0.5, () => {
+
+        const swap = () => {
+          // Nothing changes hands unless the hand got there.
+          const what = `${sw.phase === 'stow' ? 'put away' : 'take'} ${id}`;
+          if (aimed && !arrived(what, 'right', switchGrip.right, ARRIVE, switchAt)) {
+            sw.failed = true;
+            // The shield goes back to where it was (the one jump there is, and a rare one).
+            if (withShield) shieldAt(sw.phase === 'stow' ? 'arm' : 'back');
+            return;
+          }
           holdTool(sw.phase === 'stow' ? null : sw.to);
           audio.toolEquip(id, sw.phase === 'draw');
-        });
+          if (withShield) shieldAt('way'); // still on its way round
+        };
+        // A hand that is at the tool but not yet on it (the body is mid-stride) waits a moment.
+        const swapStep = withShield ? 1 : 0;
+        if (aimed && sw.step === swapStep && u >= 0.5 && sw.waited < SWITCH_WAIT && offBy('right', switchGrip.right, switchAt) > ARRIVE) {
+          sw.waited += dt;
+          sw.time = 0.5 * sw.seconds;
+        } else if (!withShield) {
+          fire(0, 0.5, swap);
+        } else {
+          const [from, to] = sw.phase === 'draw' ? SHIELD_WAY.draw : SHIELD_WAY.stow;
+          fire(0, from, () => shieldAt('way'));
+          fire(1, 0.5, swap);
+          fire(2, to, () => {
+            if (!sw.failed) shieldAt(sw.phase === 'draw' ? 'arm' : 'back');
+          });
+        }
+        // (After the moments above, so the shield is placed in the very frame it sets off.)
+        if (shieldOnWay) shieldWay = shieldSigma;
       } else if (id) {
         // ----- The tool hangs where only the left hand reaches: it passes between the hands -----
         const leftHand = animator.handBone('left');
         const gripLocal = animator.worldToTorso(equipment.stowPoint(id, switchGrip.left)!, switchLocal.left);
         if (sw.phase === 'draw') {
-          const nearGrab = 1 - THREE.MathUtils.smoothstep(Math.abs(u - 0.4), 0.03, 0.12);
-          clearWeightLeft = 1 - nearGrab;
           // Left hand to the tool, then both hands to the front, where the right takes it.
-          if (sw.step === 0) send('left', start.left, gripLocal, part(0, 0.4), ends, { margin: 1.72 });
-          else if (u < 0.76) send('left', sw.grabbedAt, HAND_OVER_POINT, part(0.4, 0.76), 1, { margin: 1.92, palm: LEFT_SWITCH_PALM });
-          else send('left', HAND_OVER_POINT, start.left, part(0.76, 1), ends, { margin: 1.66 });
-          if (u >= 0.4) {
-            send('right', start.right, HAND_OVER_POINT_RIGHT, part(0.4, 0.76), THREE.MathUtils.smoothstep(Math.min(part(0.4, 0.58), (1 - u) / 0.14), 0, 1), {
-              margin: 1.65,
-              palm: u >= 0.76 ? RIGHT_SWITCH_PALM : undefined,
-            });
-          }
+          if (sw.step === 0) send('left', start.left, gripLocal, part(0, 0.4), ends);
+          else if (u < 0.76) send('left', sw.grabbedAt, HAND_OVER_POINT, part(0.4, 0.76), 1);
+          else send('left', HAND_OVER_POINT, rest.left, part(0.76, 1), ends);
+          if (u >= 0.4) send('right', start.right, HAND_OVER_POINT_RIGHT, part(0.4, 0.76), THREE.MathUtils.smoothstep(Math.min(part(0.4, 0.58), (1 - u) / 0.14), 0, 1));
           fire(0, 0.4, () => {
             sw.grabbedAt.copy(gripLocal);
-            if (leftHand) equipment!.grab(id, leftHand);
-            audio.toolEquip(id, true);
+            // The wrist stops a palm's width short of the grip, so the allowance is wider.
+            if (!arrived(`take ${id} with the left hand`, 'left', switchGrip.left, ARRIVE + 0.07)) sw.failed = true;
+            else if (leftHand) {
+              equipment!.grab(id, leftHand);
+              animator!.setRider('left', equipment!.stowedObject(id));
+              audio.toolEquip(id, true);
+            }
           });
           fire(1, 0.76, () => {
+            if (sw.failed) return;
             holdTool(sw.to);
             equipment!.release();
           });
           twist = 0.42 * Math.sin(Math.PI * part(0, 0.76)); // toward the left shoulder
         } else {
-          const nearStow = 1 - THREE.MathUtils.smoothstep(Math.abs(u - 0.76), 0.03, 0.12);
-          clearWeightLeft = 1 - nearStow;
           // Both hands to the front, the left takes it, then carries it to where it hangs.
-          if (u < 0.34) send('left', start.left, HAND_OVER_POINT, part(0, 0.34), ends, { margin: 1.72 });
-          else if (sw.step < 2) send('left', HAND_OVER_POINT, gripLocal, part(0.34, 0.76), 1, { margin: 1.92, palm: LEFT_SWITCH_PALM });
-          else send('left', sw.grabbedAt, start.left, part(0.76, 1), ends, { margin: 1.66 });
-          send('right', start.right, HAND_OVER_POINT_RIGHT, part(0, 0.34), THREE.MathUtils.smoothstep(Math.min(u / 0.16, (0.58 - u) / 0.2, 1), 0, 1), {
-            margin: 1.72,
-            palm: u < 0.34 ? RIGHT_SWITCH_PALM : undefined,
-          });
+          if (u < 0.34) send('left', start.left, HAND_OVER_POINT, part(0, 0.34), ends);
+          else if (sw.step < 2) send('left', HAND_OVER_POINT, gripLocal, part(0.34, 0.76), 1);
+          else send('left', sw.grabbedAt, rest.left, part(0.76, 1), ends);
+          send('right', start.right, HAND_OVER_POINT_RIGHT, part(0, 0.34), THREE.MathUtils.smoothstep(Math.min(u / 0.16, (0.58 - u) / 0.2, 1), 0, 1));
           fire(0, 0.34, () => {
             holdTool(null);
-            if (leftHand) equipment!.grab(id, leftHand, true);
+            if (leftHand) {
+              equipment!.grab(id, leftHand, true);
+              animator!.setRider('left', equipment!.stowedObject(id));
+            }
           });
           fire(1, 0.76, () => {
             sw.grabbedAt.copy(gripLocal);
             equipment!.release();
             audio.toolEquip(id, false);
+            animator!.setRider('left', null);
           });
           twist = 0.42 * Math.sin(Math.PI * part(0.3, 1));
         }
       }
 
       if (u >= 1) {
-        if (sw.phase === 'stow' && sw.to) {
+        equipment.slide(id, 0);
+        if (shieldOnWay) shieldAt(equipment.usesShield(equipment.held) ? 'arm' : 'back');
+        animator.allowTouch('left', null);
+        animator.allowTouch('right', null);
+        if (sw.phase === 'stow' && sw.to && !sw.failed) {
           sw.phase = 'draw';
+          sw.behind = null;
+          sw.waited = 0;
           sw.time = 0;
           sw.seconds = 0;
           sw.step = 0;
@@ -972,6 +1180,9 @@ export function startGame(): void {
       heroYaw += Math.atan2(Math.sin(off), Math.cos(off)) * (1 - Math.exp(-rules.turnRate * dt));
     }
 
+    // ----- A heavier tool is slower to swing: the same arc takes longer -----
+    controller.speed = controller.state === 'attack' ? swingRate(equipment?.heldMass ?? 0) : 1;
+
     // ----- Hand the body to the game's state machine -----
     drawY += (body.y - drawY) * (1 - Math.exp(-30 * dt));
     controller.pos.set(body.x, drawY, body.z);
@@ -1031,9 +1242,6 @@ export function startGame(): void {
     }
 
     const speed = Math.hypot(body.vx, body.vz);
-    const rolling = controller.state === 'dodge';
-    const spineFlex = Math.max(crouch, leanForward * 0.9, Math.abs(twist) * 1.4, speed > 2.2 ? 0.45 : 0);
-    equipment.updateStowedGear(dt, speed, spineFlex, rolling, shieldSwitchExtra);
 
     // Optional two-handed second-hand support when a held tool defines `grip_l` and sits comfortably ahead.
     const held = equipment.held;
@@ -1061,28 +1269,6 @@ export function startGame(): void {
     }
 
     shapeHands(twoHanded);
-
-    // Gather held tool & left-hand (shield or handover tool) sample points for the body-clearance pass.
-    equipment.heldToolPoints(held, heldToolPts);
-    shieldArmPts.length = 0;
-    if (controller.equipment.shield && hero.shieldMesh.visible) {
-      hero.shieldMesh.updateWorldMatrix(true, false);
-      const r = 0.24;
-      for (const [sx, sy, sz] of [
-        [0, 0, 0],
-        [r, 0, 0],
-        [-r, 0, 0],
-        [0, r, 0],
-        [0, -r, 0],
-      ]) {
-        shieldArmPts.push(new THREE.Vector3(sx, sy, sz).applyMatrix4(hero.shieldMesh.matrixWorld));
-      }
-    } else if (toolSwitch) {
-      const swId = toolSwitch.phase === 'stow' ? toolSwitch.from : toolSwitch.to;
-      if (swId && equipment.stowHand(swId) === 'left' && toolSwitch.step === 1) {
-        equipment.stowedToolPoints(swId, shieldArmPts);
-      }
-    }
 
     // The hero looks at what they are using; otherwise where the camera is looking.
     if (task) lookTarget.copy(task.point);
@@ -1115,11 +1301,22 @@ export function startGame(): void {
       twist,
       fall,
       holdStyle,
-      heldToolPoints: heldToolPts,
-      shieldArmPoints: shieldArmPts,
-      clearWeight: { left: clearWeightLeft, right: clearWeightRight },
       onFootstep: onHeroFootstep,
     });
+    // With the hero posed, the things hanging on it rest against the body as it now is.
+    equipment?.settle(animator.collider, dt);
+    // While the shield rests on the arm, note where it sits, for the next time it has to find its way there.
+    if (equipment && controller.equipment.shield && !toolSwitch && !shieldOnWay) {
+      hero.shieldMesh.updateWorldMatrix(true, false);
+      hero.shieldMesh.matrixWorld.decompose(_onArm.p, _onArm.q, _unused);
+      animator.worldToTorso(_onArm.p, guardPlace);
+      animator.worldToTorsoQuaternion(_onArm.q, guardTurn);
+    }
+    // A shield on its way between the back and the arm is put where it has got to, on the body as it now is.
+    if (shieldWay !== null && equipment) {
+      shieldArc(shieldWay, shieldLive, shieldPlace, shieldTurn, _unused2);
+      equipment.shieldInTransit(animator.torsoToWorld(shieldPlace, shieldPlace), animator.torsoToWorldQuaternion(shieldTurn, shieldTurnWorld));
+    }
 
     // Stylized swing trails for non-sword tools (axe, pick, hammer) during active swing frames.
     if (held && held !== 'sword') {
@@ -1303,6 +1500,7 @@ export function startGame(): void {
     get toolSwitch() {
       return toolSwitch;
     },
+    takes,
     camera,
     step,
     setCamera: (yaw: number, pitch: number, distance = CAMERA_DISTANCE, height = CAMERA_FOCUS_HEIGHT) => {
@@ -1329,13 +1527,14 @@ export function startGame(): void {
   requestAnimationFrame(tick);
 
   // `?verify` plays the hero through everything and reports any mesh inside the body.
-  if (new URLSearchParams(location.search).has('verify')) {
+  const verifyOnly = new URLSearchParams(location.search).get('verify');
+  if (verifyOnly !== null) {
     const status = document.createElement('div');
     status.id = 'verify-status';
     root.appendChild(status);
     const begin = () => {
       if (!animator || !equipment) return void setTimeout(begin, 200); // the hero is still loading
-      void runVerification(handle, (text) => (status.textContent = `Checking: ${text}`)).then((rows) => {
+      void runVerification(handle, (text) => (status.textContent = `Checking: ${text}`), verifyOnly).then((rows) => {
         status.remove();
         showReport(rows, root);
         (window as unknown as Record<string, unknown>).__VERIFY__ = { done: true, rows };

@@ -79,16 +79,21 @@ Nobody says which tool goes where. The body has a few places things can hang, an
 
 | Place | Where the grip sits | Longest tool that fits | Taken by |
 |---|---|---|---|
-| `hip_right` | At the belt on the right hip, tool hanging down | 0.5 m | Right hand |
+| `hip_right` | At the belt just behind the right hip, tool hanging down | 0.5 m | Right hand |
 | `lower_back` | Across the small of the back, grip toward the right | 0.72 m | Right hand |
-| `back_right` | Slung across the back, grip up behind the right shoulder | 1.3 m | Right hand |
+| `back_right` | Slung across the back, grip standing up past the right shoulder | 1.3 m | Right hand |
 | `back_left`, `hip_left` | The same on the left | 1.3 m, 0.5 m | Left hand |
 
 - **Length is measured from the model,** along its working axis.
 - **Longest first, each tool takes the free place that is best for it** among those long enough. Best is how much of the arm's length is left over with the hand on the grip, less a cost for the left-hand places, since tools are used in the right hand and have to be passed across.
 - **A tool that comes with a shield hangs on the right,** because the left hand is busy with the shield.
-- **The result with the four placeholder tools:** the sword (1.11 m) across the back over the right shoulder, the pick (0.73 m) over the left shoulder, the axe (0.63 m) at the small of the back, the hammer (0.43 m) at the right hip. A longer or shorter tool, or a hero with different arms, lands somewhere else with no change to the code.
+- **The hero carries little** (decided 12 December 2026): the sword and shield, and one working tool, the axe. Everything carried hangs in plain sight, so the list is short. It is `STARTING_TOOLS` in `src/game/game.ts`; the pick and the hammer still exist and can be handed over with `equipment.carry`.
+- **The result:** the sword (1.11 m) across the back over the right shoulder, the hand axe (0.44 m) hanging from the belt just behind the right hip. A longer or shorter tool, or a hero with different arms, lands somewhere else with no change to the code.
+- **The axe is held at the very end of its handle.** A butt sticking out past the hand ran up into the forearm when the hand closed on the axe where it hangs.
+- **The axe is a hand axe.** At 0.63 m it lay across the small of the back and stuck out past the body on both sides, where the swinging arms pass. Nothing that long has a place on this hero that the arms do not go through, so the placeholder is now 0.44 m. The small of the back only takes tools of 0.5 m or more (`minLength`), so a short one does not end up lying across it.
 - **The shield rides flat on the back** when it is not on the arm, and is taken by its rim at the left shoulder blade.
+- **Hanging things rest against the body as it moves.** Each hangs where it was placed on its bone, but where the bending body comes up through it, it is lifted off and tipped about the point it hangs from, as a strapped shield tips on a bent back. A tool at the hip hangs from the belt, and the thigh coming up under it swings it outward. (`Equipment.settle`)
+- **The arms go round what hangs on the body.** A hand may touch only the thing it is reaching for.
 
 A new place is one more row in `STOW_SLOTS` in `src/game/equipment.ts`.
 
@@ -96,24 +101,20 @@ A new place is one more row in `STOW_SLOTS` in `src/game/equipment.ts`.
 
 `Q` in the current build. Put away what is in hand, then take the next.
 
-- **The hand goes to the tool's actual grip,** wherever that tool hangs. Measured, the wrist lands on every grip to within a centimetre, standing or running.
-- **It travels round the body.** The path is bent outward wherever a straight line would pass through the torso or the head, and kept away from the hand's own shoulder joint, so the hand arcs round the hip or up over the shoulder.
-- **The elbow is steered as well.** With the hand where it has to be, the elbow can still swing round the line from shoulder to wrist; the game puts it where the whole arm is clearest of the body, and limits how fast it swings.
-- **The body's shape follows the spine.** Everything above is worked out in the torso's own space, so it stays right when the hero leans forward, as the fighting run does. Places on the body are handed to the animator in that space and put on that frame's body, so nothing lags when the hero is moving.
+- **The palm lands on the grip.** The point of the hand that holds a handle is brought to the tool's grip, wherever the tool hangs. Measured over 21 takes and put-aways, standing and running: within 7 cm every time, most within 4 cm.
+- **Nothing changes hands unless the hand is there.** At the moment of taking or leaving a tool, the hand must be within 7 cm of its grip. If the body is mid-stride and the grip is just out of reach, the hand waits up to 0.3 s; if it still is not there, nothing is taken, the hand comes back and the change ends. The same rule holds for picking things up (10 cm) and for lifting with both hands (12 cm each).
+- **The tool is slid home, not let go of near its place.** Over the approach the hand turns toward the way the tool must lie, as far as a wrist turns (60° of bend, 86° of forearm turn). What the wrist cannot do, the fingers do: the handle turns in the hand over the last of the way in, so the tool in the hand ends lying exactly on the tool as it hangs, and there is no jump when one replaces the other. Drawing runs the same in reverse.
+- **It travels round the body.** The path is bent outward wherever a straight line would pass through the torso or the head, and kept away from the hand's own shoulder joint.
+- **The elbow is steered as well,** to where the whole arm is clearest of the body and the wrist is asked for least, at a limited speed.
+- **The shoulder goes after a grip that is hard to reach:** the collar bone carries the shoulder joint toward it.
 - **The chest turns** toward a grip that is behind the hero.
-- **The left hand works too.** With a tool that brings a shield, it fetches or stows the shield at the same moment.
-- **A tool hanging on the left is passed between the hands.** The left hand takes it from where it hangs and brings it to the front of the chest, where the right takes it; putting it away runs the other way.
-- **A longer reach takes longer:** about half a second to the hip, up to a second over the shoulder, a second for a hand-over.
+- **The shield goes round the left side of the body, between the back and the arm.** It is not swung through the air on the end of the arm (a first version did that, and the wide disc went through the head and the far shoulder). It travels a set way round the upright line through the body, face outward, swinging 20 cm wide at the middle and dipping a little under the hair, and turns from facing back to facing front as it goes. Its two ends are exactly where it hangs and exactly where it sits on the forearm, so it neither jumps when it sets off nor when it arrives. The left hand goes with its leading rim. (`shieldArc` in `game.ts`)
+- **After the wrist is brought back into its range, the palm is put back on the grip.** Turning the hand moves the point of it that holds; the wrist is carried the same way back. This took the hand from 4 to 7 cm off a grip to about 1 cm in most takes.
+- **A tool hanging on the left is passed between the hands** (none does with what the hero carries now).
+- **A longer reach takes longer:** about half a second to the small of the back, up to a second over the shoulder.
 - **Only the upper body is involved,** so the hero keeps walking or running.
 
-How clear the arms stay, measured every frame through every change (elbow and mid-forearm; 1 is the body's surface, below 1 is inside it):
-
-| | Closest, with elbow steering | Closest, without |
-|---|---|---|
-| Standing | 0.73 | 0.33 |
-| Running | 1.00 | 0.33 |
-
-Limits: standing, the forearm still dips about a quarter of the way into the body's outline in two of the five changes (drawing the sword, and the hand-over for the pick). The body's shape is an oval column and a ball for the head, so near the shoulders it is only approximate. The elbow moves up to 8 cm a frame on the over-the-shoulder reaches, against about 1 cm when just running; that is a fast arm, and whether it reads as a flick is for the eye to judge. Hand poses and the second hand on two-handed tools wait for a hero with real fingers.
+Limits: the handle turning in the fingers is drawn as a plain rotation of the tool in a closed fist, since the fingers have no clips of their own. When a hand closes on the sword where it hangs, the pommel can lie 3 cm into the forearm, because the elbow is not always where a real one would be for that grip. If a take fails with the shield on its way, the shield goes back in one jump.
 
 ## Armour and clothes
 
@@ -166,6 +167,15 @@ Built on the current hero, with its ten existing clips. All of it is computed in
 | **Head look** | Neck and head turn toward what the hero is using, otherwise where the camera looks, and give up past the shoulder | Working |
 | **Reach** | The right arm bends to bring the hand to a point in the world, blended in and out | Working |
 | **Use something** | `E` near a tree: walk to the right spot, turn to face it, then act. With a tool in hand the act is a swing that lands on the trunk; with empty hands it is a reach to the trunk | Working on trees only |
+| **Nothing inside the body** | After the clips and the reaches, each arm, the tool in the hand and the shield on the forearm are moved out of the body and off what hangs on it: the wrist turns a held tool away, the elbow swings round, the hand is drawn back, or the arm turns at the shoulder or elbow. If that leaves more in the way than the clips had, the arm is put back | Working; see the animation check |
+| **A body measured from the mesh** | The body is known as one shape per bone: a tube with an oval cross-section read from the hero's own mesh at five stations along the bone. A different hero gets its own shapes with no typing (`src/game/bodyCollider.ts`) | Working |
+| **Joints have ranges** | An elbow or knee folds no tighter than 30° between its bones. A wrist bends at most 60° from the forearm's line and turns at most 86°, whatever put the hand where it is | Working |
+| **Arms that hang and swing** | In any stance that is not a fighting one, the arms hang from the shoulders by their own weight (straight down, however the chest is tipped) and swing against the legs, read from where the feet are. Running bends the elbows. An arm carrying something swings less, by its weight | Working; replaces the guard arms of the fighting walk when relaxed |
+| **The body follows a reach** | When a target is further than the arm is long, the collar bone carries the shoulder toward it, the chest turns, and the back bends, each only as far as still needed and within its range. With both hands reaching, the body is placed for both before either arm | Working |
+| **Feet under the body** | Walking and running, a foot that would land wider than a stride's width is brought in toward the line the body travels along: 95% of the hip width walking, 80% running. The recorded walk and run put the feet 9 to 13 cm wider than the hips; they now land at most 1.7 cm wider | Working |
+| **The sword is carried clear of the shield** | The walk and run were recorded with a smaller shield; with this one the blade crosses the shield's face for a third of every stride. Moving with a tool in one hand and a shield on the other arm, the tool is carried tipped 34° over to the right, the same all through the stride (`carry` in `heroAnimator.ts`), so the two do not meet. A remaining overlap is eased out at 3 cm a frame. Measured: none of the blade inside the shield standing, walking, running, blocking or swinging; 5.8 cm in the roll | Working, except the roll |
+| **Corrections ease in and out** | What keeping clear adds to an arm changes by at most 5° a frame (faster on an arm that is already reaching), and lets go gradually. A first version moved the arm clear in a single frame and the sword flickered when running: its turning changed by up to 63° between two frames. It is now 4° at most; the recorded run alone is 2° | Working. The cost is a moment of overlap when something comes into the way suddenly, mostly in tool changes |
+| **Weight** | A heavier tool swings slower: the same arc takes longer (the pick, at 2.4 kg, about a third longer than the 1.3 kg sword). A hanging thing swings off the body and settles back | Working |
 
 ### Stances, tools and actions
 
@@ -192,12 +202,12 @@ Working today:
 | What | How |
 |---|---|
 | **Relaxed and combat stances** | Drawing the sword switches to combat (fighting stance, shield up, faster). Putting it away switches to relaxed, with a cross-fade |
-| **A calm standing pose** | Made in code from the T-pose: arms at the sides, a slow breath. It stands in for a relaxed idle until a recorded `idle_calm` exists |
+| **A calm standing pose** | Made in code from the T-pose: arms hanging at the sides, a slow breath. It stands in for a relaxed idle until a recorded `idle_calm` exists |
 | **Strike with any tool** | The axe uses the downward slash, the hammer the cross slash, each lined up on the target |
-| **Reach at any height** | The hero crouches and bends by how low the thing is, and the arm does the rest. Tested picking up from the ground, from a stump at waist height and from a shelf overhead; the hand ended 10 to 16 cm from each item's centre |
+| **Reach at any height** | The hero squats and bends by how low the thing is, the body follows the reach, and the arm does the rest. Something on the ground is picked up from beside the foot, with the arm coming down outside the bent leg, not between the knees. Measured: the wrist ends 0.5 cm from where it was sent for the mushroom on the ground, 1.4 cm for the apple on the stump, 7 cm for the jar overhead, which is at the limit of the hero's reach |
 | **Either hand** | The free hand reaches: the right when empty, the left when the right holds a tool. The palm turns to face what it touches |
 | **Items change hands** | At the contact moment the item attaches to the hand and moves with it, then goes away into the bag |
-| **Lift, carry, put down** | Both hands go under a heavy thing, it comes up into the arms and rides in front of the chest with the hands kept under its ends. The hero switches to the carrying stance (slow, no running or rolling, tool put away) until it is set down just ahead |
+| **Lift, carry, put down** | Both hands cup the ends of a heavy thing from below and outside (measured about 1 cm from where they were sent), it comes up into the arms and rides in front of the chest with the hands kept under its ends. The hero switches to the carrying stance (slow, no running or rolling, tool put away) until it is set down just ahead |
 | **Switching tools** | Two reaches that go round the body to where each tool actually hangs, with the chest and the shield hand joining in. See Switching tools above |
 | **Inspect** | Line up, lean in, look at it |
 | **Knocked down** | Falls flat, lies, gets up; nothing else can happen meanwhile. Done by tipping the whole body, since there is no clip for it |
@@ -224,7 +234,7 @@ Limits that come from the current clips and model, not from the code:
 
 - **No recorded calm stance.** The relaxed idle is a stiff code-made pose, and relaxed walking still uses the fighting walk.
 - **Chopping is the sword slash.** There is no chop, hammer, gather or carry clip yet.
-- **The hand stays a fist** when it reaches, since the fingers are fused.
+- **Hand shapes are few.** The hand opens to reach and closes to grip, but there is no recorded finger motion.
 
 Still to build, in rough order: using things through the catalog's stand and grip points in place of the hand-written test objects; playing a tool's hold pose; putting a carried thing onto something (a pile, a table) and not only the ground.
 
@@ -232,35 +242,93 @@ A rule the code now keeps, worth knowing when adding clips: every frame starts a
 
 ## Animation check
 
-Open the game with `?verify` (for example `http://localhost:5173/?verify`). It plays the hero through 44 scenarios and reports, for each, the deepest point of anything inside the body. It takes about two and a half minutes. The code is `src/game/verify.ts`.
+Open the game with `?verify` (for example `http://localhost:5173/?verify`). It plays the hero through every stance, action and tool change and reports what is wrong in each. It takes about two minutes. `?verify=roll,change` measures only the scenarios whose names contain one of those words. The code is `src/game/verify.ts`.
 
-- **What is tested:** points on every tool in hand or hanging, the shield, and each forearm and hand and each shin and foot, against the skinned body mesh as posed that frame. A limb is tested against the rest of the body with its own skin left out, so a bent elbow or knee folding on itself does not count.
+- **Meshes inside the body:** points on every tool in hand or hanging, the shield, and each forearm and hand and each shin and foot, against the skinned body mesh as posed that frame. A limb is tested against the rest of the body with its own skin left out. The report names the bone of the body each thing was deepest in. Deeper than 2 cm fails.
 - **How "inside" is decided:** by how many times the body's surface wraps round the point, which holds up on a mesh with holes and loose pieces. Depth is the distance to the nearest body vertex.
-- **What counts as a failure:** deeper than 2 cm.
+- **Joints past their range:** each elbow and knee folded tighter than 27°, each wrist bent more than 72° from the forearm's line. More than 5° past fails.
+- **Hands that missed:** every take, put-away, pick-up and lift, and how far the hand was from the thing. A miss fails.
+- **A tool through the shield:** how much of the length of what is in the right hand lies inside the shield on the left arm. Over 2 cm fails.
+- **Feet too wide:** in the walking and running scenarios, once under way, how much further apart the feet are side to side than the hip joints. Over 4 cm fails. (A fighting lunge or guard stands side-on by design and is not measured.)
+- **A tool that jumps:** every frame, how much the turning of what is in the hand changes from the frame before, when standing, walking, running and carrying. More than 8° fails: that is a flicker.
+- **Tools are tested along their whole length,** not only at their ends: a handle or a blade has vertices only at its ends, so points down its middle are added.
 - **What it does not test:** tools against each other, armour, or anything against the world.
 
-### Result on 12 December 2026: 11 of 44 clean (the same before and after the new hands)
+The check is independent of what keeps the hero clear: the game uses shapes fitted to the body (`bodyCollider.ts`), the check uses the real mesh.
 
-Clean: standing, walking and running in the fighting stance; taking a hit; standing with each tool or none; running with the sword; putting the hammer away.
+### Result on 12 December 2026, night: 21 of 32 clean, on a stricter check
 
-| What goes into the body | Deepest | Where |
+Two more measures were added after the hero was seen standing with the arms held out and flickering during weapon changes: a wrist jumping, and the held tool's turning jumping, both now measured through tool changes too. On the check as it stood in the late evening the figure was 28 of 32; the eleven that fail now fail mostly on the new measures or by a centimetre.
+
+| | Morning | Night |
 |---|---|---|
-| **A tool in the hand during a change** | 11.0 cm | Putting the hammer away while running; also the axe (7.7) and the sword (8.4) |
-| **An arm during a change while running** | 9.6 cm | The left forearm in the hand-over for the pick; the right forearm drawing the sword (6.3) |
-| **The shield on the arm** | 8.3 cm | Drawing the sword while running; 5.9 in the roll |
-| **The sword in the hand during swings** | 4.4 cm | All three slashes |
-| **Tools hanging on the body** | 5.2 cm | The sword on the back while it is being drawn; the hammer on the thigh (up to 4.1) and the pick (3.9) in other moves |
-| **The shield on the back** | 3.8 cm | Running: the back bends and the flat shield does not |
-| **A forearm picking up from the ground** | 4.0 cm | The deep crouch |
-| **Legs** | 0.5 cm | Clean everywhere |
+| Scenarios clean | 9 of 44 (one measure) | 21 of 32 (eight measures) |
+| Arms when standing, from straight down | 24° by design | 21° (they had drifted to 34° and 42°) |
+| Deepest outside tool changes | 5.9 cm (the roll) | 3.0 cm (a hand against the thigh in a swing) |
+| Deepest in a tool change | 11.0 cm | 9.6 cm (the blade through the hair, drawing at a run) |
+| Joints past their range | not measured | none |
+| Hands that missed | not measured | none of 24; the worst 4 cm off |
+| Feet wider than the hips, moving | about 11 cm | 1.7 cm at most |
+| A wrist's movement changing between two frames, in a tool change | 20 to 50 cm when first measured | 4 to 8.5 cm |
+| The tool's turning changing between two frames, in a tool change | 60° to 150° when first measured | 0° to 23° |
+| The same, standing, walking and running | | 0° to 3°; wrists up to 6 cm at a fighting run |
+| Blade inside the shield | not measured | none, except 7.5 cm in the roll |
 
-What these come down to:
+What is left:
 
-1. **The path is planned for the hand, not for what the hand holds.** A 60 cm tool swings through the torso while the hand goes round it. This is the largest and needs the tool's own length taken into account along the path.
-2. **Rigid things on a bending body.** A flat shield and a straight handle cannot follow a spine that curls. Smaller gaps, or letting hanging things swing, would help.
-3. **The fused fist and the borrowed grip.** The sword's blade passes through the body in the recorded slashes because of how it sits in the hand.
+| What | How much | Where |
+|---|---|---|
+| **The blade and the body in a sword change** | 3.5 to 9.6 cm for a moment | The blade through the hair when drawn at a run; against the thigh when put away standing. Corrections ease in now, so a long blade is not moved clear at once |
+| **The tool's turning is uneven in a sword change** | 20° to 23° between two frames (15° allowed) | Both sword draws and the put-away at a run. Not a flip any more, but not yet even |
+| **A hand against the thigh in swings** | 2.7 to 3.0 cm | The combo and both swings: the free hand in the recorded clip |
+| **The blade in the shield in the roll** | 7.5 cm of its length | The recorded tuck |
+| **Wrists at a fighting run** | 6.1 cm between two frames (6 allowed) | The pumping arms, plus the correction that keeps the shield arm off the thigh |
+| **Smaller** | 2 to 3 cm | The hung shield and a forearm in two changes; a forearm and the shin putting the log down |
 
-Three things the check found were fixed the same day: tools were hanging inside the clothes (they are now placed on the measured surface of the body), a tool at the hip cut into the thigh at every stride (it now rides on the thigh), and touching a tree put the hand in the chest (the hero now stands at a distance that suits the height of the reach).
+### After merging main, 13 December 2026: 23 of 32 clean
+
+Main brought a new hero file (painted from every side, new hands), five-finger hand poses, footsteps and sound, a richer standing idle, feet tilted to slopes, tool-carry poses, input buffering, a zoom, and its own way of keeping arms and gear out of the body. The two were joined like this:
+
+| Kept from main | Kept from this branch | Dropped |
+|---|---|---|
+| The new model, hands and finger poses; sound and footsteps; the standing idle's breathing and weight shift; feet tilted to slopes; tool-carry poses (`holdStyle`); input buffering, zoom, camera and shadow changes; swing trails for every tool; the nicer tool models; where the shield is placed on the measured back | Keeping clear with shapes measured from the mesh; hanging things resting on the body; the weapon change (palm on the grip, the handle turning in the fingers, the shield going round the body, nothing changing hands unless the hand is there); joint ranges; arms that hang and swing; the body following a reach; feet under the body; the sword carried clear of the shield; the check's extra measures; sword, shield and hand axe as what is carried | Main's `clearArmsAndGear`, `updateStowedGear` and the palm directions and wider paths it used in tool changes: they answer the same question as keeping clear and resting, and two answers fought. Main carries all four tools; this keeps three |
+
+Three things broke on joining and were mended: a carried log rides on the chest, so the chest must not go after it (the hands jumped 98 cm); main's tool-carry pose was carried into a swing, and with the new hands the axe went 12 cm through the head when chopping (corrections now come in fast during a swing); and the standing pose had lost its helpers.
+
+| | Before the merge | After |
+|---|---|---|
+| Scenarios clean | 21 of 32 | 23 of 32 |
+| Deepest outside tool changes | 3.0 cm | 3.4 cm (a shin against a forearm, putting the log down) |
+| Deepest in a tool change | 9.6 cm | 9.0 cm (the blade against the thigh, putting the sword away standing) |
+| Hands that missed | none | none of 24; the worst 6 cm off |
+| A wrist's movement changing between two frames, in a sword change | 4 to 8.5 cm | 5 to 15 cm |
+| The tool's turning changing between two frames, in a sword change | up to 23° | up to 20° |
+| Blade inside the shield in the roll | 7.5 cm | 9.2 cm |
+
+Sword changes are jerkier in the hands than before the merge. The new model's hands sit differently on the arms, so the wrist is asked for different turns; that has not been retuned.
+
+### What made the weapon change flicker, and what was done
+
+Measured frame by frame, each of these threw a hand or the tool from one place to another between two frames:
+
+| Cause | Fix |
+|---|---|
+| The chest turned toward a grip "if it is behind", asked every frame; turning the chest moved the grip in front, so it turned back, and so on | Settled once, when the reach begins |
+| The wrist was brought into its range by the shorter way round; near half a circle the shorter way changes from frame to frame, and the hand went from one end of its range to the other | The turn and the bend each keep going the way they went (`JointMemory` in `ik.ts`) |
+| The hand's turn was blended in the world, between where the clips point it and where the grip wants it: half a circle apart, with no one shortest way | Blended at the wrist, between two turns that are both within a wrist's range |
+| That blend was made afresh on each of four passes a frame, so it ran ahead, hung back, then whipped round | Made once a frame |
+| How far the wrist gave way to let the hand reach was decided by stopping early on some frames | A smooth measure, the same number of passes every frame |
+| A safeguard put the arm back if a correction did harm, on alternate frames | It holds instead |
+| Corrections came in three and a half times faster on a reaching arm | The same limit for every arm, eased twice over so they start gently too |
+| The shield went to where the arm was, while the arm went to where the shield was | Its place on the arm is taken from when the arm last held it at rest |
+| A hand came back to where it set off from, then hurried on to where the new stance has it | It comes back to where the clips have it now |
+| Hand paths turned a sharp corner where they met the body's margin | Rounded corners (`softFloor`) |
+| The chest and back followed a reach all one way or all the other, flipping as the target crossed in front of the shoulder (a 20 cm jump picking up from the ground) | By how much it helps, through nothing |
+| A thing put down went to the ground in one frame, taking the hands with it | It is let down the last of the way |
+
+### Why the arms stood out
+
+The body's shapes are ovals round clothes that are not oval, and they are widest just where the arms hang. With the arms at rest they reported the arm 4 to 6 cm inside the body, where the real mesh has it clear, and pushed the arms out to 34° and 42°. They are now calibrated: what they report in the resting pose is taken off, at each point of the arm (up to 4.5 cm, 3 cm for the hand). `?noclear` runs the game with keeping clear off, to compare.
 
 ## The hands
 
@@ -298,7 +366,9 @@ Reviewed on 12 December 2026 and judged good enough to move on. Come back to the
 
 | Issue | What is seen | When to fix |
 |---|---|---|
-| **Tool change is not perfect** | Standing, the forearm dips about a quarter of the way into the body in two of the five changes; the elbow moves fast on over-the-shoulder reaches | After the new hero, whose proportions may change the reach. A better body shape near the shoulders would help |
+| **Tool change is not perfect** | Two of the six changes still put something about 3 cm into the body for a moment (see the animation check). Hands land up to 7 cm from a grip, which is the most allowed, so a take could fail now and then at a run | After the new hero, whose arms may be longer. A recorded draw and sheathe would replace the computed ones |
+| **The roll brings sword and shield together** | 5.8 cm of the blade is inside the shield during the tuck | A roll recorded for this shield, or the shield let go flat against the arm in the roll |
+| **Picking up from the ground folds the hero up** | The arms are shorter than the torso, so to touch the ground the hero squats right down and bends far forward | Longer arms on the new hero (see Open questions), or a recorded `reach` clip that kneels |
 | **Helmet sits on the hair** | Armour cannot fit the head while the hair is part of it | With the layered hero (see Fit) |
 | **Relaxed pose is stiff** | The standing pose is made in code; relaxed walking uses the fighting walk | When `idle_calm`, `walk_calm` and `run_calm` exist |
 | **Knock-down tips like a plank** | The whole body rotates over | When `knockdown`, `down_idle` and `get_up` exist |
