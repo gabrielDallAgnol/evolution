@@ -180,6 +180,19 @@ export function postureForHeight(height: number): { crouch: number; lean: number
   return { crouch: low, lean: mid + low * 0.7 };
 }
 
+/**
+ * How far from a point at `height` the hero should stand to reach it comfortably. A thing at
+ * shoulder height is reached at nearly arm's length; one far above or below is reached from
+ * closer in, since the arm also has to cover the difference in height.
+ */
+export function reachStandOff(height: number): number {
+  const ARM = 0.42; // shoulder to palm, a little bent
+  const SHOULDER = 1.1;
+  const { crouch } = postureForHeight(height);
+  const rise = Math.max(0, Math.abs(height - SHOULDER) - crouch * 0.44);
+  return Math.min(ARM, Math.max(0.24, Math.sqrt(Math.max(0, ARM * ARM - rise * rise))));
+}
+
 /** The hand that is free to reach with: the right if it holds nothing, otherwise the left. */
 export function freeHand(tool: string | null): Hand {
   return tool ? 'left' : 'right';

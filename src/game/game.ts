@@ -9,6 +9,7 @@ import { fetchAsset, loadStaticGlb } from './assets';
 import { clearOfBody } from './bodyShape';
 import { Equipment, PLACEHOLDER_TOOLS, PLACEHOLDER_WEARABLES } from './equipment';
 import { Input, type InputFrame } from './input';
+import { runVerification, showReport } from './verify';
 import { HeroAnimator, type Hand, type ReachSpec } from './heroAnimator';
 import {
   ACTIONS,
@@ -17,6 +18,7 @@ import {
   freeHand,
   locomotionFor,
   postureForHeight,
+  reachStandOff,
   resolveClip,
   type ActionId,
   type StanceId,
@@ -141,6 +143,8 @@ export function startGame(): void {
   // The built-in rig owns the weapons, shield and slash markers; the pipeline GLB (when present)
   // is the visible body and the gear is mounted on its sockets, exactly as in the studio.
   const hero = buildHeroRig3D();
+  hero.weaponMeshes.sword.name = 'held:sword';
+  hero.shieldMesh.name = 'shield:arm';
   const slashRibbon = new SlashRibbon3D();
   const particles = new Particles3D();
   const controller = new HeroController3D(hero, slashRibbon, particles);
@@ -359,6 +363,8 @@ export function startGame(): void {
     if (!usable || !animator) return;
     const action = actionFor(usable);
     const def = ACTIONS[action];
+    // Reaching stands at the distance that suits the height; other actions use their own.
+    const standOff = action === 'reach' ? reachStandOff(usable.height) : def.standOff;
     const toward = new THREE.Vector2(usable.x - body.x, usable.z - body.z);
     if (toward.lengthSq() < 1e-6) toward.copy(facing);
     toward.normalize();
@@ -369,7 +375,7 @@ export function startGame(): void {
     task = {
       usable,
       action,
-      stand: new THREE.Vector2(usable.x - toward.x * (usable.radius + def.standOff), usable.z - toward.y * (usable.radius + def.standOff)),
+      stand: new THREE.Vector2(usable.x - toward.x * (usable.radius + standOff), usable.z - toward.y * (usable.radius + standOff)),
       point: new THREE.Vector3(usable.x - toward.x * surface, body.y + usable.height, usable.z - toward.y * surface),
       toward,
       hand: freeHand(equipment?.held ?? null),
@@ -913,13 +919,14 @@ export function startGame(): void {
   const tick = (now: number) => {
     const dt = Math.min((now - lastTs) / 1000, 0.05);
     lastTs = now;
-    step(dt);
+    if (!handle.manual) step(dt);
     requestAnimationFrame(tick);
   };
-  requestAnimationFrame(tick);
 
   // Handle for automated checks and for poking at the game from the console.
-  (window as unknown as Record<string, unknown>).__GAME__ = {
+  const handle = {
+    /** True while a check is stepping the game itself; the normal loop then stands still. */
+    manual: false,
     body,
     controller,
     level,
@@ -964,4 +971,22 @@ export function startGame(): void {
       updateCamera(0, null, true);
     },
   };
+  (window as unknown as Record<string, unknown>).__GAME__ = handle;
+  requestAnimationFrame(tick);
+
+  // `?verify` plays the hero through everything and reports any mesh inside the body.
+  if (new URLSearchParams(location.search).has('verify')) {
+    const status = document.createElement('div');
+    status.id = 'verify-status';
+    root.appendChild(status);
+    const begin = () => {
+      if (!animator || !equipment) return void setTimeout(begin, 200); // the hero is still loading
+      void runVerification(handle, (text) => (status.textContent = `Checking: ${text}`)).then((rows) => {
+        status.remove();
+        showReport(rows, root);
+        (window as unknown as Record<string, unknown>).__VERIFY__ = { done: true, rows };
+      });
+    };
+    begin();
+  }
 }

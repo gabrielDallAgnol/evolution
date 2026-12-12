@@ -256,8 +256,9 @@ export class HeroAnimator {
       };
       const forward = new THREE.Vector3(0, 0, 1);
       const side = new THREE.Vector3(1, 0, 0);
-      turn('LeftArm', forward, -1.33);
-      turn('RightArm', forward, 1.33);
+      // Lowered to the sides, but held a little off the hips so the hands clear the clothes.
+      turn('LeftArm', forward, -1.16);
+      turn('RightArm', forward, 1.16);
       turn('LeftForeArm', side, -0.28);
       turn('RightForeArm', side, -0.28);
       turn('Head', side, 0.04);

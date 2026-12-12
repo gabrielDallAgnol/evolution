@@ -66,16 +66,19 @@ export interface StowSlot {
 }
 
 export const STOW_SLOTS: StowSlot[] = [
-  // Hanging from the belt at the right hip: short things only, or they hit the knee.
-  { id: 'hip_right', bone: 'Hips', grip: new THREE.Vector3(-0.2, 0.8, 0.02), along: new THREE.Vector3(0.04, -1, -0.12), outward: new THREE.Vector3(-1, 0, 0), maxLength: 0.5, hand: 'right' },
+  // Hanging at the right hip: short things only, or they hit the knee. It rides on the thigh,
+  // not the hips, so it swings with the leg and does not cut into it at every stride.
+  { id: 'hip_right', bone: 'RightUpLeg', grip: new THREE.Vector3(-0.2, 0.8, 0.02), along: new THREE.Vector3(0.04, -1, -0.12), outward: new THREE.Vector3(-1, 0, 0), maxLength: 0.5, hand: 'right' },
   // Across the small of the back, grip toward the right hand.
   { id: 'lower_back', bone: 'Hips', grip: new THREE.Vector3(-0.17, 0.78, -0.15), along: new THREE.Vector3(1, -0.1, 0), outward: new THREE.Vector3(0, 0, -1), maxLength: 0.72, hand: 'right' },
   // Slung across the back, grip up behind the right shoulder: the only place long things fit.
   { id: 'back_right', bone: 'Spine2', grip: new THREE.Vector3(-0.15, 1.25, -0.16), along: new THREE.Vector3(0.48, -0.87, -0.03), outward: new THREE.Vector3(0, 0, -1), maxLength: 1.3, hand: 'right' },
   // The same over the left shoulder and at the left hip, for the left hand.
   { id: 'back_left', bone: 'Spine2', grip: new THREE.Vector3(0.15, 1.25, -0.16), along: new THREE.Vector3(-0.48, -0.87, -0.03), outward: new THREE.Vector3(0, 0, -1), maxLength: 1.3, hand: 'left' },
-  { id: 'hip_left', bone: 'Hips', grip: new THREE.Vector3(0.2, 0.8, 0.02), along: new THREE.Vector3(-0.04, -1, -0.12), outward: new THREE.Vector3(1, 0, 0), maxLength: 0.5, hand: 'left' },
+  { id: 'hip_left', bone: 'LeftUpLeg', grip: new THREE.Vector3(0.2, 0.8, 0.02), along: new THREE.Vector3(-0.04, -1, -0.12), outward: new THREE.Vector3(1, 0, 0), maxLength: 0.5, hand: 'left' },
 ];
+/** Gap left between a hanging tool and the body's surface, in metres. */
+const STOW_CLEARANCE = 0.035;
 /** How much easier a place must be to be worth passing the tool from the left hand to the right. */
 const HAND_OVER_COST = 0.25;
 /** Where the shield rides when it is not on the arm: flat on the back, under anything slung there. */
@@ -306,6 +309,8 @@ export class Equipment {
   carry(def: ToolDef): void {
     if (this.tools.has(def.id)) return;
     const stowed = def.build ? def.build() : this.hero.weaponMeshes.sword.clone();
+    // Names say what each thing is, for the animation check (see verify.ts).
+    stowed.name = `stowed:${def.id}`;
     stowed.visible = true;
     stowed.position.set(0, 0, 0);
     stowed.quaternion.identity();
@@ -318,12 +323,14 @@ export class Equipment {
     let held: THREE.Object3D | null = null;
     if (def.build) {
       held = def.build();
+      held.name = `held:${def.id}`;
       held.visible = false;
       this.hero.weaponSocket.add(held);
     }
     this.tools.set(def.id, { def, held, stowed, marker: new THREE.Object3D(), length, slot: null });
     if (def.withShield && !this.shieldStowed) {
       const shield = this.hero.shieldMesh.clone();
+      shield.name = 'shield:back';
       shield.visible = true;
       shield.scale.set(1, 1, 1);
       this.inBindPose(() => {
@@ -357,6 +364,19 @@ export class Equipment {
       };
       // Tools are used in the right hand, so a place the left hand takes from costs a hand-over.
       const worth = (slot: StowSlot) => ease(slot) - (slot.hand === 'left' ? HAND_OVER_COST : 0);
+      // How far the body's surface lies beyond a point, going outward: above 0 the point is inside.
+      const bodyMeshes: THREE.Object3D[] = [];
+      this.glb.root.traverse((obj) => {
+        if ((obj as THREE.SkinnedMesh).isSkinnedMesh && !obj.name.endsWith('_outline')) bodyMeshes.push(obj);
+      });
+      const raycaster = new THREE.Raycaster();
+      const surfaceBeyond = (point: THREE.Vector3, outward: THREE.Vector3) => {
+        const reach = 0.6;
+        raycaster.set(point.clone().addScaledVector(outward, reach), outward.clone().negate());
+        raycaster.far = reach * 2;
+        const hit = raycaster.intersectObjects(bodyMeshes, false)[0];
+        return hit ? reach - hit.distance : -Infinity;
+      };
       const free = new Set(STOW_SLOTS);
       const byLength = [...this.tools.values()].sort((x, y) => y.length - x.length);
       for (const tool of byLength) {
@@ -371,16 +391,25 @@ export class Equipment {
         free.delete(slot);
         // Point the tool along the place's direction, flat side away from the body.
         const y = slot.along.clone().normalize();
+        // The places are written for an ideal body. Move the tool out until all of its length
+        // lies just outside this hero's actual surface (clothes and all), measured on the mesh.
+        const outward = slot.outward.clone().normalize();
+        let inside = -Infinity;
+        for (let step = 0; step <= 4; step++) {
+          const at = slot.grip.clone().addScaledVector(y, (tool.length * step) / 4);
+          inside = Math.max(inside, surfaceBeyond(at, outward));
+        }
+        const grip = slot.grip.clone().addScaledVector(outward, Math.max(0, inside + STOW_CLEARANCE));
         const z = slot.outward.clone().addScaledVector(y, -slot.outward.dot(y)).normalize();
         const x = new THREE.Vector3().crossVectors(y, z);
         tool.stowed.removeFromParent();
-        tool.stowed.position.copy(slot.grip);
+        tool.stowed.position.copy(grip);
         tool.stowed.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
         tool.stowed.scale.set(1, 1, 1);
         this.follow(slot.bone, tool.stowed);
         // An empty point at the same grip, which stays on the body while the tool is in a hand.
         tool.marker.removeFromParent();
-        tool.marker.position.copy(slot.grip);
+        tool.marker.position.copy(grip);
         this.follow(slot.bone, tool.marker);
       }
     });

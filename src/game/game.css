@@ -115,3 +115,45 @@
   font: 600 15px ui-sans-serif, system-ui, sans-serif;
   letter-spacing: 0.04em;
 }
+
+#verify-status {
+  position: absolute;
+  top: 56px;
+  left: 24px;
+  padding: 6px 12px;
+  border-radius: 6px;
+  background: rgba(13, 15, 20, 0.75);
+  font: 14px ui-sans-serif, system-ui, sans-serif;
+}
+
+#verify-report {
+  position: absolute;
+  inset: 24px;
+  overflow: auto;
+  padding: 20px 24px;
+  border-radius: 10px;
+  background: rgba(13, 15, 20, 0.94);
+  font: 13px ui-sans-serif, system-ui, sans-serif;
+  user-select: text;
+}
+
+#verify-report h2 {
+  font: 600 20px ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: 0;
+}
+
+#verify-report table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+#verify-report th,
+#verify-report td {
+  padding: 4px 8px;
+  border-bottom: 1px solid rgba(239, 231, 214, 0.12);
+  text-align: left;
+}
+
+#verify-report tr.bad td {
+  color: #ff9d8a;
+}

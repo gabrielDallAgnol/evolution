@@ -230,6 +230,50 @@ Still to build, in rough order: using things through the catalog's stand and gri
 
 A rule the code now keeps, worth knowing when adding clips: every frame starts again from the pose the clips produced, and only then are lean, feet, head and hands adjusted. Without that, an adjustment to a bone that a clip holds perfectly still builds up frame after frame. That was the cause of the head spinning in the relaxed stance on 12 December 2026.
 
+## Animation check
+
+Open the game with `?verify` (for example `http://localhost:5173/?verify`). It plays the hero through 44 scenarios and reports, for each, the deepest point of anything inside the body. It takes about two and a half minutes. The code is `src/game/verify.ts`.
+
+- **What is tested:** points on every tool in hand or hanging, the shield, and each forearm and hand and each shin and foot, against the skinned body mesh as posed that frame. A limb is tested against the rest of the body with its own skin left out, so a bent elbow or knee folding on itself does not count.
+- **How "inside" is decided:** by how many times the body's surface wraps round the point, which holds up on a mesh with holes and loose pieces. Depth is the distance to the nearest body vertex.
+- **What counts as a failure:** deeper than 2 cm.
+- **What it does not test:** tools against each other, armour, or anything against the world.
+
+### Result on 12 December 2026: 11 of 44 clean
+
+Clean: standing, walking and running in the fighting stance; taking a hit; standing with each tool or none; running with the sword; putting the hammer away.
+
+| What goes into the body | Deepest | Where |
+|---|---|---|
+| **A tool in the hand during a change** | 11.0 cm | Putting the hammer away while running; also the axe (7.7) and the sword (8.4) |
+| **An arm during a change while running** | 9.6 cm | The left forearm in the hand-over for the pick; the right forearm drawing the sword (6.3) |
+| **The shield on the arm** | 8.3 cm | Drawing the sword while running; 5.9 in the roll |
+| **The sword in the hand during swings** | 4.4 cm | All three slashes |
+| **Tools hanging on the body** | 5.2 cm | The sword on the back while it is being drawn; the hammer on the thigh (up to 4.1) and the pick (3.9) in other moves |
+| **The shield on the back** | 3.8 cm | Running: the back bends and the flat shield does not |
+| **A forearm picking up from the ground** | 4.0 cm | The deep crouch |
+| **Legs** | 0.5 cm | Clean everywhere |
+
+What these come down to:
+
+1. **The path is planned for the hand, not for what the hand holds.** A 60 cm tool swings through the torso while the hand goes round it. This is the largest and needs the tool's own length taken into account along the path.
+2. **Rigid things on a bending body.** A flat shield and a straight handle cannot follow a spine that curls. Smaller gaps, or letting hanging things swing, would help.
+3. **The fused fist and the borrowed grip.** The sword's blade passes through the body in the recorded slashes because of how it sits in the hand.
+
+Three things the check found were fixed the same day: tools were hanging inside the clothes (they are now placed on the measured surface of the body), a tool at the hip cut into the thigh at every stride (it now rides on the thigh), and touching a tree put the hand in the chest (the hero now stands at a distance that suits the height of the reach).
+
+## Fixing the hands
+
+The hands are the one part of the current model that can be replaced without remaking the hero.
+
+1. **Make new hands in Blender, by script.** A stylised hand with a separate thumb, a separate index finger and the other three fingers as one, modelled slightly open. No outside asset is needed.
+2. **Graft them on at the wrist wraps.** The hero already wears cloth wraps at both wrists, which hide the join. The old hands are cut away above the wrap and the new ones welded in.
+3. **Add finger bones** with Mixamo's names, so the existing clips still apply. They carry no finger motion, so the game poses the fingers.
+4. **Give each tool a grip pose,** as a row in the tools table: open, fist, wrapped round a handle, pinch.
+5. **Work the grip position out again** from the new hand, so a handle runs through the palm with the fingers closed round it.
+
+What it costs: the skin colour and shading of the new hands have to match the painted arms, and the skin weights at the wrist need care. What it fixes: tools sitting in the hand, the open hand when relaxed or reaching, and part of finding 3 above.
+
 ## Parked: known and accepted for now
 
 Reviewed on 12 December 2026 and judged good enough to move on. Come back to these when the hero has real hands.
