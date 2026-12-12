@@ -593,5 +593,7 @@ function bootstrap3D() {
 if (new URLSearchParams(location.search).has('studio')) {
   bootstrap3D();
 } else {
-  void import('./game/game').then((m) => m.startGame());
+  void import('./game/game')
+    .then((m) => m.startGame())
+    .catch((err) => console.error('Failed to start game:', err));
 }

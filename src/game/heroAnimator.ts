@@ -1,22 +1,24 @@
 import * as THREE from 'three';
 import type { AnimState } from '../engine/types';
 import { clipNameForState, type ImportedGlbCharacter } from '../engine3d/glbLoader';
-import { clearance } from './bodyShape';
+import { bodyPenetrationPush, clearance } from './bodyShape';
 import { Limb, rotateBoneWorld, setBoneWorldQuaternion } from './ik';
 
 /**
- * Animates the hero model directly, in four passes each frame:
+ * Animates the hero model directly, in five passes each frame:
  *
  *  1. **Movement** blends a stance's idle, walk and run by speed, with walk and run kept in
  *     step so feet do not slide. Changing stance cross-fades from one set of clips to another.
- *  2. **Actions** fade in over movement. The body is split at the waist: a full-body action
- *     takes both halves, an upper-body one leaves the legs walking. Combat actions follow the
- *     game's state machine; anything else is played by name with `perform`.
+ *  2. **Actions & tool holds** fade in over movement. The body is split at the waist: a full-body
+ *     action takes both halves, an upper-body one (block, hold_axe, etc.) leaves the legs walking.
  *  3. **Posture** on top of the clips: lean into turns, a crouch, a forward lean, falling
- *     over, feet placed on the ground they are over, the head turned to what the hero looks at.
- *  4. **Reaching**: either hand brought to a point in the world, with the palm turned to face it.
+ *     over, feet placed on and aligned to the ground they are over, the head turned to look.
+ *  4. **Reaching & body clearance**: hands brought to world/torso targets, smooth elbow steering,
+ *     and a gentle arm/tool clearance pass so larger hands, shields and swinging tools glide clear
+ *     of the body.
+ *  5. **Hands**: cascading five-finger poses with thumb opposition and per-tool grip scaling.
  *
- * Passes 3 and 4 are computed, so they work with any clip and any two-legged character on the
+ * Passes 3–5 are computed, so they work with any clip and any two-legged character on the
  * same skeleton. Which clips to use is decided outside, in heroBehaviour.ts.
  */
 
@@ -28,7 +30,9 @@ const FADE_SECONDS: Record<string, number> = { attack1: 0.07, attack2: 0.07, att
 const CROUCH_DEPTH = 0.44;
 const STANCE_FADE_SECONDS = 0.3;
 /** Fastest the elbow swings round the shoulder-wrist line, in radians per second. */
-const ELBOW_SWING_SPEED = 7;
+const ELBOW_SWING_SPEED = 5.5;
+/** Natural per-phalanx curl ratios (proximal -> medial -> distal). */
+const PHALANX_WEIGHT = [1.0, 0.92, 0.72] as const;
 
 /** The clips and speeds a stance moves with. Names must exist on the animator (see `has`). */
 export interface LocomotionSet {
@@ -41,25 +45,30 @@ export interface LocomotionSet {
 }
 
 export type Hand = 'left' | 'right';
+type FingerPart = 'index' | 'middle' | 'ring' | 'pinky' | 'thumb';
 
-/** How far each part of a hand is closed, in radians per joint. */
+/** How far each finger of a hand is closed, in radians at the base joint. */
 export interface HandPose {
   index: number;
-  /** The middle, ring and little fingers, which close together. */
-  rest: number;
+  middle: number;
+  ring: number;
+  pinky: number;
   thumb: number;
   /** How far the thumb swings in across the palm, toward the fingers. */
   thumbIn: number;
+  /** Axial opposition roll of the thumb pad toward the fingers. */
+  thumbOppose: number;
 }
 
 export const HAND_POSES = {
-  open: { index: 0.06, rest: 0.06, thumb: 0.05, thumbIn: 0 },
-  relaxed: { index: 0.36, rest: 0.42, thumb: 0.2, thumbIn: 0.25 },
-  /** Wrapped round a handle. */
-  grip: { index: 1.12, rest: 1.15, thumb: 0.55, thumbIn: 0.85 },
-  fist: { index: 1.35, rest: 1.35, thumb: 0.7, thumbIn: 0.7 },
-  /** Thumb and index closed on something small, the rest tucked away. */
-  pinch: { index: 0.72, rest: 1.2, thumb: 0.45, thumbIn: 1.0 },
+  open: { index: 0.06, middle: 0.08, ring: 0.1, pinky: 0.12, thumb: 0.05, thumbIn: 0.05, thumbOppose: 0.05 },
+  /** Natural anatomical cascade: pinky curls slightly more than index. */
+  relaxed: { index: 0.28, middle: 0.36, ring: 0.44, pinky: 0.52, thumb: 0.18, thumbIn: 0.28, thumbOppose: 0.25 },
+  /** Wrapped firmly round a tool handle. */
+  grip: { index: 1.08, middle: 1.15, ring: 1.2, pinky: 1.24, thumb: 0.52, thumbIn: 0.92, thumbOppose: 0.55 },
+  fist: { index: 1.32, middle: 1.38, ring: 1.42, pinky: 1.45, thumb: 0.68, thumbIn: 0.8, thumbOppose: 0.5 },
+  /** Thumb and index closed on something small, the rest tucked gracefully. */
+  pinch: { index: 0.72, middle: 1.08, ring: 1.18, pinky: 1.26, thumb: 0.48, thumbIn: 1.02, thumbOppose: 0.62 },
 } satisfies Record<string, HandPose>;
 export type HandPoseName = keyof typeof HAND_POSES;
 
@@ -68,9 +77,11 @@ interface FingerJoint {
   bone: THREE.Bone;
   rest: THREE.Quaternion;
   curl: THREE.Vector3;
-  /** Only the thumb's first joint swings in across the palm. */
+  /** Only the thumb's first joint swings in across the palm and rolls into opposition. */
   swing: THREE.Vector3 | null;
-  part: 'index' | 'rest' | 'thumb';
+  oppose: THREE.Vector3 | null;
+  part: FingerPart;
+  phalanx: 0 | 1 | 2;
 }
 
 export interface ReachSpec {
@@ -85,9 +96,11 @@ export interface ReachSpec {
   space?: 'world' | 'torso';
   /** 0..1 */
   weight: number;
-  /** Direction the palm should face, in the world. Omit to keep the clip's hand angle. */
+  /** Direction the palm should face, in the world (or torso space when `space === 'torso'`). Omit to keep the clip's hand angle. */
   palm?: THREE.Vector3;
 }
+
+export type HoldStyle = 'none' | 'axe' | 'pick' | 'hammer';
 
 export interface AnimatorFrame {
   dt: number;
@@ -119,6 +132,16 @@ export interface AnimatorFrame {
   twist: number;
   /** 0 upright .. 1 flat on the back. */
   fall: number;
+  /** Optional procedural working-tool hold posture when no `hold_<tool>` clip exists yet. */
+  holdStyle?: HoldStyle;
+  /** Optional world-space sample points along the currently held tool, kept clear of the torso. */
+  heldToolPoints?: THREE.Vector3[];
+  /** Optional world-space sample points on the forearm-mounted shield, kept clear of the ribs. */
+  shieldArmPoints?: THREE.Vector3[];
+  /** 0..1 strength for tool/arm clearance on each hand (lowered near exact stow-grip contact). */
+  clearWeight?: { left: number; right: number };
+  /** Called right when a foot plants during walk/run, with the planted foot's world position and 0..1 speed. */
+  onFootstep?: (footPos: THREE.Vector3, speed01: number, foot: Hand) => void;
 }
 
 interface Half {
@@ -162,6 +185,9 @@ const _offset = new THREE.Vector3();
 const _elbow = new THREE.Vector3();
 const _natural = new THREE.Vector3();
 const _target = new THREE.Vector3();
+const _push = new THREE.Vector3();
+const _maxPush = new THREE.Vector3();
+const _footPos = new THREE.Vector3();
 const _m = new THREE.Matrix4();
 const _m2 = new THREE.Matrix4();
 const UP = new THREE.Vector3(0, 1, 0);
@@ -178,9 +204,13 @@ export class HeroAnimator {
   private set: LocomotionSet;
   private previousSet: LocomotionSet | null = null;
   private setBlend = 1;
+  private holdClip: string | null = null;
+  private holdClipWeight = 0;
+  private holdStyleWeight = 0;
   private idleClock = 0;
   /** Shared phase of the walk and run cycles, 0..1. */
   private stride = 0;
+  private prevStride = 0;
   private speed = 0;
 
   private bones = new Map<string, THREE.Bone>();
@@ -203,10 +233,13 @@ export class HeroAnimator {
   private fingers = new Map<Hand, FingerJoint[]>();
   private handTarget = new Map<Hand, HandPose>();
   private handNow = new Map<Hand, HandPose>();
+  private handGripScale = new Map<Hand, number>();
   /** Off only for comparing against the plain solve. */
   steerElbows = true;
   /** Which way each elbow pointed from its shoulder-wrist line last frame, in the hero's space. */
   private elbowDir = new Map<Hand, THREE.Vector3>();
+  /** Smoothed per-hand outward push (in torso space) to keep arms/tools from entering the torso. */
+  private armClearPush: Record<Hand, THREE.Vector3> = { left: new THREE.Vector3(), right: new THREE.Vector3() };
 
   private lean = new THREE.Vector2();
   private lastYaw = 0;
@@ -252,11 +285,17 @@ export class HeroAnimator {
         });
 
         // Finger joints, when the hands have them. Each closes toward the palm, about the axis
-        // that lies across the finger; the thumb's first joint also swings in toward the fingers.
+        // that lies across the finger; the thumb's first joint also swings and rolls into opposition.
         const palmNormal = new THREE.Vector3(0, -1, 0);
         const along = new THREE.Vector3(side === 'Left' ? 1 : -1, 0, 0);
         const joints: FingerJoint[] = [];
-        const FINGERS = [['Index', 'index'], ['Middle', 'rest'], ['Ring', 'rest'], ['Pinky', 'rest'], ['Thumb', 'thumb']] as const;
+        const FINGERS: Array<[string, FingerPart]> = [
+          ['Index', 'index'],
+          ['Middle', 'middle'],
+          ['Ring', 'ring'],
+          ['Pinky', 'pinky'],
+          ['Thumb', 'thumb'],
+        ];
         for (const [finger, part] of FINGERS) {
           const chain = [1, 2, 3].map((i) => bone(`${side}Hand${finger}${i}`)).filter((b): b is THREE.Bone => b !== null);
           const direction = new THREE.Vector3();
@@ -266,12 +305,15 @@ export class HeroAnimator {
             const toLocal = b.getWorldQuaternion(new THREE.Quaternion()).invert();
             const curl = new THREE.Vector3().crossVectors(direction, palmNormal).normalize().applyQuaternion(toLocal);
             let swing: THREE.Vector3 | null = null;
+            let oppose: THREE.Vector3 | null = null;
             if (part === 'thumb' && i === 0) {
               // About the palm's normal, in whichever sense carries the thumb toward the fingers.
               const sense = Math.sign(new THREE.Vector3().crossVectors(palmNormal, direction).dot(along)) || 1;
               swing = palmNormal.clone().multiplyScalar(sense).applyQuaternion(toLocal);
+              // Roll around the thumb's own shaft so the thumb pad turns to face the index/middle fingers.
+              oppose = direction.clone().multiplyScalar(-sense).applyQuaternion(toLocal);
             }
-            joints.push({ bone: b, rest: b.quaternion.clone(), curl, swing, part });
+            joints.push({ bone: b, rest: b.quaternion.clone(), curl, swing, oppose, part, phalanx: Math.min(2, i) as 0 | 1 | 2 });
           });
         }
         if (joints.length) this.fingers.set(side === 'Left' ? 'left' : 'right', joints);
@@ -303,10 +345,11 @@ export class HeroAnimator {
   }
 
   /**
-   * A calm standing pose made from the T-pose: arms lowered to the sides, a slow breath. It
-   * stands in for a relaxed idle until a recorded one exists.
+   * A calm standing pose made from the T-pose: arms lowered naturally, subtle breathing,
+   * shoulder rise, gentle hip weight shift and head micro-motion. Stands in for `idle_calm`
+   * until a recorded clip exists.
    */
-  makeStandClip(name: string, seconds = 3.2): THREE.AnimationClip {
+  makeStandClip(name: string, seconds = 3.6): THREE.AnimationClip {
     const tracks: THREE.KeyframeTrack[] = [];
     this.inBindPose(() => {
       const turn = (boneName: string, axis: THREE.Vector3, angle: number) => {
@@ -315,30 +358,60 @@ export class HeroAnimator {
       };
       const forward = new THREE.Vector3(0, 0, 1);
       const side = new THREE.Vector3(1, 0, 0);
-      // Lowered to the sides, but held a little off the hips so the hands clear the clothes.
-      turn('LeftArm', forward, -1.16);
-      turn('RightArm', forward, 1.16);
-      turn('LeftForeArm', side, -0.28);
-      turn('RightForeArm', side, -0.28);
-      turn('Head', side, 0.04);
+      const up = new THREE.Vector3(0, 1, 0);
 
-      const spine = this.bones.get('Spine');
-      const times = [0, seconds / 2, seconds];
-      for (const b of this.bones.values()) {
-        const rest = b.quaternion.clone();
-        const breathIn = rest.clone();
-        if (b === spine) {
-          // Breathing: the chest tips back a touch and returns.
-          const parentQ = b.parent!.getWorldQuaternion(new THREE.Quaternion());
-          const worldQ = b.getWorldQuaternion(new THREE.Quaternion());
-          breathIn.copy(parentQ.invert()).multiply(new THREE.Quaternion().setFromAxisAngle(side, -0.035).multiply(worldQ));
+      // Natural relaxed base posture: arms lowered clear of hips, subtle elbow flex, light stance.
+      turn('LeftArm', forward, -1.12);
+      turn('RightArm', forward, 1.12);
+      turn('LeftArm', up, -0.08);
+      turn('RightArm', up, 0.08);
+      turn('LeftForeArm', side, -0.34);
+      turn('RightForeArm', side, -0.32);
+      turn('Spine', side, 0.03);
+      turn('Head', side, 0.03);
+
+      const baseQuats = new Map<THREE.Bone, THREE.Quaternion>();
+      for (const b of this.bones.values()) baseQuats.set(b, b.quaternion.clone());
+      const baseHips = this.hips ? this.hips.position.clone() : null;
+
+      // Four-phase organic idle cycle: neutral -> inhale/shift right -> mid -> exhale/shift left -> neutral.
+      const phases = [0, 0.25, 0.5, 0.75, 1];
+      const times = phases.map((p) => p * seconds);
+      const perBone = new Map<THREE.Bone, number[]>();
+      for (const b of this.bones.values()) perBone.set(b, []);
+      const hipsValues: number[] = [];
+
+      for (const p of phases) {
+        for (const [b, q] of baseQuats) b.quaternion.copy(q);
+        if (this.hips && baseHips) this.hips.position.copy(baseHips);
+        this.glb.root.updateMatrixWorld(true);
+
+        const breath = Math.sin(p * Math.PI * 2);
+        const shift = Math.sin(p * Math.PI * 2 - 0.8);
+        turn('Spine', side, -0.028 * breath);
+        turn('Spine1', side, -0.018 * breath);
+        turn('Spine', forward, 0.018 * shift);
+        turn('LeftShoulder', forward, 0.026 * breath);
+        turn('RightShoulder', forward, -0.026 * breath);
+        turn('LeftArm', forward, -0.03 * breath);
+        turn('RightArm', forward, 0.03 * breath);
+        turn('Head', side, 0.022 * breath);
+        turn('Head', up, 0.035 * shift);
+
+        for (const b of this.bones.values()) {
+          const arr = perBone.get(b)!;
+          arr.push(b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w);
         }
-        const values = [rest, breathIn, rest].flatMap((q) => [q.x, q.y, q.z, q.w]);
+        if (this.hips && baseHips) {
+          hipsValues.push(baseHips.x + 0.008 * shift, baseHips.y + 0.005 * breath, baseHips.z);
+        }
+      }
+
+      for (const [b, values] of perBone) {
         tracks.push(new THREE.QuaternionKeyframeTrack(`${b.name}.quaternion`, times, values));
       }
-      if (this.hips) {
-        const p = this.hips.position;
-        tracks.push(new THREE.VectorKeyframeTrack(`${this.hips.name}.position`, [0, seconds], [p.x, p.y, p.z, p.x, p.y, p.z]));
+      if (this.hips && hipsValues.length) {
+        tracks.push(new THREE.VectorKeyframeTrack(`${this.hips.name}.position`, times, hipsValues));
       }
     });
     return new THREE.AnimationClip(name, seconds, tracks);
@@ -352,6 +425,11 @@ export class HeroAnimator {
       this.setBlend = 0;
     }
     this.set = next;
+  }
+
+  /** Set an optional upper-body hold clip (e.g. `hold_axe`) layered over locomotion when present. */
+  setHoldClip(name: string | null): void {
+    this.holdClip = name && this.clips.has(name) ? name : null;
   }
 
   /** Play a clip once by name, over movement. Returns false when no such clip exists. */
@@ -406,14 +484,20 @@ export class HeroAnimator {
     return this.fingers.size > 0;
   }
 
-  /** Shape a hand: it eases there over a few frames. */
-  setHandPose(hand: Hand, pose: HandPoseName): void {
+  /** Shape a hand: it eases there over a few frames. Optional `gripScale` adjusts grip closure for thicker/thinner handles. */
+  setHandPose(hand: Hand, pose: HandPoseName, gripScale = 1): void {
     this.handTarget.set(hand, HAND_POSES[pose]);
+    this.handGripScale.set(hand, gripScale);
   }
 
   /** The hand bone, for putting something in it. */
   handBone(hand: Hand): THREE.Bone | null {
     return (this.hands.get(hand)?.limb.end as THREE.Bone) ?? null;
+  }
+
+  /** A named bone (without mixamorig prefix), e.g. for attaching secondary cloth or anchors. */
+  bone(name: string): THREE.Bone | null {
+    return this.bones.get(name) ?? null;
   }
 
   // ---------------------------------------------------------------------------------------
@@ -443,9 +527,11 @@ export class HeroAnimator {
       const chest = this.bones.get('Spine1');
       if (chest) rotateBoneWorld(chest, _q.setFromAxisAngle(UP, f.twist));
     }
+    this.applyHoldStyle(f, thrown);
     this.turnHead(f, thrown || f.state === 'attack' ? 0 : 1);
     this.measureTorso();
     for (const reach of f.reaches) this.reachWith(reach, f);
+    if (f.fall < 0.05) this.clearArmsAndGear(f);
     this.shapeHands(f.dt);
 
     this.lastYaw = f.yaw;
@@ -467,12 +553,14 @@ export class HeroAnimator {
     this.lean.x = smooth(this.lean.x, bank, 9, dt);
     this.lean.y = smooth(this.lean.y, pitch, 7, dt);
 
-    // Falling tips the whole body backward about the heels until it lies on its back.
-    const fallen = THREE.MathUtils.smoothstep(f.fall, 0, 1) * -1.5;
+    // If a recorded knockdown/down_idle clip exists, let the clip lay the hero down; otherwise
+    // fall back to tipping the root backward about the heels.
+    const hasKnockdownClip = this.clips.has('knockdown') || this.clips.has('down_idle');
+    const fallen = hasKnockdownClip ? 0 : THREE.MathUtils.smoothstep(f.fall, 0, 1) * -1.5;
     _yawQ.setFromAxisAngle(UP, f.yaw);
     _leanQ.setFromEuler(_euler.set(this.lean.y + fallen, 0, this.lean.x));
     this.glb.root.position.copy(f.position);
-    this.glb.root.position.y += 0.12 * THREE.MathUtils.smoothstep(f.fall, 0.5, 1);
+    if (!hasKnockdownClip) this.glb.root.position.y += 0.12 * THREE.MathUtils.smoothstep(f.fall, 0.5, 1);
     this.glb.root.quaternion.copy(_yawQ).multiply(_leanQ);
   }
 
@@ -527,6 +615,18 @@ export class HeroAnimator {
       }
     }
 
+    // Optional upper-body tool hold clip (e.g. `hold_axe`), layered when not busy acting.
+    const wantHold = this.holdClip !== null && fullBody < 0.05 && upperOnly < 0.05 && f.reaches.length === 0 ? 1 : 0;
+    this.holdClipWeight = smooth(this.holdClipWeight, wantHold, 10, dt);
+    if (this.holdClip && this.holdClipWeight > 0.01) {
+      const hClip = this.clips.get(this.holdClip);
+      if (hClip) {
+        const w = Math.min(this.holdClipWeight, Math.max(0, 1 - fullBody - upperOnly));
+        add(this.holdClip, w, 0, this.idleClock % hClip.duration);
+        upperOnly += w;
+      }
+    }
+
     // --- Movement fills the rest ---
     const lowerMove = Math.max(0, 1 - fullBody);
     const upperMove = Math.max(0, 1 - fullBody - upperOnly);
@@ -536,6 +636,7 @@ export class HeroAnimator {
     const runT = THREE.MathUtils.clamp((this.speed - this.set.walkSpeed) / Math.max(this.set.runSpeed - this.set.walkSpeed, 0.01), 0, 1);
     const walk = this.clips.get(this.set.walk);
     const run = this.clips.get(this.set.run);
+    this.prevStride = this.stride;
     if (walk && run) {
       // Walk and run share one stride phase and play faster or slower to match the ground speed.
       const cycle = THREE.MathUtils.lerp(walk.duration, run.duration, runT);
@@ -543,6 +644,22 @@ export class HeroAnimator {
       this.stride = (this.stride + (dt * THREE.MathUtils.clamp(this.speed / natural, 0.55, 1.35)) / cycle) % 1;
     }
     this.idleClock += dt;
+
+    // Emit stride-synced footstep events exactly when the GLB walk/run cycle plants a foot.
+    if (f.onFootstep && lowerMove > 0.5 && this.speed > 0.35 && f.fall < 0.05) {
+      const crossed = (mark: number) =>
+        this.prevStride <= this.stride
+          ? this.prevStride < mark && this.stride >= mark
+          : this.prevStride < mark || this.stride >= mark;
+      const speed01 = THREE.MathUtils.clamp(this.speed / Math.max(this.set.runSpeed, 0.1), 0, 1);
+      if (crossed(0.25)) {
+        const foot = this.bones.get('LeftFoot');
+        if (foot) f.onFootstep(foot.getWorldPosition(_footPos), speed01, 'left');
+      } else if (crossed(0.75)) {
+        const foot = this.bones.get('RightFoot');
+        if (foot) f.onFootstep(foot.getWorldPosition(_footPos), speed01, 'right');
+      }
+    }
 
     const addSet = (set: LocomotionSet, share: number) => {
       if (share <= 0) return;
@@ -572,18 +689,63 @@ export class HeroAnimator {
     }
   }
 
-  // ----- feet on the ground they are over; knees bend for a crouch -----
+  // ----- procedural working-tool hold bias (when no `hold_<tool>` clip exists yet) -----
+  private applyHoldStyle(f: AnimatorFrame, thrown: boolean): void {
+    const rightBusy = f.reaches.some((r) => r.hand === 'right' && r.weight > 0.05);
+    const active =
+      !thrown &&
+      !this.holdClip &&
+      f.state !== 'attack' &&
+      f.state !== 'block' &&
+      !this.performance &&
+      !rightBusy &&
+      f.holdStyle &&
+      f.holdStyle !== 'none';
+    this.holdStyleWeight = smooth(this.holdStyleWeight, active ? 1 : 0, 9, f.dt);
+    if (this.holdStyleWeight < 0.01 || !f.holdStyle || f.holdStyle === 'none') return;
+
+    const arm = this.bones.get('RightArm');
+    const fore = this.bones.get('RightForeArm');
+    if (!arm || !fore) return;
+    const w = this.holdStyleWeight * (1 - 0.45 * THREE.MathUtils.clamp(this.speed / Math.max(this.set.runSpeed, 0.1), 0, 1));
+    // Distinct carrying posture per working tool: heavier pick/axe ride slightly bent & out, hammer ready at side.
+    const armOut = f.holdStyle === 'pick' ? 0.16 : f.holdStyle === 'axe' ? 0.14 : 0.09;
+    const elbowBend = f.holdStyle === 'pick' ? -0.32 : f.holdStyle === 'axe' ? -0.24 : -0.18;
+    const forwardAxis = _v.set(Math.sin(f.yaw), 0, Math.cos(f.yaw));
+    const sideAxis = _v2.set(Math.cos(f.yaw), 0, -Math.sin(f.yaw));
+    rotateBoneWorld(arm, _q.setFromAxisAngle(forwardAxis, -armOut * w));
+    rotateBoneWorld(fore, _q.setFromAxisAngle(sideAxis, elbowBend * w));
+  }
+
+  // ----- feet on the ground they are over, tilted to match slopes; knees bend for a crouch -----
   private placeFeet(f: AnimatorFrame, wanted: number): void {
     this.footWeight = smooth(this.footWeight, wanted, 10, f.dt);
     if (!this.hips || this.legs.length < 2 || this.footWeight < 0.01) return;
 
     // How far the ground under each foot is above or below the ground the body stands on.
     const baseY = f.position.y;
+    const eps = 0.09;
     const targets = this.legs.map(({ foot }) => {
       foot.getWorldPosition(_v);
       const ground = f.groundAt(_v.x, _v.z);
       const offset = ground === null ? 0 : THREE.MathUtils.clamp(ground - baseY, -0.32, 0.32);
-      return { position: _v.clone(), offset };
+      // Estimate local slope normal so the foot sole tilts flat onto ramps.
+      let normal: THREE.Vector3 | null = null;
+      if (ground !== null) {
+        const gx0 = f.groundAt(_v.x - eps, _v.z);
+        const gx1 = f.groundAt(_v.x + eps, _v.z);
+        const gz0 = f.groundAt(_v.x, _v.z - eps);
+        const gz1 = f.groundAt(_v.x, _v.z + eps);
+        if (gx0 !== null && gx1 !== null && gz0 !== null && gz1 !== null) {
+          const sx = (gx1 - gx0) / (2 * eps);
+          const sz = (gz1 - gz0) / (2 * eps);
+          // Ignore sheer stair steps (only align on smooth ramps/slopes).
+          if (Math.abs(sx) < 0.85 && Math.abs(sz) < 0.85 && (Math.abs(sx) > 0.03 || Math.abs(sz) > 0.03)) {
+            normal = new THREE.Vector3(-sx, 1, -sz).normalize();
+          }
+        }
+      }
+      return { position: _v.clone(), offset, normal };
     });
 
     // On a slope the hips come part of the way down toward the lower foot (the downhill leg
@@ -597,11 +759,23 @@ export class HeroAnimator {
       this.hips.position.copy(_v2);
       this.hips.updateWorldMatrix(false, true);
     }
-    this.legs.forEach(({ limb }, i) => {
+    this.legs.forEach(({ foot, limb }, i) => {
       const t = targets[i];
-      if (Math.abs(t.offset) < 0.005 && Math.abs(drop) < 0.005) return;
-      t.position.y += t.offset;
-      limb.reach(t.position, this.footWeight);
+      if (Math.abs(t.offset) >= 0.005 || Math.abs(drop) >= 0.005) {
+        t.position.y += t.offset;
+        limb.reach(t.position, this.footWeight);
+      }
+      if (t.normal) {
+        // Align foot sole gently toward the slope normal (clamped to avoid awkward ankle hyperextension).
+        _q.setFromUnitVectors(UP, t.normal);
+        const angle = 2 * Math.acos(THREE.MathUtils.clamp(_q.w, -1, 1));
+        const maxAngle = 0.4;
+        const blend = angle > 1e-3 ? Math.min(1, maxAngle / angle) * this.footWeight * 0.85 : 0;
+        if (blend > 0.01) {
+          _q2.identity().slerp(_q, blend);
+          rotateBoneWorld(foot, _q2);
+        }
+      }
     });
   }
 
@@ -659,7 +833,9 @@ export class HeroAnimator {
 
     // Fingers point up along the surface the palm faces; for a palm facing the ground or the
     // sky, they point the way the hero faces.
-    const palm = _v.copy(reach.palm).normalize();
+    const palm = _v.copy(reach.palm);
+    if (reach.space === 'torso') palm.transformDirection(this.torsoMatrix);
+    palm.normalize();
     const fingers = _v2.copy(UP).addScaledVector(palm, -UP.dot(palm));
     if (fingers.lengthSq() < 0.1) {
       fingers.set(Math.sin(f.yaw), 0, Math.cos(f.yaw));
@@ -675,6 +851,85 @@ export class HeroAnimator {
     const hand = rig.limb.end;
     hand.getWorldQuaternion(_q2);
     setBoneWorldQuaternion(hand, _q2.slerp(_q, reach.weight));
+  }
+
+  /**
+   * Keeps hands, forearms, held tools and the arm-mounted shield clear of the torso/head envelope.
+   * Mixamo clips are authored for slender bodies, while this hero has chunky proportions and
+   * five-fingered hands; nudging penetrating points smoothly outward eliminates chest/rib clipping
+   * in runs, swings, rolls and tool changes without disturbing exact grip arrivals.
+   */
+  private clearArmsAndGear(f: AnimatorFrame): void {
+    const activeMotion = f.state === 'attack' || f.state === 'dodge' || f.reaches.length > 0 || this.speed > 1.8;
+    for (const hand of ['left', 'right'] as const) {
+      const rig = this.hands.get(hand);
+      if (!rig) continue;
+      const side = hand === 'left' ? 1 : -1;
+      const cw = activeMotion ? (f.clearWeight ? f.clearWeight[hand] : 1) : 0;
+      _maxPush.set(0, 0, 0);
+
+      if (cw > 0.01) {
+        const { mid, end } = rig.limb;
+        mid.getWorldPosition(_b);
+        end.getWorldPosition(_c);
+        // Check wrist, knuckle-end of the hand, and mid-forearm against the contoured body.
+        const wristLocal = this.worldToTorso(_c, _a);
+        const handTip = _v.copy(rig.fingers).transformDirection(end.matrixWorld).multiplyScalar(0.11).add(_c);
+        const tipLocal = this.worldToTorso(handTip, _v2);
+        const midForeLocal = this.worldToTorso(_v3.lerpVectors(_b, _c, 0.55), _v3);
+
+        const limbMargin = f.state === 'dodge' ? 1.06 : 1.16;
+        for (const pt of [wristLocal, tipLocal, midForeLocal]) {
+          if (bodyPenetrationPush(pt, side, limbMargin, _push)) {
+            // Never push a wrist across the midline toward the opposite side: steer forward and out to its own side instead.
+            if (_push.x * side < 0 && pt.z > -0.05) {
+              _push.z = Math.max(_push.z, Math.abs(_push.x) * 0.85 + 0.03);
+              _push.x = side * 0.04;
+            }
+            if (_push.lengthSq() > _maxPush.lengthSq()) _maxPush.copy(_push);
+          }
+        }
+
+        // Check held tool sample points (right hand) or shield/handover tool points (left hand)
+        // during active motions (swings, switches, running) so calm idle stances stay untouched.
+        const gearPoints = hand === 'right' ? f.heldToolPoints : f.shieldArmPoints;
+        if (activeMotion && gearPoints && gearPoints.length > 0) {
+          const gearMargin = f.state === 'attack' ? 1.22 : 1.16;
+          for (const worldPt of gearPoints) {
+            this.worldToTorso(worldPt, _p);
+            if (bodyPenetrationPush(_p, side, gearMargin, _push)) {
+              // If a long tool blade/head crosses in front of the opposite side of the torso, pull
+              // the wrist forward (+Z) and toward its own side rather than pushing further across the chest.
+              if (_push.x * side < 0 && _p.z > -0.05) {
+                _push.z = Math.max(_push.z, Math.abs(_push.x) * 0.95 + 0.04);
+                _push.x = side * 0.05;
+              }
+              if (_push.lengthSq() > _maxPush.lengthSq()) _maxPush.copy(_push);
+            }
+          }
+        }
+
+        // Cap maximum single-frame outward correction so the arm stays natural.
+        const len = _maxPush.length();
+        if (len > 0.3) _maxPush.multiplyScalar(0.3 / len);
+        _maxPush.multiplyScalar(cw);
+      }
+
+      // Fast response when clearing penetration, smooth release when returning to the clip pose.
+      const prev = this.armClearPush[hand];
+      const rate = _maxPush.lengthSq() > prev.lengthSq() ? 32 : 12;
+      const k = 1 - Math.exp(-rate * Math.max(f.dt, 1e-4));
+      prev.lerp(_maxPush, k);
+
+      if (prev.lengthSq() > 1e-5) {
+        const { end } = rig.limb;
+        end.getWorldPosition(_c);
+        const desiredLocal = this.worldToTorso(_c, _a).add(prev);
+        this.torsoToWorld(desiredLocal, _target);
+        rig.limb.reach(_target, 1, true);
+        if (this.steerElbows) this.steerElbow(rig, hand, 1, f.dt);
+      }
+    }
   }
 
   private rememberClipPose(): void {
@@ -697,20 +952,27 @@ export class HeroAnimator {
     if (this.hips) this.hips.position.copy(this.clipHips);
   }
 
-  /** Close each finger joint by its hand's current shape. The clips carry no finger motion. */
+  /** Close each finger joint with natural cascading curls and thumb opposition. */
   private shapeHands(dt: number): void {
+    const keys: Array<keyof HandPose> = ['index', 'middle', 'ring', 'pinky', 'thumb', 'thumbIn', 'thumbOppose'];
     for (const [hand, joints] of this.fingers) {
-      const target = this.handTarget.get(hand) ?? HAND_POSES.relaxed;
+      const base = this.handTarget.get(hand) ?? HAND_POSES.relaxed;
+      const gripScale = this.handGripScale.get(hand) ?? 1;
       let now = this.handNow.get(hand);
       if (!now) {
-        now = { ...target };
+        now = { ...base };
         this.handNow.set(hand, now);
       }
-      for (const key of ['index', 'rest', 'thumb', 'thumbIn'] as const) now[key] = smooth(now[key], target[key], 16, dt);
+      for (const key of keys) {
+        const scaled = key === 'thumbIn' || key === 'thumbOppose' ? base[key] : base[key] * (base === HAND_POSES.grip ? 1 / Math.max(0.75, gripScale) : 1);
+        now[key] = smooth(now[key], scaled, 16, dt);
+      }
       for (const joint of joints) {
         joint.bone.quaternion.copy(joint.rest);
         if (joint.swing) joint.bone.quaternion.multiply(_q.setFromAxisAngle(joint.swing, now.thumbIn));
-        joint.bone.quaternion.multiply(_q.setFromAxisAngle(joint.curl, now[joint.part]));
+        if (joint.oppose) joint.bone.quaternion.multiply(_q.setFromAxisAngle(joint.oppose, now.thumbOppose));
+        const curlAngle = now[joint.part] * PHALANX_WEIGHT[joint.phalanx];
+        joint.bone.quaternion.multiply(_q.setFromAxisAngle(joint.curl, curlAngle));
       }
     }
   }
@@ -741,7 +1003,7 @@ export class HeroAnimator {
     const toHero = (world: THREE.Vector3, out: THREE.Vector3) => this.worldToTorso(world, out);
     const dirToHero = (world: THREE.Vector3, out: THREE.Vector3) => out.copy(world).transformDirection(this.torsoInverse);
 
-    const natural = _natural.set(hand === 'left' ? 0.6 : -0.6, -0.55, -0.3).normalize();
+    const natural = _natural.set(hand === 'left' ? 0.65 : -0.65, -0.52, -0.28).normalize();
     // A reach that is just starting begins from where the clip has the elbow, not from where
     // some earlier reach left it.
     let previous = this.elbowDir.get(hand);
@@ -753,8 +1015,9 @@ export class HeroAnimator {
     this.elbowFrame.set(hand, this.frame);
     let bestScore = -Infinity;
     let bestAngle = 0;
-    for (let step = 0; step < 18; step++) {
-      const angle = (step / 18) * Math.PI * 2 - Math.PI;
+    const STEPS = 24;
+    for (let step = 0; step < STEPS; step++) {
+      const angle = (step / STEPS) * Math.PI * 2 - Math.PI;
       const offset = _offset.copy(radial).applyAxisAngle(axis, angle);
       const elbow = _elbow.copy(centre).add(offset);
       // Clear at the elbow and halfway along each bone.
@@ -762,8 +1025,8 @@ export class HeroAnimator {
       clear = Math.min(clear, clearance(toHero(_p.lerpVectors(elbow, c, 0.5), _p)));
       clear = Math.min(clear, clearance(toHero(_p.lerpVectors(a, elbow, 0.5), _p)));
       const dir = dirToHero(offset, _p).divideScalar(radius);
-      // Being clear matters most, up to comfortably clear; past that it is no better.
-      const score = 3 * Math.min(clear, 1.7) + 0.6 * dir.dot(natural) + 1.3 * dir.dot(previous);
+      // Being clear matters most, up to comfortably clear; higher continuity prevents elbow flicks.
+      const score = 3.2 * Math.min(clear, 1.75) + 0.55 * dir.dot(natural) + 1.65 * dir.dot(previous);
       if (score > bestScore) {
         bestScore = score;
         bestAngle = angle;

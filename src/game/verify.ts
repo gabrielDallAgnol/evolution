@@ -23,7 +23,7 @@ import type { Level } from './level';
 /** The part of the game the verification drives. */
 export interface VerifyTarget {
   manual: boolean;
-  step: (dt: number) => void;
+  step: (dt: number, render?: boolean) => void;
   setScreen: (screen: 'title' | 'playing' | 'paused') => void;
   teleport: (x: number, y: number, z?: number) => void;
   setCamera: (yaw: number, pitch: number) => void;
@@ -125,16 +125,39 @@ class BodyProbe {
     }
   }
 
+  /** World-space AABB of the body (and core without arms) this frame, for fast exact outside rejection. */
+  private boundsAll = [0, 0, 0, 0, 0, 0];
+  private boundsNoLeftArm = [0, 0, 0, 0, 0, 0];
+  private boundsNoRightArm = [0, 0, 0, 0, 0, 0];
+
   /** Read the body as it is posed right now. */
   update(): void {
     this.mesh.updateWorldMatrix(true, false);
     const world = this.mesh.matrixWorld;
+    let a0 = Infinity, a1 = Infinity, a2 = Infinity, a3 = -Infinity, a4 = -Infinity, a5 = -Infinity;
+    let l0 = Infinity, l1 = Infinity, l2 = Infinity, l3 = -Infinity, l4 = -Infinity, l5 = -Infinity;
+    let r0 = Infinity, r1 = Infinity, r2 = Infinity, r3 = -Infinity, r4 = -Infinity, r5 = -Infinity;
     for (let i = 0; i < this.vertexCount; i++) {
       this.mesh.getVertexPosition(i, this.v).applyMatrix4(world);
-      this.positions[i * 3] = this.v.x;
-      this.positions[i * 3 + 1] = this.v.y;
-      this.positions[i * 3 + 2] = this.v.z;
+      const x = this.v.x, y = this.v.y, z = this.v.z;
+      this.positions[i * 3] = x;
+      this.positions[i * 3 + 1] = y;
+      this.positions[i * 3 + 2] = z;
+      if (x < a0) a0 = x; if (y < a1) a1 = y; if (z < a2) a2 = z;
+      if (x > a3) a3 = x; if (y > a4) a4 = y; if (z > a5) a5 = z;
+      const limb = this.vertexLimb[i];
+      if (limb !== LIMB.leftArm) {
+        if (x < l0) l0 = x; if (y < l1) l1 = y; if (z < l2) l2 = z;
+        if (x > l3) l3 = x; if (y > l4) l4 = y; if (z > l5) l5 = z;
+      }
+      if (limb !== LIMB.rightArm) {
+        if (x < r0) r0 = x; if (y < r1) r1 = y; if (z < r2) r2 = z;
+        if (x > r3) r3 = x; if (y > r4) r4 = y; if (z > r5) r5 = z;
+      }
     }
+    this.boundsAll = [a0, a1, a2, a3, a4, a5];
+    this.boundsNoLeftArm = [l0, l1, l2, l3, l4, l5];
+    this.boundsNoRightArm = [r0, r1, r2, r3, r4, r5];
   }
 
   vertex(i: number, out: THREE.Vector3): THREE.Vector3 {
@@ -182,6 +205,15 @@ class BodyProbe {
 
   /** How deep inside the body a point is, in metres; 0 when it is outside. */
   depth(point: THREE.Vector3, skipLimb: number): number {
+    const b =
+      skipLimb === LIMB.leftArm
+        ? this.boundsNoLeftArm
+        : skipLimb === LIMB.rightArm
+          ? this.boundsNoRightArm
+          : this.boundsAll;
+    if (point.x < b[0] || point.x > b[3] || point.y < b[1] || point.y > b[4] || point.z < b[2] || point.z > b[5]) {
+      return 0;
+    }
     if (Math.abs(this.winding(point.x, point.y, point.z, skipLimb)) < 0.5) return 0;
     return this.nearest(point.x, point.y, point.z, skipLimb);
   }
@@ -250,11 +282,11 @@ export async function runVerification(game: VerifyTarget, onProgress: (text: str
   const key = (code: string, down: boolean) => window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code }));
   const tap = (code: string) => {
     key(code, true);
-    game.step(1 / 60);
+    game.step(1 / 60, false);
     key(code, false);
   };
   const skip = (frames: number) => {
-    for (let i = 0; i < frames; i++) game.step(1 / 60);
+    for (let i = 0; i < frames; i++) game.step(1 / 60, false);
   };
 
   /** Measure the pose as it stands, into a row. */
@@ -285,7 +317,7 @@ export async function runVerification(game: VerifyTarget, onProgress: (text: str
     await new Promise((resolve) => setTimeout(resolve)); // let the page draw the progress line
     for (let frame = 0; frame < maxFrames; frame++) {
       each?.(frame);
-      game.step(1 / 60);
+      game.step(1 / 60, frame === 0);
       if (frame % 4 === 0) sample(row, frame / 60);
       if (done?.() && frame > 2) break;
     }
@@ -296,7 +328,7 @@ export async function runVerification(game: VerifyTarget, onProgress: (text: str
   const hold = async (id: string | null) => {
     for (let guard = 0; guard < 8 && equipment.held !== id; guard++) {
       tap('KeyQ');
-      for (let i = 0; i < 400 && game.toolSwitch; i++) game.step(1 / 60);
+      for (let i = 0; i < 400 && game.toolSwitch; i++) game.step(1 / 60, false);
       skip(20);
     }
   };

@@ -33,6 +33,10 @@ export interface InputFrame {
   /** Dev keys: take a hit (H), get knocked down (N) */
   debugHitPressed: boolean;
   debugKnockPressed: boolean;
+  /** Scroll-wheel zoom delta (positive zooms out, negative zooms in). */
+  zoomDelta: number;
+  /** M: toggle hero sound mute */
+  mutePressed: boolean;
 }
 
 const KEY_ACTIONS: Record<string, keyof Held> = {
@@ -58,6 +62,7 @@ const KEY_ACTIONS: Record<string, keyof Held> = {
   KeyT: 'debugArmour',
   KeyH: 'debugHit',
   KeyN: 'debugKnock',
+  KeyM: 'mute',
 };
 
 interface Held {
@@ -81,6 +86,7 @@ interface Held {
   debugKnock: boolean;
   walk: boolean;
   use: boolean;
+  mute: boolean;
 }
 
 const emptyHeld = (): Held => ({
@@ -104,6 +110,7 @@ const emptyHeld = (): Held => ({
   debugKnock: false,
   walk: false,
   use: false,
+  mute: false,
 });
 
 export class Input {
@@ -113,6 +120,7 @@ export class Input {
   private dragging = false;
   private mouseDX = 0;
   private mouseDY = 0;
+  private wheelDelta = 0;
 
   constructor(target: HTMLElement) {
     window.addEventListener('keydown', (e) => {
@@ -145,6 +153,14 @@ export class Input {
       if (e.button === 2) this.mouse.block = false;
     });
     target.addEventListener('contextmenu', (e) => e.preventDefault());
+    target.addEventListener(
+      'wheel',
+      (e) => {
+        e.preventDefault();
+        this.wheelDelta += Math.sign(e.deltaY) * Math.min(Math.abs(e.deltaY), 120) / 120;
+      },
+      { passive: false }
+    );
     window.addEventListener('mousemove', (e) => {
       if (document.pointerLockElement !== target && !this.dragging) return;
       this.mouseDX += e.movementX;
@@ -224,9 +240,12 @@ export class Input {
       walkHeld: now.walk,
       usePressed: now.use && !this.prev.use,
       debugArmourPressed: now.debugArmour && !this.prev.debugArmour,
+      zoomDelta: this.wheelDelta,
+      mutePressed: now.mute && !this.prev.mute,
     };
     this.mouseDX = 0;
     this.mouseDY = 0;
+    this.wheelDelta = 0;
     this.prev = now;
     return frame;
   }

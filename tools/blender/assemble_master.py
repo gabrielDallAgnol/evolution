@@ -26,6 +26,8 @@ def extra_args(p):
                    help="replace the fused hands with new ones that have separate fingers and finger bones")
     p.add_argument("--keep-materials", action="store_true",
                    help="leave roughness/metallic untouched (default: matte 0.85 / 0.0 for the cel shader)")
+    p.add_argument("--keep-layers", action="store_true",
+                   help="preserve multiple named meshes instead of joining them (auto-enabled for body_*/wear_*)")
 
 
 def import_fbx(path):
@@ -147,18 +149,24 @@ def main():
     meshes = [o for o in objs if o.type == "MESH"]
     if not meshes:
         sys.exit("[evolution] idle.fbx has no mesh: download it With Skin")
-    if len(meshes) > 1:
+    layered = args.keep_layers or any(m.name.startswith(("body_", "wear_")) for m in meshes)
+    if len(meshes) > 1 and not layered:
         bpy.ops.object.select_all(action="DESELECT")
         for m in meshes:
             m.select_set(True)
         bpy.context.view_layer.objects.active = meshes[0]
         bpy.ops.object.join()
+        meshes = [meshes[0]]
     hero = meshes[0]
-    hero.name = hero.data.name = f"{args.name.capitalize()}_Mesh"
+    if not layered:
+        hero.name = hero.data.name = f"{args.name.capitalize()}_Mesh"
+    else:
+        log(f"preserving {len(meshes)} named layers: {[m.name for m in meshes]}")
     finger_bones = []
     if args.hands:
         from hands import add_hands
-        finger_bones = add_hands(arm, hero, log)
+        hand_target = next((m for m in meshes if m.name == "body_hands"), hero)
+        finger_bones = add_hands(arm, hand_target, log)
     actions = {}
     if idle_action:
         idle_action.name = "idle"
@@ -218,12 +226,13 @@ def main():
 
     sockets = add_sockets(arm)
     if not args.keep_materials:
-        flatten_materials(hero)
+        for m in meshes:
+            flatten_materials(m)
     bpy.ops.file.pack_all()
 
     # --- export
     bpy.ops.object.select_all(action="DESELECT")
-    for o in [arm, hero, *[bpy.data.objects[s] for s in sockets]]:
+    for o in [arm, *meshes, *[bpy.data.objects[s] for s in sockets]]:
         o.select_set(True)
     bpy.context.view_layer.objects.active = arm
     bpy.ops.export_scene.gltf(
@@ -237,7 +246,8 @@ def main():
     fps = bpy.context.scene.render.fps
     report = {
         "file": out_glb,
-        "tris": tri_count(hero),
+        "tris": sum(tri_count(m) for m in meshes),
+        "meshes": [m.name for m in meshes],
         "bones": len(arm.data.bones),
         "sockets": sockets,
         "clips": [],

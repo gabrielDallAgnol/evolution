@@ -103,8 +103,8 @@ export async function loadAndToonifyGlb(file: File): Promise<ImportedGlbCharacte
         transparent: orig.transparent,
         alphaTest: orig.alphaTest,
         side: orig.side,
-        rimColor: 0x62e3c8,
-        rimStrength: 0.25,
+        rimColor: 0xffe9c8,
+        rimStrength: 0.18,
       });
       m.material = toon;
     }
@@ -202,4 +202,16 @@ export async function loadAndToonifyGlb(file: File): Promise<ImportedGlbCharacte
     syncToController,
     dispose,
   };
+}
+
+/** Update the Fresnel rim tint and strength across all toon materials inside a loaded GLB. */
+export function setGlbRimLight(root: THREE.Object3D, color: THREE.ColorRepresentation, strength: number): void {
+  root.traverse((obj) => {
+    const mat = (obj as THREE.Mesh).material as THREE.Material | undefined;
+    const u = mat?.userData?.rimUniforms as { uRimColor: { value: THREE.Color }; uRimStrength: { value: number } } | undefined;
+    if (u) {
+      u.uRimColor.value.set(color);
+      u.uRimStrength.value = strength;
+    }
+  });
 }

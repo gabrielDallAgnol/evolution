@@ -186,11 +186,12 @@ export function postureForHeight(height: number): { crouch: number; lean: number
  * closer in, since the arm also has to cover the difference in height.
  */
 export function reachStandOff(height: number): number {
-  const ARM = 0.42; // shoulder to palm, a little bent
+  const ARM = 0.44; // shoulder to palm, a little bent
   const SHOULDER = 1.1;
   const { crouch } = postureForHeight(height);
   const rise = Math.max(0, Math.abs(height - SHOULDER) - crouch * 0.44);
-  return Math.min(ARM, Math.max(0.24, Math.sqrt(Math.max(0, ARM * ARM - rise * rise))));
+  const minOff = height < 0.4 ? 0.34 : 0.28;
+  return Math.min(ARM, Math.max(minOff, Math.sqrt(Math.max(0, ARM * ARM - rise * rise))));
 }
 
 /** The hand that is free to reach with: the right if it holds nothing, otherwise the left. */

@@ -50,13 +50,18 @@ export function createToonMaterial(params: {
     emissiveIntensity: params.emissiveIntensity ?? 0,
   });
 
-  // Inject subtle Hades/Dead-Cells stylized Fresnel rim light for crisp dark-dungeon readability
-  const rimCol = new THREE.Color(params.rimColor ?? 0x5eead4);
-  const rimPower = params.rimStrength ?? 0.24;
+  // Inject subtle stylized Fresnel rim light for crisp readability
+  const rimCol = new THREE.Color(params.rimColor ?? 0xffe9c8);
+  const rimPower = params.rimStrength ?? 0.2;
+  const rimUniforms = {
+    uRimColor: { value: rimCol },
+    uRimStrength: { value: rimPower },
+  };
+  mat.userData.rimUniforms = rimUniforms;
 
   mat.onBeforeCompile = (shader) => {
-    shader.uniforms.uRimColor = { value: rimCol };
-    shader.uniforms.uRimStrength = { value: rimPower };
+    shader.uniforms.uRimColor = rimUniforms.uRimColor;
+    shader.uniforms.uRimStrength = rimUniforms.uRimStrength;
 
     shader.fragmentShader = shader.fragmentShader
       .replace(
