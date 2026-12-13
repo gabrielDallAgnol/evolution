@@ -101,3 +101,43 @@ export async function loadStaticGlb(path: string): Promise<THREE.Group | null> {
     return null;
   }
 }
+
+/**
+ * Load a rigid or skinned armour/gear GLB from public/assets/, toon-shaded and ink-outlined.
+ * Returns `{ root, skinned }` or null when the file does not exist yet.
+ */
+export async function loadWearableGlb(path: string): Promise<{ root: THREE.Group; skinned: boolean } | null> {
+  const buffer = await fetchAsset(path);
+  if (!buffer) return null;
+  try {
+    const gltf = await new GLTFLoader().parseAsync(buffer, '');
+    const root = gltf.scene;
+    root.name = path;
+    let skinned = false;
+    const meshes: Array<THREE.Mesh | THREE.SkinnedMesh> = [];
+    root.traverse((obj) => {
+      if ((obj as THREE.SkinnedMesh).isSkinnedMesh) skinned = true;
+      if ((obj as THREE.Mesh).isMesh) meshes.push(obj as THREE.Mesh | THREE.SkinnedMesh);
+    });
+    for (const m of meshes) {
+      m.castShadow = true;
+      m.receiveShadow = true;
+      const orig = m.material as THREE.MeshStandardMaterial;
+      if (Array.isArray(orig) || (orig as unknown as THREE.MeshBasicMaterial)?.isMeshBasicMaterial) continue;
+      m.material = createToonMaterial({
+        color: orig?.color ? orig.color.clone() : 0xffffff,
+        map: orig?.map ?? undefined,
+        transparent: orig?.transparent,
+        alphaTest: orig?.alphaTest,
+        side: orig?.side,
+        rimColor: 0xffe9c8,
+        rimStrength: 0.16,
+      });
+      attachInkOutline(m, 0.011, 0x161112, 0.025);
+    }
+    return { root, skinned };
+  } catch (err) {
+    console.warn(`Wearable GLB ${path} could not be read; keeping procedural piece`, err);
+    return null;
+  }
+}

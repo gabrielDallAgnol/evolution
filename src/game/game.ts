@@ -8,7 +8,8 @@ import { buildHeroRig3D } from '../engine3d/heroBuilder';
 import { fetchAsset, loadStaticGlb } from './assets';
 import { HeroAudio, type SurfaceKind } from './audio';
 import { clearOfBody, softFloor } from './bodyShape';
-import { Equipment, PLACEHOLDER_TOOLS, PLACEHOLDER_WEARABLES } from './equipment';
+import { Equipment, PLACEHOLDER_TOOLS } from './equipment';
+import { GEAR_SETS, type GearTierId } from './gearSets';
 import { Input, type InputFrame } from './input';
 import { runVerification, showReport } from './verify';
 import { HeroAnimator, type Hand, type HandPoseName, type HoldStyle, type ReachSpec } from './heroAnimator';
@@ -47,7 +48,7 @@ const LOOK_RATE = 2.4; // radians per second from keys or stick
 /** Keep this far from any wall the camera is pushed against. */
 const CAMERA_WALL_GAP = 0.32;
 
-const HINT = 'Click to look · Wheel to zoom · Move WASD · Walk Shift · Use E · Attack J or click · Block K · Roll Space · Tool Q · Mute M · Pause Esc';
+const HINT = 'Click to look · Wheel to zoom · Move WASD · Walk Shift · Use E · Attack J or click · Block K · Roll Space · Tool Q · Gear T / 1-5 · Mute M · Pause Esc';
 
 /** Soft radial ground contact shadow so the hero stays visually anchored even in diffuse light. */
 function makeContactShadow(): THREE.Mesh {
@@ -81,6 +82,11 @@ export function startGame(): void {
     <canvas id="game-canvas"></canvas>
     <div id="game-hud" class="hidden">
       <div id="hud-place"></div>
+      <div id="hud-gear">
+        <div id="hud-gear-label"></div>
+        <div id="hud-gear-sub"></div>
+        <div id="hud-gear-pills"></div>
+      </div>
       <div id="hud-prompt" class="hidden"></div>
       <div id="hud-hint">${HINT}</div>
     </div>
@@ -100,6 +106,9 @@ export function startGame(): void {
   const canvas = root.querySelector<HTMLCanvasElement>('#game-canvas')!;
   const hud = root.querySelector<HTMLElement>('#game-hud')!;
   const hudPlace = root.querySelector<HTMLElement>('#hud-place')!;
+  const hudGearLabel = root.querySelector<HTMLElement>('#hud-gear-label')!;
+  const hudGearSub = root.querySelector<HTMLElement>('#hud-gear-sub')!;
+  const hudGearPills = root.querySelector<HTMLElement>('#hud-gear-pills')!;
   const hudHint = root.querySelector<HTMLElement>('#hud-hint')!;
   const hudPrompt = root.querySelector<HTMLElement>('#hud-prompt')!;
   const titleScreen = root.querySelector<HTMLElement>('#title-screen')!;
@@ -308,8 +317,45 @@ export function startGame(): void {
     if (takes.length > 400) takes.shift();
     return off <= tolerance;
   };
-  // The stance sets the shield each time it changes; start without it.
-  let armourStep = 0;
+  // Active progression gear set (0 = Base, 1..4 = Scavenger, Woodsman, Spire Iron, Relic Warden).
+  let gearSetIndex = 0;
+  const syncGearHud = () => {
+    const set = GEAR_SETS[gearSetIndex];
+    hudGearLabel.textContent = set.tier === 0 ? set.name : `Tier ${set.tier} · ${set.name}`;
+    hudGearSub.textContent = set.subtitle;
+    hudGearPills.querySelectorAll<HTMLButtonElement>('.gear-pill').forEach((btn, idx) => {
+      btn.classList.toggle('active', idx === gearSetIndex);
+    });
+  };
+  const selectGearSet = (indexOrId: number | GearTierId) => {
+    const idx =
+      typeof indexOrId === 'number'
+        ? ((indexOrId % GEAR_SETS.length) + GEAR_SETS.length) % GEAR_SETS.length
+        : GEAR_SETS.findIndex((g) => g.id === indexOrId);
+    if (idx < 0) return;
+    gearSetIndex = idx;
+    const set = GEAR_SETS[idx];
+    if (equipment) {
+      equipment.applyGearSet(set);
+      animator?.setObstacles(equipment.obstacles());
+      holdTool(equipment.held);
+    }
+    syncGearHud();
+  };
+  GEAR_SETS.forEach((set, idx) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'gear-pill';
+    btn.textContent = set.tier === 0 ? '1 Base' : `${idx + 1} T${set.tier}`;
+    btn.title = `${set.name} — ${set.subtitle}`;
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      selectGearSet(idx);
+      audio.toolEquip('sword', true);
+    });
+    hudGearPills.appendChild(btn);
+  });
+  syncGearHud();
   /**
    * Changing tools is two reaches: to where the tool in hand hangs, to put it away, then to
    * where the next one hangs, to take it. The hand travels round the body, not through it, the
@@ -389,6 +435,9 @@ export function startGame(): void {
       for (const tool of PLACEHOLDER_TOOLS) if (STARTING_TOOLS.includes(tool.id)) equipment.carry(tool);
       animator.setObstacles(equipment.obstacles());
       holdTool('sword');
+      const initialGear = new URLSearchParams(location.search).get('gear') as GearTierId | null;
+      if (initialGear) selectGearSet(initialGear);
+      else if (gearSetIndex !== 0) selectGearSet(gearSetIndex);
     } catch (err) {
       console.warn('hero_master.glb could not be loaded; using the built-in hero', err);
       hero.group.visible = true;
@@ -424,7 +473,7 @@ export function startGame(): void {
   // Clicking the view captures the mouse for looking around. The browser releases it on Esc
   // (without sending the key), so losing the capture mid-game is how Esc pauses.
   root.addEventListener('click', (e) => {
-    if ((e.target as HTMLElement).closest('a')) return;
+    if ((e.target as HTMLElement).closest('a, #hud-gear')) return;
     if (screen !== 'playing') setScreen('playing');
     if (document.pointerLockElement !== canvas && !captureRefused) {
       // Some hosts (an embedded preview pane) refuse mouse capture; dragging turns the camera there.
@@ -1305,6 +1354,7 @@ export function startGame(): void {
     });
     // With the hero posed, the things hanging on it rest against the body as it now is.
     equipment?.settle(animator.collider, dt);
+    equipment?.updateCloakSway(speed, dt);
     // While the shield rests on the arm, note where it sits, for the next time it has to find its way there.
     if (equipment && controller.equipment.shield && !toolSwitch && !shieldOnWay) {
       hero.shieldMesh.updateWorldMatrix(true, false);
@@ -1439,10 +1489,12 @@ export function startGame(): void {
       setScreen('paused');
     } else {
       if (frame.debugArmourPressed && equipment) {
-        // Dev: one more placeholder piece per press, then all off.
-        armourStep = (armourStep + 1) % (PLACEHOLDER_WEARABLES.length + 1);
-        if (armourStep === 0) for (const w of PLACEHOLDER_WEARABLES) equipment.unwear(w.slot);
-        else equipment.wear(PLACEHOLDER_WEARABLES[armourStep - 1]);
+        selectGearSet(gearSetIndex + 1);
+        audio.toolEquip('sword', true);
+      }
+      if (frame.gearTierPressed !== null && equipment) {
+        selectGearSet(frame.gearTierPressed);
+        audio.toolEquip('sword', true);
       }
       if (frame.debugGatesPressed) {
         const open = !level.gates.every((g) => g.open);
@@ -1503,6 +1555,8 @@ export function startGame(): void {
     takes,
     camera,
     step,
+    gearSets: GEAR_SETS.map((g) => ({ id: g.id, tier: g.tier, name: g.name })),
+    setGearSet: selectGearSet,
     setCamera: (yaw: number, pitch: number, distance = CAMERA_DISTANCE, height = CAMERA_FOCUS_HEIGHT) => {
       camYaw = yaw;
       camPitch = pitch;

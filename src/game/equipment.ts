@@ -2,7 +2,9 @@ import * as THREE from 'three';
 import type { ImportedGlbCharacter } from '../engine3d/glbLoader';
 import type { HeroRig3D } from '../engine3d/heroBuilder';
 import { attachInkOutline, createToonMaterial } from '../engine3d/toonMaterial';
+import { loadWearableGlb } from './assets';
 import { ARM, PART, discOf, samplePoints, type BodyCollider, type Contact } from './bodyCollider';
+import type { GearSetDef } from './gearSets';
 import { turnToward } from './ik';
 
 /**
@@ -306,11 +308,20 @@ export class Equipment {
   private heldHome = new Map<THREE.Object3D, THREE.Quaternion>();
   /** The axis the handle is turning about in the hand during the slide in progress (zero: none). */
   private slideAxis = new THREE.Vector3();
+  private defaultSwordChildren: THREE.Object3D[];
+  private defaultShieldChildren: THREE.Object3D[];
+  private customSwordNode: THREE.Object3D | null = null;
+  private customShieldNode: THREE.Object3D | null = null;
+  private cloakPivots: THREE.Object3D[] = [];
+  private cloakTilt = 0;
+  private activeGearSetId = 'base';
 
   constructor(
     private glb: ImportedGlbCharacter,
     private hero: HeroRig3D
   ) {
+    this.defaultSwordChildren = [...hero.weaponMeshes.sword.children];
+    this.defaultShieldChildren = [...hero.shieldMesh.children];
     glb.root.traverse((obj) => {
       if ((obj as THREE.Bone).isBone) {
         // glTF import drops the colon: "mixamorig:Head" arrives as "mixamorigHead".
@@ -331,6 +342,10 @@ export class Equipment {
 
   get wearing(): string[] {
     return [...this.worn.values()].map((w) => w.id);
+  }
+
+  get gearSetId(): string {
+    return this.activeGearSetId;
   }
 
   /**
@@ -483,6 +498,169 @@ export class Equipment {
     this.worn.delete(slot);
   }
 
+  /** Take off every worn piece across all slots. */
+  unwearAll(): void {
+    for (const slot of [...this.worn.keys()]) this.unwear(slot);
+    this.cloakPivots = [];
+    this.cloakTilt = 0;
+  }
+
+  /**
+   * Equip a complete progression gear set: swaps all worn armour pieces, updates the sword and
+   * shield models (both in-hand and stowed copies), and re-arranges hanging clearance.
+   */
+  applyGearSet(set: GearSetDef): void {
+    this.unwearAll();
+    this.activeGearSetId = set.id;
+
+    for (const wearable of set.wearables) this.wear(wearable);
+
+    // Collect any sculpted cape pivots so running adds a gentle wind/stride tilt.
+    this.cloakPivots = [];
+    for (const entry of this.worn.values()) {
+      for (const obj of entry.objects) {
+        obj.traverse((child) => {
+          if (child.name === 'cloak_pivot') this.cloakPivots.push(child);
+        });
+      }
+    }
+
+    // ----- Swap sword visual cleanly (detach inactive children so bounds stay exact) -----
+    if (this.customSwordNode) {
+      this.customSwordNode.removeFromParent();
+      this.customSwordNode = null;
+    }
+    if (set.buildSword) {
+      for (const child of this.defaultSwordChildren) child.removeFromParent();
+      this.customSwordNode = set.buildSword();
+      this.customSwordNode.name = `gear_sword:${set.id}`;
+      this.hero.weaponMeshes.sword.add(this.customSwordNode);
+    } else {
+      for (const child of this.defaultSwordChildren) {
+        if (child.parent !== this.hero.weaponMeshes.sword) this.hero.weaponMeshes.sword.add(child);
+      }
+    }
+
+    const swordEntry = this.tools.get('sword');
+    if (swordEntry) {
+      this.hanging.delete(swordEntry.stowed);
+      swordEntry.stowed.removeFromParent();
+      const stowed = this.hero.weaponMeshes.sword.clone();
+      stowed.name = 'stowed:sword';
+      stowed.visible = this.heldId !== 'sword';
+      stowed.position.set(0, 0, 0);
+      stowed.quaternion.identity();
+      stowed.scale.set(1, 1, 1);
+      stowed.updateMatrixWorld(true);
+      swordEntry.stowed = stowed;
+      swordEntry.box = new THREE.Box3().setFromObject(stowed);
+      swordEntry.length = swordEntry.box.max.y - Math.min(swordEntry.box.min.y, 0);
+    }
+
+    // ----- Swap shield visual cleanly (on-arm, stowed-on-back, and in-transit copies) -----
+    if (this.customShieldNode) {
+      this.customShieldNode.removeFromParent();
+      this.customShieldNode = null;
+    }
+    if (set.buildShield) {
+      for (const child of this.defaultShieldChildren) child.removeFromParent();
+      this.customShieldNode = set.buildShield();
+      this.customShieldNode.name = `gear_shield:${set.id}`;
+      this.hero.shieldMesh.add(this.customShieldNode);
+    } else {
+      for (const child of this.defaultShieldChildren) {
+        if (child.parent !== this.hero.shieldMesh) this.hero.shieldMesh.add(child);
+      }
+    }
+
+    if (this.shieldStowed) {
+      const wasStowed = this.shieldStowed.visible;
+      this.hanging.delete(this.shieldStowed);
+      this.shieldStowed.removeFromParent();
+      this.shieldTransit?.removeFromParent();
+
+      const stowed = this.hero.shieldMesh.clone();
+      stowed.name = 'shield:back';
+      stowed.visible = wasStowed;
+      stowed.position.set(0, 0, 0);
+      stowed.quaternion.identity();
+      stowed.scale.set(1, 1, 1);
+      this.shieldStowed = stowed;
+
+      const transit = this.hero.shieldMesh.clone();
+      transit.name = 'shield:hand';
+      transit.visible = false;
+      transit.scale.set(1, 1, 1);
+      this.glb.root.add(transit);
+      this.shieldTransit = transit;
+      this.shieldSize = 0;
+    }
+
+    this.arrange();
+    this.setShieldStowed(!this.usesShield(this.heldId));
+    if (set.tier > 0) void this.loadGearGlbOverrides(set);
+  }
+
+  /**
+   * Look for real 2D-to-3D GLB assets under `public/assets/armour/` and swap them in cleanly:
+   *  - Whole-set skinned swap: `armour/set_<tierId>.glb`
+   *  - Per-piece slot swaps:   `armour/<wearableId>.glb` (skinned via `wearSoft` or rigid via `wear`)
+   * Missing files are ignored silently so procedural 3D pieces serve as live placeholders.
+   */
+  private async loadGearGlbOverrides(set: GearSetDef): Promise<void> {
+    const requestedId = set.id;
+    const whole = await loadWearableGlb(`armour/set_${set.id}.glb`);
+    if (this.activeGearSetId !== requestedId) return;
+    if (whole && whole.skinned) {
+      this.unwearAll();
+      this.wearSoft({
+        id: `set_${set.id}`,
+        slot: 'chest',
+        root: whole.root,
+        hides: ['body_torso', 'body_hair', 'wear_tunic', 'wear_trousers', 'wear_boots', 'wear_belt'],
+      });
+      return;
+    }
+
+    const slotBone: Record<WearSlot, string> = {
+      head: 'Head',
+      chest: 'Spine2',
+      shoulders: 'Spine2',
+      forearms: 'Spine2',
+      hands: 'Spine2',
+      legs: 'Hips',
+      shins: 'Hips',
+      feet: 'Hips',
+      back: 'Spine2',
+    };
+    await Promise.all(
+      set.wearables.map(async (w) => {
+        const loaded = await loadWearableGlb(`armour/${w.id}.glb`);
+        if (!loaded || this.activeGearSetId !== requestedId) return;
+        if (loaded.skinned) {
+          this.wearSoft({ id: w.id, slot: w.slot, root: loaded.root, hides: w.hides });
+        } else {
+          this.wear({
+            id: w.id,
+            slot: w.slot,
+            hides: w.hides,
+            build: () => [{ bone: slotBone[w.slot], object: loaded.root }],
+          });
+        }
+      })
+    );
+  }
+
+  /** Gently billow worn capes backward with movement speed so cloaks stay lively and clear of legs. */
+  updateCloakSway(speed: number, dt: number): void {
+    if (this.cloakPivots.length === 0) return;
+    const target = THREE.MathUtils.clamp(speed * 0.085, 0, 0.42);
+    this.cloakTilt += (target - this.cloakTilt) * (1 - Math.exp(-8 * dt));
+    for (const pivot of this.cloakPivots) {
+      pivot.rotation.x = this.cloakTilt;
+    }
+  }
+
   /** Hide the hero's own mesh under armour. Only a hero exported in named layers has these parts. */
   private setBodyPartsHidden(names: string[] | undefined, hidden: boolean): void {
     for (const name of names ?? []) {
@@ -573,8 +751,12 @@ export class Equipment {
         return hit ? reach - hit.distance : -Infinity;
       };
 
+      const hasBackGear = this.worn.has('back');
+      const shieldBackExtra = hasBackGear ? 0.052 : 0;
+      const toolBackExtra = hasBackGear ? 0.022 : 0;
+
       // Place the stowed shield on the measured back surface with a subtle backward pitch so its
-      // bottom rim stays clear of the curving lower back when running or crouching.
+      // bottom rim stays clear of the curving lower back (and any worn cape/pack).
       if (this.shieldStowed) {
         const outward = new THREE.Vector3(0, 0, -1);
         const shieldBox = new THREE.Box3().setFromObject(this.shieldStowed);
@@ -588,7 +770,9 @@ export class Equipment {
           inside = Math.max(inside, surfaceBeyond(pt, outward));
         }
         this.shieldStowed.removeFromParent();
-        this.shieldStowed.position.copy(SHIELD_STOW.position).addScaledVector(outward, Math.max(0, inside + shieldHalfDepth + SHIELD_STOW.clearance));
+        this.shieldStowed.position
+          .copy(SHIELD_STOW.position)
+          .addScaledVector(outward, Math.max(0, inside + shieldHalfDepth + SHIELD_STOW.clearance + shieldBackExtra));
         this.shieldStowed.rotation.set(SHIELD_STOW.pitch, Math.PI, 0);
         this.shieldStowed.scale.set(1, 1, 1);
         // From here it rests against the back as the back moves (see `settle`).
@@ -625,7 +809,8 @@ export class Equipment {
             inside = Math.max(inside, surfaceBeyond(at, outward));
           }
         }
-        const pushOut = Math.max(0, inside + inwardDepth + slot.clearance);
+        const extra = slot.id.startsWith('back_') ? toolBackExtra : 0;
+        const pushOut = Math.max(0, inside + inwardDepth + slot.clearance + extra);
         const grip = slot.grip.clone().addScaledVector(outward, pushOut);
         tool.stowed.removeFromParent();
         tool.stowed.position.copy(grip);
