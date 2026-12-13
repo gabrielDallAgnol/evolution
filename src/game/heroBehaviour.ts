@@ -2,15 +2,15 @@ import type { Hand, LocomotionSet } from './heroAnimator';
 
 /**
  * What the hero can do, as three tables. Nothing here is code for one activity: a stance says
- * how the hero stands and moves, a tool says how it is held and what striking with it means,
+ * how the hero stands and moves, a tool says how it is held and how it slows the hero,
  * and an action says what the hero does to something. Any stance, tool and action combine.
  *
  * Clips are asked for by name from most to least specific, and the first that exists is used:
  *
- *     <stance>_<tool>_<clip>   relaxed_axe_strike
- *     <tool>_<clip>            axe_strike
- *     <stance>_<clip>          relaxed_strike
- *     <clip>                   strike
+ *     <stance>_<tool>_<clip>   relaxed_axe_walk
+ *     <tool>_<clip>            axe_walk
+ *     <stance>_<clip>          relaxed_walk
+ *     <clip>                   walk
  *     ...then each fallback in the row, the same way
  *
  * So every combination works with the clips that exist today, and a new clip dropped into the
@@ -18,7 +18,7 @@ import type { Hand, LocomotionSet } from './heroAnimator';
  */
 
 export type StanceId = 'relaxed' | 'combat' | 'carrying' | 'hurt' | 'down';
-export type ActionId = 'strike' | 'reach' | 'inspect' | 'lift' | 'drop';
+export type ActionId = 'reach' | 'inspect' | 'lift' | 'drop';
 
 /** A clip to look for, then what to settle for if it is missing. */
 export type ClipChain = string[];
@@ -37,7 +37,7 @@ export interface StanceDef {
   canBlock: boolean;
   /** The arms are held up in a guard, as the plain walk and run clips have them. */
   guard?: boolean;
-  /** How much of the plain walk's forward lean to take out, 0..1 (default 0.6). Someone hurt stays bent. */
+  /** How much of the plain walk's forward lean to take out, 0..1 (default 0.97). Someone hurt stays bent. */
   upright?: number;
 }
 
@@ -109,10 +109,6 @@ export const STANCES: Record<StanceId, StanceDef> = {
 export interface ToolBehaviour {
   /** The stance the hero takes with this in hand. */
   stance: StanceId;
-  /** What to call striking with it, for prompts. */
-  strikeVerb: string;
-  /** Clips for a strike with this tool, most wanted first. */
-  strike: ClipChain;
   /** Multiplies the stance's speeds: a heavy tool slows the hero down. */
   speed: number;
   /** A held pose for the arms, layered over walking, when one exists. */
@@ -121,11 +117,11 @@ export interface ToolBehaviour {
 
 /** `empty` is bare hands. */
 export const TOOLS: Record<string, ToolBehaviour> = {
-  empty: { stance: 'relaxed', strikeVerb: 'Touch', strike: [], speed: 1, hold: [] },
-  sword: { stance: 'combat', strikeVerb: 'Slash', strike: ['slash', 'attack1'], speed: 1, hold: [] },
-  axe: { stance: 'relaxed', strikeVerb: 'Chop', strike: ['chop', 'strike', 'attack1'], speed: 0.95, hold: ['hold_axe'] },
-  pick: { stance: 'relaxed', strikeVerb: 'Mine', strike: ['mine', 'strike', 'attack3'], speed: 0.9, hold: ['hold_pick'] },
-  hammer: { stance: 'relaxed', strikeVerb: 'Hammer', strike: ['hammer', 'strike', 'attack2'], speed: 0.95, hold: ['hold_hammer'] },
+  empty: { stance: 'relaxed', speed: 1, hold: [] },
+  sword: { stance: 'combat', speed: 1, hold: [] },
+  axe: { stance: 'relaxed', speed: 0.95, hold: ['hold_axe'] },
+  pick: { stance: 'relaxed', speed: 0.9, hold: ['hold_pick'] },
+  hammer: { stance: 'relaxed', speed: 0.95, hold: ['hold_hammer'] },
 };
 
 export interface ActionDef {
@@ -140,8 +136,6 @@ export interface ActionDef {
 }
 
 export const ACTIONS: Record<ActionId, ActionDef> = {
-  // Swing what is in hand at something. The clip comes from the tool's row.
-  strike: { standOff: 0.78, seconds: 0.6, contact: 0.41, clip: [] },
   // Hand to a point: touch, pick up, put down. Height decides how far the hero crouches.
   reach: { standOff: 0.24, seconds: 1.25, contact: 0.5, clip: ['reach'] },
   // Both hands under something heavy and up into the arms.
@@ -176,11 +170,11 @@ export function locomotionFor(stance: StanceId, tool: string, has: (name: string
     // The plain walk and run were recorded with sword and shield up. A stance that is not a
     // fighting one, and has no walk of its own yet, lets the arms hang and swing instead.
     arms: def.guard || walk !== 'walk' ? 'clip' : 'swing',
-    // Likewise their lean: a fighter's advance and charge. Walking, most of it comes out in
-    // any stance. Running, a fighter with a weapon drawn keeps the charge; with a working
-    // tool in hand about half comes out; with empty hands, most of it. (A walk or run
-    // recorded for the stance is left as it was recorded.)
-    upright: walk !== 'walk' ? undefined : { walk: def.upright ?? 0.6, run: def.guard ? 0 : tool === 'empty' ? 0.7 : 0.45 },
+    // Likewise their lean: a fighter's advance and charge. Walking, nearly all of it comes out
+    // in any stance, leaving the two or three degrees people walk with. Running, it comes down
+    // to a runner's eight or so; only a fighter with a weapon drawn still leans into the charge.
+    // (A walk or run recorded for the stance is left as it was recorded.)
+    upright: walk !== 'walk' ? undefined : { walk: def.upright ?? 0.97, run: def.guard ? 0.55 : tool === 'empty' ? 0.95 : 0.85 },
   };
 }
 

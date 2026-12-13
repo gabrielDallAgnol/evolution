@@ -1,0 +1,690 @@
+import * as THREE from 'three';
+import { attachInkOutline, createToonMaterial } from '../engine3d/toonMaterial';
+import { loadStaticGlb } from './assets';
+import { FOREST, HOME_X, type Level, type TreeInstance, type TreeKind } from './level';
+
+/**
+ * Draws the woods: every standing tree, the undergrowth and the forest floor around home.
+ * Trees are planted by level.ts (they block and can be cut); this file only draws them, as
+ * instanced batches, and adds what grows between them. A tree that is struck is swapped for a
+ * real object (see `standAlone`) so it can shudder and fall on its own.
+ */
+
+const TREE_KINDS: TreeKind[] = ['tree_oak_a', 'tree_oak_b', 'tree_pine_a', 'tree_pine_b', 'tree_birch_a', 'tree_dead_a'];
+
+export interface Forest {
+  /** Give a tree its own object, so it can move: the whole tree, and the part above the cut. Safe to call again. */
+  standAlone: (tree: TreeInstance) => { root: THREE.Object3D; upper: THREE.Object3D };
+  /** Once a frame, after the camera has moved. `focus` is the point the camera looks at, `feet` where the hero stands. */
+  update: (dt: number, camera: THREE.Camera, focus: THREE.Vector3, feet: { x: number; y: number; z: number }, renderer: THREE.WebGLRenderer) => void;
+  /** Old fallen trunks lying about: woodcutting.ts puts them down, since they can be split. */
+  fallen: Array<{ species: 'oak' | 'birch'; x: number; z: number; yaw: number; length: number; radius: number }>;
+  /** Resolves when every model has loaded (or turned out to be missing). */
+  ready: Promise<void>;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Shared shader additions
+// ---------------------------------------------------------------------------------------------
+
+const uniforms = {
+  uForestTime: { value: 0 },
+  /** How far in front of the camera the hero stands. */
+  uForestFocus: { value: 5 },
+  uForestRes: { value: new THREE.Vector2(1, 1) },
+  /** Where the hero's feet are. */
+  uForestHero: { value: new THREE.Vector3(0, -100, 0) },
+};
+
+/**
+ * Sway in the wind, growing with height, and (for `seeThrough`) dissolve what stands between the
+ * camera and the hero, so a low crown never hides the hero. `clumps` are leaf cards that turn to
+ * face the camera about their own middles (see tools/blender/build_trees.py). `parts` is for soft
+ * low growth that gives way to the hero: grass, ferns, bushes. Never wood, which does not bend.
+ */
+function addForestShader(mat: THREE.Material, sway: number, seeThrough: boolean, clumps = false, parts = false): void {
+  const inner = mat.onBeforeCompile;
+  const innerKey = inner.toString();
+  mat.onBeforeCompile = (shader, renderer) => {
+    inner.call(mat, shader, renderer);
+    Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>\nuniform float uForestTime;\nuniform vec3 uForestHero;${clumps ? '\nattribute vec3 _center;\nattribute vec2 _corner;' : ''}`).replace(
+      '#include <project_vertex>',
+      `{
+        mat4 forestM = modelMatrix;
+        #ifdef USE_INSTANCING
+          forestM = modelMatrix * instanceMatrix;
+        #endif
+        float forestPhase = uForestTime * 1.3 + forestM[3].x * 0.35 + forestM[3].z * 0.27;
+        ${clumps ? 'transformed = _center;' : ''}
+        float forestBend = ${sway.toFixed(5)} * transformed.y * transformed.y;
+        transformed.x += forestBend * (sin(forestPhase) + 0.4 * sin(forestPhase * 2.7));
+        transformed.z += forestBend * cos(forestPhase * 0.8);
+      }
+      #include <project_vertex>
+      ${
+        clumps
+          ? `{
+        mat4 clumpM = modelViewMatrix;
+        #ifdef USE_INSTANCING
+          clumpM = modelViewMatrix * instanceMatrix;
+        #endif
+        float clumpScale = length(clumpM[0].xyz);
+        // The clump's top follows the tree's, so a tree lying down has its leaves lying with it.
+        vec2 clumpUp = clumpM[1].xy / clumpScale + vec2(0.0, 0.2);
+        clumpUp = normalize(clumpUp + vec2(0.0, 1e-4));
+        // Each one stirs a little by itself.
+        float stir = 0.045 * sin(uForestTime * 1.7 + dot(_center, vec3(2.1, 1.3, 1.7)));
+        clumpUp = normalize(clumpUp + stir * vec2(clumpUp.y, -clumpUp.x));
+        mvPosition.xy += (vec2(clumpUp.y, -clumpUp.x) * _corner.x + clumpUp * _corner.y) * clumpScale;
+        gl_Position = projectionMatrix * mvPosition;
+      }`
+          : ''
+      }
+      ${!parts ? '' : `{
+        // Low growth leans away from the hero's legs and is trodden down a little.
+        mat4 partM = modelMatrix;
+        #ifdef USE_INSTANCING
+          partM = modelMatrix * instanceMatrix;
+        #endif
+        vec3 partP = (partM * vec4(${clumps ? '_center' : 'transformed'}, 1.0)).xyz;
+        vec2 partD = partP.xz - uForestHero.xz;
+        float partR = max(length(partD), 0.02);
+        float partH = partP.y - uForestHero.y;
+        float part = (1.0 - smoothstep(0.12, ${clumps ? '0.95' : '0.62'}, partR)) * smoothstep(0.0, 0.3, partH) * (1.0 - smoothstep(1.2, 1.7, partH));
+        if (part > 0.0) {
+          mvPosition.xyz += mat3(viewMatrix) * vec3(partD.x / partR * part * 0.3, -part * partH * 0.35, partD.y / partR * part * 0.3);
+          gl_Position = projectionMatrix * mvPosition;
+        }
+      }`}`
+    );
+    if (!seeThrough) return;
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uForestFocus;\nuniform vec2 uForestRes;')
+      .replace(
+        '#include <clipping_planes_fragment>',
+        `#include <clipping_planes_fragment>
+        {
+          float forestDepth = 1.0 / gl_FragCoord.w;
+          vec2 forestP = (gl_FragCoord.xy / uForestRes - 0.5) * vec2(uForestRes.x / uForestRes.y, 1.0);
+          float forestGone = (1.0 - smoothstep(uForestFocus - 1.5, uForestFocus - 0.6, forestDepth)) * (1.0 - smoothstep(0.3, 0.55, length(forestP)));
+          // Right in front of the lens, leaves go wherever they are on screen.
+          forestGone = max(forestGone, 1.0 - smoothstep(1.5, 3.0, forestDepth));
+          float forestNoise = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+          if (forestGone > forestNoise + 0.001) discard;
+        }`
+      );
+  };
+  mat.customProgramCacheKey = () => `forest:${sway}:${seeThrough}:${clumps}:${parts}:${innerKey}`;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Instanced batches that follow the hero
+// ---------------------------------------------------------------------------------------------
+
+/** One mesh of a model, with its ink hull when it has one. */
+interface Part {
+  geometry: THREE.BufferGeometry;
+  material: THREE.Material;
+  outline?: { geometry: THREE.BufferGeometry; material: THREE.Material };
+  /** Where the mesh sits in the model. */
+  offset: THREE.Matrix4;
+  receiveShadow?: boolean;
+}
+
+interface Item {
+  x: number;
+  z: number;
+  matrix: THREE.Matrix4;
+  color: THREE.Color;
+  /** No longer drawn here (it has become an object of its own). */
+  gone?: boolean;
+  /** The camera is inside it: its ink hull would fill the view. */
+  noOutline?: boolean;
+}
+
+interface BatchOptions {
+  /** Not drawn at all beyond this distance from the hero. */
+  range?: number;
+  /** Drawn with ink outline and shadow within this distance. */
+  detail?: number;
+  castShadow?: boolean;
+}
+
+/** Draws many copies of a model. Only those near the hero carry an outline and a shadow. */
+class Batch {
+  private near: THREE.InstancedMesh[] = [];
+  private far: THREE.InstancedMesh[] = [];
+  private outlines: Array<THREE.InstancedMesh | null> = [];
+  private lastX = Infinity;
+  private lastZ = Infinity;
+  dirty = true;
+
+  constructor(
+    group: THREE.Group,
+    private parts: Part[],
+    readonly items: Item[],
+    private options: BatchOptions = {}
+  ) {
+    const make = (geometry: THREE.BufferGeometry, material: THREE.Material, castShadow: boolean, receiveShadow: boolean) => {
+      const mesh = new THREE.InstancedMesh(geometry, material, Math.max(1, items.length));
+      mesh.count = 0;
+      mesh.castShadow = castShadow;
+      mesh.receiveShadow = receiveShadow;
+      mesh.frustumCulled = false; // the copies surround the hero
+      group.add(mesh);
+      return mesh;
+    };
+    const split = options.detail !== undefined;
+    for (const part of parts) {
+      const lit = part.receiveShadow ?? true;
+      this.near.push(make(part.geometry, part.material, options.castShadow ?? false, lit));
+      if (split) this.far.push(make(part.geometry, part.material, false, false));
+      const outline = part.outline ? make(part.outline.geometry, part.outline.material, false, false) : null;
+      if (outline) outline.renderOrder = -1;
+      this.outlines.push(outline);
+    }
+  }
+
+  update(x: number, z: number): void {
+    if (!this.dirty && Math.hypot(x - this.lastX, z - this.lastZ) < 1.5) return;
+    this.dirty = false;
+    this.lastX = x;
+    this.lastZ = z;
+    const { range = Infinity, detail = Infinity } = this.options;
+    const m = new THREE.Matrix4();
+    this.parts.forEach((part, p) => {
+      const near = this.near[p];
+      const far = this.far[p];
+      const outline = this.outlines[p];
+      let n = 0;
+      let f = 0;
+      let o = 0;
+      for (const item of this.items) {
+        if (item.gone) continue;
+        const d = Math.hypot(item.x - x, item.z - z);
+        if (d > range) continue;
+        m.multiplyMatrices(item.matrix, part.offset);
+        // Small things shrink away at the edge of their range instead of popping.
+        if (range !== Infinity) {
+          const s = THREE.MathUtils.clamp((range - d) / (range * 0.25), 0.05, 1);
+          if (s < 1) m.scale(_scale.setScalar(s));
+        }
+        if (d <= detail) {
+          near.setMatrixAt(n, m);
+          near.setColorAt(n++, item.color);
+          if (outline && !item.noOutline) outline.setMatrixAt(o++, m);
+        } else {
+          far.setMatrixAt(f, m);
+          far.setColorAt(f++, item.color);
+        }
+      }
+      for (const [mesh, count] of [[near, n], [far, f], [outline, o]] as Array<[THREE.InstancedMesh | null | undefined, number]>) {
+        if (!mesh) continue;
+        mesh.count = count;
+        mesh.visible = count > 0;
+        mesh.instanceMatrix.needsUpdate = true;
+        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      }
+    });
+  }
+}
+const _scale = new THREE.Vector3();
+
+/** The meshes of a loaded model, ready for a batch. */
+function partsOf(model: THREE.Object3D): Part[] {
+  model.updateMatrixWorld(true);
+  const parts: Part[] = [];
+  model.traverse((obj) => {
+    const mesh = obj as THREE.Mesh;
+    if (!mesh.isMesh || mesh.name.endsWith('_outline')) return;
+    const hull = mesh.children.find((c) => c.name.endsWith('_outline')) as THREE.Mesh | undefined;
+    parts.push({
+      geometry: mesh.geometry,
+      material: mesh.material as THREE.Material,
+      outline: hull && { geometry: hull.geometry, material: hull.material as THREE.Material },
+      offset: mesh.matrixWorld.clone(),
+      receiveShadow: mesh.receiveShadow,
+    });
+  });
+  return parts;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Undergrowth models
+// ---------------------------------------------------------------------------------------------
+
+/** Collects triangles with a colour per corner. Leaves are drawn from both sides and lit from above. */
+class Foliage {
+  private pos: number[] = [];
+  private col: number[] = [];
+
+  tri(a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, ca: THREE.Color, cb = ca, cc = ca): void {
+    for (const [v, k] of [[a, ca], [b, cb], [c, cc], [a, ca], [c, cc], [b, cb]] as Array<[THREE.Vector3, THREE.Color]>) {
+      this.pos.push(v.x, v.y, v.z);
+      this.col.push(k.r, k.g, k.b);
+    }
+  }
+
+  build(): THREE.BufferGeometry {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
+    const up = new Float32Array(this.pos.length);
+    for (let i = 1; i < up.length; i += 3) up[i] = 1;
+    geo.setAttribute('normal', new THREE.BufferAttribute(up, 3));
+    return geo;
+  }
+}
+
+const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+
+function grassGeometry(rand: () => number): THREE.BufferGeometry {
+  const f = new Foliage();
+  const root = new THREE.Color(0x3a4527);
+  const mid = new THREE.Color(0x66763c);
+  const tip = new THREE.Color(0x93a052);
+  for (let i = 0; i < 11; i++) {
+    const a = (i / 11) * Math.PI * 2 + rand() * 0.6;
+    const r = 0.03 + rand() * 0.2;
+    const h = 0.15 + rand() * 0.18;
+    const lean = 0.05 + rand() * 0.14;
+    const [dx, dz] = [Math.cos(a), Math.sin(a)];
+    const turn = a + Math.PI / 2 + (rand() - 0.5) * 1.6;
+    const [wx, wz] = [Math.cos(turn) * 0.014, Math.sin(turn) * 0.014];
+    const [bx, bz] = [dx * r, dz * r];
+    const [mx, mz] = [bx + dx * lean * 0.35, bz + dz * lean * 0.35];
+    const b0 = v(bx - wx, 0, bz - wz);
+    const b1 = v(bx + wx, 0, bz + wz);
+    const m0 = v(mx - wx * 0.8, h * 0.6, mz - wz * 0.8);
+    const m1 = v(mx + wx * 0.8, h * 0.6, mz + wz * 0.8);
+    f.tri(b0, b1, m1, root, root, mid);
+    f.tri(b0, m1, m0, root, mid, mid);
+    f.tri(m0, m1, v(bx + dx * lean, h, bz + dz * lean), mid, mid, tip);
+  }
+  return f.build();
+}
+
+function fernGeometry(rand: () => number): THREE.BufferGeometry {
+  const f = new Foliage();
+  const dark = new THREE.Color(0x2f4526);
+  const light = new THREE.Color(0x728c42);
+  const fronds = 9;
+  for (let i = 0; i < fronds; i++) {
+    const a = (i / fronds) * Math.PI * 2 + rand() * 0.4;
+    const len = 0.5 + rand() * 0.22;
+    const rise = 0.34 + rand() * 0.16;
+    const [dx, dz] = [Math.cos(a), Math.sin(a)];
+    /** The frond arches up and over: a point t of the way along it. */
+    const at = (t: number) => v(dx * len * t, rise * Math.sin(t * 2.35) + 0.02, dz * len * t);
+    const steps = 7;
+    for (let s = 1; s <= steps; s++) {
+      const t0 = s / (steps + 1);
+      const p = at(t0);
+      const q = at(t0 + 0.13);
+      const w = 0.17 * Math.sin(Math.PI * Math.min(1, t0 * 0.85 + 0.2)) * (1 - t0 * 0.35);
+      const tone = dark.clone().lerp(light, t0);
+      const edge = tone.clone().lerp(light, 0.5);
+      for (const side of [-1, 1]) {
+        f.tri(p, q, v(q.x - dz * w * side, q.y - 0.035, q.z + dx * w * side), tone, tone, edge);
+      }
+    }
+  }
+  return f.build();
+}
+
+function flowerGeometry(): THREE.BufferGeometry {
+  const f = new Foliage();
+  const stem = new THREE.Color(0x56683a);
+  const petal = new THREE.Color(0xffffff);
+  const eye = new THREE.Color(0xd9a441);
+  const heads: Array<[number, number, number]> = [[0, 0.3, 0], [0.12, 0.22, 0.05], [-0.07, 0.25, 0.11]];
+  for (const [x, h, z] of heads) {
+    f.tri(v(x * 0.6 - 0.006, 0, z * 0.6), v(x * 0.6 + 0.006, 0, z * 0.6), v(x, h, z), stem);
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2;
+      const p = (r: number, da: number, y: number) => v(x + Math.cos(a + da) * r, h + y, z + Math.sin(a + da) * r);
+      f.tri(v(x, h, z), p(0.042, -0.5, 0.014), p(0.042, 0.5, 0.014), petal);
+      f.tri(v(x, h + 0.018, z), p(0.013, -0.65, 0.018), p(0.013, 0.65, 0.018), eye);
+    }
+  }
+  return f.build();
+}
+
+/** A few fallen leaves lying on the ground. */
+function litterGeometry(rand: () => number): THREE.BufferGeometry {
+  const f = new Foliage();
+  for (let i = 0; i < 7; i++) {
+    const [x, z] = [(rand() - 0.5) * 1.1, (rand() - 0.5) * 1.1];
+    const a = rand() * Math.PI * 2;
+    const l = 0.045 + rand() * 0.035;
+    const [dx, dz] = [Math.cos(a) * l, Math.sin(a) * l];
+    const y = 0.022 + rand() * 0.012;
+    const tone = new THREE.Color(0xffffff).multiplyScalar(0.7 + rand() * 0.3);
+    const [head, tail] = [v(x + dx, y, z + dz), v(x - dx, y, z - dz)];
+    f.tri(head, tail, v(x - dz * 0.5, y + 0.012, z + dx * 0.5), tone);
+    f.tri(head, tail, v(x + dz * 0.5, y + 0.012, z - dx * 0.5), tone);
+  }
+  return f.build();
+}
+
+/** A lumpy solid made of blobs: a bush, or a boulder with moss on top. Outlined like everything else. */
+function lumpModel(rand: () => number, blobs: Array<[number, number, number, number]>, low: number, high: number, rough: number): THREE.Mesh {
+  const pos: number[] = [];
+  const nrm: number[] = [];
+  const col: number[] = [];
+  const [cLow, cHigh] = [new THREE.Color(low), new THREE.Color(high)];
+  const c = new THREE.Color();
+  const p = new THREE.Vector3();
+  const top = Math.max(...blobs.map((b) => b[1] + b[3]));
+  for (const [bx, by, bz, r] of blobs) {
+    const ico = new THREE.IcosahedronGeometry(1, 2);
+    const src = ico.getAttribute('position');
+    const wave = [rand() * 6, rand() * 6, rand() * 6];
+    const first = pos.length / 3;
+    for (let i = 0; i < src.count; i++) {
+      p.fromBufferAttribute(src, i);
+      const bump = 1 + rough * (Math.sin(p.x * 5 + wave[0]) * Math.sin(p.y * 6 + wave[1]) + 0.6 * Math.sin(p.z * 9 + wave[2]) * Math.cos(p.x * 8));
+      p.multiplyScalar(r * bump);
+      pos.push(p.x + bx, Math.max(-0.05, p.y * 0.85 + by), p.z + bz);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos.slice(first * 3), 3));
+    geo.computeVertexNormals();
+    const n = geo.getAttribute('normal');
+    for (let i = 0; i < n.count; i++) {
+      nrm.push(n.getX(i), n.getY(i), n.getZ(i));
+      // Painted in flat dabs, one tone a facet: light on top, dark underneath.
+      const face = first + Math.floor(i / 3) * 3;
+      const h = THREE.MathUtils.clamp(pos[face * 3 + 1] / top, 0, 1);
+      const dab = ((Math.sin(face * 12.9898) * 43758.5453) % 1) * 0.16;
+      c.copy(cLow).lerp(cHigh, THREE.MathUtils.clamp(h * 0.75 + n.getY(i - (i % 3)) * 0.25 + dab, 0, 1));
+      col.push(c.r, c.g, c.b);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  const mat = createToonMaterial({ rimStrength: 0.08 });
+  mat.vertexColors = true;
+  const mesh = new THREE.Mesh(geo, mat);
+  attachInkOutline(mesh, 0.016);
+  return mesh;
+}
+
+// ---------------------------------------------------------------------------------------------
+// The forest floor
+// ---------------------------------------------------------------------------------------------
+
+/** One painted sheet over the ground around home: moss, earth, worn ground, and shade under each tree. */
+function forestFloor(level: Level, rand: () => number): THREE.Mesh {
+  const size = (FOREST.radius + 12) * 2;
+  const px = 2048;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = px;
+  const g = canvas.getContext('2d')!;
+  const k = px / size;
+  const X = (x: number) => (x - FOREST.x + size / 2) * k;
+  const Z = (z: number) => (z - FOREST.z + size / 2) * k;
+  const dab = (x: number, z: number, r: number, rgb: string, alpha: number) => {
+    const grad = g.createRadialGradient(X(x), Z(z), 0, X(x), Z(z), r * k);
+    grad.addColorStop(0, `rgba(${rgb},${alpha})`);
+    grad.addColorStop(0.55, `rgba(${rgb},${alpha * 0.6})`);
+    grad.addColorStop(1, `rgba(${rgb},0)`);
+    g.fillStyle = grad;
+    g.fillRect(X(x) - r * k, Z(z) - r * k, 2 * r * k, 2 * r * k);
+  };
+  g.fillStyle = 'rgb(82,88,56)';
+  g.fillRect(0, 0, px, px);
+  const tones = ['98,106,62', '70,80,46', '92,80,54', '78,66,46', '108,112,66', '62,72,44'];
+  for (let i = 0; i < 2600; i++) {
+    dab(FOREST.x + (rand() - 0.5) * size, FOREST.z + (rand() - 0.5) * size, 0.6 + rand() * 2.6, tones[Math.floor(rand() * tones.length)], 0.3 + rand() * 0.3);
+  }
+  // Worn earth before the door, at the start of the path and along both its edges.
+  for (let i = 0; i < 90; i++) dab(HOME_X + rand() * 10, -2.6 + (rand() - 0.5) * 3.2, 0.5 + rand() * 1.3, '101,90,68', 0.3);
+  for (let x = HOME_X + 7; x < FOREST.x + size / 2; x += 0.5) {
+    for (const z of [-2.7, -0.3]) dab(x, z + (rand() - 0.5) * 0.7, 0.4 + rand() * 0.6, '97,88,68', 0.45);
+  }
+  for (const t of level.trees) {
+    dab(t.x, t.z, 2.9 * t.scale, '34,38,28', 0.42);
+    dab(t.x, t.z, 1.0 * t.scale, '40,34,26', 0.5);
+  }
+  // Many faint dabs on top of each other leave the canvas's own dither behind as a weave: shrink and
+  // stretch the sheet once to smooth it away.
+  const small = document.createElement('canvas');
+  small.width = small.height = px / 4;
+  const sg = small.getContext('2d')!;
+  sg.imageSmoothingQuality = 'high';
+  sg.drawImage(canvas, 0, 0, px / 4, px / 4);
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(small, 0, 0, px, px);
+  // Flecks that read as earth and leaf mould close up.
+  const flecks = ['40,36,24', '58,50,34', '138,136,88', '122,104,70'];
+  for (let i = 0; i < 70000; i++) {
+    g.fillStyle = `rgba(${flecks[Math.floor(rand() * flecks.length)]},${0.1 + rand() * 0.22})`;
+    g.beginPath();
+    g.ellipse(rand() * px, rand() * px, 0.7 + rand() * 2.4, 0.6 + rand() * 1.1, rand() * Math.PI, 0, Math.PI * 2);
+    g.fill();
+  }
+  // Fade out into the plain ground.
+  g.globalCompositeOperation = 'destination-in';
+  const fade = g.createRadialGradient(px / 2, px / 2, px * 0.4, px / 2, px / 2, px * 0.5);
+  fade.addColorStop(0, 'rgba(0,0,0,1)');
+  fade.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = fade;
+  g.fillRect(0, 0, px, px);
+
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 8;
+  const mat = new THREE.MeshStandardMaterial({ map, transparent: true, depthWrite: false, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(size, size), mat);
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.position.set(FOREST.x, 0.008, FOREST.z);
+  mesh.receiveShadow = true;
+  mesh.name = 'Forest_Floor';
+  return mesh;
+}
+
+// ---------------------------------------------------------------------------------------------
+// The forest
+// ---------------------------------------------------------------------------------------------
+
+export function createForest(level: Level): Forest {
+  const group = new THREE.Group();
+  group.name = 'Forest';
+  level.group.add(group);
+
+  let seed = 4211;
+  const rand = () => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
+  const batches: Batch[] = [];
+  const UP = new THREE.Vector3(0, 1, 0);
+  const item = (x: number, z: number, yaw: number, scale: number, tint = new THREE.Color(1, 1, 1), squash = 1): Item => ({
+    x,
+    z,
+    matrix: new THREE.Matrix4().compose(v(x, 0, z), new THREE.Quaternion().setFromAxisAngle(UP, yaw), v(scale, scale * squash, scale)),
+    color: tint,
+  });
+
+  // ----- Where undergrowth may stand -----
+  const trodden = (x: number, z: number) =>
+    (Math.abs(x - HOME_X) < 4 && z > -9.6 && z < -3.4) || // the house
+    (x > HOME_X - 1 && x < HOME_X + 9 && Math.abs(z + 2.6) < 1.6) || // before the door
+    (x > HOME_X + 7 && Math.abs(z + 1.5) < 1.3) || // the path
+    (x > HOME_X + 2 && x < HOME_X + 12.5 && z > 1.8 && z < 4); // the things to try
+  const clearing = (x: number, z: number) => Math.hypot(x - HOME_X, z + 4) < 10 || (x > HOME_X && x < HOME_X + 14 && z > -7 && z < 7);
+  /** Solid things (and what the hero walks on) keep well clear of the path and the yard. */
+  const open = (x: number, z: number, gap: number) =>
+    clearing(x, z) || (x > HOME_X && Math.abs(z + 1.5) < 4.5 + gap) || level.trees.some((t) => Math.hypot(t.x - x, t.z - z) < gap + t.radius);
+  const spots = (count: number, ok: (x: number, z: number) => boolean) => {
+    const out: Array<[number, number]> = [];
+    for (let tries = 0; out.length < count && tries < count * 12; tries++) {
+      const a = rand() * Math.PI * 2;
+      const r = Math.sqrt(rand()) * (FOREST.radius + 4);
+      const [x, z] = [FOREST.x + Math.cos(a) * r, FOREST.z + Math.sin(a) * r];
+      if (ok(x, z)) out.push([x, z]);
+    }
+    return out;
+  };
+  const tinted = (hexes: number[], vary = 0.12) => new THREE.Color(hexes[Math.floor(rand() * hexes.length)]).multiplyScalar(1 - vary + rand() * vary * 2);
+
+  group.add(forestFloor(level, rand));
+
+  // ----- Soft undergrowth: walked through, drawn only near the hero -----
+  const leafy = (geometry: THREE.BufferGeometry, sway: number): Part[] => {
+    const material = new THREE.MeshLambertMaterial({ vertexColors: true });
+    addForestShader(material, sway, false, false, true);
+    return [{ geometry, material, offset: new THREE.Matrix4() }];
+  };
+  const greens = [0xffffff, 0xf2f0d0, 0xdcecc8, 0xfff0c4];
+  const soft = (geometry: THREE.BufferGeometry, sway: number, range: number, items: Item[]) => batches.push(new Batch(group, leafy(geometry, sway), items, { range }));
+  for (let i = 0; i < 3; i++) {
+    soft(grassGeometry(rand), 0.4, 25, spots(11000, (x, z) => !trodden(x, z)).map(([x, z]) => item(x, z, rand() * 6.3, 0.75 + rand() * 0.75, tinted(greens))));
+  }
+  for (let i = 0; i < 2; i++) {
+    soft(fernGeometry(rand), 0.1, 36, spots(900, (x, z) => !clearing(x, z) && !trodden(x, z)).map(([x, z]) => item(x, z, rand() * 6.3, 0.75 + rand() * 0.8, tinted(greens))));
+  }
+  soft(litterGeometry(rand), 0, 20, spots(5200, (x, z) => !trodden(x, z) && !clearing(x, z)).map(([x, z]) => item(x, z, rand() * 6.3, 1, tinted([0xa8702f, 0x8a5a2c, 0xb58a3c, 0x77612f], 0.2))));
+  soft(
+    flowerGeometry(),
+    0.3,
+    26,
+    spots(700, (x, z) => !trodden(x, z) && (clearing(x, z) || Math.abs(z + 1.5) < 7 || rand() < 0.15)).map(([x, z]) => item(x, z, rand() * 6.3, 0.8 + rand() * 0.5, tinted([0xe8e2d0, 0xd8c46a, 0xa9a4cc], 0.06)))
+  );
+
+  // ----- Bushes and boulders -----
+  const solidOptions: BatchOptions = { detail: 24, castShadow: true };
+  /** `sway` is for the leaves; trunks, branches and stones stand still. */
+  const forestParts = (model: THREE.Object3D, sway: number, givesWay = false) => {
+    const parts = partsOf(model);
+    const seen = new Set<THREE.Material>();
+    for (const part of parts) {
+      const clumps = part.geometry.hasAttribute('_center');
+      for (const m of [part.material, part.outline?.material]) {
+        const leaf = part.material.alphaTest > 0;
+        if (m && !seen.has(m)) addForestShader(m, leaf ? sway : 0, true, clumps, leaf && givesWay);
+        if (m) seen.add(m);
+      }
+    }
+    return parts;
+  };
+  /** Bushes between the trees, and a thicket around the outside, so that no bare horizon shows between the trunks. */
+  const bushes = spots(380, (x, z) => !open(x, z, 1.3)).map(([x, z]) => item(x, z, rand() * 6.3, 0.75 + rand() * 0.75, tinted(greens, 0.08)));
+  const thicket: Item[] = [];
+  for (let i = 0; i < 420; i++) {
+    const a = (i / 420) * Math.PI * 2;
+    const r = FOREST.radius - 9 + rand() * 13;
+    const [x, z] = [FOREST.x + Math.cos(a) * r, FOREST.z + Math.sin(a) * r];
+    if (x > HOME_X && Math.abs(z + 1.5) < 9) continue;
+    thicket.push(item(x, z, rand() * 6.3, 1.9 + rand() * 1.6, tinted([0xb4c4a4, 0xa2b498], 0.1)));
+  }
+  const block = (x: number, z: number, rx: number, rz: number, top: number) => level.blockers.push({ x0: x - rx, x1: x + rx, z0: z - rz, z1: z + rz, y0: 0, y1: top, round: (rx + rz) / 2 });
+  {
+    const model = lumpModel(rand, [[0, 0.2, 0, 0.55], [0.42, 0.1, 0.16, 0.34]], 0x57564f, 0x8a9160, 0.06);
+    const items = spots(46, (x, z) => !open(x, z, 1.6)).map(([x, z]) => {
+      const s = 0.6 + rand() * 1.1;
+      block(x, z, 0.5 * s, 0.5 * s, 0.6 * s);
+      return item(x, z, rand() * 6.3, s);
+    });
+    batches.push(new Batch(group, forestParts(model, 0), items, solidOptions));
+  }
+
+  // ----- Models: the trees, and the stumps, fallen trunks and saplings between them -----
+  const treeItems = new Map<TreeInstance, { item: Item; batch: Batch; model: THREE.Group }>();
+
+  const loadTrees = async (kind: TreeKind) => {
+    const mine = level.trees.filter((t) => t.kind === kind);
+    const model = await loadStaticGlb(`land/${kind}.glb`);
+    if (!model) {
+      for (const t of mine) level.group.add(t.placeholder);
+      return;
+    }
+    const tints = kind === 'tree_dead_a' ? [0xffffff, 0xe6e0da] : kind.startsWith('tree_pine') ? [0xffffff, 0xe2f2e2, 0xf6f2d6] : [0xffffff, 0xf4f6cc, 0xffe6b8, 0xdcecc4];
+    const items = mine.map((t) => item(t.x, t.z, t.yaw, t.scale, tinted(tints, 0.08)));
+    const parts = forestParts(model, 0.0011);
+    const batch = new Batch(group, parts, items, { detail: 26, castShadow: true });
+    batches.push(batch);
+    mine.forEach((t, i) => treeItems.set(t, { item: items[i], batch, model }));
+  };
+
+  const scatterModel = async (path: string, sway: number, items: Item[], givesWay = false) => {
+    const model = await loadStaticGlb(path);
+    if (model) batches.push(new Batch(group, forestParts(model, sway, givesWay), items, solidOptions));
+  };
+  const saplings = spots(150, (x, z) => !open(x, z, 1.2)).map(([x, z]) => item(x, z, rand() * 6.3, 0.6 + rand() * 0.8));
+  const solids: Array<[number, number]> = [];
+  const solidSpots = (count: number, gap: number) =>
+    spots(count, (x, z) => {
+      if (open(x, z, gap) || solids.some(([sx, sz]) => Math.hypot(sx - x, sz - z) < 5)) return false;
+      solids.push([x, z]);
+      return true;
+    });
+  const stumps = (count: number) =>
+    solidSpots(count, 1.5).map(([x, z]) => {
+      const s = 0.75 + rand() * 0.45;
+      block(x, z, 0.34 * s, 0.34 * s, 0.65 * s);
+      return item(x, z, rand() * 6.3, s);
+    });
+  const fallen: Forest['fallen'] = solidSpots(16, 2.2).map(([x, z], i) => ({
+    species: i % 3 === 2 ? 'birch' : 'oak',
+    x,
+    z,
+    yaw: rand() * 6.3,
+    length: 1.9 + rand() * 1.2,
+    radius: 0.2 + rand() * 0.12,
+  }));
+
+  const ready = Promise.all([
+    ...TREE_KINDS.map(loadTrees),
+    scatterModel('land/bush_a.glb', 0.01, [...thicket, ...bushes.filter((_, i) => i % 3 !== 0)], true),
+    scatterModel('land/bush_b.glb', 0.01, bushes.filter((_, i) => i % 3 === 0), true),
+    scatterModel('land/tree_sapling.glb', 0.02, saplings),
+    scatterModel('land/stump_oak.glb', 0, stumps(9)),
+    scatterModel('land/stump_pine.glb', 0, stumps(7)),
+    scatterModel('land/stump_birch.glb', 0, stumps(6)),
+  ]).then(() => undefined);
+
+  const alone = new Map<TreeInstance, { root: THREE.Object3D; upper: THREE.Object3D }>();
+  const standAlone = (tree: TreeInstance) => {
+    const known = alone.get(tree);
+    if (known) return known;
+    const entry = treeItems.get(tree);
+    let root: THREE.Object3D = tree.placeholder;
+    if (entry) {
+      root = entry.model.clone();
+      root.position.set(tree.x, 0, tree.z);
+      root.rotation.y = tree.yaw;
+      root.scale.setScalar(tree.scale);
+      entry.item.gone = true;
+      entry.batch.dirty = true;
+    }
+    level.group.add(root);
+    root.updateMatrixWorld(true);
+    const own = { root, upper: root.getObjectByName('upper') ?? root };
+    alone.set(tree, own);
+    return own;
+  };
+
+  const cam = new THREE.Vector3();
+  const update = (dt: number, camera: THREE.Camera, focus: THREE.Vector3, feet: { x: number; y: number; z: number }, renderer: THREE.WebGLRenderer) => {
+    uniforms.uForestHero.value.set(feet.x, feet.y, feet.z);
+    uniforms.uForestTime.value += dt;
+    camera.getWorldPosition(cam);
+    uniforms.uForestFocus.value = cam.distanceTo(focus);
+    renderer.getDrawingBufferSize(uniforms.uForestRes.value);
+    for (const [tree, { item: it, batch }] of treeItems) {
+      const inside = Math.hypot(tree.x - cam.x, tree.z - cam.z) < 2.75 * tree.scale && cam.y < 7.8 * tree.scale;
+      if (inside !== !!it.noOutline) {
+        it.noOutline = inside;
+        batch.dirty = true;
+      }
+    }
+    for (const batch of batches) batch.update(focus.x, focus.z);
+  };
+
+  return { standAlone, update, ready, fallen };
+}

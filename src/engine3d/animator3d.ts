@@ -652,6 +652,12 @@ export class HeroController3D {
   blendDuration = 0.12;
   playing = true;
   speed = 1.0;
+  /**
+   * The studio's show of a swing: a trail from the built-in rig's weapon, and sparks, shake and a
+   * freeze on every swing. The game turns it off: its trail comes from the real blade, and only a
+   * blow that lands on something is felt.
+   */
+  ownTrail = true;
 
   // Dead Cells style stepped-FPS option (0 = smooth 60 FPS Hades style, 14 = snappy Dead Cells stepped feel!)
   steppedFps = 0;
@@ -846,11 +852,11 @@ export class HeroController3D {
     this.prevTipWorld.copy(this.tipWorld);
     this.hasPrevTip = true;
 
-    if (recordTrail) {
+    if (this.ownTrail && recordTrail) {
       if (finalPose.trailAlpha > 0.06 && this.equipment.weapon !== 'none') {
         this.slashRibbon.pushSample(this.tipWorld, this.baseWorld, finalPose.trailAlpha);
       }
-    } else if (finalPose.trailAlpha > 0.05 && this.equipment.weapon !== 'none') {
+    } else if (this.ownTrail && finalPose.trailAlpha > 0.05 && this.equipment.weapon !== 'none') {
       // Smooth 22-segment curved 3D slash crescent when paused/scrubbed on an attack frame!
       const samples: Array<{ tip: THREE.Vector3; base: THREE.Vector3; alpha: number; age: number }> = [];
       const count = 22;
@@ -869,7 +875,7 @@ export class HeroController3D {
       applyPoseToBones(this.hero.bones, finalPose);
       this.hero.group.updateMatrixWorld(true);
       this.slashRibbon.setSamplesDirect(samples, this.equipment.weapon);
-    } else {
+    } else if (this.ownTrail) {
       this.slashRibbon.clear();
     }
   }
@@ -897,7 +903,7 @@ export class HeroController3D {
       this.particles.spawnDust(this.pos.x, this.pos.y, this.pos.z, 7, 1.3);
     }
 
-    if (this.state === 'attack' && crossed(0.41)) {
+    if (this.ownTrail && this.state === 'attack' && crossed(0.41)) {
       this.hero.weaponTipMarker.getWorldPosition(this.tipWorld);
       if (this.equipment.weapon === 'staff') {
         this.particles.spawnShockRing(this.tipWorld.x, this.tipWorld.y, this.tipWorld.z, 0x62e3c8);

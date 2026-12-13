@@ -22,6 +22,8 @@ export interface InputFrame {
   pausePressed: boolean;
   /** Dev key (G): open or shut every gate */
   debugGatesPressed: boolean;
+  /** Still held down: swing after swing. */
+  attackHeld: boolean;
   /** Shift: run instead of walk. (A stick does this by how far it is pushed: see `moveAnalog`.) */
   runHeld: boolean;
   /** True when the movement came from a stick, whose push already says how fast to go. */
@@ -39,6 +41,8 @@ export interface InputFrame {
   zoomDelta: number;
   /** M: toggle hero sound mute */
   mutePressed: boolean;
+  /** Number keys 1..5: jump directly to gear tier 0..4 (null when none pressed). */
+  gearTierPressed: number | null;
 }
 
 const KEY_ACTIONS: Record<string, keyof Held> = {
@@ -65,6 +69,11 @@ const KEY_ACTIONS: Record<string, keyof Held> = {
   KeyH: 'debugHit',
   KeyN: 'debugKnock',
   KeyM: 'mute',
+  Digit1: 'tier0',
+  Digit2: 'tier1',
+  Digit3: 'tier2',
+  Digit4: 'tier3',
+  Digit5: 'tier4',
 };
 
 interface Held {
@@ -89,6 +98,11 @@ interface Held {
   run: boolean;
   use: boolean;
   mute: boolean;
+  tier0: boolean;
+  tier1: boolean;
+  tier2: boolean;
+  tier3: boolean;
+  tier4: boolean;
 }
 
 const emptyHeld = (): Held => ({
@@ -113,6 +127,11 @@ const emptyHeld = (): Held => ({
   run: false,
   use: false,
   mute: false,
+  tier0: false,
+  tier1: false,
+  tier2: false,
+  tier3: false,
+  tier4: false,
 });
 
 export class Input {
@@ -120,6 +139,11 @@ export class Input {
   private mouse = emptyHeld();
   private prev = emptyHeld();
   private dragging = false;
+  /** Where the mouse is not captured, a click that did not drag the view is an attack. Set by the game. */
+  clickAttacks = false;
+  private dragged = 0;
+  private pressedAt = 0;
+  private clicked = false;
   private mouseDX = 0;
   private mouseDY = 0;
   private wheelDelta = 0;
@@ -145,11 +169,16 @@ export class Input {
     // refuses to capture it (an embedded preview, for one), dragging turns the camera instead.
     target.addEventListener('mousedown', (e) => {
       const captured = document.pointerLockElement === target;
-      if (!captured) this.dragging = true;
+      if (!captured) {
+        this.dragging = true;
+        this.dragged = 0;
+        this.pressedAt = performance.now();
+      }
       if (e.button === 0 && captured) this.mouse.attack = true;
       if (e.button === 2 && captured) this.mouse.block = true;
     });
     window.addEventListener('mouseup', (e) => {
+      if (this.dragging && this.clickAttacks && e.button === 0 && this.dragged < 6 && performance.now() - this.pressedAt < 300) this.clicked = true;
       this.dragging = false;
       if (e.button === 0) this.mouse.attack = false;
       if (e.button === 2) this.mouse.block = false;
@@ -165,6 +194,7 @@ export class Input {
     );
     window.addEventListener('mousemove', (e) => {
       if (document.pointerLockElement !== target && !this.dragging) return;
+      this.dragged += Math.abs(e.movementX) + Math.abs(e.movementY);
       this.mouseDX += e.movementX;
       this.mouseDY += e.movementY;
     });
@@ -181,6 +211,9 @@ export class Input {
     for (const key of Object.keys(now) as Array<keyof Held>) {
       now[key] = this.keys[key] || this.mouse[key];
     }
+
+    now.attack ||= this.clicked;
+    this.clicked = false;
 
     // Standard-mapping gamepad: X attack, Y use, A or B roll, bumpers/triggers block, d-pad up next tool.
     const pad = navigator.getGamepads?.().find((p) => p && p.connected && p.mapping === 'standard');
@@ -225,6 +258,15 @@ export class Input {
     if (now.lookLeft !== now.lookRight) lookRateX = now.lookRight ? 1 : -1;
     if (now.lookUp !== now.lookDown) lookRateY = now.lookDown ? 1 : -1;
 
+    let gearTierPressed: number | null = null;
+    const tiers: Array<keyof Held> = ['tier0', 'tier1', 'tier2', 'tier3', 'tier4'];
+    for (let i = 0; i < tiers.length; i++) {
+      if (now[tiers[i]] && !this.prev[tiers[i]]) {
+        gearTierPressed = i;
+        break;
+      }
+    }
+
     const frame: InputFrame = {
       moveX,
       moveZ,
@@ -233,6 +275,7 @@ export class Input {
       lookRateX,
       lookRateY,
       attackPressed: now.attack && !this.prev.attack,
+      attackHeld: now.attack,
       rollPressed: now.roll && !this.prev.roll,
       blockHeld: now.block,
       confirmPressed: now.confirm && !this.prev.confirm,
@@ -247,6 +290,7 @@ export class Input {
       debugArmourPressed: now.debugArmour && !this.prev.debugArmour,
       zoomDelta: this.wheelDelta,
       mutePressed: now.mute && !this.prev.mute,
+      gearTierPressed,
     };
     this.mouseDX = 0;
     this.mouseDY = 0;

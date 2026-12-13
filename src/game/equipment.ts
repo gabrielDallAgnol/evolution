@@ -2,7 +2,9 @@ import * as THREE from 'three';
 import type { ImportedGlbCharacter } from '../engine3d/glbLoader';
 import type { HeroRig3D } from '../engine3d/heroBuilder';
 import { attachInkOutline, createToonMaterial } from '../engine3d/toonMaterial';
+import { loadBodyGlb, loadWearableGlb } from './assets';
 import { ARM, PART, discOf, samplePoints, type BodyCollider, type Contact } from './bodyCollider';
+import type { GearSetDef } from './gearSets';
 import { turnToward } from './ik';
 
 /**
@@ -309,11 +311,26 @@ export class Equipment {
   private heldHome = new Map<THREE.Object3D, THREE.Quaternion>();
   /** The axis the handle is turning about in the hand during the slide in progress (zero: none). */
   private slideAxis = new THREE.Vector3();
+  private defaultSwordChildren: THREE.Object3D[];
+  private defaultShieldChildren: THREE.Object3D[];
+  private customSwordNode: THREE.Object3D | null = null;
+  private customShieldNode: THREE.Object3D | null = null;
+  private cloakPivots: THREE.Object3D[] = [];
+  private cloakTilt = 0;
+  private activeGearSetId = 'base';
+  /** The hero's own skinned meshes and where each hangs in the scene, for when a tier's body takes their place. */
+  private ownBody: Array<{ mesh: THREE.Object3D; parent: THREE.Object3D }> = [];
+  /** The tier body now standing in for the hero's own (null: the hero's own is on). */
+  private tierBody: { id: string; container: THREE.Group; skeletons: THREE.Skeleton[] } | null = null;
+  /** Tier bodies asked for so far, by tier id (null once known to be missing). */
+  private bodies = new Map<string, Promise<THREE.Group | null>>();
 
   constructor(
     private glb: ImportedGlbCharacter,
     private hero: HeroRig3D
   ) {
+    this.defaultSwordChildren = [...hero.weaponMeshes.sword.children];
+    this.defaultShieldChildren = [...hero.shieldMesh.children];
     glb.root.traverse((obj) => {
       if ((obj as THREE.Bone).isBone) {
         // glTF import drops the colon: "mixamorig:Head" arrives as "mixamorigHead".
@@ -321,7 +338,74 @@ export class Equipment {
       }
       const skinned = obj as THREE.SkinnedMesh;
       if (skinned.isSkinnedMesh && !this.skeletons.includes(skinned.skeleton)) this.skeletons.push(skinned.skeleton);
+      if (skinned.isSkinnedMesh && !skinned.name.endsWith('_outline') && skinned.parent) this.ownBody.push({ mesh: skinned, parent: skinned.parent });
     });
+  }
+
+  /** The id of the tier whose body the hero has in place of its own, or null. */
+  get bodyId(): string | null {
+    return this.tierBody?.id ?? null;
+  }
+
+  /** The body built for a tier (public/assets/armour/set_<id>.glb), or null when none has been built yet. */
+  private bodyOf(id: string): Promise<THREE.Group | null> {
+    let body = this.bodies.get(id);
+    if (!body) this.bodies.set(id, (body = loadBodyGlb(`armour/set_${id}.glb`)));
+    return body;
+  }
+
+  /**
+   * Put a tier's whole body in place of the hero's own, or (null) the hero's own back.
+   *
+   * A tier is another body on the same skeleton, not armour over the hero: the hero's mesh
+   * leaves the scene while it is on, so everything that asks "where is the body?" (the shapes
+   * that keep arms and gear out of it, the places gear hangs, the animation check) finds the
+   * tier's, pack and pauldron included.
+   */
+  private setBody(id: string | null, root: THREE.Group | null): void {
+    if (this.tierBody) {
+      this.tierBody.container.removeFromParent();
+      this.skeletons = this.skeletons.filter((s) => !this.tierBody!.skeletons.includes(s));
+      this.tierBody = null;
+    }
+    const own = this.ownBody[0];
+    if (!id || !root || !own) {
+      for (const { mesh, parent } of this.ownBody) parent.add(mesh);
+      return;
+    }
+    const container = new THREE.Group();
+    container.name = `body:${id}`;
+    const skeletons: THREE.Skeleton[] = [];
+    const fallback = this.bones.get('Hips')!;
+    this.inBindPose(() => {
+      // It stands exactly where the hero's own mesh does, which is the space it was built in.
+      container.position.copy(own.mesh.position);
+      container.quaternion.copy(own.mesh.quaternion);
+      container.scale.copy(own.mesh.scale);
+      own.parent.add(container);
+      container.updateMatrixWorld(true);
+      const size = container.getWorldScale(new THREE.Vector3()).x;
+      root.traverse((obj) => {
+        const src = obj as THREE.SkinnedMesh;
+        if (!src.isSkinnedMesh) return;
+        const bones = src.skeleton.bones.map((b) => this.bones.get(b.name.replace(/^mixamorig:?/, '')) ?? fallback);
+        const mesh = new THREE.SkinnedMesh(src.geometry, src.material);
+        mesh.name = src.name || `body_${id}`;
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        container.add(mesh);
+        mesh.updateMatrixWorld(true);
+        // The bones stand in their bind pose here, so the skeleton takes its inverses from them as they are.
+        const skeleton = new THREE.Skeleton(bones);
+        mesh.bind(skeleton, mesh.matrixWorld);
+        // The same line as round the hero's own body (see loadAndToonifyGlb).
+        attachInkOutline(mesh, 0.0095 / Math.max(size, 0.05), 0x1b1412, 0.045);
+        skeletons.push(skeleton);
+      });
+    });
+    for (const { mesh } of this.ownBody) mesh.removeFromParent();
+    this.skeletons.push(...skeletons);
+    this.tierBody = { id, container, skeletons };
   }
 
   get held(): string | null {
@@ -334,6 +418,10 @@ export class Equipment {
 
   get wearing(): string[] {
     return [...this.worn.values()].map((w) => w.id);
+  }
+
+  get gearSetId(): string {
+    return this.activeGearSetId;
   }
 
   /**
@@ -486,6 +574,165 @@ export class Equipment {
     this.worn.delete(slot);
   }
 
+  /** Take off every worn piece across all slots. */
+  unwearAll(): void {
+    for (const slot of [...this.worn.keys()]) this.unwear(slot);
+    this.cloakPivots = [];
+    this.cloakTilt = 0;
+  }
+
+  /**
+   * Change to a gear tier. A tier is a whole character: where its body has been built
+   * (`armour/set_<id>.glb`) that body takes the hero's place. A tier with no body yet shows
+   * its stand-in pieces on the hero's own body instead. Either way the sword and shield models
+   * change with it, and what hangs on the body is put back in place on the new shape.
+   *
+   * Resolves once the look is on (the body may have to load); the caller then re-measures the
+   * body (`HeroAnimator.remeasureBody`). Resolves false if another tier was chosen meanwhile.
+   */
+  async applyGearSet(set: GearSetDef): Promise<boolean> {
+    this.activeGearSetId = set.id;
+    const body = set.tier > 0 ? await this.bodyOf(set.id) : null;
+    if (this.activeGearSetId !== set.id) return false;
+    this.unwearAll();
+    this.setBody(body ? set.id : null, body);
+
+    if (!body) for (const wearable of set.wearables) this.wear(wearable);
+
+    // Collect any sculpted cape pivots so running adds a gentle wind/stride tilt.
+    this.cloakPivots = [];
+    for (const entry of this.worn.values()) {
+      for (const obj of entry.objects) {
+        obj.traverse((child) => {
+          if (child.name === 'cloak_pivot') this.cloakPivots.push(child);
+        });
+      }
+    }
+
+    // ----- Swap sword visual cleanly (detach inactive children so bounds stay exact) -----
+    if (this.customSwordNode) {
+      this.customSwordNode.removeFromParent();
+      this.customSwordNode = null;
+    }
+    if (set.buildSword) {
+      for (const child of this.defaultSwordChildren) child.removeFromParent();
+      this.customSwordNode = set.buildSword();
+      this.customSwordNode.name = `gear_sword:${set.id}`;
+      this.hero.weaponMeshes.sword.add(this.customSwordNode);
+    } else {
+      for (const child of this.defaultSwordChildren) {
+        if (child.parent !== this.hero.weaponMeshes.sword) this.hero.weaponMeshes.sword.add(child);
+      }
+    }
+
+    const swordEntry = this.tools.get('sword');
+    if (swordEntry) {
+      this.hanging.delete(swordEntry.stowed);
+      swordEntry.stowed.removeFromParent();
+      const stowed = this.hero.weaponMeshes.sword.clone();
+      stowed.name = 'stowed:sword';
+      stowed.visible = this.heldId !== 'sword';
+      stowed.position.set(0, 0, 0);
+      stowed.quaternion.identity();
+      stowed.scale.set(1, 1, 1);
+      stowed.updateMatrixWorld(true);
+      swordEntry.stowed = stowed;
+      swordEntry.box = new THREE.Box3().setFromObject(stowed);
+      swordEntry.length = swordEntry.box.max.y - Math.min(swordEntry.box.min.y, 0);
+    }
+
+    // ----- Swap shield visual cleanly (on-arm, stowed-on-back, and in-transit copies) -----
+    if (this.customShieldNode) {
+      this.customShieldNode.removeFromParent();
+      this.customShieldNode = null;
+    }
+    if (set.buildShield) {
+      for (const child of this.defaultShieldChildren) child.removeFromParent();
+      this.customShieldNode = set.buildShield();
+      this.customShieldNode.name = `gear_shield:${set.id}`;
+      this.hero.shieldMesh.add(this.customShieldNode);
+    } else {
+      for (const child of this.defaultShieldChildren) {
+        if (child.parent !== this.hero.shieldMesh) this.hero.shieldMesh.add(child);
+      }
+    }
+
+    if (this.shieldStowed) {
+      const wasStowed = this.shieldStowed.visible;
+      this.hanging.delete(this.shieldStowed);
+      this.shieldStowed.removeFromParent();
+      this.shieldTransit?.removeFromParent();
+
+      const stowed = this.hero.shieldMesh.clone();
+      stowed.name = 'shield:back';
+      stowed.visible = wasStowed;
+      stowed.position.set(0, 0, 0);
+      stowed.quaternion.identity();
+      stowed.scale.set(1, 1, 1);
+      this.shieldStowed = stowed;
+
+      const transit = this.hero.shieldMesh.clone();
+      transit.name = 'shield:hand';
+      transit.visible = false;
+      transit.scale.set(1, 1, 1);
+      this.glb.root.add(transit);
+      this.shieldTransit = transit;
+      this.shieldSize = 0;
+    }
+
+    this.arrange();
+    this.setShieldStowed(!this.usesShield(this.heldId));
+    if (set.tier > 0 && !body) void this.loadGearGlbOverrides(set);
+    return true;
+  }
+
+  /**
+   * For a tier that has no body yet: look for a model of each stand-in piece under
+   * `public/assets/armour/<wearableId>.glb` and wear it in place of the procedural one
+   * (skinned via `wearSoft`, rigid via `wear`). Missing files are ignored.
+   */
+  private async loadGearGlbOverrides(set: GearSetDef): Promise<void> {
+    const requestedId = set.id;
+
+    const slotBone: Record<WearSlot, string> = {
+      head: 'Head',
+      chest: 'Spine2',
+      shoulders: 'Spine2',
+      forearms: 'Spine2',
+      hands: 'Spine2',
+      legs: 'Hips',
+      shins: 'Hips',
+      feet: 'Hips',
+      back: 'Spine2',
+    };
+    await Promise.all(
+      set.wearables.map(async (w) => {
+        const loaded = await loadWearableGlb(`armour/${w.id}.glb`);
+        if (!loaded || this.activeGearSetId !== requestedId) return;
+        if (loaded.skinned) {
+          this.wearSoft({ id: w.id, slot: w.slot, root: loaded.root, hides: w.hides });
+        } else {
+          this.wear({
+            id: w.id,
+            slot: w.slot,
+            hides: w.hides,
+            build: () => [{ bone: slotBone[w.slot], object: loaded.root }],
+          });
+        }
+      })
+    );
+  }
+
+  /** Gently billow worn capes backward with movement speed so cloaks stay lively and clear of legs. */
+  updateCloakSway(speed: number, dt: number): void {
+    if (this.cloakPivots.length === 0) return;
+    const target = THREE.MathUtils.clamp(speed * 0.085, 0, 0.42);
+    this.cloakTilt += (target - this.cloakTilt) * (1 - Math.exp(-8 * dt));
+    for (const pivot of this.cloakPivots) {
+      pivot.rotation.x = this.cloakTilt;
+    }
+  }
+
   /** Hide the hero's own mesh under armour. Only a hero exported in named layers has these parts. */
   private setBodyPartsHidden(names: string[] | undefined, hidden: boolean): void {
     for (const name of names ?? []) {
@@ -576,8 +823,12 @@ export class Equipment {
         return hit ? reach - hit.distance : -Infinity;
       };
 
+      const hasBackGear = this.worn.has('back');
+      const shieldBackExtra = hasBackGear ? 0.052 : 0;
+      const toolBackExtra = hasBackGear ? 0.022 : 0;
+
       // Place the stowed shield on the measured back surface with a subtle backward pitch so its
-      // bottom rim stays clear of the curving lower back when running or crouching.
+      // bottom rim stays clear of the curving lower back (and any worn cape/pack).
       if (this.shieldStowed) {
         const outward = new THREE.Vector3(0, 0, -1);
         const shieldBox = new THREE.Box3().setFromObject(this.shieldStowed);
@@ -591,7 +842,9 @@ export class Equipment {
           inside = Math.max(inside, surfaceBeyond(pt, outward));
         }
         this.shieldStowed.removeFromParent();
-        this.shieldStowed.position.copy(SHIELD_STOW.position).addScaledVector(outward, Math.max(0, inside + shieldHalfDepth + SHIELD_STOW.clearance));
+        this.shieldStowed.position
+          .copy(SHIELD_STOW.position)
+          .addScaledVector(outward, Math.max(0, inside + shieldHalfDepth + SHIELD_STOW.clearance + shieldBackExtra));
         this.shieldStowed.rotation.set(SHIELD_STOW.pitch, Math.PI, 0);
         this.shieldStowed.scale.set(1, 1, 1);
         // From here it rests against the back as the back moves (see `settle`).
@@ -628,7 +881,8 @@ export class Equipment {
             inside = Math.max(inside, surfaceBeyond(at, outward));
           }
         }
-        const pushOut = Math.max(0, inside + inwardDepth + slot.clearance);
+        const extra = slot.id.startsWith('back_') ? toolBackExtra : 0;
+        const pushOut = Math.max(0, inside + inwardDepth + slot.clearance + extra);
         const grip = slot.grip.clone().addScaledVector(outward, pushOut);
         tool.stowed.removeFromParent();
         tool.stowed.position.copy(grip);

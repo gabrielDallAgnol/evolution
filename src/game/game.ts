@@ -3,12 +3,13 @@ import * as THREE from 'three';
 import { HeroController3D } from '../engine3d/animator3d';
 import { Particles3D, SlashRibbon3D } from '../engine3d/fx3d';
 import { GearMount } from '../engine3d/gearMount';
-import { loadAndToonifyGlb, setGlbRimLight, type ImportedGlbCharacter } from '../engine3d/glbLoader';
+import { loadAndToonifyGlb, setFillLight, setGlbRimLight, type ImportedGlbCharacter } from '../engine3d/glbLoader';
 import { buildHeroRig3D } from '../engine3d/heroBuilder';
 import { fetchAsset, loadStaticGlb } from './assets';
 import { HeroAudio, type SurfaceKind } from './audio';
 import { clearOfBody, softFloor } from './bodyShape';
-import { Equipment, PLACEHOLDER_TOOLS, PLACEHOLDER_WEARABLES } from './equipment';
+import { Equipment, PLACEHOLDER_TOOLS } from './equipment';
+import { GEAR_SETS, type GearTierId } from './gearSets';
 import { Input, type InputFrame } from './input';
 import { runVerification, showReport } from './verify';
 import { HeroAnimator, type Hand, type HandPoseName, type HoldStyle, type ReachSpec } from './heroAnimator';
@@ -24,12 +25,22 @@ import {
   type ActionId,
   type StanceId,
 } from './heroBehaviour';
-import { buildLevel, groundHeight, moveBody, type Body, type Usable } from './level';
+import { buildLevel, groundHeight, moveBody, blocked, type Body, type Usable } from './level';
+import { createForest } from './forest';
+import { createWoodcutting, makeLog, type WoodHit } from './woodcutting';
 
 type Screen = 'title' | 'playing' | 'paused';
 
 // Movement tuning (metres, seconds).
-const ACCEL = 18;
+/**
+ * How hard the hero can push off, pull up and turn about, in m/s². High enough that a key is
+ * answered at once, low enough that a run has some weight: about 0.2 s to full speed or to a stop.
+ */
+const PUSH = { walk: 15, run: 27 };
+const BRAKE = { walk: 13, run: 21 };
+const TURN_ABOUT = 34;
+/** Fastest the body swings round, in radians a second. */
+const TURN_SPEED = 13;
 const ROLL_SPEED = 6.4;
 /** Window (seconds) to remember an action press made just before the current action ends. */
 const INPUT_BUFFER_SECONDS = 0.15;
@@ -43,9 +54,14 @@ const CAMERA_FOCUS_HEIGHT = 1.45;
 const CAMERA_PITCH_MIN = -0.25; // radians; negative looks up from below the hero's shoulder
 const CAMERA_PITCH_MAX = 1.25;
 const MOUSE_SENSITIVITY = 0.0026; // radians per pixel
+/** How fast the camera comes round by itself behind a hero running sideways, in radians a second. */
+const CAMERA_FOLLOW = 1.05;
 const LOOK_RATE = 2.4; // radians per second from keys or stick
 /** Keep this far from any wall the camera is pushed against. */
 const CAMERA_WALL_GAP = 0.32;
+
+/** The other outfits are put away for now: the hero keeps the main one. (`?gear=<id>` still shows one, for working on it.) */
+const OUTFITS = false;
 
 const HINT = 'Click to look · Wheel to zoom · Move WASD · Run Shift · Use E · Attack J or click · Block K · Roll Space · Tool Q · Mute M · Pause Esc';
 
@@ -81,6 +97,11 @@ export function startGame(): void {
     <canvas id="game-canvas"></canvas>
     <div id="game-hud" class="hidden">
       <div id="hud-place"></div>
+      <div id="hud-gear"${OUTFITS ? '' : ' hidden'}>
+        <div id="hud-gear-label"></div>
+        <div id="hud-gear-sub"></div>
+        <div id="hud-gear-pills"></div>
+      </div>
       <div id="hud-prompt" class="hidden"></div>
       <div id="hud-hint">${HINT}</div>
     </div>
@@ -100,6 +121,9 @@ export function startGame(): void {
   const canvas = root.querySelector<HTMLCanvasElement>('#game-canvas')!;
   const hud = root.querySelector<HTMLElement>('#game-hud')!;
   const hudPlace = root.querySelector<HTMLElement>('#hud-place')!;
+  const hudGearLabel = root.querySelector<HTMLElement>('#hud-gear-label')!;
+  const hudGearSub = root.querySelector<HTMLElement>('#hud-gear-sub')!;
+  const hudGearPills = root.querySelector<HTMLElement>('#hud-gear-pills')!;
   const hudHint = root.querySelector<HTMLElement>('#hud-hint')!;
   const hudPrompt = root.querySelector<HTMLElement>('#hud-prompt')!;
   const titleScreen = root.querySelector<HTMLElement>('#title-screen')!;
@@ -146,10 +170,12 @@ export function startGame(): void {
 
   const camera = new THREE.PerspectiveCamera(CAMERA_FOV, 16 / 9, 0.1, 700);
 
+  /** Most pixels drawn per point of the window. Comes down by itself when frames take too long (see `tick`). */
+  let sharpness = 2;
   const resize = () => {
     const w = Math.max(320, window.innerWidth);
     const h = Math.max(240, window.innerHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, sharpness));
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
@@ -175,6 +201,29 @@ export function startGame(): void {
     }
   });
 
+  const forest = createForest(level);
+
+  // The stump and the log among the things to try.
+  void (async () => {
+    const [stumpOak, logOak] = await Promise.all([loadStaticGlb('land/stump_oak.glb'), loadStaticGlb('land/log_oak.glb')]);
+    const oldStump = level.group.getObjectByName('Test_Stump');
+    if (stumpOak && oldStump) {
+      oldStump.visible = false;
+      const copy = stumpOak.clone();
+      copy.position.set(oldStump.position.x, 0, oldStump.position.z);
+      level.group.add(copy);
+    }
+    const testLog = level.usables.find((u) => u.kind === 'carry' && u.object?.name === 'Test_Log');
+    // Left alone if the hero already has it in their arms.
+    if (logOak && testLog?.object && !testLog.taken) {
+      const copy = makeLog(logOak);
+      copy.position.set(testLog.x, 0.11, testLog.z);
+      level.group.remove(testLog.object);
+      level.group.add(copy);
+      testLog.object = copy;
+    }
+  })();
+
   // ----- Hero -----
   // The built-in rig owns the weapons, shield and slash markers; the pipeline GLB (when present)
   // is the visible body and the gear is mounted on its sockets, exactly as in the studio.
@@ -184,7 +233,25 @@ export function startGame(): void {
   const slashRibbon = new SlashRibbon3D();
   const particles = new Particles3D();
   const contactShadow = makeContactShadow();
+  const wood = createWoodcutting(level, forest, {
+    chips: (point, count) => particles.spawnBits(point, count, [0xd9b37c, 0xb98d55, 0x6b4c33], 'chip'),
+    leaves: (point, count, spread, colors) => particles.spawnBits(point, count, colors, 'leaf', spread),
+    thud: (point, weight) => {
+      particles.spawnDust(point.x, 0.1, point.z, 10, 1.5 * weight);
+      audio.treeFall();
+      triggerShake(0.14 * weight);
+    },
+    crack: () => audio.woodCrack(),
+    crush: (a, b, radius) => {
+      // Standing where a tree comes down is a mistake made once.
+      const [dx, dz] = [b.x - a.x, b.y - a.y];
+      const t = THREE.MathUtils.clamp(((body.x - a.x) * dx + (body.z - a.y) * dz) / (dx * dx + dz * dz), 0, 1);
+      if (downTime < 0 && Math.hypot(a.x + dx * t - body.x, a.y + dz * t - body.z) < radius + body.radius + 0.1) knockDown();
+    },
+  });
   const controller = new HeroController3D(hero, slashRibbon, particles);
+  controller.ownTrail = false;
+  slashRibbon.tint = { tip: new THREE.Color(0xe8eef5), base: new THREE.Color(0x5d7390) };
   controller.equipment = { weapon: 'sword', shield: true, vest: false, cloak: false, hood: false };
   hero.applyEquipment(controller.equipment);
   controller.setState('idle', true, 0.01);
@@ -308,8 +375,55 @@ export function startGame(): void {
     if (takes.length > 400) takes.shift();
     return off <= tolerance;
   };
-  // The stance sets the shield each time it changes; start without it.
-  let armourStep = 0;
+  // Active progression gear set (0 = Base, 1..4 = Scavenger, Woodsman, Spire Iron, Relic Warden).
+  let gearSetIndex = 0;
+  const syncGearHud = () => {
+    const set = GEAR_SETS[gearSetIndex];
+    hudGearLabel.textContent = set.tier === 0 ? set.name : `Tier ${set.tier} · ${set.name}`;
+    hudGearSub.textContent = set.subtitle;
+    hudGearPills.querySelectorAll<HTMLButtonElement>('.gear-pill').forEach((btn, idx) => {
+      btn.classList.toggle('active', idx === gearSetIndex);
+    });
+  };
+  /** Gear changes still loading. */
+  let gearChanging = 0;
+  const selectGearSet = (indexOrId: number | GearTierId) => {
+    const idx =
+      typeof indexOrId === 'number'
+        ? ((indexOrId % GEAR_SETS.length) + GEAR_SETS.length) % GEAR_SETS.length
+        : GEAR_SETS.findIndex((g) => g.id === indexOrId);
+    if (idx < 0) return;
+    gearSetIndex = idx;
+    const set = GEAR_SETS[idx];
+    if (equipment) {
+      const gear = equipment;
+      gearChanging++;
+      // A tier that has a body of its own may have to load it first; the look changes when it is here.
+      void gear.applyGearSet(set).then((applied) => {
+        gearChanging--;
+        if (!applied) return;
+        // Another body is another shape: measure it, and tell the arms what now hangs where.
+        animator?.remeasureBody();
+        animator?.setObstacles(gear.obstacles());
+        holdTool(gear.held);
+      });
+    }
+    syncGearHud();
+  };
+  GEAR_SETS.forEach((set, idx) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'gear-pill';
+    btn.textContent = set.tier === 0 ? '1 Base' : `${idx + 1} T${set.tier}`;
+    btn.title = `${set.name} — ${set.subtitle}`;
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      selectGearSet(idx);
+      audio.toolEquip('sword', true);
+    });
+    hudGearPills.appendChild(btn);
+  });
+  syncGearHud();
   /**
    * Changing tools is two reaches: to where the tool in hand hangs, to put it away, then to
    * where the next one hangs, to take it. The hand travels round the body, not through it, the
@@ -383,12 +497,15 @@ export function startGame(): void {
       animator.addClip(animator.makeStandClip('stand'));
       equipment = new Equipment(loaded, hero);
       equipment.fitGrip();
-      carryAnchor = equipment.anchor('Spine2', new THREE.Vector3(0, 0.98, 0.34));
+      carryAnchor = equipment.anchor('Spine2', new THREE.Vector3(0, 0.93, 0.3));
       // The hero carries little: the sword and shield, and one working tool. The other tools
       // exist (see PLACEHOLDER_TOOLS) and can be handed over with `equipment.carry`.
       for (const tool of PLACEHOLDER_TOOLS) if (STARTING_TOOLS.includes(tool.id)) equipment.carry(tool);
       animator.setObstacles(equipment.obstacles());
       holdTool('sword');
+      const initialGear = new URLSearchParams(location.search).get('gear') as GearTierId | null;
+      if (initialGear) selectGearSet(initialGear);
+      else if (gearSetIndex !== 0) selectGearSet(gearSetIndex);
     } catch (err) {
       console.warn('hero_master.glb could not be loaded; using the built-in hero', err);
       hero.group.visible = true;
@@ -424,7 +541,7 @@ export function startGame(): void {
   // Clicking the view captures the mouse for looking around. The browser releases it on Esc
   // (without sending the key), so losing the capture mid-game is how Esc pauses.
   root.addEventListener('click', (e) => {
-    if ((e.target as HTMLElement).closest('a')) return;
+    if ((e.target as HTMLElement).closest('a, #hud-gear')) return;
     if (screen !== 'playing') setScreen('playing');
     if (document.pointerLockElement !== canvas && !captureRefused) {
       // Some hosts (an embedded preview pane) refuse mouse capture; dragging turns the camera there.
@@ -433,7 +550,8 @@ export function startGame(): void {
           await canvas.requestPointerLock?.();
         } catch {
           captureRefused = true;
-          hudHint.textContent = HINT.replace('Click to look', 'Drag to look').replace('J or click', 'J');
+          input.clickAttacks = true;
+          hudHint.textContent = HINT.replace('Click to look', 'Drag to look');
         }
       })();
     }
@@ -471,6 +589,8 @@ export function startGame(): void {
   let bufUse = 0;
   let bufTool = 0;
   let wasBlocking = false;
+  /** Seconds until the next skid may be heard. */
+  let skid = 0;
   let wasInTower: boolean | null = null;
   let shakeAmp = 0;
   let shakePhase = 0;
@@ -537,12 +657,11 @@ export function startGame(): void {
   let task: UseTask | null = null;
 
   const actionFor = (usable: Usable): ActionId =>
-    usable.kind === 'notice' ? 'inspect' : usable.kind === 'carry' ? 'lift' : usable.kind === 'tree' && equipment?.held ? 'strike' : 'reach';
+    usable.kind === 'notice' ? 'inspect' : usable.kind === 'carry' ? 'lift' : 'reach';
   const promptFor = (usable: Usable) => {
     if (usable.kind === 'notice') return 'Inspect';
     if (usable.kind === 'carry') return `Lift ${usable.label}`;
-    if (usable.kind === 'item') return `Pick up ${usable.label}`;
-    return TOOLS[toolInHand()]?.strikeVerb ?? 'Touch';
+    return `Pick up ${usable.label}`;
   };
 
   const nearestUsable = () => {
@@ -565,11 +684,19 @@ export function startGame(): void {
     return best;
   };
 
+  /** A lift waiting for the hands to be free. */
+  let liftNext = false;
   const startUse = () => {
     const usable = nearestUsable();
     if (!usable || !animator) return;
     const action = actionFor(usable);
     const def = ACTIONS[action];
+    if (action === 'lift' && equipment?.held) {
+      // It takes both arms: what is in hand is put away first.
+      toolSwitch = { from: equipment.held, to: null, phase: 'stow', time: 0, seconds: 0, step: 0, start: null, grabbedAt: new THREE.Vector3(), failed: false, waited: 0, behind: null };
+      liftNext = true;
+      return;
+    }
     // Reaching stands at the distance that suits the height; other actions use their own.
     // Something on the ground is picked up from right beside the foot.
     const low = action === 'reach' ? postureForHeight(usable.height).crouch : 0;
@@ -577,8 +704,17 @@ export function startGame(): void {
     const toward = new THREE.Vector2(usable.x - body.x, usable.z - body.z);
     if (toward.lengthSq() < 1e-6) toward.copy(facing);
     toward.normalize();
-    // A tree is touched on its bark; anything else at its centre.
-    const surface = usable.kind === 'tree' ? usable.radius : 0;
+    if (action === 'lift' && usable.object) {
+      // Something long is lifted from beside it, a hand under each end, whichever way the hero
+      // comes to it: from the end of it they step round to the nearer side that has room.
+      usable.object.updateWorldMatrix(true, false);
+      const axis = _axis.set(1, 0, 0).transformDirection(usable.object.matrixWorld);
+      const side = new THREE.Vector2(-axis.z, axis.x).normalize();
+      if (side.dot(toward) < 0) side.negate();
+      const room = (s: THREE.Vector2) => !blocked(level, usable.x - s.x * (usable.radius + standOff), usable.z - s.y * (usable.radius + standOff), body.y, body);
+      if (!room(side) && room(side.clone().negate())) side.negate();
+      toward.copy(side);
+    }
     const tool = toolInHand();
     const has = (name: string) => animator!.has(name);
     const hand = freeHand(equipment?.held ?? null);
@@ -592,13 +728,13 @@ export function startGame(): void {
         usable.x - toward.x * (usable.radius + standOff) + toward.y * aside,
         usable.z - toward.y * (usable.radius + standOff) - toward.x * aside
       ),
-      point: new THREE.Vector3(usable.x - toward.x * surface, body.y + usable.height, usable.z - toward.y * surface),
+      point: new THREE.Vector3(usable.x, body.y + usable.height, usable.z),
       toward,
       hand,
       phase: 'approach',
       time: 0,
       seconds: def.seconds,
-      clip: resolveClip(action === 'strike' ? (TOOLS[tool]?.strike ?? []) : def.clip, stance, tool, has),
+      clip: resolveClip(def.clip, stance, tool, has),
       contactDone: false,
     };
   };
@@ -628,9 +764,7 @@ export function startGame(): void {
   let settling: { object: THREE.Object3D; to: THREE.Vector3; turn: THREE.Quaternion } | null = null;
   /** The two hands under the ends of a thing held in both arms. */
   const holdTargets = { left: new THREE.Vector3(), right: new THREE.Vector3() };
-  const palmUp = new THREE.Vector3(0, 1, 0);
-  const palmLeft = new THREE.Vector3();
-  const palmRight = new THREE.Vector3();
+  const holdPalms = { left: new THREE.Vector3(), right: new THREE.Vector3() };
   const holdWithBothHands = (object: THREE.Object3D, weight: number, follow = true) => {
     if (weight <= 0.001) return;
     object.updateWorldMatrix(true, false);
@@ -638,12 +772,22 @@ export function startGame(): void {
     // The thing's own long axis, pointing toward the hero's left.
     const axis = _axis.set(1, 0, 0).transformDirection(object.matrixWorld);
     if (axis.x * Math.cos(heroYaw) - axis.z * Math.sin(heroYaw) < 0) axis.negate();
-    // The hands cup its ends from below and outside: palms turned up and in toward it.
-    holdTargets.left.copy(centre).addScaledVector(axis, 0.22).y -= 0.03;
-    holdTargets.right.copy(centre).addScaledVector(axis, -0.22).y -= 0.03;
-    reaches.push({ hand: 'left', target: holdTargets.left, weight, follow, palm: palmLeft.copy(axis).multiplyScalar(-0.7).add(palmUp).normalize() });
-    reaches.push({ hand: 'right', target: holdTargets.right, weight, follow, palm: palmRight.copy(axis).multiplyScalar(0.7).add(palmUp).normalize() });
+    // Up in the arms it lies on the palms, hands under it and forearms forward. On the ground there
+    // is no getting under it: the hands take it by its ends and roll under as it comes up.
+    const up = THREE.MathUtils.smoothstep(centre.y - body.y, 0.15, 0.6);
+    const near = _near.set(-Math.sin(heroYaw), 0, -Math.cos(heroYaw));
+    near.addScaledVector(axis, -near.dot(axis)).normalize();
+    const apart = THREE.MathUtils.lerp(0.235, 0.17, up);
+    for (const hand of ['left', 'right'] as const) {
+      const out = hand === 'left' ? 1 : -1;
+      const target = holdTargets[hand].copy(centre).addScaledVector(axis, apart * out).addScaledVector(near, THREE.MathUtils.lerp(0.02, 0.075, up));
+      target.y += THREE.MathUtils.lerp(-0.02, -0.135, up);
+      const palm = holdPalms[hand].copy(near).multiplyScalar(-0.12).addScaledVector(axis, -THREE.MathUtils.lerp(0.75, 0.22, up) * out);
+      palm.y += THREE.MathUtils.lerp(0.7, 1, up);
+      reaches.push({ hand, target, weight, follow, palm: palm.normalize() });
+    }
   };
+  const _near = new THREE.Vector3();
   const _axis = new THREE.Vector3();
 
   /** How far to one side of a thing on the ground the hero stands to pick it up, and how far short of it, in metres. */
@@ -669,21 +813,13 @@ export function startGame(): void {
       // and a thing that jumps to the ground takes them with it.
       const object = t.usable.object;
       level.group.attach(object);
-      settling = { object, to: t.point.clone(), turn: new THREE.Quaternion().setFromEuler(new THREE.Euler(0, heroYaw, 0)) };
+      settling = { object, to: t.point.clone(), turn: nearerWay(object.quaternion, new THREE.Quaternion().setFromEuler(new THREE.Euler(0, heroYaw, 0))).clone() };
       t.usable.x = t.point.x;
       t.usable.z = t.point.z;
       t.usable.taken = false;
       carried = null;
       audio.liftOrDrop(false);
       particles.spawnDust(t.point.x, body.y, t.point.z, 3, 0.7);
-    } else if (t.action === 'strike') {
-      const tool = equipment?.held ?? null;
-      const chipColor = tool === 'pick' ? 0xc8d4e0 : tool === 'axe' ? 0xd9b37c : 0xe6d2a2;
-      particles.spawnSparks(t.point, 12, chipColor);
-      particles.spawnDust(t.point.x, t.point.y, t.point.z, 3, 0.55);
-      audio.impact(tool);
-      controller.hitstopTimer = Math.max(controller.hitstopTimer, 0.045);
-      triggerShake(0.08);
     } else if (t.action === 'reach' && t.usable.kind === 'item' && t.usable.object) {
       // The item changes hands, if the hand is on it: from here on it moves with the hand.
       if (!arrived(`pick up ${t.usable.label}`, t.hand, reachTarget, ARRIVE + 0.03)) return;
@@ -751,14 +887,7 @@ export function startGame(): void {
       if (Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) < 0.14 || t.time > 0.65) {
         t.phase = 'act';
         t.time = 0;
-        const swing = t.clip && /^attack([123])$/.exec(t.clip);
-        if (swing) {
-          // A combat swing goes through the game's state machine, which owns its trail and timing.
-          controller.setState('attack', true, 0.06);
-          controller.comboStep = Number(swing[1]) - 1;
-          audio.swing(equipment?.held ?? null, controller.comboStep);
-          t.clip = null;
-        } else if (t.clip) {
+        if (t.clip) {
           animator?.perform(t.clip);
           t.seconds = Infinity; // the clip decides when it is over
         }
@@ -768,8 +897,7 @@ export function startGame(): void {
 
     // ----- act -----
     let progress: number;
-    if (t.action === 'strike' && !t.clip) progress = controller.state === 'attack' ? controller.time : 1;
-    else if (t.clip) progress = animator?.performing ?? 1;
+    if (t.clip) progress = animator?.performing ?? 1;
     else progress = Math.min(1, t.time / t.seconds);
 
     const def = ACTIONS[t.action];
@@ -778,33 +906,59 @@ export function startGame(): void {
       onContact(t);
     }
 
-    if (t.action !== 'strike') {
-      // Out, hold through the contact, and back.
-      const shape = THREE.MathUtils.smoothstep(Math.min(progress / 0.38, (1 - progress) / 0.38, 1), 0, 1);
-      if (t.usable.object) {
-        // Lifting: the hands go under it before it leaves the ground. Putting down: they let go after.
-        if (t.action === 'lift' && !t.contactDone) holdWithBothHands(t.usable.object, THREE.MathUtils.smoothstep(progress / def.contact, 0.2, 1));
-        if (t.action === 'drop' && t.contactDone) holdWithBothHands(t.usable.object, 1 - THREE.MathUtils.smoothstep((progress - def.contact) / (1 - def.contact), 0, 0.6));
-      }
-      const posture = postureForHeight(t.usable.height);
-      crouch = posture.crouch * shape;
-      leanForward = (t.action === 'inspect' ? posture.lean + 0.32 : posture.lean) * shape;
-      if (t.action === 'reach') {
-        const forward = _dir.set(t.toward.x, 0, t.toward.y);
-        // The wrist stops short of the point so the hand, not the wrist, arrives on it.
-        reachTarget.copy(t.point).addScaledVector(forward, -REACH_WRIST_BACK);
-        if (t.usable.kind !== 'tree' && t.usable.height <= 1.25) reachTarget.y += 0.05; // palm down onto it
-        // Palm to the bark for a tree, down onto a thing lying below the shoulder, forward for one above.
-        if (t.usable.kind === 'tree' || t.usable.height > 1.25) palm.copy(forward);
-        else palm.set(0, -1, 0);
-        reaches.push({ hand: t.hand, target: reachTarget, weight: shape, palm });
-      }
+    // Out, hold through the contact, and back.
+    const shape = THREE.MathUtils.smoothstep(Math.min(progress / 0.38, (1 - progress) / 0.38, 1), 0, 1);
+    if (t.usable.object) {
+      // Lifting: the hands go under it before it leaves the ground. Putting down: they let go after.
+      if (t.action === 'lift' && !t.contactDone) holdWithBothHands(t.usable.object, THREE.MathUtils.smoothstep(progress / def.contact, 0.2, 1));
+      if (t.action === 'drop' && t.contactDone) holdWithBothHands(t.usable.object, 1 - THREE.MathUtils.smoothstep((progress - def.contact) / (1 - def.contact), 0, 0.6));
+    }
+    const posture = postureForHeight(t.usable.height);
+    crouch = posture.crouch * shape;
+    leanForward = (t.action === 'inspect' ? posture.lean + 0.32 : posture.lean) * shape;
+    if (t.action === 'reach') {
+      const forward = _dir.set(t.toward.x, 0, t.toward.y);
+      // The wrist stops short of the point so the hand, not the wrist, arrives on it.
+      reachTarget.copy(t.point).addScaledVector(forward, -REACH_WRIST_BACK);
+      if (t.usable.height <= 1.25) reachTarget.y += 0.05; // palm down onto it
+      // Palm down onto a thing lying below the shoulder, forward for one above.
+      if (t.usable.height > 1.25) palm.copy(forward);
+      else palm.set(0, -1, 0);
+      reaches.push({ hand: t.hand, target: reachTarget, weight: shape, palm });
     }
     if (progress >= 1) finishUse(t);
     return true;
   };
+  /** When in a swing the blow lands, 0..1. */
+  const SWING_CONTACT = 0.4;
+  /** The swing under way: whether it has landed, and how far down the hero goes with it (0..1). */
+  let swing: { last: number; landed: boolean; low: number; at: THREE.Vector3 | null } | null = null;
+  const landBlow = (hit: WoodHit) => {
+    const tool = equipment?.held ?? null;
+    const broke = wood.strike(hit, tool, facing);
+    audio.impact(tool ?? 'fist');
+    controller.hitstopTimer = Math.max(controller.hitstopTimer, tool === 'axe' ? 0.06 : tool ? 0.04 : 0.025);
+    triggerShake(broke ? 0.12 : tool ? 0.07 : 0.035);
+  };
+
   const _dir = new THREE.Vector3();
   const _identity = new THREE.Quaternion();
+  const _endForEnd = new THREE.Quaternion();
+  const HALF_TURN = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI);
+  /** A log is the same either way round: of `turn` and `turn` end for end, the one it is nearer to already. */
+  const nearerWay = (from: THREE.Quaternion, turn: THREE.Quaternion) => {
+    _endForEnd.copy(turn).multiply(HALF_TURN);
+    return from.angleTo(_endForEnd) < from.angleTo(turn) ? _endForEnd : turn;
+  };
+
+  const knockDown = () => {
+    downTime = 0;
+    task = null;
+    abortToolSwitch();
+    controller.setState('hit', true, 0.05);
+    audio.hit();
+    triggerShake(0.16);
+  };
 
   const updateHero = (dt: number, frame: InputFrame) => {
     // Hitstop freezes the hero for a few frames on a heavy hit; the world waits with it.
@@ -819,19 +973,14 @@ export function startGame(): void {
 
     // Tick input buffers so presses just before an action ends execute seamlessly.
     bufAttack = frame.attackPressed ? INPUT_BUFFER_SECONDS : Math.max(0, bufAttack - dt);
+    // Held down, one swing follows another at an easy pace (tapping is still quicker).
+    if (frame.attackHeld && (controller.state !== 'attack' || controller.time > 0.8)) bufAttack = Math.max(bufAttack, dt);
     bufRoll = frame.rollPressed ? INPUT_BUFFER_SECONDS : Math.max(0, bufRoll - dt);
     bufUse = frame.usePressed ? INPUT_BUFFER_SECONDS : Math.max(0, bufUse - dt);
     bufTool = frame.toolPressed ? INPUT_BUFFER_SECONDS : Math.max(0, bufTool - dt);
 
     // ----- Knocked down: fall, lie, get up. Nothing else happens meanwhile -----
-    if (frame.debugKnockPressed && downTime < 0) {
-      downTime = 0;
-      task = null;
-      abortToolSwitch();
-      controller.setState('hit', true, 0.05);
-      audio.hit();
-      triggerShake(0.16);
-    }
+    if (frame.debugKnockPressed && downTime < 0) knockDown();
     if (downTime >= 0) {
       downTime += dt;
       if (downTime > DOWN.fall + DOWN.lie + DOWN.rise) downTime = -1;
@@ -851,7 +1000,10 @@ export function startGame(): void {
     if (!frame.runHeld && !frame.moveAnalog) move.multiplyScalar(locomotion.walkSpeed / locomotion.runSpeed);
     if (!rules.canMove) move.set(0, 0);
     const before = controller.state;
-    const locked = before === 'attack' || before === 'dodge' || before === 'hit';
+    // Once a blow has landed and been followed through, a step ends the swing: no waiting out the rest of it.
+    const steppingOut = before === 'attack' && controller.time > 0.7 && move.length() > 0.01 && bufAttack <= 0 && bufRoll <= 0;
+    if (steppingOut) controller.setState('walk', true, 0.12);
+    const locked = (before === 'attack' && !steppingOut) || before === 'dodge' || before === 'hit';
 
     // Buffered tool switch fires as soon as hero is free.
     if (bufTool > 0 && equipment && !toolSwitch && !task && !carried && downTime < 0 && !locked) {
@@ -862,11 +1014,21 @@ export function startGame(): void {
       toolSwitch = { from, to, phase: from ? 'stow' : 'draw', time: 0, seconds: 0, step: 0, start: null, grabbedAt: new THREE.Vector3(), failed: false, waited: 0, behind: null };
     }
 
+    // With both arms full, an attack puts the load down first.
+    if (frame.attackPressed && carried && !task && !locked) {
+      bufAttack = 0;
+      startDrop();
+    }
+
     // ----- A use in progress steers the hero; input from the player takes over again -----
     if (bufUse > 0 && !task && !locked && !toolSwitch && rules.canMove) {
       bufUse = 0;
       if (carried) startDrop();
       else startUse();
+    }
+    if (liftNext && !toolSwitch) {
+      liftNext = false;
+      if (!equipment?.held && !task && !locked && rules.canMove && nearestUsable()?.kind === 'carry') startUse();
     }
     if (task && task.phase !== 'act' && (move.length() > 0.01 || bufRoll > 0 || bufAttack > 0)) task = null;
     const using = runTask(dt);
@@ -884,7 +1046,7 @@ export function startGame(): void {
       // The carried thing settles into the arms, and both hands stay under it.
       const k = 1 - Math.exp(-9 * dt);
       carried.object.position.multiplyScalar(1 - k);
-      carried.object.quaternion.slerp(_identity, k);
+      carried.object.quaternion.slerp(nearerWay(carried.object.quaternion, _identity), k);
       // (It rides on the chest, so the chest does not go after it: see `follow`.)
       holdWithBothHands(carried.object, 1, false);
     }
@@ -1013,7 +1175,10 @@ export function startGame(): void {
         const swap = () => {
           // Nothing changes hands unless the hand got there.
           const what = `${sw.phase === 'stow' ? 'put away' : 'take'} ${id}`;
-          if (aimed && !arrived(what, 'right', switchGrip.right, ARRIVE, switchAt)) {
+          // (A bulky outfit can hold the hand off the grip by a hand's breadth or two. That is noted for
+          // the animation check, but the change goes through: the player asked for the weapon.)
+          const near = !aimed || arrived(what, 'right', switchGrip.right, ARRIVE, switchAt) || offBy('right', switchGrip.right, switchAt) < 0.32;
+          if (!near) {
             sw.failed = true;
             // The shield goes back to where it was (the one jump there is, and a rare one).
             if (withShield) shieldAt(sw.phase === 'stow' ? 'arm' : 'back');
@@ -1112,8 +1277,8 @@ export function startGame(): void {
     if (!locked && moving) facing.copy(move).normalize();
 
     // ----- Actions (with input buffering & late-attack roll-cancel) -----
-    const armed = toolInHand() !== 'empty' && !toolSwitch;
-    const canRollCancel = before === 'attack' && controller.time > 0.65 && !using;
+    const armed = !toolSwitch && !carried; // bare hands hit too
+    const canRollCancel = before === 'attack' && controller.time > 0.5 && !using; // once the blow has landed
     if (using || !rules.canMove) {
       // nothing else starts mid-use or on the floor
     } else if (bufRoll > 0 && rules.canRoll && before !== 'dodge' && before !== 'hit' && (before !== 'attack' || canRollCancel)) {
@@ -1126,12 +1291,34 @@ export function startGame(): void {
       controller.setState('dodge', true, 0.05);
       audio.roll();
       particles.spawnDust(body.x, body.y, body.z, 5, 0.9);
-    } else if (bufAttack > 0 && armed && before !== 'dodge' && before !== 'hit' && (before !== 'attack' || controller.time > 0.45)) {
+    } else if (bufAttack > 0 && armed && before !== 'dodge' && before !== 'hit' && (before !== 'attack' || steppingOut || controller.time > 0.45)) {
       bufAttack = 0;
       // Each swing can be aimed: turn to the held direction before it starts.
       if (moving) facing.copy(move).normalize();
       controller.setState('attack', true, 0.06);
       audio.swing(equipment?.held ?? null, controller.comboStep);
+    }
+
+    // ----- A swing that meets wood -----
+    if (controller.state !== 'attack') {
+      swing = null;
+    } else {
+      if (!swing || controller.time < swing.last) {
+        const aim = wood.find(body.x, body.z, facing, equipment?.held ?? null);
+        swing = { last: 0, landed: false, low: aim && aim.target.kind !== 'tree' ? THREE.MathUtils.clamp((0.95 - aim.point.y) / 0.6, 0, 1) : 0, at: aim?.point ?? null };
+        // Square up to what is about to be hit.
+        if (swing.at) facing.set(swing.at.x - body.x, swing.at.z - body.z).normalize();
+      }
+      swing.last = controller.time;
+      // Down to something lying on the ground, and back up after.
+      const dip = THREE.MathUtils.smoothstep(controller.time, 0.05, 0.36) * (1 - THREE.MathUtils.smoothstep(controller.time, 0.55, 0.95)) * swing.low;
+      crouch = Math.max(crouch, 0.5 * dip);
+      leanForward = Math.max(leanForward, 0.2 * dip);
+      if (!swing.landed && controller.time >= SWING_CONTACT) {
+        swing.landed = true;
+        const hit = wood.find(body.x, body.z, facing, equipment?.held ?? null);
+        if (hit) landBlow(hit);
+      }
     }
 
     // ----- Velocity -----
@@ -1149,7 +1336,9 @@ export function startGame(): void {
       body.vz = rollDir.y * ROLL_SPEED;
     } else if (state === 'attack') {
       if (controller.time > 0.24 && controller.time < 0.52 && !using) {
-        const lunge = controller.comboStep === 2 ? 2.6 : 1.8;
+        // A step into the swing, but not past what it is aimed at.
+        const room = swing?.at ? THREE.MathUtils.clamp((Math.hypot(swing.at.x - body.x, swing.at.z - body.z) - 0.62) / 0.3, 0, 1) : 1;
+        const lunge = (controller.comboStep === 2 ? 2.6 : 1.8) * room;
         body.vx = facing.x * lunge;
         body.vz = facing.y * lunge;
       } else {
@@ -1163,7 +1352,26 @@ export function startGame(): void {
       const top = blocking ? locomotion.walkSpeed * 0.8 : locomotion.runSpeed;
       const wanted = Math.min(move.length() * locomotion.runSpeed, top);
       const scale = moving ? wanted / move.length() : 0;
-      ease(move.x * scale, move.y * scale, ACCEL);
+      const [tx, tz] = [move.x * scale, move.y * scale];
+      const [dx, dz] = [tx - body.vx, tz - body.vz];
+      const change = Math.hypot(dx, dz);
+      if (change > 1e-4) {
+        const now = Math.hypot(body.vx, body.vz);
+        const pace = THREE.MathUtils.clamp((Math.max(now, wanted) - locomotion.walkSpeed) / Math.max(locomotion.runSpeed - locomotion.walkSpeed, 0.01), 0, 1);
+        const against = moving && now > 1 && body.vx * tx + body.vz * tz < 0;
+        const limit = against ? TURN_ABOUT : moving ? THREE.MathUtils.lerp(PUSH.walk, PUSH.run, pace) : THREE.MathUtils.lerp(BRAKE.walk, BRAKE.run, pace);
+        // (The last of the change is eased, so speed is reached rather than hit.)
+        const step = Math.min(change, limit * dt, change * (1 - Math.exp(-26 * dt)) + 0.4 * dt);
+        body.vx += (dx / change) * step;
+        body.vz += (dz / change) * step;
+        // Pulling up hard from a run digs the feet in.
+        skid = Math.max(0, skid - dt);
+        if (now > locomotion.runSpeed * 0.72 && now > 2.6 && (against || !moving) && skid <= 0) {
+          skid = 0.5;
+          particles.spawnDust(body.x + (body.vx / now) * 0.25, body.y, body.z + (body.vz / now) * 0.25, 5, 1);
+          audio.skid(surfaceAt(body.x, body.y, body.z));
+        }
+      }
     }
 
     moveBody(body, level, dt);
@@ -1180,7 +1388,8 @@ export function startGame(): void {
     // ----- Facing: each stance turns at its own rate -----
     if (rules.turnRate > 0) {
       const off = Math.atan2(facing.x, facing.y) - heroYaw;
-      heroYaw += Math.atan2(Math.sin(off), Math.cos(off)) * (1 - Math.exp(-rules.turnRate * dt));
+      const turn = Math.atan2(Math.sin(off), Math.cos(off)) * (1 - Math.exp(-rules.turnRate * dt));
+      heroYaw += THREE.MathUtils.clamp(turn, -TURN_SPEED * dt, TURN_SPEED * dt);
     }
 
     // ----- A heavier tool is slower to swing: the same arc takes longer -----
@@ -1203,10 +1412,13 @@ export function startGame(): void {
     const held = equipment?.held ?? null;
     let right: HandPoseName = held ? 'grip' : 'relaxed';
     let left: HandPoseName = controller.equipment.shield ? 'fist' : twoHanded ? 'grip' : 'relaxed';
-    if (carried) {
-      // Flat under what is carried.
-      right = 'open';
-      left = 'open';
+    if (!held && controller.state === 'attack') {
+      right = 'fist';
+      left = 'fist';
+    } else if (carried) {
+      // Under what is carried, fingers curling up round it.
+      right = 'cradle';
+      left = 'cradle';
     } else if (toolSwitch) {
       // Open the reaching hand as it approaches a stowed grip, then close once it holds the tool.
       if (reaching('right') && !held) right = 'open';
@@ -1221,14 +1433,70 @@ export function startGame(): void {
 
   const groundUnderHero = (x: number, z: number) => groundHeight(level, x, z, body.y);
 
+  const _foot = new THREE.Vector3();
   const onHeroFootstep = (footPos: THREE.Vector3, speed01: number) => {
     const surface = surfaceAt(body.x, body.y, body.z);
     audio.footstep(surface, speed01);
-    const dustCount = speed01 > 0.65 ? 3 : 1;
-    particles.spawnDust(footPos.x, Math.max(body.y, footPos.y - 0.04), footPos.z, dustCount, 0.55 + speed01 * 0.45);
+    const y = Math.max(body.y, footPos.y - 0.04);
+    const running = speed01 > 0.65;
+    if (surface === 'grass') {
+      // Grass holds the ground down: a running foot tears a blade or two loose.
+      if (running && Math.random() < 0.7) particles.spawnBits(_foot.set(footPos.x, y + 0.06, footPos.z), 2, [0x6f8040, 0x55693a, 0x8a7a44], 'leaf', 0.07);
+      if (running) particles.spawnDust(footPos.x, y, footPos.z, 1, 0.8, 0x8d8a62);
+    } else if (surface === 'path') {
+      particles.spawnDust(footPos.x, y, footPos.z, running ? 3 : 1, running ? 1.15 : 0.6);
+    } else if (running) {
+      particles.spawnDust(footPos.x, y, footPos.z, 1, 0.7, 0xb9b6ae);
+    }
+  };
+
+  /**
+   * Where the eyes go when nothing is being done: the way the camera looks; something close by
+   * that could be picked up; and, standing about, here and there.
+   */
+  let stood = 0;
+  let glance = { until: 0, next: 4, yaw: 0, pitch: 0 };
+  const lookAround = (dt: number, speed: number) => {
+    lookTarget.copy(camFocus).addScaledVector(camDir, -9);
+    stood = speed < 0.2 && controller.state === 'idle' && !carried && !toolSwitch ? stood + dt : 0;
+    if (stood === 0) glance = { until: 0, next: 4, yaw: 0, pitch: 0 };
+    const thing = speed < 2.5 && !carried ? nearestUsable() : null;
+    if (thing && Math.hypot(thing.x - body.x, thing.z - body.z) > 0.3) {
+      lookTarget.set(thing.x, body.y + thing.height, thing.z);
+    } else if (stood > glance.next) {
+      glance = { until: stood + 1.4 + Math.random() * 1.6, next: stood + 4.5 + Math.random() * 4, yaw: (Math.random() < 0.5 ? -1 : 1) * (0.5 + Math.random() * 0.8), pitch: Math.random() * 0.5 - 0.12 };
+    }
+    if (!thing && stood > 0 && stood < glance.until) {
+      const yaw = heroYaw + glance.yaw;
+      lookTarget.set(body.x + Math.sin(yaw) * 8, body.y + 1.4 + glance.pitch * 8, body.z + Math.cos(yaw) * 8);
+    }
+  };
+
+  /** How far under the trees the hero is, 0..1, and the light put back into them there so they stay easy to see. */
+  let shade = 0;
+  let shadeWanted = 0;
+  let shadeClock = 0;
+  const lightHero = (dt: number) => {
+    shadeClock -= dt;
+    if (shadeClock <= 0) {
+      shadeClock = 0.2;
+      // The crown that shades the hero stands toward the sun, about four metres up.
+      const up = 4 / keyOffset.y;
+      const [x, z] = [body.x + keyOffset.x * up, body.z + keyOffset.z * up];
+      shadeWanted = 0;
+      for (const t of wood.targets) {
+        if (t.kind !== 'tree' || t.species === 'dead') continue;
+        const d = Math.hypot(t.a.x - x, t.a.y - z) / t.scale;
+        if (d < 3.2) shadeWanted = Math.max(shadeWanted, 1 - THREE.MathUtils.smoothstep(d, 1.6, 3.2));
+      }
+      // (Set on whatever is worn and held now: gear comes and goes.)
+      if (glb) setFillLight(glb.root, 0.05 + 0.3 * shade);
+    }
+    shade += (shadeWanted - shade) * (1 - Math.exp(-3 * dt));
   };
 
   const syncGlb = (dt: number) => {
+    lightHero(dt);
     // Contact shadow stays planted directly under the hero's feet.
     contactShadow.position.set(body.x, drawY + 0.015, body.z);
     const fallScale = downTime >= 0 ? 1.35 : 1.0;
@@ -1275,7 +1543,7 @@ export function startGame(): void {
 
     // The hero looks at what they are using; otherwise where the camera is looking.
     if (task) lookTarget.copy(task.point);
-    else lookTarget.copy(camFocus).addScaledVector(camDir, -9);
+    else lookAround(dt, speed);
     // 0 upright .. 1 flat, through the fall, the lie and the get-up.
     const fall =
       downTime < 0
@@ -1308,6 +1576,7 @@ export function startGame(): void {
     });
     // With the hero posed, the things hanging on it rest against the body as it now is.
     equipment?.settle(animator.collider, dt);
+    equipment?.updateCloakSway(speed, dt);
     // While the shield rests on the arm, note where it sits, for the next time it has to find its way there.
     if (equipment && controller.equipment.shield && !toolSwitch && !shieldOnWay) {
       hero.shieldMesh.updateWorldMatrix(true, false);
@@ -1321,17 +1590,10 @@ export function startGame(): void {
       equipment.shieldInTransit(animator.torsoToWorld(shieldPlace, shieldPlace), animator.torsoToWorldQuaternion(shieldTurn, shieldTurnWorld));
     }
 
-    // Stylized swing trails for non-sword tools (axe, pick, hammer) during active swing frames.
-    if (held && held !== 'sword') {
-      if (controller.state === 'attack' && controller.time > 0.18 && controller.time < 0.62) {
-        if (equipment.toolTipAndBase(held, _toolTip, _toolBase)) {
-          const alpha = Math.sin(((controller.time - 0.18) / 0.44) * Math.PI) * 0.72;
-          slashRibbon.pushSample(_toolTip, _toolBase, alpha);
-        }
-        slashRibbon.update(dt, 'dagger');
-      } else {
-        slashRibbon.clear();
-      }
+    // The trail of a swing: the outer part of the blade, through the fast middle of the arc.
+    if (held && controller.state === 'attack' && controller.time > 0.2 && controller.time < 0.6 && equipment.toolTipAndBase(held, _toolTip, _toolBase)) {
+      const alpha = Math.sin(((controller.time - 0.2) / 0.4) * Math.PI) * 0.42;
+      slashRibbon.pushSample(_toolTip, _toolBase.lerp(_toolTip, 0.55), alpha);
     }
   };
 
@@ -1342,6 +1604,8 @@ export function startGame(): void {
   const camUp = new THREE.Vector3();
   const rayOrigin = new THREE.Vector3();
   const raycaster = new THREE.Raycaster();
+  let sinceLook = 0;
+  let camSteer = 0;
   const updateCamera = (dt: number, frame: InputFrame | null, snap = false) => {
     if (frame) {
       camYaw -= frame.lookDX * MOUSE_SENSITIVITY + frame.lookRateX * LOOK_RATE * dt;
@@ -1350,6 +1614,15 @@ export function startGame(): void {
       if (Math.abs(frame.zoomDelta) > 1e-4) {
         camReach = THREE.MathUtils.clamp(camReach + frame.zoomDelta * 0.55, CAMERA_ZOOM_MIN, CAMERA_ZOOM_MAX);
       }
+      // Left alone, the camera comes round with the hero as they go off to one side, so a walk
+      // can be steered without it. Any touch of the view takes it back at once.
+      const looked = Math.abs(frame.lookDX) + Math.abs(frame.lookDY) > 0.5 || frame.lookRateX !== 0 || frame.lookRateY !== 0;
+      sinceLook = looked ? 0 : sinceLook + dt;
+      const going = Math.hypot(body.vx, body.vz);
+      const steer = sinceLook > 0.6 && going > 0.8 && !task ? -frame.moveX * THREE.MathUtils.clamp(going / 4, 0.35, 1) * CAMERA_FOLLOW : 0;
+      camSteer += (steer - camSteer) * (1 - Math.exp(-4 * dt));
+      if (looked) camSteer = 0;
+      camYaw += camSteer * dt;
     }
     // The focus follows the drawn hero closely; a little lag takes the edge off stairs and rolls.
     const k = snap ? 1 : 1 - Math.exp(-14 * dt);
@@ -1417,6 +1690,7 @@ export function startGame(): void {
   // ----- Loop -----
   const noInput: InputFrame = { ...input.poll(), moveX: 0, moveZ: 0 };
   let titleTime = 0;
+  let played = 0;
 
   const step = (dt: number, render = true) => {
     const frame = input.poll();
@@ -1424,7 +1698,7 @@ export function startGame(): void {
     if (frame.mutePressed) {
       const muted = audio.toggleMute();
       hudHint.textContent = (captureRefused
-        ? HINT.replace('Click to look', 'Drag to look').replace('J or click', 'J')
+        ? HINT.replace('Click to look', 'Drag to look')
         : HINT
       ).replace('Mute M', muted ? 'Unmute M (muted)' : 'Mute M');
     }
@@ -1441,11 +1715,13 @@ export function startGame(): void {
     } else if (frame.pausePressed) {
       setScreen('paused');
     } else {
-      if (frame.debugArmourPressed && equipment) {
-        // Dev: one more placeholder piece per press, then all off.
-        armourStep = (armourStep + 1) % (PLACEHOLDER_WEARABLES.length + 1);
-        if (armourStep === 0) for (const w of PLACEHOLDER_WEARABLES) equipment.unwear(w.slot);
-        else equipment.wear(PLACEHOLDER_WEARABLES[armourStep - 1]);
+      if (OUTFITS && frame.debugArmourPressed && equipment) {
+        selectGearSet(gearSetIndex + 1);
+        audio.toolEquip('sword', true);
+      }
+      if (OUTFITS && frame.gearTierPressed !== null && equipment) {
+        selectGearSet(frame.gearTierPressed);
+        audio.toolEquip('sword', true);
       }
       if (frame.debugGatesPressed) {
         const open = !level.gates.every((g) => g.open);
@@ -1455,8 +1731,13 @@ export function startGame(): void {
     }
 
     if (screen !== 'paused') {
+      if (controller.hitstopTimer <= 0) wood.update(dt);
       syncGlb(dt);
       updateCamera(dt, screen === 'playing' ? frame : null);
+      forest.update(dt, camera, camFocus, body, renderer);
+      // The controls are there to be learnt: after a while in play they step back (a pause brings them up again).
+      played = screen === 'playing' ? played + dt : 0;
+      hudHint.style.opacity = played > 40 ? '0' : '';
       hudPlace.textContent = level.placeName(body.x, body.y);
       const free = screen === 'playing' && !task && downTime < 0;
       const usable = free && !carried ? nearestUsable() : null;
@@ -1468,8 +1749,21 @@ export function startGame(): void {
   };
 
   let lastTs = performance.now();
+  let slowFrames = 0;
   const tick = (now: number) => {
-    const dt = Math.min((now - lastTs) / 1000, 0.05);
+    const took = now - lastTs;
+    const dt = Math.min(took / 1000, 0.05);
+    // Most of a forest's cost is pixels. Kept under 50 a second for a while, the picture gets a
+    // little softer rather than the game slower. (A very long frame is a hidden tab, not a slow one.)
+    if (!handle.manual && took < 120) {
+      slowFrames = took > 20 ? slowFrames + 1 : Math.max(0, slowFrames - 2);
+      const drawn = Math.min(window.devicePixelRatio || 1, sharpness);
+      if (slowFrames > 60 && drawn > 1) {
+        sharpness = Math.max(1, drawn - 0.25);
+        slowFrames = 0;
+        resize();
+      }
+    }
     lastTs = now;
     if (!handle.manual) step(dt);
     requestAnimationFrame(tick);
@@ -1482,6 +1776,7 @@ export function startGame(): void {
     body,
     controller,
     level,
+    wood,
     get equipment() {
       return equipment;
     },
@@ -1504,8 +1799,11 @@ export function startGame(): void {
       return toolSwitch;
     },
     takes,
+    renderer,
     camera,
     step,
+    gearSets: GEAR_SETS.map((g) => ({ id: g.id, tier: g.tier, name: g.name })),
+    setGearSet: selectGearSet,
     setCamera: (yaw: number, pitch: number, distance = CAMERA_DISTANCE, height = CAMERA_FOCUS_HEIGHT) => {
       camYaw = yaw;
       camPitch = pitch;
@@ -1536,7 +1834,7 @@ export function startGame(): void {
     status.id = 'verify-status';
     root.appendChild(status);
     const begin = () => {
-      if (!animator || !equipment) return void setTimeout(begin, 200); // the hero is still loading
+      if (!animator || !equipment || gearChanging) return void setTimeout(begin, 200); // the hero, or the tier asked for with ?gear=, is still loading
       void runVerification(handle, (text) => (status.textContent = `Checking: ${text}`), verifyOnly).then((rows) => {
         status.remove();
         showReport(rows, root);

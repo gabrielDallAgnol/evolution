@@ -14,7 +14,9 @@ interface RibbonSample {
  */
 export class SlashRibbon3D {
   readonly mesh: THREE.Mesh;
-  private readonly maxPoints = 28;
+  private readonly maxPoints = 96;
+  /** Colours of the trail's outer and inner edge, when the game sets them; otherwise they come from the weapon. */
+  tint: { tip: THREE.Color; base: THREE.Color } | null = null;
   private readonly samples: RibbonSample[] = [];
   private readonly geometry: THREE.BufferGeometry;
   private readonly positions: Float32Array;
@@ -73,7 +75,7 @@ export class SlashRibbon3D {
   }
 
   update(dt: number, weapon: WeaponType): void {
-    const maxAge = 0.16;
+    const maxAge = this.tint ? 0.13 : 0.16;
     for (let i = this.samples.length - 1; i >= 0; i--) {
       this.samples[i].age += dt;
       if (this.samples[i].age >= maxAge) {
@@ -96,22 +98,53 @@ export class SlashRibbon3D {
     this.rebuildGeometry(weapon, 0.16);
   }
 
+  /**
+   * A smooth curve through where the blade was each frame. A fast swing turns a long way between
+   * two frames; joined straight, the trail is all corners.
+   */
+  private smoothed(): RibbonSample[] {
+    const raw = this.samples;
+    if (!this.tint || raw.length < 3) return raw;
+    const steps = Math.min(9, Math.floor((this.maxPoints - 1) / (raw.length - 1)));
+    const at = (i: number) => raw[THREE.MathUtils.clamp(i, 0, raw.length - 1)];
+    const through = (a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, d: THREE.Vector3, t: number) => {
+      const axis = (k: 'x' | 'y' | 'z') =>
+        0.5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t * t * t);
+      return new THREE.Vector3(axis('x'), axis('y'), axis('z'));
+    };
+    const out: RibbonSample[] = [];
+    for (let i = 0; i < raw.length - 1; i++) {
+      const [p, q, r, s] = [at(i - 1), at(i), at(i + 1), at(i + 2)];
+      for (let k = 0; k < steps; k++) {
+        const t = k / steps;
+        const base = through(p.base, q.base, r.base, s.base, t);
+        // The blade keeps its length on the way round.
+        const tip = through(p.tip, q.tip, r.tip, s.tip, t).sub(base);
+        tip.setLength(THREE.MathUtils.lerp(q.tip.distanceTo(q.base), r.tip.distanceTo(r.base), t)).add(base);
+        out.push({ tip, base, age: THREE.MathUtils.lerp(q.age, r.age, t), alpha: THREE.MathUtils.lerp(q.alpha, r.alpha, t) });
+      }
+    }
+    out.push(raw[raw.length - 1]);
+    return out;
+  }
+
   private rebuildGeometry(weapon: WeaponType, maxAge: number): void {
-    const n = this.samples.length;
-    if (n < 2 || weapon === 'none') {
+    const samples = this.smoothed();
+    const n = samples.length;
+    if (n < 2 || (weapon === 'none' && !this.tint)) {
       this.geometry.setDrawRange(0, 0);
       return;
     }
 
-    const tipColor = new THREE.Color(
+    const tipColor = this.tint?.tip ?? new THREE.Color(
       weapon === 'staff' ? 0x67ffea : weapon === 'dagger' ? 0x93c5fd : 0xffdf80
     );
-    const baseColor = new THREE.Color(
+    const baseColor = this.tint?.base ?? new THREE.Color(
       weapon === 'staff' ? 0x0ea5e9 : weapon === 'dagger' ? 0x2563eb : 0xea580c
     );
 
     for (let i = 0; i < n; i++) {
-      const s = this.samples[i];
+      const s = samples[i];
       const life = THREE.MathUtils.clamp(1 - s.age / maxAge, 0, 1);
       const frac = Math.pow(i / (n - 1), 0.75);
       const intensity = life * frac * s.alpha * 1.15;
@@ -141,14 +174,37 @@ export class SlashRibbon3D {
 }
 
 interface ParticleItem {
-  mesh: THREE.Mesh;
+  mesh: THREE.Mesh | THREE.Sprite;
   vx: number;
   vy: number;
   vz: number;
   life: number;
   maxLife: number;
   baseScale: number;
-  kind: 'dust' | 'spark' | 'ring';
+  kind: 'dust' | 'spark' | 'ring' | 'bit';
+  spin?: THREE.Vector3;
+  /** For a bit: how fast it can fall. A leaf floats, a chip drops. */
+  drift?: number;
+}
+
+let puff: THREE.CanvasTexture | null = null;
+/** A small painted cloud: a few overlapping soft rounds, lit from above. */
+function puffTexture(): THREE.CanvasTexture {
+  if (puff) return puff;
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d')!;
+  for (const [x, y, r, a] of [[32, 34, 22, 0.75], [22, 36, 14, 0.6], [43, 37, 14, 0.6], [30, 25, 14, 0.6], [39, 27, 11, 0.5]]) {
+    const grad = g.createRadialGradient(x, y - r * 0.2, r * 0.1, x, y, r);
+    grad.addColorStop(0, `rgba(255,255,255,${a})`);
+    grad.addColorStop(0.6, `rgba(240,240,240,${a * 0.6})`);
+    grad.addColorStop(1, 'rgba(225,225,225,0)');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 64, 64);
+  }
+  puff = new THREE.CanvasTexture(c);
+  puff.colorSpace = THREE.SRGBColorSpace;
+  return puff;
 }
 
 /**
@@ -157,34 +213,27 @@ interface ParticleItem {
 export class Particles3D {
   readonly group = new THREE.Group();
   private readonly items: ParticleItem[] = [];
-  private readonly dustGeo = new THREE.DodecahedronGeometry(0.08, 0);
   private readonly sparkGeo = new THREE.OctahedronGeometry(0.045, 0);
+  private readonly chipGeo = new THREE.BoxGeometry(0.07, 0.018, 0.035);
+  private readonly leafGeo = new THREE.CircleGeometry(0.055, 5).scale(1, 0.6, 1);
   private readonly ringGeo = new THREE.TorusGeometry(0.18, 0.018, 6, 20);
 
-  spawnDust(x: number, y: number, z: number, count = 4, strength = 1): void {
+  /** Soft puffs that roll out along the ground, grow and thin away. */
+  spawnDust(x: number, y: number, z: number, count = 4, strength = 1, color = 0xb5a482): void {
     for (let i = 0; i < count; i++) {
-      const mat = new THREE.MeshBasicMaterial({
-        color: 0xd6c7ad,
-        transparent: true,
-        opacity: 0.55,
-        depthWrite: false,
-      });
-      const m = new THREE.Mesh(this.dustGeo, mat);
-      m.position.set(
-        x + (Math.random() - 0.5) * 0.22,
-        y + 0.05 + Math.random() * 0.06,
-        z + (Math.random() - 0.5) * 0.22
-      );
-      const sc = (0.65 + Math.random() * 0.7) * strength;
+      const mat = new THREE.SpriteMaterial({ map: puffTexture(), color, transparent: true, opacity: 0, depthWrite: false, rotation: Math.random() * 6.3 });
+      const m = new THREE.Sprite(mat);
+      m.position.set(x + (Math.random() - 0.5) * 0.2, y + 0.09 + Math.random() * 0.05, z + (Math.random() - 0.5) * 0.2);
+      const sc = (0.16 + Math.random() * 0.14) * strength;
       m.scale.setScalar(sc);
       this.group.add(m);
       this.items.push({
         mesh: m,
-        vx: (Math.random() - 0.5) * 1.4 * strength,
-        vy: (0.4 + Math.random() * 0.9) * strength,
-        vz: (Math.random() - 0.5) * 1.4 * strength,
+        vx: (Math.random() - 0.5) * 1.3 * strength,
+        vy: (0.15 + Math.random() * 0.45) * strength,
+        vz: (Math.random() - 0.5) * 1.3 * strength,
         life: 0,
-        maxLife: 0.35 + Math.random() * 0.2,
+        maxLife: 0.45 + Math.random() * 0.35,
         baseScale: sc,
         kind: 'dust',
       });
@@ -214,6 +263,34 @@ export class Particles3D {
         maxLife: 0.25 + Math.random() * 0.16,
         baseScale: sc,
         kind: 'spark',
+      });
+    }
+  }
+
+  /** Solid bits that tumble to the ground and lie there a moment: wood chips, or leaves that float down. */
+  spawnBits(pos: THREE.Vector3, count: number, colors: number[], kind: 'chip' | 'leaf', spread = 0.1): void {
+    for (let i = 0; i < count; i++) {
+      const leaf = kind === 'leaf';
+      const mat = new THREE.MeshBasicMaterial({ color: colors[Math.floor(Math.random() * colors.length)], side: THREE.DoubleSide, transparent: true });
+      mat.color.multiplyScalar(0.75 + Math.random() * 0.35);
+      const m = new THREE.Mesh(leaf ? this.leafGeo : this.chipGeo, mat);
+      m.position.set(pos.x + (Math.random() - 0.5) * 2 * spread, Math.max(0.1, pos.y + (Math.random() - 0.5) * 1.4 * spread), pos.z + (Math.random() - 0.5) * 2 * spread);
+      m.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
+      const sc = 0.7 + Math.random() * 0.8;
+      m.scale.setScalar(sc);
+      this.group.add(m);
+      const push = leaf ? 1.6 : 3.2;
+      this.items.push({
+        mesh: m,
+        vx: (Math.random() - 0.5) * push,
+        vy: leaf ? Math.random() * 1.2 : 1 + Math.random() * 2.2,
+        vz: (Math.random() - 0.5) * push,
+        life: 0,
+        maxLife: (leaf ? 2.2 : 0.9) + Math.random() * 0.8,
+        baseScale: sc,
+        kind: 'bit',
+        spin: new THREE.Vector3((Math.random() - 0.5) * 12, (Math.random() - 0.5) * 12, (Math.random() - 0.5) * 12),
+        drift: leaf ? 0.9 : 20,
       });
     }
   }
@@ -258,6 +335,20 @@ export class Particles3D {
       if (it.kind === 'ring') {
         it.mesh.scale.setScalar(0.6 + t * 4.2);
         mat.opacity = (1 - t) * 0.8;
+      } else if (it.kind === 'bit') {
+        const p = it.mesh.position;
+        if (p.y > 0.02) {
+          it.vy = Math.max(it.vy - 9.8 * dt, -it.drift!);
+          p.x += it.vx * dt;
+          p.y = Math.max(0.02, p.y + it.vy * dt);
+          p.z += it.vz * dt;
+          it.mesh.rotation.x += it.spin!.x * dt;
+          it.mesh.rotation.y += it.spin!.y * dt;
+          it.mesh.rotation.z += it.spin!.z * dt;
+        } else {
+          it.mesh.rotation.x = Math.PI / 2;
+        }
+        mat.opacity = Math.min(1, (1 - t) * 4);
       } else if (it.kind === 'spark') {
         it.mesh.position.x += it.vx * dt;
         it.mesh.position.y += it.vy * dt;
@@ -271,8 +362,9 @@ export class Particles3D {
         it.mesh.position.z += it.vz * dt;
         it.vx *= Math.exp(-4 * dt);
         it.vz *= Math.exp(-4 * dt);
-        it.mesh.scale.setScalar(it.baseScale * (0.7 + t * 1.1));
-        mat.opacity = (1 - t) * 0.45;
+        it.vy *= Math.exp(-2.5 * dt);
+        it.mesh.scale.setScalar(it.baseScale * (0.8 + 1.9 * Math.sqrt(t)));
+        mat.opacity = Math.min(1, t * 12) * (1 - t) * (1 - t) * 0.5;
       }
     }
   }

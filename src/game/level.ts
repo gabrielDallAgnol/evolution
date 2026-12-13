@@ -29,6 +29,8 @@ export interface Blocker {
   z1: number;
   y0: number;
   y1: number;
+  /** Round (a trunk, a stump, a boulder): this far from the middle of the box. A body slides off it instead of catching on a corner. */
+  round?: number;
   /** Set on gate doors; an open gate does not block. */
   gate?: Gate;
 }
@@ -51,7 +53,7 @@ export interface FloorInfo {
 
 /** Something the hero can walk up to and use. What happens depends on its kind and what is in hand. */
 export interface Usable {
-  kind: 'tree' | 'item' | 'notice' | 'carry';
+  kind: 'item' | 'notice' | 'carry';
   label: string;
   x: number;
   z: number;
@@ -62,6 +64,22 @@ export interface Usable {
   /** For an item or something carried: the object that is picked up. */
   object?: THREE.Object3D;
   taken?: boolean;
+}
+
+export type TreeKind = 'tree_oak_a' | 'tree_oak_b' | 'tree_pine_a' | 'tree_pine_b' | 'tree_birch_a' | 'tree_dead_a';
+
+/** A standing tree, as planted. It is drawn by forest.ts and cut by woodcutting.ts. */
+export interface TreeInstance {
+  kind: TreeKind;
+  x: number;
+  z: number;
+  scale: number;
+  yaw: number;
+  /** Thickness of the trunk where it is struck. */
+  radius: number;
+  /** Shown only when the tree's model is missing. Its first child, the trunk, stops the camera. */
+  placeholder: THREE.Group;
+  blocker: Blocker;
 }
 
 export interface Level {
@@ -75,6 +93,8 @@ export interface Level {
   cameraSolids: THREE.Object3D[];
   /** Things the hero can use. */
   usables: Usable[];
+  /** Cuttable trees across the woods. */
+  trees: TreeInstance[];
   /** Name of the place at a position, for the HUD. */
   placeName: (x: number, y: number) => string;
   setGateOpen: (gate: Gate, open: boolean) => void;
@@ -83,6 +103,8 @@ export interface Level {
 export const TOWER_W = 48;
 /** Home is a walk away from the tower, which stands on the horizon from the house. */
 export const HOME_X = -150;
+/** The thick woods around home: a circle centred on the yard. */
+export const FOREST = { x: HOME_X, z: -4, radius: 60 };
 export const STOREY_H = 9;
 export const FLOOR1_Y = 5;
 /** A room runs from its back wall to its open front edge. */
@@ -173,6 +195,7 @@ export function buildLevel(): Level {
   const floors: FloorInfo[] = [];
   const cameraSolids: THREE.Object3D[] = [];
   const usables: Usable[] = [];
+  const trees: TreeInstance[] = [];
 
   const materials = new Map<number, THREE.MeshStandardMaterial>();
   const mat = (color: number) => {
@@ -238,8 +261,9 @@ export function buildLevel(): Level {
     // On the ground.
     item(hx + 3, 0.1, 2.6, 'mushroom', 0);
     // On a stump, at waist height.
-    blockBox(hx + 4.85, hx + 5.15, 0, 0.75, 2.85, 3.15, 0x6b5a4a);
-    item(hx + 5, 0.84, 3, 'apple', 0.15);
+    const testStump = blockBox(hx + 4.85, hx + 5.15, 0, 0.65, 2.85, 3.15, 0x6b5a4a);
+    testStump.mesh.name = 'Test_Stump';
+    item(hx + 5, 0.74, 3, 'apple', 0.15);
     // On a shelf, overhead.
     blockBox(hx + 6.9, hx + 7.1, 0, 1.4, 2.9, 3.1, PALETTE.house);
     box(hx + 6.7, hx + 7.3, 1.36, 1.4, 2.75, 3.25, PALETTE.house);
@@ -250,6 +274,7 @@ export function buildLevel(): Level {
     usables.push({ kind: 'notice', label: 'notice', x: hx + 9, z: 3, radius: 0.12, height: 1.35 });
     // A log, heavy enough to need both arms. It lies along X; its ends are where the hands go.
     const log = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.62, 12), mat(0x7a5a3a));
+    log.name = 'Test_Log';
     log.geometry.rotateZ(Math.PI / 2);
     log.position.set(hx + 11, 0.11, 3);
     log.castShadow = true;
@@ -258,8 +283,9 @@ export function buildLevel(): Level {
     label('TRY: E', hx + 7, 2.5, 3, 0.35);
   }
 
-  // Trees (placeholders): thick around the house, thinner along the way, clear of the path
-  // and of the line of sight from the door to the tower.
+  // Trees: thick around the house, thinner along the way, clear of the path
+  // and of the line of sight from the door to the tower. Drawn by forest.ts; the cones here
+  // only show when a land/tree_*.glb is missing.
   {
     const trunkMat = mat(0x4f3f30);
     const leafMat = mat(0x3f5a3a);
@@ -268,30 +294,71 @@ export function buildLevel(): Level {
       seed = (seed * 16807) % 2147483647;
       return seed / 2147483647;
     };
-    const tree = (x: number, z: number, size: number) => {
-      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22 * size, 0.3 * size, 2.4 * size, 8), trunkMat);
-      trunk.position.set(x, 1.2 * size, z);
-      const leaves = new THREE.Mesh(new THREE.ConeGeometry(1.9 * size, 5.2 * size, 9), leafMat);
-      leaves.position.set(x, 4.6 * size, z);
+    const TRUNK_RADIUS: Record<TreeKind, number> = { tree_oak_a: 0.34, tree_oak_b: 0.29, tree_pine_a: 0.27, tree_pine_b: 0.27, tree_birch_a: 0.2, tree_dead_a: 0.3 };
+    /** Each kind grows in stands: slow waves across the land decide which one a spot favours. */
+    const stand = (x: number, z: number) => Math.sin(x * 0.11 + 1.3) + Math.sin(z * 0.13 - 0.4) + Math.sin((x + z) * 0.07);
+    const pickSpecies = (x: number, z: number): TreeKind => {
+      const r = rand();
+      if (x > -58) {
+        // Near the Spire: dead snags & wind-swept pines
+        if (r < 0.45) return 'tree_dead_a';
+        if (r < 0.78) return 'tree_pine_b';
+        return 'tree_pine_a';
+      }
+      if (r < 0.03) return 'tree_dead_a';
+      const s = stand(x, z) + (rand() - 0.5) * 1.6;
+      if (s > 0.75) return r < 0.6 ? 'tree_pine_a' : 'tree_pine_b';
+      if (s < -1.25) return r < 0.75 ? 'tree_birch_a' : 'tree_oak_b';
+      return r < 0.5 ? 'tree_oak_a' : r < 0.88 ? 'tree_oak_b' : 'tree_birch_a';
+    };
+    const addTree = (x: number, z: number, scale: number, kind: TreeKind, yaw: number) => {
+      const r = TRUNK_RADIUS[kind] * scale;
+      const placeholder = new THREE.Group();
+      placeholder.position.set(x, 0, z);
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.85, r * 1.15, 2.4 * scale, 8), trunkMat);
+      trunk.position.set(0, 1.2 * scale, 0);
+      const leaves = new THREE.Mesh(new THREE.ConeGeometry(1.7 * scale, 4.6 * scale, 9), leafMat);
+      leaves.position.set(0, 4.3 * scale, 0);
       for (const m of [trunk, leaves]) {
         m.castShadow = true;
         m.receiveShadow = true;
-        group.add(m);
+        placeholder.add(m);
       }
-      cameraSolids.push(trunk);
-      usables.push({ kind: 'tree', label: 'tree', x, z, radius: 0.26 * size, height: 1.05 });
-      blockers.push({ x0: x - 0.26 * size, x1: x + 0.26 * size, z0: z - 0.26 * size, z1: z + 0.26 * size, y0: 0, y1: 2.4 * size });
+      // Kept out of the scene, where hundreds of hidden objects would cost time every frame. The trunk
+      // still stops the camera; forest.ts adds the placeholder if the tree's model is missing.
+      placeholder.updateMatrixWorld(true);
+      const blocker: Blocker = { x0: x - r, x1: x + r, z0: z - r, z1: z + r, y0: 0, y1: 2.6 * scale, round: r };
+      blockers.push(blocker);
+      trees.push({ kind, x, z, scale, yaw, radius: r, placeholder, blocker });
     };
-    let placed = 0;
-    while (placed < 150) {
-      const x = HOME_X - 60 + rand() * (TOWER_W + 110 - HOME_X);
+
+    /** Ground that stays clear: the yard, the things to try, the path and the view along it, the tower's foot. */
+    const keptClear = (x: number, z: number) =>
+      Math.hypot(x - HOME_X, z + 4) < 9.5 ||
+      (x > HOME_X && x < HOME_X + 14 && z > -7 && z < 7) ||
+      (x > HOME_X && Math.abs(z + 1.5) < 4.6 + (x - HOME_X) * 0.05) ||
+      (x > -25 && x < TOWER_W + 12 && z > -22 && z < 16);
+    const crowded = (x: number, z: number, gap: number) => trees.some((t) => Math.hypot(t.x - x, t.z - z) < gap);
+
+    // The forest around home. Trees at the edge of the yard are younger; the old ones stand deeper in.
+    for (let tries = 0, placed = 0; placed < 560 && tries < 12000; tries++) {
+      const a = rand() * Math.PI * 2;
+      const r = Math.sqrt(rand()) * FOREST.radius;
+      const x = FOREST.x + Math.cos(a) * r;
+      const z = FOREST.z + Math.sin(a) * r;
+      const depth = Math.min(1, Math.max(0, (r - 10) / 18));
+      const scale = 0.82 + rand() * (0.3 + 0.4 * depth);
+      if (keptClear(x, z) || crowded(x, z, 2.5 + scale * 0.8)) continue;
+      addTree(x, z, scale, pickSpecies(x, z), rand() * Math.PI * 2);
+      placed++;
+    }
+
+    // Scattered trees along the way to the tower.
+    for (let placed = 0; placed < 100; ) {
+      const x = HOME_X + 40 + rand() * (TOWER_W + 10 - HOME_X);
       const z = -65 + rand() * 130;
-      const nearHome = Math.hypot(x - HOME_X, z + 4) < 45;
-      if (!nearHome && rand() > 0.35) continue; // the woods thin out away from the house
-      if (Math.hypot(x - HOME_X, z + 4) < 9) continue; // the yard
-      if (x > HOME_X && Math.abs(z + 1.5) < 5 + (x - HOME_X) * 0.05) continue; // the path and the view along it
-      if (x > -25 && x < TOWER_W + 12 && z > -22 && z < 16) continue; // the tower's foot
-      tree(x, z, 0.8 + rand() * 0.7);
+      if (Math.hypot(x - FOREST.x, z - FOREST.z) < FOREST.radius || keptClear(x, z) || crowded(x, z, 3.5)) continue;
+      addTree(x, z, 0.88 + rand() * 0.3, pickSpecies(x, z), rand() * Math.PI * 2);
       placed++;
     }
   }
@@ -446,6 +513,7 @@ export function buildLevel(): Level {
     spawn: { x: HOME_X + 6, y: 0, z: -1.5 },
     cameraSolids,
     usables,
+    trees,
     placeName,
     setGateOpen,
   };
@@ -501,11 +569,22 @@ export function groundHeight(level: Level, x: number, z: number, y: number): num
   return best;
 }
 
-function blocked(level: Level, x: number, z: number, y: number, body: Body): boolean {
+/** True when something solid is in the way of a body standing at (x, z). */
+export function blocked(level: Level, x: number, z: number, y: number, body: Body, rounds = true): boolean {
   for (const b of level.blockers) {
     if (b.gate?.open) continue;
+    if (b.round !== undefined) {
+      // (Only for asking whether there is room: a moving body is put off round things in `moveBody`.)
+      if (rounds && Math.hypot(x - (b.x0 + b.x1) / 2, z - (b.z0 + b.z1) / 2) < b.round + body.radius && y + body.height > b.y0 && y + 0.05 < b.y1) return true;
+      continue;
+    }
     if (x + body.radius <= b.x0 || x - body.radius >= b.x1) continue;
     if (z + body.radius <= b.z0 || z - body.radius >= b.z1) continue;
+    // Already inside it (a trunk came down here): let the body walk out, but no deeper in.
+    if (body.x + body.radius > b.x0 && body.x - body.radius < b.x1 && body.z + body.radius > b.z0 && body.z - body.radius < b.z1) {
+      const [cx, cz] = [(b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2];
+      if (Math.hypot(x - cx, z - cz) >= Math.hypot(body.x - cx, body.z - cz)) continue;
+    }
     if (y + body.height > b.y0 && y + 0.05 < b.y1) return true;
   }
   return false;
@@ -518,7 +597,7 @@ function blocked(level: Level, x: number, z: number, y: number, body: Body): boo
 export function moveBody(body: Body, level: Level, dt: number): void {
   const tryMove = (nx: number, nz: number): boolean => {
     const ground = groundAt(level, nx, nz, body.y, body.height);
-    if (ground === null || blocked(level, nx, nz, ground, body)) return false;
+    if (ground === null || blocked(level, nx, nz, ground, body, false)) return false;
     body.x = nx;
     body.z = nz;
     body.y = ground;
@@ -526,4 +605,27 @@ export function moveBody(body: Body, level: Level, dt: number): void {
   };
   if (body.vx !== 0 && !tryMove(body.x + body.vx * dt, body.z)) body.vx = 0;
   if (body.vz !== 0 && !tryMove(body.x, body.z + body.vz * dt)) body.vz = 0;
+
+  // Off anything round that was walked into: straight out from its middle, which carries the
+  // body on round it. What is left of the speed is what goes past.
+  for (const b of level.blockers) {
+    if (b.round === undefined || body.y + body.height <= b.y0 || body.y + 0.05 >= b.y1) continue;
+    let dx = body.x - (b.x0 + b.x1) / 2;
+    let dz = body.z - (b.z0 + b.z1) / 2;
+    const reach = b.round + body.radius;
+    const distance = Math.hypot(dx, dz);
+    if (distance >= reach) continue;
+    if (distance < 1e-4) dx = 1;
+    const k = 1 / Math.max(distance, 1e-4);
+    dx *= k;
+    dz *= k;
+    // (No faster than a brisk step: something that came down on the hero eases them out.)
+    const out = Math.min(reach - distance, Math.max(Math.hypot(body.vx, body.vz), 2.5) * dt * 1.2);
+    tryMove(body.x + dx * out, body.z + dz * out);
+    const into = body.vx * dx + body.vz * dz;
+    if (into < 0) {
+      body.vx -= dx * into;
+      body.vz -= dz * into;
+    }
+  }
 }

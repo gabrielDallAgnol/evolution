@@ -1,0 +1,26 @@
+{
+  "comment": "Pixels (1024x1024, y down) where the concept art shows the shield and the axe. They are separate objects in the game, so they are painted out before the drawings become a body.",
+  "views": "public/assets/reference/gear/t1_scavenger",
+  "edits": {
+    "front": [
+      { "op": "white", "rect": [398, 493, 422, 514] },
+      { "op": "white", "poly": [[362, 515], [398, 500], [424, 494], [424, 502], [408, 522], [397, 540], [391, 556], [388, 570], [380, 570], [368, 548], [361, 524]] },
+      { "op": "metal", "rect": [358, 505, 424, 574] }
+    ],
+    "back": [
+      { "op": "white", "rect": [615, 498, 660, 598] },
+      { "op": "mirror", "ellipse": [568, 455, 56, 66], "about": 517 },
+      { "op": "fill", "rect": [588, 503, 615, 592] },
+      { "op": "fill", "poly": [[596, 515], [615, 515], [615, 548], [569, 680], [548, 672]] }
+    ],
+    "left": [
+      { "op": "metal", "rect": [358, 376, 397, 486] }
+    ],
+    "right": [
+      { "op": "metal", "rect": [622, 374, 666, 466] },
+      { "op": "white", "poly": [[546, 600], [586, 655], [562, 676], [541, 640], [541, 622]] },
+      { "op": "fill", "poly": [[410, 536], [480, 502], [497, 520], [497, 546], [458, 553], [458, 593], [440, 589], [418, 563]] },
+      { "op": "fill", "poly": [[526, 592], [546, 596], [560, 621], [535, 624]] }
+    ]
+  }
+}

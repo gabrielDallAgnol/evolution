@@ -30,6 +30,14 @@ const FADE_SECONDS: Record<string, number> = { attack1: 0.07, attack2: 0.07, att
 /** How far the hips come down at a full crouch, in metres. */
 const CROUCH_DEPTH = 0.53;
 const STANCE_FADE_SECONDS = 0.3;
+/**
+ * The ground speed at which the feet of the recorded walk and run stand still, in m/s (measured
+ * on the planted foot). The hero moves faster than either: the stride is drawn out and the
+ * steps quickened, between them by exactly as much as it takes for a planted foot not to slide.
+ */
+const CLIP_SPEED: Record<string, number> = { walk: 1.1, run: 3.0 };
+/** How much of that comes from longer strides rather than quicker steps, 0..1. Runners lengthen; walkers quicken. */
+const STRIDE_SHARE = { walk: 0.42, run: 0.62 };
 /** Fastest the elbow swings round the shoulder-wrist line, in radians per second. */
 const ELBOW_SWING_SPEED = 5.5;
 /** Natural per-phalanx curl ratios (proximal -> medial -> distal). */
@@ -116,6 +124,8 @@ export const HAND_POSES = {
   open: { index: 0.06, middle: 0.08, ring: 0.1, pinky: 0.12, thumb: 0.05, thumbIn: 0.05, thumbOppose: 0.05 },
   /** Natural anatomical cascade: pinky curls slightly more than index. */
   relaxed: { index: 0.28, middle: 0.36, ring: 0.44, pinky: 0.52, thumb: 0.18, thumbIn: 0.28, thumbOppose: 0.25 },
+  /** Under something thick and round that lies on the palm. */
+  cradle: { index: 0.42, middle: 0.46, ring: 0.5, pinky: 0.52, thumb: 0.12, thumbIn: 0.05, thumbOppose: 0.1 },
   /** Wrapped firmly round a tool handle. */
   grip: { index: 1.08, middle: 1.15, ring: 1.2, pinky: 1.24, thumb: 0.52, thumbIn: 0.92, thumbOppose: 0.55 },
   fist: { index: 1.32, middle: 1.38, ring: 1.42, pinky: 1.45, thumb: 0.68, thumbIn: 0.8, thumbOppose: 0.5 },
@@ -273,6 +283,7 @@ const _q = new THREE.Quaternion();
 const _q2 = new THREE.Quaternion();
 const _yawQ = new THREE.Quaternion();
 const _leanQ = new THREE.Quaternion();
+const _strideDir = new THREE.Vector3();
 const _euler = new THREE.Euler();
 const _a = new THREE.Vector3();
 const _b = new THREE.Vector3();
@@ -398,6 +409,10 @@ export class HeroAnimator {
   private armSwing = 0;
   /** The share of the clips' forward lean being taken out now, and how much of the legs is walking or running. */
   private upright = 0;
+  /** How much longer than the clips' the strides are. */
+  private reachOut = 1;
+  /** The lean the clips give each length of the back, hips to head, evened out over a few strides. */
+  private backLean: number[] | null = null;
   private moveLower = 1;
   private moveShare = 1;
   private runShare = 0;
@@ -492,40 +507,62 @@ export class HeroAnimator {
         }
         if (joints.length) this.fingers.set(side === 'Left' ? 'left' : 'right', joints);
       }
-      this.collider = new BodyCollider(glb.root, this.bones);
-      for (const [hand, rig] of this.hands) {
-        const side = hand === 'left' ? 'Left' : 'Right';
-        // The upper arm lies against the chest by nature (and its sleeve is wide): only its
-        // core is kept out of the body. The forearm is tested at nearly its full thickness.
-        rig.radii = ARM_POINTS.map((p) =>
-          p.on === 'hand' ? HAND_THICK : p.on === 'upper' ? this.collider.thickness(`${side}Arm`, p.at) * 0.4 : this.collider.thickness(`${side}ForeArm`, p.at) * 0.85
-        );
-        const [a, b, c] = [rig.limb.root, rig.limb.mid, rig.limb.end].map((joint) => joint.getWorldPosition(new THREE.Vector3()));
-        rig.length = a.distanceTo(b) + b.distanceTo(c);
-        rig.collar = bone(`${side}Shoulder`);
-      }
+      this.measureShapes();
     });
     // The arms hanging at the sides, for the standing pose and for arms that swing by themselves.
     this.inBindPose(() => {
       this.lowerArms();
-      // In this pose the arms are clear of the real body (checked on the mesh): whatever the
-      // shapes report here is their own error, at each point of the arm.
-      this.collider.update();
-      for (const rig of this.hands.values()) {
-        const { root, mid, end } = rig.limb;
-        const [shoulder, elbow, wrist] = [root, mid, end].map((joint) => joint.getWorldPosition(new THREE.Vector3()));
-        rig.slack = ARM_POINTS.map(({ on, at }, i) => {
-          if (on === 'upper') _p.lerpVectors(shoulder, elbow, at);
-          else if (on === 'fore') _p.lerpVectors(elbow, wrist, at);
-          else _p.copy(rig.fingers).transformDirection(end.matrixWorld).multiplyScalar(at).add(wrist);
-          // (Less is taken off for the hand: it is the hand that goes into a thigh in a swing.)
-          return Math.min(this.collider.probe(_p, rig.radii[i], on === 'hand' ? rig.own : rig.whole) + 0.004, on === 'hand' ? 0.03 : 0.045);
-        });
-      }
+      this.measureSlack();
       for (const side of ['Left', 'Right'] as const) {
         const chain = [`${side}Shoulder`, `${side}Arm`, `${side}ForeArm`, `${side}Hand`].map(bone).filter((b): b is THREE.Bone => b !== null);
         this.armHang.set(side === 'Left' ? 'left' : 'right', chain.map((b) => ({ bone: b, hang: b.quaternion.clone() })));
       }
+    });
+  }
+
+  /** In the bind pose: fit the body's shapes to the mesh that is on now, and size the arms' test points from them. */
+  private measureShapes(): void {
+    this.collider = new BodyCollider(this.glb.root, this.bones);
+    for (const [hand, rig] of this.hands) {
+      const side = hand === 'left' ? 'Left' : 'Right';
+      // The upper arm lies against the chest by nature (and its sleeve is wide): only its
+      // core is kept out of the body. The forearm is tested at nearly its full thickness.
+      rig.radii = ARM_POINTS.map((p) =>
+        p.on === 'hand' ? HAND_THICK : p.on === 'upper' ? this.collider.thickness(`${side}Arm`, p.at) * 0.4 : this.collider.thickness(`${side}ForeArm`, p.at) * 0.85
+      );
+      const [a, b, c] = [rig.limb.root, rig.limb.mid, rig.limb.end].map((joint) => joint.getWorldPosition(new THREE.Vector3()));
+      rig.length = a.distanceTo(b) + b.distanceTo(c);
+      rig.collar = this.bones.get(`${side}Shoulder`) ?? null;
+    }
+  }
+
+  /** With the arms hanging at the sides: what the shapes report there is their own error, at each point of the arm. */
+  private measureSlack(most = 0.045): void {
+    // In this pose the arms are clear of the real body (checked on the mesh).
+    this.collider.update();
+    for (const rig of this.hands.values()) {
+      const { root, mid, end } = rig.limb;
+      const [shoulder, elbow, wrist] = [root, mid, end].map((joint) => joint.getWorldPosition(new THREE.Vector3()));
+      rig.slack = ARM_POINTS.map(({ on, at }, i) => {
+        if (on === 'upper') _p.lerpVectors(shoulder, elbow, at);
+        else if (on === 'fore') _p.lerpVectors(elbow, wrist, at);
+        else _p.copy(rig.fingers).transformDirection(end.matrixWorld).multiplyScalar(at).add(wrist);
+        // (Less is taken off for the hand: it is the hand that goes into a thigh in a swing.)
+        return Math.min(this.collider.probe(_p, rig.radii[i], on === 'hand' ? rig.own : rig.whole) + 0.004, on === 'hand' ? 0.03 : most);
+      });
+    }
+  }
+
+  /**
+   * The body has changed (a gear tier put another body in the hero's place): fit the shapes
+   * that keep arms and gear out of it to the new one. The skeleton is the same, so nothing else moves.
+   */
+  remeasureBody(): void {
+    this.inBindPose(() => this.measureShapes());
+    this.inBindPose(() => {
+      this.lowerArms();
+      // Armour stands off the body and its sleeves and plates are read as part of the trunk: the error is larger.
+      this.measureSlack(0.11);
     });
   }
 
@@ -584,6 +621,14 @@ export class HeroAnimator {
 
   /** Register a clip (from a file or made in code), split at the waist so its halves mix separately. */
   addClip(clip: THREE.AnimationClip): void {
+    // Exported clips have their first pose a frame in, not at nought. Played from nought, a loop
+    // stands still for that frame every time round: a hitch in each stride.
+    const start = Math.min(...clip.tracks.map((track) => track.times[0]));
+    if (start > 1e-4) {
+      clip = clip.clone();
+      for (const track of clip.tracks) track.shift(-start);
+      clip.duration -= start;
+    }
     const upper = clip.tracks.filter((t) => UPPER_BODY.test(t.name.split('.')[0]));
     const lower = clip.tracks.filter((t) => !UPPER_BODY.test(t.name.split('.')[0]));
     const make = (suffix: string, tracks: THREE.KeyframeTrack[]) => {
@@ -949,8 +994,10 @@ export class HeroAnimator {
     if (walk && run) {
       // Walk and run share one stride phase and play faster or slower to match the ground speed.
       const cycle = THREE.MathUtils.lerp(walk.duration, run.duration, runT);
-      const natural = THREE.MathUtils.lerp(this.set.walkSpeed, this.set.runSpeed, runT);
-      this.stride = (this.stride + (dt * THREE.MathUtils.clamp(this.speed / natural, 0.55, 1.35)) / cycle) % 1;
+      const natural = THREE.MathUtils.lerp(CLIP_SPEED[this.set.walk] ?? this.set.walkSpeed, CLIP_SPEED[this.set.run] ?? this.set.runSpeed, runT);
+      const faster = THREE.MathUtils.clamp(this.speed / natural, 0.45, 2);
+      this.reachOut = Math.max(0.8, Math.pow(faster, THREE.MathUtils.lerp(STRIDE_SHARE.walk, STRIDE_SHARE.run, runT)));
+      this.stride = (this.stride + (dt * faster) / this.reachOut / cycle) % 1;
     }
     this.idleClock += dt;
 
@@ -1062,7 +1109,10 @@ export class HeroAnimator {
     // straightens for the rest, as a person's does). A crouch lowers them further.
     const lowest = Math.min(0, ...targets.map((t) => t.offset)) * 0.6;
     this.slopeDrop = smooth(this.slopeDrop, lowest, 14, f.dt);
-    const drop = (this.slopeDrop - f.crouch * CROUCH_DEPTH) * this.footWeight;
+    const moving = THREE.MathUtils.clamp(this.speed / Math.max(this.set.walkSpeed * 0.6, 0.01), 0, 1);
+    const longer = (this.reachOut - 1) * moving * this.moveLower;
+    // (A longer stride is taken from a little lower down.)
+    const drop = (this.slopeDrop - f.crouch * CROUCH_DEPTH - Math.max(0, longer) * 0.09) * this.footWeight;
     if (Math.abs(drop) > 0.001) {
       this.hips.getWorldPosition(_v2).y += drop;
       this.hips.parent!.worldToLocal(_v2);
@@ -1071,16 +1121,21 @@ export class HeroAnimator {
     }
     // Moving, each foot is brought in toward the line the body travels along: a foot that
     // would land wider than a stride's width is carried most of the way back in.
-    const moving = THREE.MathUtils.clamp(this.speed / Math.max(this.set.walkSpeed * 0.6, 0.01), 0, 1);
     const half = (this.hipWidth * THREE.MathUtils.lerp(STEP_WIDTH.walk, STEP_WIDTH.run, this.runShare)) / 2;
     const left = _axis.set(Math.cos(f.yaw), 0, -Math.sin(f.yaw));
     const middle = this.hips.getWorldPosition(_v2);
+    const ahead = _strideDir.set(Math.sin(f.yaw), 0, Math.cos(f.yaw));
     this.legs.forEach(({ foot, limb }, i) => {
       const t = targets[i];
+      // (Only a foot on or near the ground need keep pace with it. A leg swinging through is left
+      // mostly as it was recorded: drawn out too, the knee comes up into the shield arm.)
+      const swinging = THREE.MathUtils.smoothstep(t.position.y - baseY, 0.12, 0.34) * this.runShare;
+      const further = _v3.subVectors(t.position, middle).dot(ahead) * longer * (1 - 0.85 * swinging);
       const out = _v3.subVectors(t.position, middle).dot(left) * (i === 0 ? 1 : -1); // how far to its own side
       const narrow = out > half ? (half + (out - half) * 0.2 - out) * moving : 0;
-      if (Math.abs(t.offset) >= 0.005 || Math.abs(drop) >= 0.005 || Math.abs(narrow) >= 0.003) {
+      if (Math.abs(t.offset) >= 0.005 || Math.abs(drop) >= 0.005 || Math.abs(narrow) >= 0.003 || Math.abs(further) >= 0.003) {
         t.position.y += t.offset;
+        t.position.addScaledVector(ahead, further);
         t.position.addScaledVector(left, narrow * (i === 0 ? 1 : -1));
         limb.reach(t.position, this.footWeight);
       }
@@ -1280,30 +1335,53 @@ export class HeroAnimator {
 
   // ----- standing up straighter than the clips do -----
   /**
-   * Take out a share of the forward lean the walk and run clips have (see `upright`). The
-   * lean is read from the body as posed (hips to neck, against upright, the way the hero is
-   * going), and the back is turned up by that share of it; the head is turned down by most
-   * of the same, since the clips hold it up to look ahead over a leaning body.
+   * Take out a share of the forward lean the walk and run clips have (see `upright`), bringing
+   * the pelvis, the back and the neck onto one line that leans a little the way the hero is going.
    */
   private straighten(f: AnimatorFrame): void {
     const up = this.set.upright;
     const moving = THREE.MathUtils.clamp(this.speed / Math.max(this.set.walkSpeed * 0.6, 0.01), 0, 1);
-    const wanted = up ? THREE.MathUtils.lerp(up.walk, up.run, this.runShare) * moving * this.moveLower : 0;
+    // Reaching for a tool on the body at a run, the back gives a little, or the hand falls short of the hip.
+    const busy = f.reaches.some((r) => r.space === 'torso') ? 1 - 0.5 * this.runShare : 1;
+    const wanted = up ? THREE.MathUtils.lerp(up.walk, up.run, this.runShare) * moving * this.moveLower * busy : 0;
     // Straightening up, or going down into a charge, takes most of a second, as it does (and
     // a sword being drawn or put away at a run is over the shoulder just when the stance changes).
     this.upright = smooth(this.upright, wanted, 3, f.dt);
-    const spine = this.bones.get('Spine');
-    const neck = this.bones.get('Neck');
-    if (this.upright < 0.01 || !this.hips || !spine || !neck) return;
+    const chain = ['Hips', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head'].map((name) => this.bones.get(name));
+    if (this.upright < 0.01 || this.legs.length < 2 || chain.some((bone) => !bone)) {
+      this.backLean = null;
+      return;
+    }
     const forward = _v.set(Math.sin(f.yaw), 0, Math.cos(f.yaw));
-    const back = _a.subVectors(neck.getWorldPosition(_a), this.hips.getWorldPosition(_b));
-    const lean = Math.atan2(back.dot(forward), back.y);
-    if (lean <= 0.01) return;
     const side = _v2.set(Math.cos(f.yaw), 0, -Math.sin(f.yaw));
-    const take = lean * this.upright;
-    rotateBoneWorld(spine, _q.setFromAxisAngle(side, -take));
-    const head = this.bones.get('Head');
-    if (head) rotateBoneWorld(head, _q.setFromAxisAngle(side, take * 0.7));
+    /** How far each length of the back, from the hips to the head, tips forward now. */
+    const leans = chain.slice(0, 5).map((bone, i) => {
+      const along = chain[i + 1]!.getWorldPosition(_a).sub(bone!.getWorldPosition(_b));
+      return Math.atan2(along.dot(forward), along.y);
+    });
+    // Corrected by what the lean is over a few strides, so the back keeps its give from step to step.
+    if (!this.backLean) this.backLean = leans;
+    else leans.forEach((lean, i) => (this.backLean![i] = smooth(this.backLean![i], lean, 4, f.dt)));
+    // The whole back goes onto one line, pelvis and all: straightened only above the waist, the
+    // hips stay tipped forward and the shoulders are thrown back over them.
+    const line = THREE.MathUtils.lerp(0.035, 0.15, this.runShare);
+    const thighs = this.legs.map(({ limb }) => limb.root.getWorldQuaternion(new THREE.Quaternion()));
+    let turned = 0;
+    for (let i = 0; i < 5; i++) {
+      const wanted = i === 4 ? line + 0.1 : line;
+      const correction = (wanted - this.backLean[i]) * this.upright;
+      rotateBoneWorld(chain[i]!, _q.setFromAxisAngle(side, correction - turned));
+      turned = correction;
+      // The legs stay as the clips have them under the straighter pelvis.
+      if (i === 0) {
+        this.legs.forEach(({ limb }, k) => {
+          limb.root.quaternion.copy(limb.root.parent!.getWorldQuaternion(_q).invert().multiply(thighs[k]));
+          limb.root.updateWorldMatrix(false, true);
+        });
+      }
+    }
+    // The clips hold the head up to look ahead over a leaning body: most of that comes out too.
+    rotateBoneWorld(chain[5]!, _q.setFromAxisAngle(side, -turned * 0.7));
   }
 
   // ----- arms that hang and swing by themselves -----

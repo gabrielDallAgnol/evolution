@@ -118,8 +118,11 @@ def ensure_dir(path):
     return path
 
 
-def render_preview(path, target, frame=None, yaw_deg=35.0):
-    """Quick Eevee still of `target` from a front-right 3/4 angle."""
+def render_preview(path, target, frame=None, yaw_deg=35.0, size=512, ambient=0.0):
+    """Quick Eevee still of `target` from a front-right 3/4 angle.
+
+    `ambient` adds even light from all round, so the side away from the sun can be judged too.
+    """
     import math
     from mathutils import Vector
 
@@ -151,7 +154,14 @@ def render_preview(path, target, frame=None, yaw_deg=35.0):
     scene.collection.objects.link(sun)
 
     scene.render.engine = "BLENDER_EEVEE"
-    scene.render.resolution_x = scene.render.resolution_y = 512
+    scene.render.resolution_x = scene.render.resolution_y = size
+    if ambient > 0:
+        world = scene.world or bpy.data.worlds.new("PreviewWorld")
+        scene.world = world
+        world.use_nodes = True
+        bg = next(n for n in world.node_tree.nodes if n.type == "BACKGROUND")
+        bg.inputs["Color"].default_value = (1, 1, 1, 1)
+        bg.inputs["Strength"].default_value = ambient
     scene.render.film_transparent = True
     scene.render.filepath = path
     bpy.ops.render.render(write_still=True)

@@ -69,11 +69,10 @@ async function decodeImageBytes(bytes: Uint8Array, mimeType: string): Promise<Im
 }
 
 /**
- * Load any external .glb / .gltf (from free Hunyuan3D 2.0, Meshy, Tripo3D, Blender, or Mixamo),
- * auto-scale to 1.65m grounded at y=0, and automatically apply our Hand-Painted Cel-Shader + Ink Outlines!
+ * A GLTFLoader that decodes embedded textures itself, straight from the file's bytes.
+ * (The stock loader goes through fetch('blob:...'), which sandboxed and proxied previews can stall on.)
  */
-export async function loadAndToonifyGlb(file: File): Promise<ImportedGlbCharacter> {
-  const buffer = await file.arrayBuffer();
+export function createGlbLoader(): GLTFLoader {
   const loader = new GLTFLoader();
   // Decode embedded bufferView images directly so sandboxed/proxied previews never stall on fetch('blob:...').
   loader.register((parser) => ({
@@ -99,6 +98,16 @@ export async function loadAndToonifyGlb(file: File): Promise<ImportedGlbCharacte
       });
     },
   }));
+  return loader;
+}
+
+/**
+ * Load any external .glb / .gltf (from free Hunyuan3D 2.0, Meshy, Tripo3D, Blender, or Mixamo),
+ * auto-scale to 1.65m grounded at y=0, and automatically apply our Hand-Painted Cel-Shader + Ink Outlines!
+ */
+export async function loadAndToonifyGlb(file: File): Promise<ImportedGlbCharacter> {
+  const buffer = await file.arrayBuffer();
+  const loader = createGlbLoader();
 
   const gltf = await new Promise<{ scene: THREE.Group; animations: THREE.AnimationClip[] }>(
     (resolve, reject) => {
@@ -262,5 +271,14 @@ export function setGlbRimLight(root: THREE.Object3D, color: THREE.ColorRepresent
       u.uRimColor.value.set(color);
       u.uRimStrength.value = strength;
     }
+  });
+}
+
+/** A soft light of their own for everything toon-shaded under `root`, so a character still reads in deep shade. */
+export function setFillLight(root: THREE.Object3D, strength: number): void {
+  root.traverse((obj) => {
+    const mat = (obj as THREE.Mesh).material as THREE.Material | undefined;
+    const fill = (mat?.userData?.rimUniforms as { uFill?: { value: number } } | undefined)?.uFill;
+    if (fill) fill.value = strength;
   });
 }

@@ -129,6 +129,12 @@ export class HeroAudio {
     }
   }
 
+  /** Feet digging in to stop. */
+  skid(surface: SurfaceKind): void {
+    const hard = surface === 'stone';
+    this.playNoise({ duration: 0.2, gain: 0.075, filterType: hard ? 'highpass' : 'bandpass', freqStart: hard ? 1900 : 900, freqEnd: hard ? 1100 : 380, q: 0.9, attack: 0.02 });
+  }
+
   swing(tool: string | null, comboStep = 0): void {
     const jitter = 0.92 + Math.random() * 0.16;
     if (tool === 'sword') {
@@ -143,11 +149,30 @@ export class HeroAudio {
     }
   }
 
+  /** A trunk giving way. */
+  woodCrack(): void {
+    for (let i = 0; i < 4; i++) {
+      window.setTimeout(() => {
+        this.playNoise({ duration: 0.05 + Math.random() * 0.05, gain: 0.14, filterType: 'bandpass', freqStart: 1700 - i * 260, freqEnd: 500, q: 1.4 });
+      }, i * (50 + Math.random() * 60));
+    }
+    this.playTone({ type: 'sawtooth', freqStart: 130, freqEnd: 62, duration: 0.35, gain: 0.035 });
+  }
+
+  /** A tree coming down on the ground. */
+  treeFall(): void {
+    this.playTone({ type: 'sine', freqStart: 92, freqEnd: 34, duration: 0.5, gain: 0.3 });
+    this.playNoise({ duration: 0.55, gain: 0.16, filterType: 'lowpass', freqStart: 900, freqEnd: 180, q: 0.8 });
+    this.playNoise({ duration: 0.9, gain: 0.05, filterType: 'highpass', freqStart: 2600, freqEnd: 1500, q: 0.7, attack: 0.05 });
+  }
+
   impact(tool: string | null): void {
     const jitter = 0.9 + Math.random() * 0.2;
     if (tool === 'axe') {
       this.playTone({ type: 'triangle', freqStart: 175 * jitter, freqEnd: 58, duration: 0.12, gain: 0.16 });
       this.playNoise({ duration: 0.09, gain: 0.12, filterType: 'bandpass', freqStart: 950 * jitter, freqEnd: 420, q: 1.1 });
+    } else if (tool === 'fist') {
+      this.playTone({ type: 'sine', freqStart: 150 * jitter, freqEnd: 70, duration: 0.08, gain: 0.12 });
     } else if (tool === 'pick') {
       this.playTone({ type: 'sine', freqStart: 1480 * jitter, freqEnd: 920 * jitter, duration: 0.14, gain: 0.08 });
       this.playNoise({ duration: 0.075, gain: 0.11, filterType: 'highpass', freqStart: 1800, q: 1.4 });

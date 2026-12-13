@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { createGlbLoader } from '../engine3d/glbLoader';
 import { attachInkOutline, createToonMaterial } from '../engine3d/toonMaterial';
 
 function baseWithTrailingSlash(): string {
@@ -16,6 +16,9 @@ function baseWithTrailingSlash(): string {
 export const assetUrl = (path: string) => new URL(`assets/${path}`, baseWithTrailingSlash()).href;
 
 function candidateAssetUrls(path: string): string[] {
+  // A host that stores the models elsewhere lists where each one is (path -> URL) in the page.
+  const hosted = (window as unknown as { __ASSET_URLS__?: Record<string, string> }).__ASSET_URLS__;
+  if (hosted) return hosted[path] ? [hosted[path]] : [];
   const urls = new Set<string>();
   // In Vite dev mode, import.meta.url is <prefix>/src/game/assets.ts -> ../../assets/<path>
   // always preserves any reverse-proxy subpath prefix regardless of document.baseURI.
@@ -74,7 +77,7 @@ export async function loadStaticGlb(path: string): Promise<THREE.Group | null> {
   const buffer = await fetchAsset(path);
   if (!buffer) return null;
   try {
-    const gltf = await new GLTFLoader().parseAsync(buffer, '');
+    const gltf = await createGlbLoader().parseAsync(buffer, '');
     const root = gltf.scene;
     root.name = path;
     const meshes: THREE.Mesh[] = [];
@@ -86,18 +89,99 @@ export async function loadStaticGlb(path: string): Promise<THREE.Group | null> {
       m.receiveShadow = true;
       const orig = m.material as THREE.MeshStandardMaterial;
       if (Array.isArray(orig) || (orig as unknown as THREE.MeshBasicMaterial).isMeshBasicMaterial) continue;
-      m.material = createToonMaterial({
+      const cutOut = orig.alphaTest > 0; // leaves: painted with their own ink edge and shade
+      const toon = createToonMaterial({
         color: orig.color ? orig.color.clone() : 0xffffff,
         map: orig.map ?? undefined,
         transparent: orig.transparent,
         alphaTest: orig.alphaTest,
         side: orig.side,
+        rimStrength: cutOut ? 0 : undefined,
       });
-      attachInkOutline(m, 0.018);
+      toon.vertexColors = orig.vertexColors;
+      m.material = toon;
+      if (cutOut) m.receiveShadow = false;
+      else attachInkOutline(m, 0.014);
     }
     return root;
   } catch (err) {
     console.warn(`Asset ${path} could not be read; keeping the placeholder`, err);
+    return null;
+  }
+}
+
+/**
+ * Load a rigid or skinned armour/gear GLB from public/assets/, toon-shaded and ink-outlined.
+ * Returns `{ root, skinned }` or null when the file does not exist yet.
+ */
+export async function loadWearableGlb(path: string): Promise<{ root: THREE.Group; skinned: boolean } | null> {
+  const buffer = await fetchAsset(path);
+  if (!buffer) return null;
+  try {
+    const gltf = await createGlbLoader().parseAsync(buffer, '');
+    const root = gltf.scene;
+    root.name = path;
+    let skinned = false;
+    const meshes: Array<THREE.Mesh | THREE.SkinnedMesh> = [];
+    root.traverse((obj) => {
+      if ((obj as THREE.SkinnedMesh).isSkinnedMesh) skinned = true;
+      if ((obj as THREE.Mesh).isMesh) meshes.push(obj as THREE.Mesh | THREE.SkinnedMesh);
+    });
+    for (const m of meshes) {
+      m.castShadow = true;
+      m.receiveShadow = true;
+      const orig = m.material as THREE.MeshStandardMaterial;
+      if (Array.isArray(orig) || (orig as unknown as THREE.MeshBasicMaterial)?.isMeshBasicMaterial) continue;
+      m.material = createToonMaterial({
+        color: orig?.color ? orig.color.clone() : 0xffffff,
+        map: orig?.map ?? undefined,
+        transparent: orig?.transparent,
+        alphaTest: orig?.alphaTest,
+        side: orig?.side,
+        rimColor: 0xffe9c8,
+        rimStrength: 0.16,
+      });
+      attachInkOutline(m, 0.011, 0x161112, 0.025);
+    }
+    return { root, skinned };
+  } catch (err) {
+    console.warn(`Wearable GLB ${path} could not be read; keeping procedural piece`, err);
+    return null;
+  }
+}
+
+/**
+ * Load a whole body for the hero: a skinned mesh on the hero's own skeleton (tools/blender/build_tier.py),
+ * toon-shaded like the hero. Its ink outline is added once it is bound to the hero's bones.
+ * Returns null when the file does not exist or holds no skinned mesh.
+ */
+export async function loadBodyGlb(path: string): Promise<THREE.Group | null> {
+  const buffer = await fetchAsset(path);
+  if (!buffer) return null;
+  try {
+    const gltf = await createGlbLoader().parseAsync(buffer, '');
+    const root = gltf.scene;
+    root.name = path;
+    let skinned = false;
+    root.traverse((obj) => {
+      const m = obj as THREE.SkinnedMesh;
+      if (!m.isSkinnedMesh) return;
+      skinned = true;
+      const orig = m.material as THREE.MeshStandardMaterial;
+      if (Array.isArray(orig)) return;
+      m.material = createToonMaterial({
+        color: orig?.color ? orig.color.clone() : 0xffffff,
+        map: orig?.map ?? undefined,
+        transparent: orig?.transparent,
+        alphaTest: orig?.alphaTest,
+        side: orig?.side,
+        rimColor: 0xffe9c8,
+        rimStrength: 0.16,
+      });
+    });
+    return skinned ? root : null;
+  } catch (err) {
+    console.warn(`Body ${path} could not be read; keeping the hero's own`, err);
     return null;
   }
 }

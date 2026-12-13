@@ -56,20 +56,25 @@ export function createToonMaterial(params: {
   const rimUniforms = {
     uRimColor: { value: rimCol },
     uRimStrength: { value: rimPower },
+    /** Light the thing has whatever falls on it, as a share of its own colour (see `setFillLight`). */
+    uFill: { value: 0 },
   };
   mat.userData.rimUniforms = rimUniforms;
 
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uRimColor = rimUniforms.uRimColor;
     shader.uniforms.uRimStrength = rimUniforms.uRimStrength;
+    shader.uniforms.uFill = rimUniforms.uFill;
 
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
         `#include <common>
         uniform vec3 uRimColor;
-        uniform float uRimStrength;`
+        uniform float uRimStrength;
+        uniform float uFill;`
       )
+      .replace('#include <opaque_fragment>', 'outgoingLight += diffuseColor.rgb * uFill;\n#include <opaque_fragment>')
       .replace(
         '#include <dithering_fragment>',
         `vec3 rimN = normalize(vNormal) * (gl_FrontFacing ? 1.0 : -1.0);

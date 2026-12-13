@@ -564,7 +564,7 @@ export async function runVerification(game: VerifyTarget, onProgress: (text: str
     let turning = 0;
     let seenTool = 0;
     let lastTool: THREE.Object3D | null = null;
-    const smooth = !/combo|roll|hit|knocked|swinging|chopping/i.test(name);
+    const smooth = !/combo|roll|hit|knocked|swinging|chopping|punching|striking/i.test(name);
     const wrists = hands.map(() => ({ last: new THREE.Vector3(), step: new THREE.Vector3(), seen: 0 }));
     for (let frame = 0; frame < maxFrames; frame++) {
       each?.(frame);
@@ -708,14 +708,26 @@ export async function runVerification(game: VerifyTarget, onProgress: (text: str
     skip(30);
   };
   const usable = (label: string) => () => game.level.usables.find((u) => u.label === label && !u.taken);
-  const tree = () => {
+  // Trees are hit with ordinary swings, with whatever is in the hand.
+  const hitTree = async (name: string, tool: string | null) => {
+    if (tool && !equipment.carried.includes(tool)) return;
     const home = game.level.spawn;
-    return [...game.level.usables].filter((u) => u.kind === 'tree').sort((a, b) => Math.hypot(a.x - home.x, a.z - home.z) - Math.hypot(b.x - home.x, b.z - home.z))[0];
+    const tree = [...game.level.trees].sort((a, b) => Math.hypot(a.x - home.x, a.z - home.z) - Math.hypot(b.x - home.x, b.z - home.z))[0];
+    await hold(tool);
+    game.teleport(tree.x - 0.25, 0, tree.z - tree.radius - 0.75);
+    game.setCamera(Math.PI, 0.2);
+    key('KeyW', true);
+    skip(6);
+    key('KeyW', false);
+    skip(20);
+    await scenario(name, 55, undefined, (f) => {
+      if (f === 0) tap('KeyJ');
+    });
+    skip(20);
   };
-  await use('Touching a tree, empty hands', tree, () => hold(null));
-  await use('Chopping a tree with the axe', tree, () => hold('axe'), 'axe');
-  await use('Mining at a tree with the pick', tree, () => hold('pick'), 'pick');
-  await use('Hammering at a tree', tree, () => hold('hammer'), 'hammer');
+  await hitTree('Punching a tree', null);
+  await hitTree('Chopping a tree with the axe', 'axe');
+  await hitTree('Striking a tree with the sword', 'sword');
   await use('Picking up from the ground', usable('mushroom'), () => hold(null));
   await use('Picking up from waist height, tool in the other hand', usable('apple'), () => hold('axe'), 'axe');
   await use('Picking up from overhead', usable('jar'), () => hold(null));
