@@ -24,7 +24,7 @@ import {
   type ActionId,
   type StanceId,
 } from './heroBehaviour';
-import { buildLevel, groundHeight, moveBody, type Body, type Usable } from './level';
+import { buildLevel, groundHeight, moveBody, HOME_X, type Body, type TreeInstance, type TreeKind, type Usable } from './level';
 
 type Screen = 'title' | 'playing' | 'paused';
 
@@ -174,6 +174,61 @@ export function startGame(): void {
       level.group.add(copy);
     }
   });
+
+  // Load 3D tree variations, stumps, logs, and sapling from public/assets/land/.
+  const logModels: { oak: THREE.Group | null; birch: THREE.Group | null } = { oak: null, birch: null };
+  void (async () => {
+    const kinds: TreeKind[] = ['tree_oak_a', 'tree_oak_b', 'tree_pine_a', 'tree_pine_b', 'tree_birch_a', 'tree_dead_a'];
+    const [treeResults, stumpOak, logOak, logBirch, sapling] = await Promise.all([
+      Promise.all(kinds.map(async (k) => [k, await loadStaticGlb(`land/${k}.glb`)] as const)),
+      loadStaticGlb('land/stump_oak.glb'),
+      loadStaticGlb('land/log_oak.glb'),
+      loadStaticGlb('land/log_birch.glb'),
+      loadStaticGlb('land/tree_sapling.glb'),
+    ]);
+    const treeMap = new Map<TreeKind, THREE.Group>();
+    for (const [k, model] of treeResults) if (model) treeMap.set(k, model);
+    logModels.oak = logOak;
+    logModels.birch = logBirch;
+
+    for (const t of level.trees) {
+      const src = treeMap.get(t.kind);
+      if (!src) continue;
+      const copy = src.clone();
+      copy.position.set(t.x, 0, t.z);
+      copy.rotation.y = t.yaw;
+      copy.scale.setScalar(t.scale);
+      level.group.add(copy);
+      t.placeholder.visible = false;
+      t.root = copy;
+      t.upper = copy.getObjectByName('upper') ?? copy;
+    }
+
+    if (stumpOak) {
+      const oldStump = level.group.getObjectByName('Test_Stump');
+      if (oldStump) {
+        oldStump.visible = false;
+        const copy = stumpOak.clone();
+        copy.position.set(oldStump.position.x, 0, oldStump.position.z);
+        level.group.add(copy);
+      }
+    }
+    if (logOak) {
+      const testLog = level.usables.find((u) => u.kind === 'carry' && u.object?.name === 'Test_Log');
+      if (testLog?.object) {
+        const copy = logOak.clone();
+        copy.position.set(testLog.x, 0, testLog.z);
+        level.group.remove(testLog.object);
+        level.group.add(copy);
+        testLog.object = copy;
+      }
+    }
+    if (sapling) {
+      const sCopy = sapling.clone();
+      sCopy.position.set(HOME_X + 4.8, 0, -9.2);
+      level.group.add(sCopy);
+    }
+  })();
 
   // ----- Hero -----
   // The built-in rig owns the weapons, shield and slash markers; the pipeline GLB (when present)
@@ -684,6 +739,13 @@ export function startGame(): void {
       audio.impact(tool);
       controller.hitstopTimer = Math.max(controller.hitstopTimer, 0.045);
       triggerShake(0.08);
+      if (t.usable.kind === 'tree') {
+        const res = level.chopTree(t.usable, t.toward);
+        if (res === 'fell') {
+          particles.spawnSparks(t.point, 20, 0x8fb052);
+          triggerShake(0.14);
+        }
+      }
     } else if (t.action === 'reach' && t.usable.kind === 'item' && t.usable.object) {
       // The item changes hands, if the hand is on it: from here on it moves with the hand.
       if (!arrived(`pick up ${t.usable.label}`, t.hand, reachTarget, ARRIVE + 0.03)) return;
@@ -1452,6 +1514,50 @@ export function startGame(): void {
     }
 
     if (screen !== 'paused') {
+      level.updateTrees(dt, (tree: TreeInstance) => {
+        // Compute world fall direction from the tree's local fall axis (dir = fallAxis x up).
+        const cos = Math.cos(tree.yaw);
+        const sin = Math.sin(tree.yaw);
+        const ldx = -tree.fallAxis.z;
+        const ldz = tree.fallAxis.x;
+        const wdx = ldx * cos + ldz * sin;
+        const wdz = -ldx * sin + ldz * cos;
+        const len = Math.hypot(wdx, wdz) || 1;
+        const fx = wdx / len;
+        const fz = wdz / len;
+        // Impact dust & thud where the trunk hits the ground, then split into two carryable logs.
+        const hitX = tree.x + fx * 2.2 * tree.scale;
+        const hitZ = tree.z + fz * 2.2 * tree.scale;
+        particles.spawnDust(hitX, 0.1, hitZ, 8, 1.3);
+        audio.liftOrDrop(false);
+        triggerShake(0.11);
+        if (tree.upper) tree.upper.visible = false;
+        else tree.placeholder.visible = false;
+
+        const isBirch = tree.kind === 'tree_birch_a';
+        const srcLog = isBirch ? (logModels.birch ?? logModels.oak) : logModels.oak;
+        const logYaw = Math.atan2(-fz, fx);
+        for (const dist of [1.25, 2.25]) {
+          const lx = tree.x + fx * dist;
+          const lz = tree.z + fz * dist;
+          let obj: THREE.Object3D;
+          if (srcLog) {
+            obj = srcLog.clone();
+          } else {
+            const m = new THREE.Mesh(
+              new THREE.CylinderGeometry(0.11, 0.11, 0.62, 10),
+              new THREE.MeshStandardMaterial({ color: isBirch ? 0xd9d0be : 0x7a5a3a, roughness: 0.9 })
+            );
+            m.geometry.rotateZ(Math.PI / 2);
+            m.castShadow = true;
+            obj = m;
+          }
+          obj.position.set(lx, srcLog ? 0 : 0.11, lz);
+          obj.rotation.y = logYaw;
+          level.group.add(obj);
+          level.usables.push({ kind: 'carry', label: isBirch ? 'birch log' : 'log', x: lx, z: lz, radius: 0, height: 0.11, object: obj });
+        }
+      });
       syncGlb(dt);
       updateCamera(dt, screen === 'playing' ? frame : null);
       hudPlace.textContent = level.placeName(body.x, body.y);

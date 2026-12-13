@@ -64,6 +64,32 @@ export interface Usable {
   taken?: boolean;
 }
 
+export type TreeKind = 'tree_oak_a' | 'tree_oak_b' | 'tree_pine_a' | 'tree_pine_b' | 'tree_birch_a' | 'tree_dead_a';
+
+export interface TreeInstance {
+  kind: TreeKind;
+  x: number;
+  z: number;
+  scale: number;
+  yaw: number;
+  hp: number;
+  maxHp: number;
+  placeholder: THREE.Group;
+  usable: Usable;
+  blocker: Blocker;
+  root?: THREE.Group;
+  upper?: THREE.Object3D;
+  wobbleVel: number;
+  wobbleAngle: number;
+  wobbleAxis: THREE.Vector3;
+  falling: boolean;
+  fallAngle: number;
+  fallVel: number;
+  fallAxis: THREE.Vector3;
+  felled: boolean;
+  logsSpawned: boolean;
+}
+
 export interface Level {
   group: THREE.Group;
   surfaces: Surface[];
@@ -75,9 +101,15 @@ export interface Level {
   cameraSolids: THREE.Object3D[];
   /** Things the hero can use. */
   usables: Usable[];
+  /** Cuttable trees across the woods. */
+  trees: TreeInstance[];
   /** Name of the place at a position, for the HUD. */
   placeName: (x: number, y: number) => string;
   setGateOpen: (gate: Gate, open: boolean) => void;
+  /** Apply an axe/weapon strike to a tree. Returns 'hit' | 'fell' | 'none'. */
+  chopTree: (usable: Usable, strikeDir: THREE.Vector2) => 'hit' | 'fell' | 'none';
+  /** Advance tree wobble & felling physics; invokes `onLand` when a felled trunk hits the ground. */
+  updateTrees: (dt: number, onLand?: (tree: TreeInstance) => void) => void;
 }
 
 export const TOWER_W = 48;
@@ -173,6 +205,7 @@ export function buildLevel(): Level {
   const floors: FloorInfo[] = [];
   const cameraSolids: THREE.Object3D[] = [];
   const usables: Usable[] = [];
+  const trees: TreeInstance[] = [];
 
   const materials = new Map<number, THREE.MeshStandardMaterial>();
   const mat = (color: number) => {
@@ -238,8 +271,9 @@ export function buildLevel(): Level {
     // On the ground.
     item(hx + 3, 0.1, 2.6, 'mushroom', 0);
     // On a stump, at waist height.
-    blockBox(hx + 4.85, hx + 5.15, 0, 0.75, 2.85, 3.15, 0x6b5a4a);
-    item(hx + 5, 0.84, 3, 'apple', 0.15);
+    const testStump = blockBox(hx + 4.85, hx + 5.15, 0, 0.65, 2.85, 3.15, 0x6b5a4a);
+    testStump.mesh.name = 'Test_Stump';
+    item(hx + 5, 0.74, 3, 'apple', 0.15);
     // On a shelf, overhead.
     blockBox(hx + 6.9, hx + 7.1, 0, 1.4, 2.9, 3.1, PALETTE.house);
     box(hx + 6.7, hx + 7.3, 1.36, 1.4, 2.75, 3.25, PALETTE.house);
@@ -250,6 +284,7 @@ export function buildLevel(): Level {
     usables.push({ kind: 'notice', label: 'notice', x: hx + 9, z: 3, radius: 0.12, height: 1.35 });
     // A log, heavy enough to need both arms. It lies along X; its ends are where the hands go.
     const log = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.62, 12), mat(0x7a5a3a));
+    log.name = 'Test_Log';
     log.geometry.rotateZ(Math.PI / 2);
     log.position.set(hx + 11, 0.11, 3);
     log.castShadow = true;
@@ -258,8 +293,8 @@ export function buildLevel(): Level {
     label('TRY: E', hx + 7, 2.5, 3, 0.35);
   }
 
-  // Trees (placeholders): thick around the house, thinner along the way, clear of the path
-  // and of the line of sight from the door to the tower.
+  // Trees: thick around the house, thinner along the way, clear of the path
+  // and of the line of sight from the door to the tower. Replaced in-place by land/tree_*.glb.
   {
     const trunkMat = mat(0x4f3f30);
     const leafMat = mat(0x3f5a3a);
@@ -268,30 +303,100 @@ export function buildLevel(): Level {
       seed = (seed * 16807) % 2147483647;
       return seed / 2147483647;
     };
-    const tree = (x: number, z: number, size: number) => {
-      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22 * size, 0.3 * size, 2.4 * size, 8), trunkMat);
-      trunk.position.set(x, 1.2 * size, z);
-      const leaves = new THREE.Mesh(new THREE.ConeGeometry(1.9 * size, 5.2 * size, 9), leafMat);
-      leaves.position.set(x, 4.6 * size, z);
+    const SPECIES_STATS: Record<TreeKind, { radius: number; hp: number; label: string }> = {
+      tree_oak_a: { radius: 0.34, hp: 4, label: 'oak' },
+      tree_oak_b: { radius: 0.29, hp: 4, label: 'oak' },
+      tree_pine_a: { radius: 0.27, hp: 3, label: 'pine' },
+      tree_pine_b: { radius: 0.27, hp: 3, label: 'pine' },
+      tree_birch_a: { radius: 0.20, hp: 2, label: 'birch' },
+      tree_dead_a: { radius: 0.30, hp: 2, label: 'dead snag' },
+    };
+    const pickSpecies = (x: number, nearHome: boolean): TreeKind => {
+      const r = rand();
+      if (x > -58) {
+        // Near the Spire: dead snags & wind-swept pines
+        if (r < 0.45) return 'tree_dead_a';
+        if (r < 0.78) return 'tree_pine_b';
+        return 'tree_pine_a';
+      }
+      if (nearHome) {
+        if (r < 0.30) return 'tree_oak_a';
+        if (r < 0.56) return 'tree_oak_b';
+        if (r < 0.78) return 'tree_birch_a';
+        if (r < 0.90) return 'tree_pine_a';
+        return 'tree_pine_b';
+      }
+      if (r < 0.30) return 'tree_pine_a';
+      if (r < 0.56) return 'tree_pine_b';
+      if (r < 0.76) return 'tree_oak_b';
+      if (r < 0.90) return 'tree_birch_a';
+      return 'tree_dead_a';
+    };
+    const addTree = (x: number, z: number, scale: number, kind: TreeKind, yaw: number) => {
+      const stats = SPECIES_STATS[kind];
+      const r = stats.radius * scale;
+      const placeholder = new THREE.Group();
+      placeholder.position.set(x, 0, z);
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.85, r * 1.15, 2.4 * scale, 8), trunkMat);
+      trunk.position.set(0, 1.2 * scale, 0);
+      const leaves = new THREE.Mesh(new THREE.ConeGeometry(1.7 * scale, 4.6 * scale, 9), leafMat);
+      leaves.position.set(0, 4.3 * scale, 0);
       for (const m of [trunk, leaves]) {
         m.castShadow = true;
         m.receiveShadow = true;
-        group.add(m);
+        placeholder.add(m);
       }
+      group.add(placeholder);
       cameraSolids.push(trunk);
-      usables.push({ kind: 'tree', label: 'tree', x, z, radius: 0.26 * size, height: 1.05 });
-      blockers.push({ x0: x - 0.26 * size, x1: x + 0.26 * size, z0: z - 0.26 * size, z1: z + 0.26 * size, y0: 0, y1: 2.4 * size });
+      const usable: Usable = { kind: 'tree', label: stats.label, x, z, radius: r, height: 1.0 };
+      const blocker: Blocker = { x0: x - r, x1: x + r, z0: z - r, z1: z + r, y0: 0, y1: 2.6 * scale };
+      usables.push(usable);
+      blockers.push(blocker);
+      trees.push({
+        kind,
+        x,
+        z,
+        scale,
+        yaw,
+        hp: stats.hp,
+        maxHp: stats.hp,
+        placeholder,
+        usable,
+        blocker,
+        wobbleVel: 0,
+        wobbleAngle: 0,
+        wobbleAxis: new THREE.Vector3(1, 0, 0),
+        falling: false,
+        fallAngle: 0,
+        fallVel: 0,
+        fallAxis: new THREE.Vector3(1, 0, 0),
+        felled: false,
+        logsSpawned: false,
+      });
     };
+
+    // Representative grove just north of the path near Home so every tree species is immediately visible & cuttable.
+    const showcase: Array<[number, number, TreeKind]> = [
+      [hx + 8, -9.8, 'tree_oak_a'],
+      [hx + 13.5, -10.5, 'tree_oak_b'],
+      [hx + 18.5, -9.6, 'tree_birch_a'],
+      [hx + 23.5, -10.4, 'tree_pine_a'],
+      [hx + 28.5, -10.8, 'tree_pine_b'],
+      [hx + 33.5, -10.0, 'tree_dead_a'],
+    ];
+    for (const [sx, sz, sk] of showcase) addTree(sx, sz, 1.0, sk, rand() * Math.PI * 2);
+
     let placed = 0;
-    while (placed < 150) {
+    while (placed < 144) {
       const x = HOME_X - 60 + rand() * (TOWER_W + 110 - HOME_X);
       const z = -65 + rand() * 130;
       const nearHome = Math.hypot(x - HOME_X, z + 4) < 45;
       if (!nearHome && rand() > 0.35) continue; // the woods thin out away from the house
-      if (Math.hypot(x - HOME_X, z + 4) < 9) continue; // the yard
+      if (Math.hypot(x - HOME_X, z + 4) < 9.5) continue; // the yard
       if (x > HOME_X && Math.abs(z + 1.5) < 5 + (x - HOME_X) * 0.05) continue; // the path and the view along it
+      if (x > hx + 5 && x < hx + 37 && z > -13.5 && z < -6.5) continue; // keep showcase grove readable
       if (x > -25 && x < TOWER_W + 12 && z > -22 && z < 16) continue; // the tower's foot
-      tree(x, z, 0.8 + rand() * 0.7);
+      addTree(x, z, 0.88 + rand() * 0.30, pickSpecies(x, nearHome), rand() * Math.PI * 2);
       placed++;
     }
   }
@@ -437,6 +542,72 @@ export function buildLevel(): Level {
     return x < HOME_X + 45 ? 'Home' : 'The path to the Spire';
   };
 
+  const _axis = new THREE.Vector3();
+  const _q = new THREE.Quaternion();
+
+  const chopTree = (usable: Usable, strikeDir: THREE.Vector2): 'hit' | 'fell' | 'none' => {
+    const t = trees.find((tr) => tr.usable === usable);
+    if (!t || t.felled || t.falling) return 'none';
+    // Tip away from the hero's strike direction in the tree's local frame.
+    const dx = strikeDir.x;
+    const dz = strikeDir.y;
+    const cos = Math.cos(-t.yaw);
+    const sin = Math.sin(-t.yaw);
+    const lx = dx * cos - dz * sin;
+    const lz = dx * sin + dz * cos;
+    // Rotation axis perpendicular to local fall direction (up x dir = (lz, 0, -lx)).
+    _axis.set(lz, 0, -lx);
+    if (_axis.lengthSq() < 1e-5) _axis.set(1, 0, 0);
+    _axis.normalize();
+
+    t.hp -= 1;
+    if (t.hp > 0) {
+      t.wobbleAxis.copy(_axis);
+      t.wobbleVel = 1.45;
+      return 'hit';
+    }
+    t.falling = true;
+    t.fallAxis.copy(_axis);
+    t.fallVel = 0.55;
+    t.usable.taken = true;
+    // Shrink blocker down to stump height (0.65 m) so hero can step over the fallen trunk zone.
+    t.blocker.y1 = 0.65 * t.scale;
+    return 'fell';
+  };
+
+  const updateTrees = (dt: number, onLand?: (tree: TreeInstance) => void) => {
+    for (const t of trees) {
+      const target = t.upper ?? t.placeholder;
+      if (t.falling) {
+        // Gravity-accelerated tip around the y = 0.65 m cut pivot.
+        t.fallVel += (2.8 + 4.2 * Math.sin(t.fallAngle)) * dt;
+        t.fallAngle += t.fallVel * dt;
+        const maxTilt = Math.PI * 0.485;
+        if (t.fallAngle >= maxTilt) {
+          t.fallAngle = maxTilt;
+          t.falling = false;
+          t.felled = true;
+          _q.setFromAxisAngle(t.fallAxis, t.fallAngle);
+          target.quaternion.copy(_q);
+          if (!t.logsSpawned) {
+            t.logsSpawned = true;
+            onLand?.(t);
+          }
+          continue;
+        }
+        _q.setFromAxisAngle(t.fallAxis, t.fallAngle);
+        target.quaternion.copy(_q);
+      } else if (Math.abs(t.wobbleAngle) > 1e-4 || Math.abs(t.wobbleVel) > 1e-4) {
+        // Snappy spring-damped wood shudder after each axe blow.
+        const acc = -95 * t.wobbleAngle - 11 * t.wobbleVel;
+        t.wobbleVel += acc * dt;
+        t.wobbleAngle += t.wobbleVel * dt;
+        _q.setFromAxisAngle(t.wobbleAxis, t.wobbleAngle);
+        target.quaternion.copy(_q);
+      }
+    }
+  };
+
   return {
     group,
     surfaces,
@@ -446,8 +617,11 @@ export function buildLevel(): Level {
     spawn: { x: HOME_X + 6, y: 0, z: -1.5 },
     cameraSolids,
     usables,
+    trees,
     placeName,
     setGateOpen,
+    chopTree,
+    updateTrees,
   };
 }
 
