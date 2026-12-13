@@ -363,8 +363,11 @@ def spruce(mesh, tiers, seed):
 
 
 # ------------------------------------------------------------------ glTF
-def write(name, nodes, materials):
-    """nodes: (mesh, parent name or None). materials: {name: (image bytes, mime, cut out)}."""
+def write(name, nodes, materials, folder=OUT, points=None):
+    """
+    nodes: (mesh, parent name or None). materials: {name: (image bytes, mime, cut out)}.
+    points: {name: ((x, y, z), yaw)}, empty named places such as the slots of a building.
+    """
     chunks, views, accs = [], [], []
 
     def view(data, target=None):
@@ -409,6 +412,9 @@ def write(name, nodes, materials):
             out[group]['children'].append(len(out) - 1 if out[-1].get('mesh') is not None else len(out) - 2)
         else:
             roots.append(len(out) - 1)
+    for point, (at, yaw) in (points or {}).items():
+        out.append({'name': point, 'translation': [float(c) for c in at], 'rotation': [0, math.sin(yaw / 2), 0, math.cos(yaw / 2)]})
+        roots.append(len(out) - 1)
     blob = b''.join(chunks)
     doc = {
         'asset': {'version': '2.0', 'generator': 'evolution tools/blender/build_trees.py'}, 'scene': 0, 'scenes': [{'nodes': roots}], 'nodes': out, 'meshes': meshes,
@@ -417,9 +423,11 @@ def write(name, nodes, materials):
     }
     js = json.dumps(doc, separators=(',', ':')).encode()
     js += b' ' * (-len(js) % 4)
-    with open(os.path.join(OUT, name + '.glb'), 'wb') as f:
+    os.makedirs(folder, exist_ok=True)
+    path = os.path.join(folder, name + '.glb')
+    with open(path, 'wb') as f:
         f.write(struct.pack('<4sII', b'glTF', 2, 28 + len(js) + len(blob)) + struct.pack('<I4s', len(js), b'JSON') + js + struct.pack('<I4s', len(blob), b'BIN\0') + blob)
-    print(f'BUILT {name:14s} {tris:5d} triangles {os.path.getsize(os.path.join(OUT, name + ".glb")) / 1024:6.0f} KB')
+    print(f'BUILT {name:14s} {tris:5d} triangles {os.path.getsize(path) / 1024:6.0f} KB')
 
 
 def tree(name, trunk, limbs, seed, roots, mats, bark, leaves=None, rough=0.05, segs=14):
@@ -607,4 +615,5 @@ def main():
     write('bush_b', [(leaf, None)], {'leaves': birch})
 
 
-main()
+if __name__ == '__main__':
+    main()

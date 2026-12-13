@@ -18,7 +18,7 @@ import type { Hand, LocomotionSet } from './heroAnimator';
  */
 
 export type StanceId = 'relaxed' | 'combat' | 'carrying' | 'hurt' | 'down';
-export type ActionId = 'reach' | 'inspect' | 'lift' | 'drop';
+export type ActionId = 'reach' | 'inspect' | 'lift' | 'drop' | 'place' | 'climb' | 'work';
 
 /** A clip to look for, then what to settle for if it is missing. */
 export type ClipChain = string[];
@@ -67,14 +67,14 @@ export const STANCES: Record<StanceId, StanceDef> = {
     canBlock: true,
     guard: true,
   },
-  // Something heavy in both arms: no running, no rolling.
+  // Something heavy in both arms: a slower run, no rolling.
   carrying: {
     idle: ['carry_idle', 'stand'],
     walk: ['carry_walk', 'walk'],
-    run: ['carry_walk', 'walk'],
-    walkSpeed: 1.3,
-    runSpeed: 1.3,
-    turnRate: 7,
+    run: ['carry_run', 'run_calm', 'run'],
+    walkSpeed: 1.5,
+    runSpeed: 3.5,
+    turnRate: 9,
     canMove: true,
     canRoll: false,
     canBlock: false,
@@ -141,7 +141,13 @@ export const ACTIONS: Record<ActionId, ActionDef> = {
   // Both hands under something heavy and up into the arms.
   lift: { standOff: 0.3, seconds: 1.5, contact: 0.5, clip: ['lift'] },
   // Set down what is being carried, just in front.
-  drop: { standOff: 0, seconds: 1.3, contact: 0.55, clip: ['put_down'] },
+  drop: { standOff: 0, seconds: 1.6, contact: 0.5, clip: ['put_down'] },
+  // Raise what is being carried and push it into its place in a wall.
+  place: { standOff: 0.45, seconds: 2, contact: 0.7, clip: [] },
+  // Up the ladder with a load on the shoulder, lay it on the roof, and down again (see CLIMB in game.ts).
+  climb: { standOff: 0, seconds: 5.8, contact: 0.66, clip: [] },
+  // Hew and knock together what lies on the bench.
+  work: { standOff: 0.33, seconds: 3.4, contact: 0.97, clip: [] },
   // Lean in and look closely.
   inspect: { standOff: 0.75, seconds: 1.9, contact: 0.5, clip: ['inspect'] },
 };

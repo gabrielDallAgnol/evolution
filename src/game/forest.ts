@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { attachInkOutline, createToonMaterial } from '../engine3d/toonMaterial';
 import { loadStaticGlb } from './assets';
-import { FOREST, HOME_X, type Level, type TreeInstance, type TreeKind } from './level';
+import { FOREST, HOME_X, HOUSE, type Level, type TreeInstance, type TreeKind } from './level';
 
 /**
  * Draws the woods: every standing tree, the undergrowth and the forest floor around home.
@@ -442,10 +442,16 @@ function forestFloor(level: Level, rand: () => number): THREE.Mesh {
     dab(FOREST.x + (rand() - 0.5) * size, FOREST.z + (rand() - 0.5) * size, 0.6 + rand() * 2.6, tones[Math.floor(rand() * tones.length)], 0.3 + rand() * 0.3);
   }
   // Worn earth before the door, at the start of the path and along both its edges.
-  for (let i = 0; i < 90; i++) dab(HOME_X + rand() * 10, -2.6 + (rand() - 0.5) * 3.2, 0.5 + rand() * 1.3, '101,90,68', 0.3);
+  for (let i = 0; i < 90; i++) dab(HOME_X + rand() * 10, -2.6 + (rand() - 0.5) * 3.2, 0.5 + rand() * 1.3, '101,90,68', 0.13); // (long unused)
   for (let x = HOME_X + 7; x < FOREST.x + size / 2; x += 0.5) {
     for (const z of [-2.7, -0.3]) dab(x, z + (rand() - 0.5) * 0.7, 0.4 + rand() * 0.6, '97,88,68', 0.45);
   }
+  // The house has no floor but trodden earth, with a worn way out of the door and the ash of an old fire.
+  for (let i = 0; i < 120; i++) {
+    dab(HOUSE.x + (rand() - 0.5) * 2 * HOUSE.halfX, HOUSE.z + (rand() - 0.5) * 2 * HOUSE.halfZ, 0.35 + rand() * 0.6, rand() < 0.5 ? '92,78,58' : '74,62,46', 0.4);
+  }
+  for (let i = 0; i < 14; i++) dab(HOUSE.x + (rand() - 0.5) * 0.9, HOUSE.z + HOUSE.halfZ + rand() * 1.6, 0.4 + rand() * 0.5, '101,90,68', 0.35);
+  for (let i = 0; i < 4; i++) dab(HOUSE.x - 0.35, HOUSE.z - 0.35, 0.5, '34,31,30', 0.6);
   for (const t of level.trees) {
     dab(t.x, t.z, 2.9 * t.scale, '34,38,28', 0.42);
     dab(t.x, t.z, 1.0 * t.scale, '40,34,26', 0.5);
@@ -512,8 +518,8 @@ export function createForest(level: Level): Forest {
 
   // ----- Where undergrowth may stand -----
   const trodden = (x: number, z: number) =>
-    (Math.abs(x - HOME_X) < 4 && z > -9.6 && z < -3.4) || // the house
-    (x > HOME_X - 1 && x < HOME_X + 9 && Math.abs(z + 2.6) < 1.6) || // before the door
+    (Math.abs(x - HOUSE.x) < HOUSE.halfX + 0.14 && Math.abs(z - HOUSE.z) < HOUSE.halfZ + 0.14) || // the house
+    (x > HOME_X + 3 && x < HOME_X + 9 && Math.abs(z + 2.4) < 0.6) || // what is left of the way to the door
     (x > HOME_X + 7 && Math.abs(z + 1.5) < 1.3) || // the path
     (x > HOME_X + 2 && x < HOME_X + 12.5 && z > 1.8 && z < 4); // the things to try
   const clearing = (x: number, z: number) => Math.hypot(x - HOME_X, z + 4) < 10 || (x > HOME_X && x < HOME_X + 14 && z > -7 && z < 7);
@@ -556,6 +562,29 @@ export function createForest(level: Level): Forest {
     spots(700, (x, z) => !trodden(x, z) && (clearing(x, z) || Math.abs(z + 1.5) < 7 || rand() < 0.15)).map(([x, z]) => item(x, z, rand() * 6.3, 0.8 + rand() * 0.5, tinted([0xe8e2d0, 0xd8c46a, 0xa9a4cc], 0.06)))
   );
 
+  // ----- Nobody has lived here for years: the yard stands high, and weeds crowd the walls, inside as well -----
+  const yard = (count: number): Array<[number, number]> =>
+    Array.from({ length: count }, () => [HOUSE.x + (rand() - 0.5) * 12, HOUSE.z + 0.6 + (rand() - 0.5) * 10] as [number, number]).filter(([x, z]) => !trodden(x, z));
+  const byWalls = (count: number, inside: number): Array<[number, number]> => {
+    const out: Array<[number, number]> = [];
+    while (out.length < count) {
+      const off = rand() < inside ? -(0.2 + rand() * rand() * 0.6) : 0.18 + rand() * rand() * 0.7;
+      const [hx, hz] = [HOUSE.halfX + off, HOUSE.halfZ + off];
+      const along = rand() * 2 - 1;
+      const [x, z] = rand() < hx / (hx + hz) ? [along * hx, rand() < 0.5 ? hz : -hz] : [rand() < 0.5 ? hx : -hx, along * hz];
+      if (z > 0 && Math.abs(x) < 0.65) continue; // the doorway
+      out.push([HOUSE.x + x, HOUSE.z + z]);
+    }
+    return out;
+  };
+  for (let i = 0; i < 2; i++) {
+    soft(grassGeometry(rand), 0.4, 30, [
+      ...yard(420).map(([x, z]) => item(x, z, rand() * 6.3, 1.05 + rand() * 0.7, tinted([0xf2f0d0, 0xe6d9a0, 0xdcecc8]))),
+      ...byWalls(190, 0.22).map(([x, z]) => item(x, z, rand() * 6.3, 1.0 + rand() * 0.9, tinted(greens))),
+    ]);
+  }
+  soft(fernGeometry(rand), 0.1, 36, [...yard(16), ...byWalls(34, 0.12)].map(([x, z]) => item(x, z, rand() * 6.3, 0.6 + rand() * 0.5, tinted(greens))));
+
   // ----- Bushes and boulders -----
   const solidOptions: BatchOptions = { detail: 24, castShadow: true };
   /** `sway` is for the leaves; trunks, branches and stones stand still. */
@@ -574,6 +603,7 @@ export function createForest(level: Level): Forest {
   };
   /** Bushes between the trees, and a thicket around the outside, so that no bare horizon shows between the trunks. */
   const bushes = spots(380, (x, z) => !open(x, z, 1.3)).map(([x, z]) => item(x, z, rand() * 6.3, 0.75 + rand() * 0.75, tinted(greens, 0.08)));
+  for (const [x, z, s] of [[-2.9, -2.3, 0.75], [-0.4, -2.35, 0.6], [2.7, -2.5, 0.85], [-5.1, 2.4, 0.7], [4.4, -3.6, 0.8], [-2.95, 2.25, 0.45]]) bushes.push(item(HOUSE.x + x, HOUSE.z + z, rand() * 6.3, s, tinted(greens, 0.08)));
   const thicket: Item[] = [];
   for (let i = 0; i < 420; i++) {
     const a = (i / 420) * Math.PI * 2;
@@ -616,6 +646,7 @@ export function createForest(level: Level): Forest {
     if (model) batches.push(new Batch(group, forestParts(model, sway, givesWay), items, solidOptions));
   };
   const saplings = spots(150, (x, z) => !open(x, z, 1.2)).map(([x, z]) => item(x, z, rand() * 6.3, 0.6 + rand() * 0.8));
+  for (const [x, z, s] of [[-4.5, 3.3, 1.2], [3.5, -2.9, 1.35], [-3.9, -3.3, 1.0], [4.3, 3.4, 0.9], [-1.7, -3.2, 1.5]]) saplings.push(item(HOUSE.x + x, HOUSE.z + z, rand() * 6.3, s));
   const solids: Array<[number, number]> = [];
   const solidSpots = (count: number, gap: number) =>
     spots(count, (x, z) => {

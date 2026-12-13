@@ -87,6 +87,9 @@ Nobody says which tool goes where. The body has a few places things can hang, an
 - **Length is measured from the model,** along its working axis.
 - **Longest first, each tool takes the free place that is best for it** among those long enough. Best is how much of the arm's length is left over with the hand on the grip, less a cost for the left-hand places, since tools are used in the right hand and have to be passed across.
 - **A tool that comes with a shield hangs on the right,** because the left hand is busy with the shield.
+- **Chopping has its own movement** (13 December 2026), not the sword slash. The axe is a small hatchet swung in one hand. `src/game/chop.ts` builds the stroke in one plane through the shoulder: hips first, then chest, arm, and last the axe, which whips through as it lands. The axe stays rigid in the fist and the wrist keeps to its natural range; the blow is arranged round that, never the other way. The hips turn and tip, the chest leans into it, the eyes stay on the cut, the body overshoots and is thrown back when the blade stops, and each stroke differs a little from the last. Trees are cut round from the side, the forearm rolling to lay the axe over. A cut is a notch that follows the bark and lies the way the edge did; each side struck gets its own, and they all count toward felling it.
+- **A load is held by the arms, not fixed to the chest** (13 December 2026): level and square ahead at chest height, sinking a little on each step, and lifted and set down by the legs and back.
+- **No sword or shield for now** (decided 13 December 2026): nothing in the game needs them yet. The hero starts with empty hands and finds the axe at the workbench. `?armed` hands over all three, and the animation checks still use them.
 - **The hero carries little** (decided 12 December 2026): the sword and shield, and one working tool, the axe. Everything carried hangs in plain sight, so the list is short. It is `STARTING_TOOLS` in `src/game/game.ts`; the pick and the hammer still exist and can be handed over with `equipment.carry`.
 - **The result:** the sword (1.11 m) across the back over the right shoulder, the hand axe (0.44 m) hanging from the belt just behind the right hip. A longer or shorter tool, or a hero with different arms, lands somewhere else with no change to the code.
 - **The axe is held at the very end of its handle.** A butt sticking out past the hand ran up into the forearm when the hand closed on the axe where it hangs.
@@ -208,7 +211,7 @@ Working today:
 | **Reach at any height** | The hero squats and bends by how low the thing is, the body follows the reach, and the arm does the rest. Something on the ground is picked up from beside the foot, with the arm coming down outside the bent leg, not between the knees. Measured: the wrist ends 0.5 cm from where it was sent for the mushroom on the ground, 1.4 cm for the apple on the stump, 7 cm for the jar overhead, which is at the limit of the hero's reach |
 | **Either hand** | The free hand reaches: the right when empty, the left when the right holds a tool. The palm turns to face what it touches |
 | **Items change hands** | At the contact moment the item attaches to the hand and moves with it, then goes away into the bag |
-| **Lift, carry, put down** | Both hands cup the ends of a heavy thing from below and outside (measured about 1 cm from where they were sent), it comes up into the arms and rides in front of the chest with the hands kept under its ends. The hero switches to the carrying stance (slow, no running or rolling, tool put away) until it is set down just ahead |
+| **Lift, carry, put down** | Both hands cup the ends of a heavy thing from below and outside (measured about 1 cm from where they were sent), it comes up into the arms and rides in front of the chest with the hands kept under its ends. The hero switches to the carrying stance (a slower run, no rolling, tool put away) until it is set down just ahead or, at the house, put in its place |
 | **Switching tools** | Two reaches that go round the body to where each tool actually hangs, with the chest and the shield hand joining in. See Switching tools above |
 | **Inspect** | Line up, lean in, look at it |
 | **Knocked down** | Falls flat, lies, gets up; nothing else can happen meanwhile. Done by tipping the whole body, since there is no clip for it |
@@ -234,7 +237,7 @@ Each name below is already looked for. Adding the clip to the hero's file is all
 Limits that come from the current clips and model, not from the code:
 
 - **No recorded calm stance.** The relaxed idle is a stiff code-made pose, and relaxed walking still uses the fighting walk.
-- **Chopping is the sword slash.** There is no chop, hammer, gather or carry clip yet.
+- There is no chop, hammer, gather or carry clip yet: chopping and carrying are made in code (see above).
 - **Hand shapes are few.** The hand opens to reach and closes to grip, but there is no recorded finger motion.
 
 Still to build, in rough order: using things through the catalog's stand and grip points in place of the hand-written test objects; playing a tool's hold pose; putting a carried thing onto something (a pile, a table) and not only the ground.

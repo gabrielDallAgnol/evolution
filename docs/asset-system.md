@@ -78,6 +78,22 @@ Folders: `home/` (buildings and their pieces), `land/` (plants, rocks, ground, s
 
 The house is built to be upgraded for the whole game, in three independent ways.
 
+**Changed on 13 December 2026: it is built by hand.** A part of the house is not bought and swapped; the hero carries each big piece to it and puts it in place. So a part that can be built or mended is delivered in pieces, with a `slot_<n>` point for each, in the order they go in. Expansions stay fixed ones; furniture is to be placed freely.
+
+The first house is working: `home/house_shack.glb`, one poor room of short logs, made from the trees' own paint by `tools/blender/build_shack.py` and run by `src/game/house.ts`.
+
+| | |
+|---|---|
+| **Placing** | Carry a thing to where it goes and press `E` once: it is raised, pushed home and stays. No knocking in |
+| **Steps** | Wall (6 logs), door (hang the old one), workbench (2 logs make a ladder), ladder (stand it at the hole), roof (6 spruce branches, carried up the ladder), fire (3 logs), bed (5 logs, 2 branches). Listed as data in `STEPS` in `house.ts`; any order the list allows |
+| **Workbench** | `home/workbench.glb`, against the west wall. Tools come from here: the axe stands in its chopping block, and the hero starts without it. A step with `makes` turns what is laid on the bench into something to carry. Better benches, furniture and more tools are to grow from this |
+| **Abandoned** | Tall grass, ivy, saplings and a broken fence (`home/yard.glb`). They do not change as the house is mended yet |
+| **Branches** | A felled spruce gives three armfuls when its trunk is broken |
+| **Parts** | Meshes are named by part (`north_*`, `south_*`, `east_*`, `west_*`, `roof_*`, `inside_*`), and what appears once built by its step (`patch1_*`, `bedding1_*`). `slot_<step>_<n>` points say where each thing goes. A part in the camera's way sinks, so there is no interior camera |
+| **Kept** | In the browser's local storage. `?fresh` starts from the ruin. Cut trees and loose logs are not kept yet |
+
+The tiers below are the earlier plan, and still hold for the pieces inside (door, hearth, bed).
+
 ### 1. The shell has tiers
 
 The walls, floor and roof are one model per tier, made as a whole so it looks hand-built:

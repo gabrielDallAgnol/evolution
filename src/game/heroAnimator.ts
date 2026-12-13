@@ -45,6 +45,8 @@ const PHALANX_WEIGHT = [1.0, 0.92, 0.72] as const;
 /** How far a wrist bends away from the forearm's line, and how far the forearm turns it, in radians. */
 const WRIST_SWING = 1.05;
 const WRIST_TWIST = 1.5;
+/** How far the forearm rolls by itself, from the elbow down, in radians. */
+const FOREARM_ROLL = 1.15;
 /** How far the wrist may turn in one frame to carry a held thing clear of the body, in radians. */
 const WRIST_DEFLECT = 0.7;
 /**
@@ -217,6 +219,18 @@ export interface AnimatorFrame {
   twist: number;
   /** 0 upright .. 1 flat on the back. */
   fall: number;
+  /** Where each ankle goes, in the world, when the feet are on something other than the ground (a ladder). */
+  feet?: { left: THREE.Vector3; right: THREE.Vector3; weight: number };
+  /** With `feet`: how far the hips are moved over them, in the world. */
+  hipShift?: THREE.Vector3;
+  /**
+   * The whole trunk at work, in radians: how the hips are turned (left is positive) and tipped, how the
+   * chest is tipped (to the hero's right is positive), and a nod. `twist` is then the chest's turn as it
+   * ends up, hips and all, and the head keeps looking where it was looking however the body goes.
+   */
+  trunk?: { hipTurn: number; hipTilt: number; tilt: number; nod: number };
+  /** A tool is being swung by reaches: what must get out of the way does so fast. */
+  swinging?: boolean;
   /** Optional procedural working-tool hold posture when no `hold_<tool>` clip exists yet. */
   holdStyle?: HoldStyle;
   /** Called right when a foot plants during walk/run, with the planted foot's world position and 0..1 speed. */
@@ -838,14 +852,31 @@ export class HeroAnimator {
     const thrown = f.state === 'dodge' || f.state === 'hit' || f.fall > 0.05;
     this.placeFeet(f, thrown ? 0 : 1);
     this.straighten(f);
-    if (f.leanForward > 0.001) {
+    if (Math.abs(f.leanForward) > 0.001) {
       const spine = this.bones.get('Spine');
       // Bend about the hero's own left-right axis.
       if (spine) rotateBoneWorld(spine, _q.setFromAxisAngle(_v.set(Math.cos(f.yaw), 0, -Math.sin(f.yaw)), f.leanForward));
     }
-    if (Math.abs(f.twist) > 0.001) {
+    const hipTurn = f.trunk && f.feet ? f.trunk.hipTurn * f.feet.weight : 0;
+    if (Math.abs(f.twist - hipTurn) > 0.001) {
       const chest = this.bones.get('Spine1');
-      if (chest) rotateBoneWorld(chest, _q.setFromAxisAngle(UP, f.twist));
+      if (chest) rotateBoneWorld(chest, _q.setFromAxisAngle(UP, f.twist - hipTurn));
+    }
+    if (f.trunk) {
+      const forward = _v.set(Math.sin(f.yaw), 0, Math.cos(f.yaw));
+      const left = _v2.set(Math.cos(f.yaw), 0, -Math.sin(f.yaw));
+      // Shared by the back, so it bends and does not break.
+      for (const [name, share] of [['Spine', 0.45], ['Spine2', 0.55]] as const) {
+        const bone = this.bones.get(name);
+        if (bone) rotateBoneWorld(bone, _q.setFromAxisAngle(forward, f.trunk.tilt * share));
+      }
+      // The eyes stay on the work: the neck gives back most of what the trunk does, and a little late.
+      const neck = this.bones.get('Neck');
+      if (neck) {
+        rotateBoneWorld(neck, _q.setFromAxisAngle(UP, -f.twist * 0.8));
+        rotateBoneWorld(neck, _q.setFromAxisAngle(forward, -f.trunk.tilt * 0.55));
+        rotateBoneWorld(neck, _q.setFromAxisAngle(left, -f.leanForward * 0.45 + f.trunk.nod));
+      }
     }
     this.turnHead(f, thrown || f.state === 'attack' ? 0 : 1);
     this.swingArms(f);
@@ -881,7 +912,7 @@ export class HeroAnimator {
     // A swing is over in a few frames: a correction eased in at the usual pace arrives after
     // the tool has already been through the head, so in a swing it comes in fast. (Not in a
     // roll: there it drove the blade further into the shield.)
-    if (this.keepClearOfBody) this.keepClear(f.dt, f.state === 'attack');
+    if (this.keepClearOfBody) this.keepClear(f.dt, f.state === 'attack' || f.swinging === true);
     this.shapeHands(f.dt);
 
     this.lastYaw = f.yaw;
@@ -1078,6 +1109,20 @@ export class HeroAnimator {
   private placeFeet(f: AnimatorFrame, wanted: number): void {
     this.footWeight = smooth(this.footWeight, wanted, 10, f.dt);
     if (!this.hips || this.legs.length < 2 || this.footWeight < 0.01) return;
+    if (f.feet) {
+      // The feet stay planted; the hips go down with a crouch and over from one to the other.
+      this.hips.getWorldPosition(_v2).y -= f.crouch * CROUCH_DEPTH * this.footWeight;
+      if (f.hipShift) _v2.addScaledVector(f.hipShift, f.feet.weight);
+      this.hips.parent!.worldToLocal(_v2);
+      this.hips.position.copy(_v2);
+      this.hips.updateWorldMatrix(false, true);
+      if (f.trunk) {
+        rotateBoneWorld(this.hips, _q.setFromAxisAngle(UP, f.trunk.hipTurn * f.feet.weight));
+        rotateBoneWorld(this.hips, _q.setFromAxisAngle(_v.set(Math.sin(f.yaw), 0, Math.cos(f.yaw)), f.trunk.hipTilt * f.feet.weight));
+      }
+      this.legs.forEach(({ limb }, i) => limb.reach(i === 0 ? f.feet!.left : f.feet!.right, f.feet!.weight));
+      return;
+    }
 
     // How far the ground under each foot is above or below the ground the body stands on.
     const baseY = f.position.y;
@@ -1226,6 +1271,7 @@ export class HeroAnimator {
       if (reach.space === 'torso') grip.premultiply(this.torsoQ);
     }
     if (this.steerElbows) this.steerElbow(rig, reach.hand, reach.weight, f.dt, grip, gripWeight);
+    if (grip && f.swinging) this.rollForearm(rig, reach.hand, grip, gripWeight, f.dt);
     if (grip) {
       // The turn is made at the wrist, as a wrist makes it: from how the clips have the hand
       // on the forearm, toward the nearest the wrist can get to the grip's own turn, by the
@@ -1321,6 +1367,34 @@ export class HeroAnimator {
     return lack;
   }
 
+  /** How far each forearm is rolled now. */
+  private forearmRoll = { left: 0, right: 0 };
+  /**
+   * Palm up or palm down is not done by the wrist: the two bones of the forearm roll round each other,
+   * all the way from the elbow. So before the wrist turns to a grip, the forearm takes most of the roll.
+   */
+  private rollForearm(rig: HandRig, hand: Hand, grip: THREE.Quaternion, weight: number, dt: number): void {
+    const { mid, end } = rig.limb;
+    const axis = _axis.subVectors(end.getWorldPosition(_a), mid.getWorldPosition(_b)).normalize();
+    // The turn from a straight wrist to the grip, and how much of it is about the forearm's own line.
+    const need = _q.copy(mid.getWorldQuaternion(_q2)).multiply(rig.rest).invert().premultiply(grip);
+    let roll = 2 * Math.atan2(need.x * axis.x + need.y * axis.y + need.z * axis.z, need.w);
+    // Of the two ways round, the one that goes on from where it was.
+    const was = this.forearmRoll[hand];
+    while (roll - was > Math.PI) roll -= Math.PI * 2;
+    while (roll - was < -Math.PI) roll += Math.PI * 2;
+    const wanted = THREE.MathUtils.clamp(roll * 0.62, -FOREARM_ROLL, FOREARM_ROLL);
+    const most = 16 * Math.max(dt, 1e-3);
+    this.forearmRoll[hand] = was + THREE.MathUtils.clamp(wanted - was, -most, most);
+    rotateBoneWorld(mid, _q.setFromAxisAngle(axis, this.forearmRoll[hand] * weight));
+  }
+
+  /** Where an ankle is now, in the world. */
+  anklePoint(side: Hand, out: THREE.Vector3): THREE.Vector3 | null {
+    const leg = this.legs[side === 'left' ? 0 : 1];
+    return leg ? leg.foot.getWorldPosition(out) : null;
+  }
+
   /** Turn a hand to an orientation in the world, as far as the wrist goes. */
   private turnHand(rig: HandRig, world: THREE.Quaternion, swing = this.wrist.swing): void {
     const hand = rig.limb.end;
@@ -1409,8 +1483,8 @@ export class HeroAnimator {
       const light = 1 / (1 + this.loadNow[hand] / 1.5);
       // Walking, the hand swings from just behind the hip to just ahead of it; running, the
       // elbow bends toward a right angle and the hand comes up to the chest, no higher.
-      const swing = (hand === 'right' ? stride : -stride) * (1.0 + 0.3 * this.runShare) * light;
-      const bend = (0.95 * this.runShare + 0.35 * Math.max(0, swing)) * (0.4 + 0.6 * light) + (1 - light) * 0.35;
+      const swing = (hand === 'right' ? stride : -stride) * (1.0 + 0.25 * this.runShare) * light;
+      const bend = (1.0 * this.runShare + 0.35 * Math.max(0, swing)) * (0.4 + 0.6 * light) + (1 - light) * 0.35;
       // Where the clips have the arm, to blend from.
       const clip = chain.map(({ bone }) => _clipArm[chain.findIndex((c) => c.bone === bone)].copy(bone.quaternion));
       for (const { bone, hang } of chain) bone.quaternion.copy(hang);
@@ -1418,13 +1492,16 @@ export class HeroAnimator {
       // An arm hangs from the shoulder by its own weight, whichever way the chest is tipped:
       // straight down and a little out, not along a leaning body.
       const down = _b.subVectors(fore.bone.getWorldPosition(_b), arm.bone.getWorldPosition(_c)).normalize();
-      // (A little further out at a run, as elbows go, which also carries the forearm past a tool at the hip.)
-      const outward = ARM_HANG + 0.12 * this.runShare;
+      // (Moving, the elbows come in to the sides. What is hung at the hip pushes them out again, if it has to.)
+      const outward = THREE.MathUtils.lerp(ARM_HANG * 0.8, 0.17, this.runShare);
       const plumb = _c.copy(side).multiplyScalar((hand === 'left' ? 1 : -1) * Math.sin(outward));
       plumb.y = -Math.cos(outward);
       rotateBoneWorld(arm.bone, _q.setFromUnitVectors(down, plumb));
       rotateBoneWorld(arm.bone, _q.setFromAxisAngle(side, -swing));
       rotateBoneWorld(fore.bone, _q.setFromAxisAngle(side, -bend));
+      // The bent forearm points in toward the middle of the chest, not straight ahead or out.
+      // (One with a tool in its hand goes straight, so the tool is not swung across the body.)
+      rotateBoneWorld(arm.bone, _q.setFromAxisAngle(UP, (hand === 'left' ? -1 : 1) * (0.08 + 0.16 * this.runShare) * Math.max(0, 1 - this.loadNow[hand])));
       chain.forEach(({ bone }, i) => bone.quaternion.copy(clip[i].slerp(bone.quaternion, share)));
       chain[0].bone.updateWorldMatrix(false, true);
     }

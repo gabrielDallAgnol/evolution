@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { createToonMaterial } from '../engine3d/toonMaterial';
 import { loadStaticGlb } from './assets';
 import type { Forest } from './forest';
-import type { Blocker, Level, TreeInstance, TreeKind } from './level';
+import type { Blocker, Level, LogSpecies, TreeInstance, TreeKind } from './level';
 
 /**
  * Wood, from tree to log. Anything swung at it does damage; the right tool does far more.
@@ -17,7 +17,7 @@ const POWER: Record<string, number> = { axe: 1, sword: 0.5, pick: 0.34, hammer: 
 /** How far from the middle of the body a swing bites, in metres. */
 const REACH: Record<string, number> = { sword: 1.3, axe: 1.1, pick: 1.1, hammer: 1.1, empty: 0.95 };
 
-type Species = 'oak' | 'pine' | 'birch' | 'dead';
+type Species = LogSpecies;
 
 /** `blows` fell it with an axe. `length` is the trunk above the cut, and `radius` its thickness at the cut, at scale 1. */
 const WOOD: Record<TreeKind, { species: Species; blows: number; length: number; radius: number; timbers: number }> = {
@@ -57,6 +57,8 @@ export interface WoodHit {
   target: WoodTarget;
   /** Where the blow lands, on the bark. */
   point: THREE.Vector3;
+  /** How the edge lies on the bark, in radians from level: the cut it leaves lies the same way. */
+  slant?: number;
 }
 
 export interface WoodEffects {
@@ -114,6 +116,8 @@ export function createWoodcutting(level: Level, forest: Forest, effects: WoodEff
     const model = await loadStaticGlb(`land/log_${species}.glb`);
     if (model) logs.set(species, model);
   });
+  let boughs: THREE.Object3D | null = null;
+  void loadStaticGlb('land/branches.glb').then((model) => (boughs = model));
   const plainLog = () => {
     const mesh = new THREE.Mesh(new THREE.CylinderGeometry(LOG.radius, LOG.radius, LOG.length, 10).rotateZ(Math.PI / 2), createToonMaterial({ color: 0x7a5a3a }));
     mesh.castShadow = true;
@@ -131,7 +135,8 @@ export function createWoodcutting(level: Level, forest: Forest, effects: WoodEff
   });
   const falling: Falling[] = [];
   const wobbles: Wobble[] = [];
-  const notches = new Map<WoodTarget, THREE.Mesh>();
+  /** The cuts in each standing tree: one on every side it has been struck from. */
+  const notches = new Map<WoodTarget, THREE.Mesh[]>();
 
   const drop = <T>(list: T[], item: T) => {
     const i = list.indexOf(item);
@@ -185,25 +190,105 @@ export function createWoodcutting(level: Level, forest: Forest, effects: WoodEff
     return best;
   };
 
-  /** A pale bite in the bark that grows as the tree is cut. */
-  const notch = (target: WoodTarget, parent: THREE.Object3D, point: THREE.Vector3) => {
-    const total = WOOD[target.tree!.kind].blows;
-    let mark = notches.get(target);
+  const caster = new THREE.Raycaster();
+  /** Blows landing within this of a cut, in radians round the trunk, go into it and not into one of their own. */
+  const SAME_SIDE = 0.75;
+  const notchMaterial = new THREE.MeshToonMaterial({ vertexColors: true }); // (one-sided: not seen through a trunk that has been faded out)
+  /**
+   * An axe cut, laid on the bark and following it: torn bark round the edge, pale split wood sloping
+   * in from above and below, and the dark crease where the blade stopped. It grows with the cutting, and
+   * lies the way the axe came. Struck from another side, the tree gets another cut there.
+   */
+  const notch = (target: WoodTarget, parent: THREE.Object3D, point: THREE.Vector3, power: number, slant: number) => {
+    const wood = WOOD[target.tree!.kind];
+    const from = Math.atan2(point.x - target.a.x, point.z - target.a.y);
+    // Where the blade lands, but near enough to where the trunk will part.
+    const height = THREE.MathUtils.clamp(point.y, CUT * target.scale - 0.02, CUT * target.scale + 0.2);
+    const marks = notches.get(target) ?? [];
+    notches.set(target, marks);
+    const away = (m: THREE.Mesh) => Math.abs(Math.atan2(Math.sin(from - m.userData.facing), Math.cos(from - m.userData.facing)));
+    let mark = marks.filter((m) => away(m) < SAME_SIDE).sort((a, b) => away(a) - away(b))[0];
     if (!mark) {
-      mark = new THREE.Mesh(new THREE.SphereGeometry(1, 9, 6), createToonMaterial({ color: 0xd9b67c, rimStrength: 0 }));
-      const edge = new THREE.Mesh(mark.geometry, new THREE.MeshBasicMaterial({ color: 0x2a1c12, side: THREE.BackSide }));
-      edge.scale.set(1.12, 1.35, 1.02);
-      mark.add(edge);
-      const local = parent.worldToLocal(new THREE.Vector3(point.x, CUT * target.scale, point.z));
-      const out = new THREE.Vector3(local.x, 0, local.z).normalize();
-      mark.position.copy(out.clone().multiplyScalar(WOOD[target.tree!.kind].radius * 0.97)).setY(local.y);
-      mark.rotation.y = Math.atan2(out.x, out.z);
+      mark = new THREE.Mesh(new THREE.BufferGeometry(), notchMaterial);
+      mark.userData = { facing: from, depth: 0, slant, height, notch: true };
       parent.add(mark);
-      notches.set(target, mark);
+      marks.push(mark);
     }
-    const done = 1 - Math.max(0, target.hp) / total;
-    const r = WOOD[target.tree!.kind].radius;
-    mark.scale.set(r * (0.3 + 0.5 * done), r * (0.1 + 0.28 * done), r * (0.05 + 0.05 * done));
+    // This side's own share of the cutting; a blow a little to one side or at another slant draws it that way.
+    const part = power / (mark.userData.depth + power);
+    mark.userData.facing += Math.atan2(Math.sin(from - mark.userData.facing), Math.cos(from - mark.userData.facing)) * part;
+    mark.userData.slant += (slant - mark.userData.slant) * part;
+    mark.userData.height += (height - mark.userData.height) * part;
+    mark.userData.depth += power;
+    const done = Math.min(1, mark.userData.depth / wood.blows);
+    const facing = mark.userData.facing as number;
+    const [cos, sin] = [Math.cos(mark.userData.slant), Math.sin(mark.userData.slant)];
+    const reach = wood.radius * target.scale;
+    const half = 0.42 + 0.7 * done; // radians each way round the trunk
+    const high = reach * (0.13 + 0.34 * done);
+    const middle = mark.userData.height as number;
+    // From the top edge down: bark and its torn lip; the cut's roof, in its own shade; the crease where
+    // the blade stopped; and the floor, sloping out into the light.
+    const rows: Array<[number, number]> = [
+      [1.16, 0x1d140d],
+      [1.0, 0x2e1e13],
+      [0.94, 0x9c7147],
+      [0.42, 0x6d4827],
+      [0.3, 0x24150b],
+      [0.2, 0x5f3d20],
+      [0.08, 0xc2955a],
+      [-0.5, 0xe9cb97],
+      [-0.94, 0xdcb680],
+      [-1.0, 0x2e1e13],
+      [-1.14, 0x1d140d],
+    ];
+    const STEPS = 18;
+    const position: number[] = [];
+    const normal: number[] = [];
+    const color: number[] = [];
+    const index: number[] = [];
+    const c = new THREE.Color();
+    const origin = new THREE.Vector3();
+    const inward = new THREE.Vector3();
+    for (let i = 0; i <= STEPS; i++) {
+      const u = (i / STEPS) * 2 - 1;
+      const lens = Math.pow(1 - Math.abs(u), 0.8);
+      for (const [r, [v, hex]] of rows.entries()) {
+        const rim = Math.abs(v) > 0.95;
+        // Splinters along the lips, the same each time for the same tree.
+        const tear = rim ? 1 + 0.16 * Math.sin(i * 12.9898 + r * 4.1 + target.a.x) : 1;
+        // Laid out flat, then turned to the slant of the blade, then wrapped round the trunk.
+        const along = u * half * reach * (rim ? 1.07 : 1);
+        const up = v * high * tear * (lens + (rim ? 0.05 : 0.02));
+        const a = facing + (along * cos - up * sin) / reach;
+        const y = middle + along * sin + up * cos;
+        inward.set(-Math.sin(a), 0, -Math.cos(a));
+        origin.set(target.a.x, y, target.a.y).addScaledVector(inward, -reach * 2.2);
+        caster.set(origin, inward);
+        caster.far = reach * 2.4;
+        const hit = caster.intersectObject(parent, true).find((h) => !h.object.userData.notch && !h.object.name.endsWith('_outline') && (h.object as THREE.Mesh).isMesh);
+        const at = hit ? hit.point : origin.addScaledVector(inward, reach * 1.2);
+        at.addScaledVector(inward, -0.007);
+        parent.worldToLocal(at);
+        position.push(at.x, at.y, at.z);
+        const [nx, nz] = [Math.sin(a - target.tree!.yaw), Math.cos(a - target.tree!.yaw)];
+        normal.push(nx, 0.3, nz);
+        c.setHex(hex);
+        // Grain, running along the cut.
+        if (!rim) c.multiplyScalar(0.86 + 0.2 * Math.abs(Math.sin(i * 2.3 + target.a.x)));
+        color.push(c.r, c.g, c.b);
+        if (i < STEPS && r < rows.length - 1) {
+          const n = i * rows.length + r;
+          index.push(n, n + 1, n + rows.length, n + 1, n + rows.length + 1, n + rows.length);
+        }
+      }
+    }
+    mark.geometry.dispose();
+    mark.geometry = new THREE.BufferGeometry();
+    mark.geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+    mark.geometry.setAttribute('color', new THREE.Float32BufferAttribute(color, 3));
+    mark.geometry.setIndex(index);
+    mark.geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
   };
 
   const shudder = (object: THREE.Object3D, direction: THREE.Vector2, strength: number) => {
@@ -223,8 +308,10 @@ export function createWoodcutting(level: Level, forest: Forest, effects: WoodEff
       upper.quaternion.copy(wobbles[k].rest);
       wobbles.splice(k, 1);
     }
-    const mark = notches.get(target);
-    mark?.removeFromParent();
+    for (const mark of notches.get(target) ?? []) {
+      mark.removeFromParent();
+      mark.geometry.dispose();
+    }
     notches.delete(target);
     retire(target);
     // What is left to walk into is the stump.
@@ -286,6 +373,21 @@ export function createWoodcutting(level: Level, forest: Forest, effects: WoodEff
     target.object?.removeFromParent();
     retire(target);
     const direction = along.subVectors(target.b, target.a).normalize().clone();
+    // A spruce gives its boughs as well, an armful here and there along both sides.
+    if (target.species === 'pine') {
+      const length = target.a.distanceTo(target.b);
+      for (let i = 0; i < 3; i++) {
+        const side = i % 2 ? 1 : -1;
+        const off = target.radius + 0.6;
+        const x = target.a.x + direction.x * length * (0.4 + 0.22 * i) - direction.y * off * side;
+        const z = target.a.y + direction.y * length * (0.4 + 0.22 * i) + direction.x * off * side;
+        const object = boughs ? boughs.clone() : plainLog();
+        object.position.set(x, 0.11, z);
+        object.rotation.y = Math.atan2(-direction.y, direction.x) + side * 0.35;
+        level.group.add(object);
+        level.usables.push({ kind: 'carry', label: 'spruce branches', x, z, radius: 0, height: 0.11, object, species: 'pine', material: 'branch' });
+      }
+    }
     const piece = target.a.distanceTo(target.b) / wood.timbers;
     for (let i = 0; i < wood.timbers; i++) {
       const center = target.a.clone().addScaledVector(direction, piece * (i + 0.5));
@@ -309,7 +411,7 @@ export function createWoodcutting(level: Level, forest: Forest, effects: WoodEff
       object.position.set(x, LOG.radius, z);
       object.rotation.y = yaw + side * 0.22;
       level.group.add(object);
-      level.usables.push({ kind: 'carry', label: LOG_LABEL[target.species], x, z, radius: 0, height: LOG.radius, object });
+      level.usables.push({ kind: 'carry', label: LOG_LABEL[target.species], x, z, radius: 0, height: LOG.radius, object, species: target.species });
     }
   };
 
@@ -326,7 +428,7 @@ export function createWoodcutting(level: Level, forest: Forest, effects: WoodEff
       if (broke) {
         fell(target, direction);
       } else {
-        notch(target, root, point);
+        notch(target, root, point, power, hit.slant ?? 0);
         shudder(upper, direction, 0.35 + 0.75 * power);
       }
     } else if (broke) {

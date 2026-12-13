@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Equipment } from './equipment';
 import type { HeroAnimator } from './heroAnimator';
+import type { House } from './house';
 import type { Level } from './level';
 
 /**
@@ -46,6 +47,7 @@ export interface VerifyTarget {
   setCamera: (yaw: number, pitch: number) => void;
   readonly body: { x: number; y: number; z: number };
   readonly level: Level;
+  readonly house: House;
   readonly equipment: Equipment | null;
   readonly animator: HeroAnimator | null;
   readonly heroModel: THREE.Object3D | null;
@@ -736,11 +738,62 @@ export async function runVerification(game: VerifyTarget, onProgress: (text: str
   if (game.carried) {
     key('KeyW', true);
     await scenario('Carrying a log', 120);
+    key('ShiftLeft', true);
+    await scenario('Running with a log', 90);
+    key('ShiftLeft', false);
     key('KeyW', false);
     skip(20);
     await scenario('Putting the log down', 300, () => !game.task, (f) => {
       if (f === 0) tap('KeyE');
     });
+    skip(20);
+    // Things for the house, each brought and put in its place: at waist height, above the shoulder, at the feet, up the ladder, on the bench, and the door.
+    const bring = async (name: string, step: 'wall' | 'door' | 'bench' | 'roof' | 'fire', filled: number, from: [number, number]) => {
+      const slots = game.house.slots.filter((s) => s.step === step);
+      const slot = slots[filled];
+      if (!slot) return;
+      for (const below of slots.slice(0, filled)) if (!below.species) game.house.place(below, 1, 'oak');
+      skip(60);
+      let thing = game.level.usables.find((u) => u.kind === 'carry' && !u.taken && (u.material ?? 'log') === slot.material);
+      if (!thing) {
+        const { x, z } = { x: game.level.spawn.x + 5, z: 3 };
+        const object = new THREE.Group();
+        object.position.set(x, 0.11, z);
+        game.level.group.add(object);
+        thing = { kind: 'carry', label: slot.material, material: slot.material, species: 'oak', x, z, radius: 0, height: 0.11, object };
+        game.level.usables.push(thing);
+      }
+      game.teleport(thing.x - 0.1, 0, thing.z + 1);
+      skip(20);
+      tap('KeyE');
+      for (let f = 0; f < 500 && (f < 30 || game.task); f++) skip(1);
+      if (!game.carried) return;
+      game.teleport(slot.at.x + from[0], 0, slot.at.z + from[1]);
+      skip(30);
+      await scenario(name, 500, () => !game.task, (f) => {
+        if (f === 0) tap('KeyE');
+      });
+      skip(40);
+    };
+    await bring('Placing a log in the wall', 'wall', 0, [1, 0.2]);
+    await bring('Placing a log high in the wall', 'wall', 4, [1, 0.2]);
+    await bring('Hanging the door', 'door', 0, [0.1, 0.9]);
+    for (const slot of game.house.slots) if (slot.step === 'ladder') game.house.place(slot, 1, 'oak');
+    skip(60);
+    await bring('Climbing the ladder to lay branches', 'roof', 0, [0.1, 0.8]);
+    await bring('Putting a log on the workbench', 'bench', 1, [-0.9, 0.1]);
+    skip(40);
+    const work = game.level.usables.find((u) => u.kind === 'work');
+    if (work) {
+      await hold('axe');
+      game.teleport(work.x - 0.9, 0, work.z);
+      skip(30);
+      await scenario('Working at the bench', 500, () => !game.task, (f) => {
+        if (f === 0) tap('KeyE');
+      });
+      skip(20);
+    }
+    await bring('Laying a log on the fire', 'fire', 0, [0.2, 0.7]);
   }
 
   game.manual = false;

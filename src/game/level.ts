@@ -53,7 +53,7 @@ export interface FloorInfo {
 
 /** Something the hero can walk up to and use. What happens depends on its kind and what is in hand. */
 export interface Usable {
-  kind: 'item' | 'notice' | 'carry';
+  kind: 'item' | 'notice' | 'carry' | 'work';
   label: string;
   x: number;
   z: number;
@@ -64,7 +64,17 @@ export interface Usable {
   /** For an item or something carried: the object that is picked up. */
   object?: THREE.Object3D;
   taken?: boolean;
+  /** For a log: the tree it came from. */
+  species?: LogSpecies;
+  /** What it is to a builder: a log unless it says otherwise. */
+  material?: Material;
+  /** Picked up, it is this tool (an id in PLACEHOLDER_TOOLS). */
+  tool?: string;
 }
+
+export type Material = 'log' | 'branch' | 'door' | 'ladder';
+
+export type LogSpecies = 'oak' | 'pine' | 'birch' | 'dead';
 
 export type TreeKind = 'tree_oak_a' | 'tree_oak_b' | 'tree_pine_a' | 'tree_pine_b' | 'tree_birch_a' | 'tree_dead_a';
 
@@ -103,6 +113,8 @@ export interface Level {
 export const TOWER_W = 48;
 /** Home is a walk away from the tower, which stands on the horizon from the house. */
 export const HOME_X = -150;
+/** The first house: the middle of its floor, half its size wall to wall, and half its doorway (toward +z). Built in house.ts. */
+export const HOUSE = { x: HOME_X, z: -6, halfX: 2.21, halfZ: 1.64, door: 0.49 };
 /** The thick woods around home: a circle centred on the yard. */
 export const FOREST = { x: HOME_X, z: -4, radius: 60 };
 export const STOREY_H = 9;
@@ -153,7 +165,6 @@ const PALETTE = {
   ground: 0x5f6649,
   path: 0x5d5646,
   house: 0x6b5a4a,
-  roof: 0x4d3f38,
   towerOuter: 0x565a64,
   backWall: [0x5a554e, 0x66615d, 0x6c686a],
   slab: [0x6a6258, 0x77726c, 0x7f7c7c],
@@ -186,7 +197,8 @@ function makeLabel(text: string, height = 0.55): THREE.Sprite {
   return sprite;
 }
 
-export function buildLevel(): Level {
+/** `trials` sets out the things the animation checks are run on. */
+export function buildLevel({ trials = false } = {}): Level {
   const group = new THREE.Group();
   group.name = 'Level';
   const surfaces: Surface[] = [];
@@ -240,16 +252,9 @@ export function buildLevel(): Level {
   flat(HOME_X - 80, TOWER_W + 70, -70, 70, 0);
   box(HOME_X + 8, -10, 0, 0.04, -2.6, -0.4, PALETTE.path); // trodden path from the door to the tower
 
-  // The ruined house (placeholder for home/house_base.glb): walls and half a roof.
   const hx = HOME_X;
-  blockBox(hx - 3.5, hx + 3.5, 0, 2.6, -9, -4, PALETTE.house);
-  const roof = box(hx - 3.9, hx + 0.4, 2.6, 2.9, -9.3, -3.7, PALETTE.roof);
-  roof.rotation.z = -0.5;
-  roof.position.set(hx - 1.8, 3.6, -6.5);
-  label('HOME', hx, 5.4, -6.5, 0.7);
-
   // Things to try the hero's reach on, at ground, waist and overhead height, and one to inspect.
-  {
+  if (trials) {
     const itemMat = new THREE.MeshStandardMaterial({ color: 0xd9a441, roughness: 0.6 });
     const item = (x: number, y: number, z: number, text: string, radius: number) => {
       const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 10), itemMat);

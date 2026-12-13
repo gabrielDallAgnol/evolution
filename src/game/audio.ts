@@ -149,6 +149,13 @@ export class HeroAudio {
     }
   }
 
+  /** Breath let go with a blow; `strain` is 0..1. */
+  effort(strain: number): void {
+    const jitter = 0.9 + Math.random() * 0.2;
+    this.playNoise({ duration: 0.16 + 0.08 * strain, gain: 0.03 + 0.03 * strain, filterType: 'bandpass', freqStart: 980 * jitter, freqEnd: 520 * jitter, q: 2.2, attack: 0.03 });
+    this.playNoise({ duration: 0.13, gain: 0.018 + 0.02 * strain, filterType: 'bandpass', freqStart: 2300 * jitter, freqEnd: 1500, q: 3, attack: 0.02 });
+  }
+
   /** A trunk giving way. */
   woodCrack(): void {
     for (let i = 0; i < 4; i++) {
