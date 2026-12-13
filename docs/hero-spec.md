@@ -160,7 +160,8 @@ Built on the current hero, with its ten existing clips. All of it is computed in
 
 | What | How it works | State |
 |---|---|---|
-| **Walk and run blend** | Idle, walk and run mix by ground speed. Walk and run stay in step and play faster or slower to match the speed, so feet do not slide. `Shift` walks; a stick walks by how far it is pushed | Working |
+| **Walk and run blend** | Idle, walk and run mix by ground speed. Walk and run stay in step and play faster or slower to match the speed, so feet do not slide. The hero walks; holding `Shift` runs; a stick says how fast by how far it is pushed | Working |
+| **Standing up straighter than the clips** | The plain walk and run were recorded as a fighter's advance and charge: the body leans 16° forward at a walk and 40° at a run. A share of that lean is taken out, by gait and by what is in hand (`upright` in `heroBehaviour.ts`): walking leans 8° in any stance; running leans 17° with empty hands, 25° with a working tool, and keeps the 40° charge with the sword drawn. The back is turned up and the head turned down by most of the same; the change between stances takes most of a second | Working |
 | **Body in two halves** | Every clip is split at the waist. A full-body action (attack, roll, hit) takes both halves; an upper-body one leaves the legs walking | Working for block: the shield stays up while walking |
 | **Lean** | The body banks into turns and tips with acceleration | Working |
 | **Feet on the ground** | Each foot is placed on the ground actually under it, and the hips lower to let the downhill foot reach | Working on stairs and ramps |
@@ -325,6 +326,8 @@ Sword changes were jerkier in the hands after the merge. They were then retuned 
 | Blade inside the shield in the roll | 9.2 cm | 8.0 cm |
 
 Still failing: the roll (blade in the shield), four of the six tool changes (each on one or two of: a blade 2.5 to 6.8 cm into the body for a moment, a wrist at 6.5 to 9.3 cm, the tool's turning at 17° to 22°), wrists at a fighting run in a circle (6.1 cm), and 3 cm contacts lifting and putting down the log.
+
+After walking was made the default and the lean reduced (13 December), the check stood at 22 of 32: running with empty hands now brushes the axe at the hip with the forearm (2.5 cm), and putting the sword away at a run is 8.5 cm against the far shoulder (6.7 before), since the body straightens as the stance changes with the sword still over the shoulder.
 
 ### What made the weapon change flicker, and what was done
 

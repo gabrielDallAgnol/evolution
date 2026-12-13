@@ -22,8 +22,10 @@ export interface InputFrame {
   pausePressed: boolean;
   /** Dev key (G): open or shut every gate */
   debugGatesPressed: boolean;
-  /** Shift: walk instead of run (a stick does this by how far it is pushed) */
-  walkHeld: boolean;
+  /** Shift: run instead of walk. (A stick does this by how far it is pushed: see `moveAnalog`.) */
+  runHeld: boolean;
+  /** True when the movement came from a stick, whose push already says how fast to go. */
+  moveAnalog: boolean;
   /** E / pad Y: use what the hero is facing */
   usePressed: boolean;
   /** Q / pad up: take the next carried tool in hand */
@@ -51,8 +53,8 @@ const KEY_ACTIONS: Record<string, keyof Held> = {
   KeyJ: 'attack',
   Space: 'roll',
   KeyL: 'roll',
-  ShiftLeft: 'walk',
-  ShiftRight: 'walk',
+  ShiftLeft: 'run',
+  ShiftRight: 'run',
   KeyE: 'use',
   KeyK: 'block',
   Enter: 'confirm',
@@ -84,7 +86,7 @@ interface Held {
   debugArmour: boolean;
   debugHit: boolean;
   debugKnock: boolean;
-  walk: boolean;
+  run: boolean;
   use: boolean;
   mute: boolean;
 }
@@ -108,7 +110,7 @@ const emptyHeld = (): Held => ({
   debugArmour: false,
   debugHit: false,
   debugKnock: false,
-  walk: false,
+  run: false,
   use: false,
   mute: false,
 });
@@ -207,9 +209,11 @@ export class Input {
 
     let moveX = (now.right ? 1 : 0) - (now.left ? 1 : 0);
     let moveZ = (now.down ? 1 : 0) - (now.up ? 1 : 0);
+    let moveAnalog = false;
     if (moveX === 0 && moveZ === 0) {
       moveX = stickX;
       moveZ = stickZ;
+      moveAnalog = moveX !== 0 || moveZ !== 0;
     }
     // Diagonals are no faster than straight lines.
     const len = Math.hypot(moveX, moveZ);
@@ -237,7 +241,8 @@ export class Input {
       toolPressed: now.tool && !this.prev.tool,
       debugHitPressed: now.debugHit && !this.prev.debugHit,
       debugKnockPressed: now.debugKnock && !this.prev.debugKnock,
-      walkHeld: now.walk,
+      runHeld: now.run,
+      moveAnalog,
       usePressed: now.use && !this.prev.use,
       debugArmourPressed: now.debugArmour && !this.prev.debugArmour,
       zoomDelta: this.wheelDelta,

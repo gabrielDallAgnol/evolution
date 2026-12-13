@@ -88,6 +88,12 @@ export interface LocomotionSet {
    * whose clips were recorded with the arms doing something else (a guard). Default: the clips' arms.
    */
   arms?: 'clip' | 'swing';
+  /**
+   * How much of the clips' forward lean to take out, 0..1, walking and running. The plain walk
+   * and run were recorded as a fighter's advance and charge: 16° forward at a walk, 40° at a
+   * run. Someone walking leans a few degrees; someone running with nothing in hand, a little more.
+   */
+  upright?: { walk: number; run: number };
 }
 
 export type Hand = 'left' | 'right';
@@ -390,6 +396,9 @@ export class HeroAnimator {
   /** The arm bones' rotations with the arms hanging at the sides, per side: shoulder, arm, forearm, hand. */
   private armHang = new Map<Hand, Array<{ bone: THREE.Bone; hang: THREE.Quaternion }>>();
   private armSwing = 0;
+  /** The share of the clips' forward lean being taken out now, and how much of the legs is walking or running. */
+  private upright = 0;
+  private moveLower = 1;
   private moveShare = 1;
   private runShare = 0;
   private load = new Map<Hand, number>();
@@ -783,6 +792,7 @@ export class HeroAnimator {
 
     const thrown = f.state === 'dodge' || f.state === 'hit' || f.fall > 0.05;
     this.placeFeet(f, thrown ? 0 : 1);
+    this.straighten(f);
     if (f.leanForward > 0.001) {
       const spine = this.bones.get('Spine');
       // Bend about the hero's own left-right axis.
@@ -926,6 +936,7 @@ export class HeroAnimator {
     const lowerMove = Math.max(0, 1 - fullBody);
     const upperMove = Math.max(0, 1 - fullBody - upperOnly);
     this.moveShare = upperMove;
+    this.moveLower = lowerMove;
     this.armSwing = smooth(this.armSwing, this.set.arms === 'swing' ? 1 : 0, 1 / STANCE_FADE_SECONDS * 3, dt);
     this.setBlend = Math.min(1, this.setBlend + dt / STANCE_FADE_SECONDS);
     if (this.setBlend >= 1) this.previousSet = null;
@@ -1267,6 +1278,34 @@ export class HeroAnimator {
     this.wristShort[rig.own === ARM.left ? 'left' : 'right'] = hand.getWorldQuaternion(_q3).angleTo(world);
   }
 
+  // ----- standing up straighter than the clips do -----
+  /**
+   * Take out a share of the forward lean the walk and run clips have (see `upright`). The
+   * lean is read from the body as posed (hips to neck, against upright, the way the hero is
+   * going), and the back is turned up by that share of it; the head is turned down by most
+   * of the same, since the clips hold it up to look ahead over a leaning body.
+   */
+  private straighten(f: AnimatorFrame): void {
+    const up = this.set.upright;
+    const moving = THREE.MathUtils.clamp(this.speed / Math.max(this.set.walkSpeed * 0.6, 0.01), 0, 1);
+    const wanted = up ? THREE.MathUtils.lerp(up.walk, up.run, this.runShare) * moving * this.moveLower : 0;
+    // Straightening up, or going down into a charge, takes most of a second, as it does (and
+    // a sword being drawn or put away at a run is over the shoulder just when the stance changes).
+    this.upright = smooth(this.upright, wanted, 3, f.dt);
+    const spine = this.bones.get('Spine');
+    const neck = this.bones.get('Neck');
+    if (this.upright < 0.01 || !this.hips || !spine || !neck) return;
+    const forward = _v.set(Math.sin(f.yaw), 0, Math.cos(f.yaw));
+    const back = _a.subVectors(neck.getWorldPosition(_a), this.hips.getWorldPosition(_b));
+    const lean = Math.atan2(back.dot(forward), back.y);
+    if (lean <= 0.01) return;
+    const side = _v2.set(Math.cos(f.yaw), 0, -Math.sin(f.yaw));
+    const take = lean * this.upright;
+    rotateBoneWorld(spine, _q.setFromAxisAngle(side, -take));
+    const head = this.bones.get('Head');
+    if (head) rotateBoneWorld(head, _q.setFromAxisAngle(side, take * 0.7));
+  }
+
   // ----- arms that hang and swing by themselves -----
   /**
    * For a stance whose clips have the arms up in a guard: let them hang, and swing each one
@@ -1301,8 +1340,10 @@ export class HeroAnimator {
       // An arm hangs from the shoulder by its own weight, whichever way the chest is tipped:
       // straight down and a little out, not along a leaning body.
       const down = _b.subVectors(fore.bone.getWorldPosition(_b), arm.bone.getWorldPosition(_c)).normalize();
-      const plumb = _c.copy(side).multiplyScalar((hand === 'left' ? 1 : -1) * Math.sin(ARM_HANG));
-      plumb.y = -Math.cos(ARM_HANG);
+      // (A little further out at a run, as elbows go, which also carries the forearm past a tool at the hip.)
+      const outward = ARM_HANG + 0.12 * this.runShare;
+      const plumb = _c.copy(side).multiplyScalar((hand === 'left' ? 1 : -1) * Math.sin(outward));
+      plumb.y = -Math.cos(outward);
       rotateBoneWorld(arm.bone, _q.setFromUnitVectors(down, plumb));
       rotateBoneWorld(arm.bone, _q.setFromAxisAngle(side, -swing));
       rotateBoneWorld(fore.bone, _q.setFromAxisAngle(side, -bend));

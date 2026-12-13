@@ -47,7 +47,7 @@ const LOOK_RATE = 2.4; // radians per second from keys or stick
 /** Keep this far from any wall the camera is pushed against. */
 const CAMERA_WALL_GAP = 0.32;
 
-const HINT = 'Click to look · Wheel to zoom · Move WASD · Walk Shift · Use E · Attack J or click · Block K · Roll Space · Tool Q · Mute M · Pause Esc';
+const HINT = 'Click to look · Wheel to zoom · Move WASD · Run Shift · Use E · Attack J or click · Block K · Roll Space · Tool Q · Mute M · Pause Esc';
 
 /** Soft radial ground contact shadow so the hero stays visually anchored even in diffuse light. */
 function makeContactShadow(): THREE.Mesh {
@@ -847,7 +847,8 @@ export function startGame(): void {
     const rules = STANCES[stance];
 
     toWorld(frame);
-    if (frame.walkHeld) move.multiplyScalar(locomotion.walkSpeed / locomotion.runSpeed);
+    // The hero walks; holding Shift runs. A stick says how fast by how far it is pushed.
+    if (!frame.runHeld && !frame.moveAnalog) move.multiplyScalar(locomotion.walkSpeed / locomotion.runSpeed);
     if (!rules.canMove) move.set(0, 0);
     const before = controller.state;
     const locked = before === 'attack' || before === 'dodge' || before === 'hit';

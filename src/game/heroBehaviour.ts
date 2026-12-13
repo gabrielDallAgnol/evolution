@@ -37,6 +37,8 @@ export interface StanceDef {
   canBlock: boolean;
   /** The arms are held up in a guard, as the plain walk and run clips have them. */
   guard?: boolean;
+  /** How much of the plain walk's forward lean to take out, 0..1 (default 0.6). Someone hurt stays bent. */
+  upright?: number;
 }
 
 export const STANCES: Record<StanceId, StanceDef> = {
@@ -79,6 +81,7 @@ export const STANCES: Record<StanceId, StanceDef> = {
   },
   // Badly hurt or worn out: slow.
   hurt: {
+    upright: 0.2,
     idle: ['hurt_idle', 'stand'],
     walk: ['hurt_walk', 'walk'],
     run: ['hurt_walk', 'walk'],
@@ -173,6 +176,11 @@ export function locomotionFor(stance: StanceId, tool: string, has: (name: string
     // The plain walk and run were recorded with sword and shield up. A stance that is not a
     // fighting one, and has no walk of its own yet, lets the arms hang and swing instead.
     arms: def.guard || walk !== 'walk' ? 'clip' : 'swing',
+    // Likewise their lean: a fighter's advance and charge. Walking, most of it comes out in
+    // any stance. Running, a fighter with a weapon drawn keeps the charge; with a working
+    // tool in hand about half comes out; with empty hands, most of it. (A walk or run
+    // recorded for the stance is left as it was recorded.)
+    upright: walk !== 'walk' ? undefined : { walk: def.upright ?? 0.6, run: def.guard ? 0 : tool === 'empty' ? 0.7 : 0.45 },
   };
 }
 

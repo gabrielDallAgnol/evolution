@@ -628,20 +628,19 @@ export async function runVerification(game: VerifyTarget, onProgress: (text: str
   toOpen();
   await hold('sword');
   await scenario('Fighting stance: standing', 90);
-  key('ShiftLeft', true);
+  // The hero walks; holding Shift runs.
   key('KeyW', true);
   await scenario('Fighting stance: walking', 120);
-  key('ShiftLeft', false);
+  key('ShiftLeft', true);
   await scenario('Fighting stance: running', 120);
   await scenario('Fighting stance: running in a circle', 180, undefined, (f) => game.setCamera(-Math.PI / 2 + f * 0.04, 0.2));
+  key('ShiftLeft', false);
   key('KeyW', false);
   toOpen();
   key('KeyK', true);
-  key('ShiftLeft', true);
   key('KeyW', true);
   await scenario('Blocking while walking', 90);
   key('KeyK', false);
-  key('ShiftLeft', false);
   key('KeyW', false);
   skip(30);
   await scenario('Three-hit combo', 110, undefined, (f) => {
@@ -664,7 +663,10 @@ export async function runVerification(game: VerifyTarget, onProgress: (text: str
   // ----- Every tool: changing to it standing and running, holding it, swinging it -----
   toOpen();
   for (const moving of [false, true]) {
-    if (moving) key('KeyW', true);
+    if (moving) {
+      key('ShiftLeft', true);
+      key('KeyW', true);
+    }
     skip(30);
     for (let i = 0; i < equipment.carried.length + 1; i++) {
       const from = equipment.held ?? 'empty hands';
@@ -685,7 +687,10 @@ export async function runVerification(game: VerifyTarget, onProgress: (text: str
         }
       }
     }
-    if (moving) key('KeyW', false);
+    if (moving) {
+      key('KeyW', false);
+      key('ShiftLeft', false);
+    }
     toOpen();
   }
 
