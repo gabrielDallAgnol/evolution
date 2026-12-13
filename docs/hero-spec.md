@@ -305,7 +305,26 @@ Three things broke on joining and were mended: a carried log rides on the chest,
 | The tool's turning changing between two frames, in a sword change | up to 23° | up to 20° |
 | Blade inside the shield in the roll | 7.5 cm | 9.2 cm |
 
-Sword changes are jerkier in the hands than before the merge. The new model's hands sit differently on the arms, so the wrist is asked for different turns; that has not been retuned.
+Sword changes were jerkier in the hands after the merge. They were then retuned for the new model (same day):
+
+| Cause | Fix |
+|---|---|
+| The sword's grip sat straight behind the edge of the head, so the forearm went up to 9 cm through the head to reach it, and the hand stalled there and was shoved about | The grip stands out past the side of the head (`back_right` in `STOW_SLOTS`) |
+| The hand went to where a hanging tool was that instant, and the thigh knocks a tool at the hip about at every stride | It goes to where the tool hangs at rest (`restingPlace` in `equipment.ts`) |
+| The blade was turned to its place too early, with the hand still low, and its tip went into the far thigh | The turn runs from 15% to 80% of the way in |
+| The left hand had 0.3 of the change to get to the shield's rim | It has 0.4 |
+| A tool leaving the hand changed how the arm hangs in one frame | Its weight comes off the arm over a moment |
+
+| | After the merge | After retuning |
+|---|---|---|
+| Scenarios clean | 23 of 32 | 23 of 32 |
+| Deepest in a tool change | 9.0 cm | 6.8 cm (the blade against the far shoulder, drawing the sword standing) |
+| A wrist's movement changing between two frames, in a tool change | 5 to 15 cm | 5 to 9 cm (6 allowed) |
+| The tool's turning changing between two frames, in a tool change | up to 20° | 9° to 22° (15 allowed) |
+| Hands that missed | none; worst 6 cm off | none; worst 5 cm off |
+| Blade inside the shield in the roll | 9.2 cm | 8.0 cm |
+
+Still failing: the roll (blade in the shield), four of the six tool changes (each on one or two of: a blade 2.5 to 6.8 cm into the body for a moment, a wrist at 6.5 to 9.3 cm, the tool's turning at 17° to 22°), wrists at a fighting run in a circle (6.1 cm), and 3 cm contacts lifting and putting down the log.
 
 ### What made the weapon change flicker, and what was done
 

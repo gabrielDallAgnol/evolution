@@ -393,6 +393,7 @@ export class HeroAnimator {
   private moveShare = 1;
   private runShare = 0;
   private load = new Map<Hand, number>();
+  private loadNow = { left: 0, right: 0 };
   /** Which way each elbow pointed from its shoulder-wrist line last frame, in the hero's space. */
   private elbowDir = new Map<Hand, THREE.Vector3>();
 
@@ -1285,7 +1286,10 @@ export class HeroAnimator {
       const chain = this.armHang.get(hand);
       if (!chain || chain.length < 4) continue;
       const [, arm, fore] = chain;
-      const light = 1 / (1 + (this.load.get(hand) ?? 0) / 1.5);
+      // (The weight comes on and off the arm over a moment: a tool that leaves the hand does
+      // not change how the arm hangs in one frame.)
+      this.loadNow[hand] = smooth(this.loadNow[hand], this.load.get(hand) ?? 0, 7, f.dt);
+      const light = 1 / (1 + this.loadNow[hand] / 1.5);
       // Walking, the hand swings from just behind the hip to just ahead of it; running, the
       // elbow bends toward a right angle and the hand comes up to the chest, no higher.
       const swing = (hand === 'right' ? stride : -stride) * (1.0 + 0.3 * this.runShare) * light;

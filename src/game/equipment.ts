@@ -95,9 +95,11 @@ export const STOW_SLOTS: StowSlot[] = [
   // Slung across the back, grip up behind the right shoulder: the only place long things fit.
   // The grip stands up past the shoulder, a forearm's length from the joint, where a hand
   // coming over the shoulder closes on it without the arm having to fold right up.
-  { id: 'back_right', bone: 'Spine2', grip: new THREE.Vector3(-0.19, 1.31, -0.17), along: new THREE.Vector3(0.48, -0.87, -0.03), outward: new THREE.Vector3(0, 0, -1), maxLength: 1.3, hand: 'right', clearance: 0.038 },
+  // It also stands out past the side of the head: straight behind the head's edge, the forearm
+  // has to pass through the head to reach it.
+  { id: 'back_right', bone: 'Spine2', grip: new THREE.Vector3(-0.26, 1.28, -0.17), along: new THREE.Vector3(0.48, -0.87, -0.03), outward: new THREE.Vector3(0, 0, -1), maxLength: 1.3, hand: 'right', clearance: 0.038 },
   // The same over the left shoulder and at the left hip, for the left hand.
-  { id: 'back_left', bone: 'Spine2', grip: new THREE.Vector3(0.19, 1.31, -0.17), along: new THREE.Vector3(-0.48, -0.87, -0.03), outward: new THREE.Vector3(0, 0, -1), maxLength: 1.3, hand: 'left', clearance: 0.038 },
+  { id: 'back_left', bone: 'Spine2', grip: new THREE.Vector3(0.26, 1.28, -0.17), along: new THREE.Vector3(-0.48, -0.87, -0.03), outward: new THREE.Vector3(0, 0, -1), maxLength: 1.3, hand: 'left', clearance: 0.038 },
   { id: 'hip_left', bone: 'Hips', grip: new THREE.Vector3(0.19, 0.8, -0.07), along: new THREE.Vector3(-0.04, -1, -0.12), outward: new THREE.Vector3(0.8, 0, -0.6), maxLength: 0.5, hand: 'left', clearance: 0.036 },
 ];
 /** Where a handle sits in a hand with fingers: back from the finger roots and below the palm (metres), and its two angles (radians). */
@@ -131,6 +133,7 @@ const _dq = new THREE.Quaternion();
 const _parentQ = new THREE.Quaternion();
 const _noTurn = new THREE.Quaternion();
 const _mat = new THREE.Matrix4();
+const _place = new THREE.Matrix4();
 const _scale = new THREE.Vector3();
 const _touch: Contact = { depth: 0, normal: new THREE.Vector3(), bone: '' };
 /** How much easier a place must be to be worth passing the tool from the left hand to the right. */
@@ -728,6 +731,22 @@ export class Equipment {
     shield.updateMatrixWorld(true);
   }
 
+  /**
+   * Where a thing is in the world, for a hand to go to. For a thing hanging in its place,
+   * that is where it hangs at rest, not where the body has pushed it this instant: a tool at
+   * the hip is knocked about by the thigh at every stride, and a hand that follows it there
+   * is knocked about with it. For a thing in a hand, it is where it is.
+   */
+  private restingPlace(object: THREE.Object3D, out: THREE.Matrix4): THREE.Matrix4 {
+    const item = this.hanging.get(object);
+    if (!item || object.parent !== item.bone) {
+      object.updateWorldMatrix(true, false);
+      return out.copy(object.matrixWorld);
+    }
+    item.bone.updateWorldMatrix(true, false);
+    return out.compose(item.position, item.quaternion, object.scale).premultiply(item.bone.matrixWorld);
+  }
+
   /** The rigid things hanging on the body, for the arms to go round. */
   obstacles(): THREE.Object3D[] {
     return [...this.hanging.keys()];
@@ -774,12 +793,12 @@ export class Equipment {
     if (!tool) return false;
     const inHand = tool.held ?? this.hero.weaponMeshes.sword;
     inHand.updateWorldMatrix(true, false);
-    tool.stowed.updateWorldMatrix(true, false);
     hand.updateWorldMatrix(true, false);
+    const other = this.restingPlace(tool.stowed, _place);
     // hand' = other copy * (in-hand copy)^-1 * hand
-    _mat.copy(inHand.matrixWorld).invert().premultiply(tool.stowed.matrixWorld).multiply(hand.matrixWorld);
+    _mat.copy(inHand.matrixWorld).invert().premultiply(other).multiply(hand.matrixWorld);
     _mat.decompose(_P, quaternion, _scale);
-    point.setFromMatrixPosition(tool.stowed.matrixWorld);
+    point.setFromMatrixPosition(other);
     hand.worldToLocal(at.setFromMatrixPosition(inHand.matrixWorld));
     return true;
   }
@@ -801,9 +820,8 @@ export class Equipment {
       return;
     }
     inHand.parent.updateWorldMatrix(true, false);
-    tool.stowed.updateWorldMatrix(true, false);
     inHand.parent.getWorldQuaternion(_parentQ);
-    tool.stowed.getWorldQuaternion(_Q);
+    this.restingPlace(tool.stowed, _place).decompose(_P, _Q, _scale);
     // The handle turns the same way round all through one slide. Left to take the shorter way
     // each frame, it flips to the other way round whenever the two come out about equal, and
     // the tool jumps half a turn.

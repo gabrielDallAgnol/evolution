@@ -216,7 +216,7 @@ export function startGame(): void {
   };
   const SHIELD_MASS = 2.2;
   /** When in a change the shield sets off and arrives (0..1 of the change): taking the sword, and putting it away. */
-  const SHIELD_WAY = { draw: [0.3, 0.92], stow: [0, 0.62] } as const;
+  const SHIELD_WAY = { draw: [0.4, 0.94], stow: [0, 0.62] } as const;
   /** How much wider than a straight line the shield swings round the body at the middle of its way, in metres. */
   const SHIELD_SWING = 0.2;
   /** True while the shield is travelling between the back and the arm; how far along (0 back .. 1 arm), or null at rest. */
@@ -958,7 +958,7 @@ export function startGame(): void {
         if (aimed) animator.worldToTorsoQuaternion(switchAim, switchAimLocal);
         // What the wrist cannot do, the fingers do: the handle turns in the hand over the last
         // of the way in, and back to how it is held for use over the first of the way out.
-        const slide = u < 0.5 ? THREE.MathUtils.smootherstep(part(0, 0.5), 0.2, 0.85) : 1 - THREE.MathUtils.smootherstep(part(0.5, 1), 0, 0.7);
+        const slide = u < 0.5 ? THREE.MathUtils.smootherstep(part(0, 0.5), 0.35, 0.95) : 1 - THREE.MathUtils.smootherstep(part(0.5, 1), 0, 0.7);
         let behind = false;
         let shieldSigma = 0;
         if (aimed) {
@@ -972,9 +972,11 @@ export function startGame(): void {
           // What a hand carries to its place lies against the body over the last of the way in,
           // and as it first comes away.
           const seat = u < 0.5 ? THREE.MathUtils.smoothstep(part(0, 0.5), 0.7, 1) : 1 - THREE.MathUtils.smoothstep(part(0.5, 1), 0, 0.3);
-          // (The turn is begun at once and done by two thirds of the way in: a long blade must
-          // be lying along its place before the hand carries it past the head.)
-          if (u < 0.5) send('right', start.right, gripLocal, part(0, 0.5), ends, switchAimLocal, THREE.MathUtils.smootherstep(part(0, 0.5), 0, 0.66), switchAt, seat);
+          // (The turn is done by four fifths of the way in, so a long blade is lying along its
+          // place before the hand carries it past the head; but not begun at once, or the blade
+          // is already pointing down across the body while the hand is still low, and its tip
+          // is in the far thigh.)
+          if (u < 0.5) send('right', start.right, gripLocal, part(0, 0.5), ends, switchAimLocal, THREE.MathUtils.smootherstep(part(0, 0.5), 0.15, 0.8), switchAt, seat);
           else send('right', gripLocal, rest.right, part(0.5, 1), ends, switchAimLocal, 1 - THREE.MathUtils.smootherstep(part(0.5, 1), 0.05, 0.8), switchAt, seat);
         }
         equipment.slide(id, slide);
