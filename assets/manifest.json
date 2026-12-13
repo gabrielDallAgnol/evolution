@@ -1,0 +1,530 @@
+{
+  "head_front": {
+    "file": "assets/parts/head_front.png",
+    "w": 239,
+    "h": 286,
+    "sheet": "front",
+    "sourceBBox": [
+      55,
+      34,
+      290,
+      316
+    ]
+  },
+  "torso_front": {
+    "file": "assets/parts/torso_front.png",
+    "w": 193,
+    "h": 273,
+    "sheet": "front",
+    "sourceBBox": [
+      410,
+      47,
+      599,
+      316
+    ]
+  },
+  "pelvis_front": {
+    "file": "assets/parts/pelvis_front.png",
+    "w": 249,
+    "h": 243,
+    "sheet": "front",
+    "sourceBBox": [
+      723,
+      59,
+      968,
+      298
+    ]
+  },
+  "upper_arm_far_front": {
+    "file": "assets/parts/upper_arm_far_front.png",
+    "w": 87,
+    "h": 142,
+    "sheet": "front",
+    "sourceBBox": [
+      130,
+      366,
+      213,
+      504
+    ]
+  },
+  "forearm_far_front": {
+    "file": "assets/parts/forearm_far_front.png",
+    "w": 63,
+    "h": 135,
+    "sheet": "front",
+    "sourceBBox": [
+      474,
+      369,
+      533,
+      500
+    ]
+  },
+  "hand_back_front": {
+    "file": "assets/parts/hand_back_front.png",
+    "w": 77,
+    "h": 124,
+    "sheet": "front",
+    "sourceBBox": [
+      813,
+      375,
+      886,
+      495
+    ]
+  },
+  "upper_arm_near_front": {
+    "file": "assets/parts/upper_arm_near_front.png",
+    "w": 88,
+    "h": 142,
+    "sheet": "front",
+    "sourceBBox": [
+      126,
+      523,
+      210,
+      661
+    ]
+  },
+  "forearm_near_front": {
+    "file": "assets/parts/forearm_near_front.png",
+    "w": 59,
+    "h": 132,
+    "sheet": "front",
+    "sourceBBox": [
+      483,
+      528,
+      538,
+      656
+    ]
+  },
+  "hand_palm_front": {
+    "file": "assets/parts/hand_palm_front.png",
+    "w": 66,
+    "h": 125,
+    "sheet": "front",
+    "sourceBBox": [
+      828,
+      532,
+      890,
+      653
+    ]
+  },
+  "thigh_far_front": {
+    "file": "assets/parts/thigh_far_front.png",
+    "w": 90,
+    "h": 139,
+    "sheet": "front",
+    "sourceBBox": [
+      127,
+      695,
+      213,
+      830
+    ]
+  },
+  "shin_far_front": {
+    "file": "assets/parts/shin_far_front.png",
+    "w": 81,
+    "h": 136,
+    "sheet": "front",
+    "sourceBBox": [
+      474,
+      691,
+      551,
+      823
+    ]
+  },
+  "boot_far_front": {
+    "file": "assets/parts/boot_far_front.png",
+    "w": 119,
+    "h": 128,
+    "sheet": "front",
+    "sourceBBox": [
+      805,
+      695,
+      920,
+      819
+    ]
+  },
+  "thigh_near_front": {
+    "file": "assets/parts/thigh_near_front.png",
+    "w": 90,
+    "h": 130,
+    "sheet": "front",
+    "sourceBBox": [
+      128,
+      859,
+      214,
+      985
+    ]
+  },
+  "shin_near_front": {
+    "file": "assets/parts/shin_near_front.png",
+    "w": 78,
+    "h": 142,
+    "sheet": "front",
+    "sourceBBox": [
+      472,
+      853,
+      546,
+      991
+    ]
+  },
+  "boot_near_front": {
+    "file": "assets/parts/boot_near_front.png",
+    "w": 119,
+    "h": 141,
+    "sheet": "front",
+    "sourceBBox": [
+      805,
+      848,
+      920,
+      985
+    ]
+  },
+  "head_back": {
+    "file": "assets/parts/head_back.png",
+    "w": 241,
+    "h": 282,
+    "sheet": "back",
+    "sourceBBox": [
+      54,
+      35,
+      291,
+      313
+    ]
+  },
+  "torso_back": {
+    "file": "assets/parts/torso_back.png",
+    "w": 246,
+    "h": 273,
+    "sheet": "back",
+    "sourceBBox": [
+      391,
+      46,
+      633,
+      315
+    ]
+  },
+  "pelvis_back": {
+    "file": "assets/parts/pelvis_back.png",
+    "w": 246,
+    "h": 241,
+    "sheet": "back",
+    "sourceBBox": [
+      739,
+      59,
+      981,
+      296
+    ]
+  },
+  "upper_arm_far_back": {
+    "file": "assets/parts/upper_arm_far_back.png",
+    "w": 87,
+    "h": 142,
+    "sheet": "back",
+    "sourceBBox": [
+      130,
+      366,
+      213,
+      504
+    ]
+  },
+  "forearm_far_back": {
+    "file": "assets/parts/forearm_far_back.png",
+    "w": 63,
+    "h": 135,
+    "sheet": "back",
+    "sourceBBox": [
+      489,
+      369,
+      548,
+      500
+    ]
+  },
+  "hand_palm_back": {
+    "file": "assets/parts/hand_palm_back.png",
+    "w": 72,
+    "h": 121,
+    "sheet": "back",
+    "sourceBBox": [
+      809,
+      375,
+      877,
+      492
+    ]
+  },
+  "upper_arm_near_back": {
+    "file": "assets/parts/upper_arm_near_back.png",
+    "w": 88,
+    "h": 141,
+    "sheet": "back",
+    "sourceBBox": [
+      126,
+      524,
+      210,
+      661
+    ]
+  },
+  "forearm_near_back": {
+    "file": "assets/parts/forearm_near_back.png",
+    "w": 65,
+    "h": 132,
+    "sheet": "back",
+    "sourceBBox": [
+      490,
+      528,
+      551,
+      656
+    ]
+  },
+  "hand_back_back": {
+    "file": "assets/parts/hand_back_back.png",
+    "w": 76,
+    "h": 125,
+    "sheet": "back",
+    "sourceBBox": [
+      812,
+      532,
+      884,
+      653
+    ]
+  },
+  "thigh_far_back": {
+    "file": "assets/parts/thigh_far_back.png",
+    "w": 89,
+    "h": 139,
+    "sheet": "back",
+    "sourceBBox": [
+      128,
+      695,
+      213,
+      830
+    ]
+  },
+  "shin_far_back": {
+    "file": "assets/parts/shin_far_back.png",
+    "w": 81,
+    "h": 135,
+    "sheet": "back",
+    "sourceBBox": [
+      474,
+      692,
+      551,
+      823
+    ]
+  },
+  "boot_far_back": {
+    "file": "assets/parts/boot_far_back.png",
+    "w": 111,
+    "h": 129,
+    "sheet": "back",
+    "sourceBBox": [
+      805,
+      695,
+      912,
+      820
+    ]
+  },
+  "thigh_near_back": {
+    "file": "assets/parts/thigh_near_back.png",
+    "w": 91,
+    "h": 130,
+    "sheet": "back",
+    "sourceBBox": [
+      128,
+      859,
+      215,
+      985
+    ]
+  },
+  "shin_near_back": {
+    "file": "assets/parts/shin_near_back.png",
+    "w": 79,
+    "h": 141,
+    "sheet": "back",
+    "sourceBBox": [
+      471,
+      854,
+      546,
+      991
+    ]
+  },
+  "boot_near_back": {
+    "file": "assets/parts/boot_near_back.png",
+    "w": 111,
+    "h": 140,
+    "sheet": "back",
+    "sourceBBox": [
+      805,
+      848,
+      912,
+      984
+    ]
+  },
+  "weapon_dagger": {
+    "file": "assets/parts/weapon_dagger.png",
+    "w": 69,
+    "h": 276,
+    "sheet": "gear_front",
+    "sourceBBox": [
+      138,
+      40,
+      203,
+      312
+    ]
+  },
+  "weapon_sword": {
+    "file": "assets/parts/weapon_sword.png",
+    "w": 98,
+    "h": 290,
+    "sheet": "gear_front",
+    "sourceBBox": [
+      465,
+      33,
+      559,
+      319
+    ]
+  },
+  "shield_front": {
+    "file": "assets/parts/shield_front.png",
+    "w": 246,
+    "h": 249,
+    "sheet": "gear_front",
+    "sourceBBox": [
+      732,
+      52,
+      974,
+      297
+    ]
+  },
+  "weapon_staff": {
+    "file": "assets/parts/weapon_staff.png",
+    "w": 102,
+    "h": 296,
+    "sheet": "gear_front",
+    "sourceBBox": [
+      473,
+      356,
+      571,
+      648
+    ]
+  },
+  "shield_back": {
+    "file": "assets/parts/shield_back.png",
+    "w": 246,
+    "h": 253,
+    "sheet": "gear_front",
+    "sourceBBox": [
+      50,
+      376,
+      292,
+      625
+    ]
+  },
+  "hood_front": {
+    "file": "assets/parts/hood_front.png",
+    "w": 224,
+    "h": 253,
+    "sheet": "gear_front",
+    "sourceBBox": [
+      735,
+      380,
+      955,
+      629
+    ]
+  },
+  "hood_front_inner": {
+    "file": "assets/parts/hood_front_inner.png",
+    "w": 224,
+    "h": 253,
+    "sheet": "gear_front",
+    "sourceBBox": [
+      735,
+      380,
+      955,
+      629
+    ]
+  },
+  "cloak_front": {
+    "file": "assets/parts/cloak_front.png",
+    "w": 224,
+    "h": 185,
+    "sheet": "gear_front",
+    "sourceBBox": [
+      224,
+      674,
+      444,
+      855
+    ]
+  },
+  "vest_front": {
+    "file": "assets/parts/vest_front.png",
+    "w": 163,
+    "h": 178,
+    "sheet": "gear_front",
+    "sourceBBox": [
+      598,
+      674,
+      757,
+      848
+    ]
+  },
+  "fist_back": {
+    "file": "assets/parts/fist_back.png",
+    "w": 78,
+    "h": 108,
+    "sheet": "gear_front",
+    "sourceBBox": [
+      306,
+      883,
+      380,
+      987
+    ]
+  },
+  "fist_palm": {
+    "file": "assets/parts/fist_palm.png",
+    "w": 72,
+    "h": 108,
+    "sheet": "gear_front",
+    "sourceBBox": [
+      652,
+      883,
+      720,
+      987
+    ]
+  },
+  "hood_back": {
+    "file": "assets/parts/hood_back.png",
+    "w": 230,
+    "h": 253,
+    "sheet": "gear_back",
+    "sourceBBox": [
+      57,
+      379,
+      283,
+      628
+    ]
+  },
+  "cloak_back": {
+    "file": "assets/parts/cloak_back.png",
+    "w": 304,
+    "h": 290,
+    "sheet": "gear_back",
+    "sourceBBox": [
+      362,
+      375,
+      662,
+      661
+    ]
+  },
+  "vest_back": {
+    "file": "assets/parts/vest_back.png",
+    "w": 228,
+    "h": 249,
+    "sheet": "gear_back",
+    "sourceBBox": [
+      743,
+      384,
+      967,
+      629
+    ]
+  }
+}
