@@ -6,9 +6,13 @@ game does to the bones works on it unchanged.
 
     blender -b --factory-startup --python-exit-code 1 --python tools/blender/build_tier.py -- --name scavenger --preview
 
-Inputs (see docs/gear-tiers.md):
+Inputs:
   <project>/raw/<name>_shape_white.glb          the shape, from tools/image_to_3d.sh
-  <project>/raw/<name>_{front,back,left,right}.png   the cleaned drawings, from clean_views.py
+  <project>/raw/<name>_{front,back,left,right}.png   the drawings, copied as they are from
+                                                 public/assets/reference/gear/<tier>/. They show the
+                                                 body alone, with no weapon, shield or tool on it.
+                                                 Front and back are needed; a missing side drawing
+                                                 leaves that side to the front and back ones.
   public/assets/hero/hero_master.glb             the skeleton, and the hands
 Output:
   public/assets/armour/set_<name>.glb            the body, skinned to the hero's skeleton, no clips
@@ -16,13 +20,13 @@ Output:
 What it does:
   1. Cleans the generated shape (welds it, drops floating bits, thins it out) and sizes it to
      the hero, standing where the hero stands.
-  2. Paints it from the four drawings: each face takes the drawing that sees it most squarely
-     and is not hidden from it.
+  2. Paints it from the drawings onto a texture of its own: each point takes the drawings that
+     look at it squarely and are not hidden from it, mixed; what none looks at squarely takes
+     its colour from around it.
   3. Rigs it the way the hero was rigged and straightens its arms into the hero's T-pose.
   4. Cuts its fused hands off and puts the hero's own hands on, fingers and all.
   5. Binds it to the hero's skeleton and exports it.
 """
-import json
 import os
 import sys
 
@@ -35,22 +39,27 @@ from mathutils.bvhtree import BVHTree
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _common import REPO_ROOT, clear_scene, ensure_dir, log, parse_args, render_preview, tri_count  # noqa: E402
 from hands import CUT, _skin_uv  # noqa: E402
-from project_texture import bleed, load_pixels, silhouette  # noqa: E402
+from project_texture import bleed, load_pixels  # noqa: E402
 import rig_for_mixamo  # noqa: E402
 from rig_for_mixamo import build_armature, skin, straighten_arms_to_t_pose  # noqa: E402
 
 VIEWS = ("front", "back", "left", "right")
-TILE = 1024  # each drawing's square in the atlas
-SIDE_TRUST = 0.75  # how much a side drawing counts against the front and back ones
-HEAD_FROM = 0.77   # of the body's height: above this is the head
-INK_LINE = 9       # pixels: the outline's ink, which the colour fill starts inside of
-MIN_PATCH = 60     # faces; a smaller patch of one drawing inside another is not worth its seam
+TILE = 1024  # each drawing is this many pixels square
+ATLAS = 2048  # the body's texture
+UV_USED = 0.96      # of the texture, from its bottom left; the rest is kept for the hands' skin colour
+SIDE_TRUST = 0.75   # how much a side drawing counts against the front and back ones
+MIRROR_TRUST = 0.5  # and a side drawing borrowed, mirrored, for the side that has none
+SAME_SHAPE = 0.02   # metres: the two sides of the body match where they are this close, mirrored
+SHARP = 6           # how fast a drawing gives way to one that looks at the surface more squarely
+GLANCE = 0.12       # a drawing looking at a surface no more squarely than this only glances off it
+HEAD_FROM = 0.77    # of the body's height: above this is the head
+INK_LINE = 9        # pixels: the outline's ink, which the colour fill starts inside of
 
 
 def extra_args(p):
     p.add_argument("--hero", default=os.path.join(REPO_ROOT, "public", "assets", "hero", "hero_master.glb"))
     p.add_argument("--out", default=None, help="default public/assets/armour/set_<name>.glb")
-    p.add_argument("--tris", type=int, default=20000, help="triangles to thin the generated shape down to")
+    p.add_argument("--tris", type=int, default=36000, help="triangles to thin the generated shape down to")
 
 
 def only(objs, kind):
@@ -164,40 +173,75 @@ def fit_to_hero(body, hero_mesh):
 
 # ----- 2. the paint -----
 
-def paint(body, name, raw_dir, facing, height):
-    """Give every face the drawing that sees it best. Returns the atlas image."""
+def outer_background(px):
+    """The white round the figure, and none of the white inside it (the whites of the eyes, a bandage)."""
+    rgb = px[..., :3]
+    white = (rgb.min(axis=2) > 0.93) & (rgb.max(axis=2) - rgb.min(axis=2) < 0.06)
+    bg = np.zeros_like(white)
+    bg[0], bg[-1], bg[:, 0], bg[:, -1] = white[0], white[-1], white[:, 0], white[:, -1]
+    while True:
+        near = np.roll(bg, 1, 0) | np.roll(bg, -1, 0) | np.roll(bg, 1, 1) | np.roll(bg, -1, 1)
+        grow = near & white & ~bg
+        if not grow.any():
+            return bg
+        bg |= grow
+
+
+def sample(px, u, w):
+    """The drawing's colour at fractional pixel positions (u across, w down)."""
+    h, wd = px.shape[:2]
+    u = np.clip(u, 0, wd - 1.001)
+    w = np.clip(w, 0, h - 1.001)
+    x0, y0 = u.astype(np.int32), w.astype(np.int32)
+    fx, fy = (u - x0)[:, None], (w - y0)[:, None]
+    rgb = px[..., :3]
+    top = rgb[y0, x0] * (1 - fx) + rgb[y0, x0 + 1] * fx
+    bottom = rgb[y0 + 1, x0] * (1 - fx) + rgb[y0 + 1, x0 + 1] * fx
+    return top * (1 - fy) + bottom * fy
+
+
+def paint(body, name, raw_dir, height):
+    """Paint the body from its drawings, onto a texture of its own. Returns the image.
+
+    Every point of the surface takes the drawings that look at it squarely and are not hidden
+    from it, mixed by how squarely each one looks, so one drawing gives way to the next over a
+    short stretch and not along a hard edge. Where no drawing looks squarely (the inside of an
+    arm, between the legs, a side with no drawing) the colour runs in from the painted surface
+    around it. Stretching a drawing across a surface it only glances off is what makes streaks.
+    """
     me = body.data
-    co = coords(body)
-    me.calc_loop_triangles()
+    co = coords(body).astype(np.float32)
     polys = [tuple(p.vertices) for p in me.polygons]
     tree = BVHTree.FromPolygons([Vector(c) for c in co], polys)
-    normals = np.array([p.normal[:] for p in me.polygons])
-    centres = np.array([p.center[:] for p in me.polygons])
+    vnorm = np.array([v.normal[:] for v in me.vertices], np.float32)
+    edges = np.empty(len(me.edges) * 2, np.int32)
+    me.edges.foreach_get("vertices", edges)
+    edges = edges.reshape(-1, 2)
+    z0, z1 = float(co[:, 2].min()), float(co[:, 2].max())
 
-    atlas = np.ones((TILE * 2, TILE * 2, 4), np.float32)
     views = []
-    for i, view in enumerate(VIEWS):
-        _, px = load_pixels(os.path.join(raw_dir, f"{name}_{view}.png"))
+    for view in VIEWS:
+        path = os.path.join(raw_dir, f"{name}_{view}.png")
+        if not os.path.exists(path):
+            if view in ("front", "back"):
+                raise SystemExit(f"no {view} drawing at {path}")
+            continue
+        _, px = load_pixels(path)
         if px.shape[0] != TILE or px.shape[1] != TILE:
             raise SystemExit(f"{view} drawing must be {TILE}x{TILE}")
-        mask = silhouette(px)
+        mask = ~outer_background(px)
         ys, xs = np.nonzero(mask)
-        ix0, ix1, iy0, iy1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
-        ox, oy = (i % 2) * TILE, (i // 2) * TILE
-        # The drawings have an ink line round the outline. Faces turned away from a drawing reach
-        # past its outline for their colour, so the fill has to start inside that line, or it
-        # spreads ink and the body's sides come out black.
-        atlas[oy:oy + TILE, ox:ox + TILE] = bleed(px, mask, 60, trim=INK_LINE)
+        iy0, iy1 = ys.min(), ys.max() + 1
         if view == "front":
-            to_cam, axis = Vector((0, -1, 0)), np.array([1.0, 0, 0])
+            to_cam, axis = (0, -1, 0), np.array([1.0, 0, 0], np.float32)
         elif view == "back":
-            to_cam, axis = Vector((0, 1, 0)), np.array([-1.0, 0, 0])
+            to_cam, axis = (0, 1, 0), np.array([-1.0, 0, 0], np.float32)
         else:
-            # A side drawing shows that side of the body; which way the body faces in it is the artist's choice.
-            to_cam = Vector((1, 0, 0)) if view == "left" else Vector((-1, 0, 0))
-            axis = np.array([0, -1.0, 0]) if facing[view] == "right" else np.array([0, 1.0, 0])
+            # A side drawing is that side of the body as someone standing there sees it: in the
+            # left one the body faces the picture's left edge, in the right one its right edge.
+            to_cam = (1, 0, 0) if view == "left" else (-1, 0, 0)
+            axis = np.array([0, 1.0, 0] if view == "left" else [0, -1.0, 0], np.float32)
         along = co @ axis
-        z0, z1 = co[:, 2].min(), co[:, 2].max()
 
         def line_up(lo, hi):
             """How the drawing's columns map onto the body between two heights (fractions of its height)."""
@@ -214,92 +258,179 @@ def paint(body, name, raw_dir, facing, height):
             # image-to-3D at any size. The boots and the head do not: line the drawing up on
             # heel and toe at the bottom and on the head at the top, and ease between the two.
             fits = [(0.06, *line_up(0.0, 0.12)), (0.9, *line_up(0.8, 1.0))]
-        views.append(dict(name=view, to_cam=to_cam, axis=axis, fits=fits,
-                          z0=z0, z1=z1, iy0=iy0, iy1=iy1, ox=ox, oy=oy))
+        # The ink line round the outline is dropped and the colour inside it grown outwards, so a
+        # surface that reaches the edge of a drawing finds colour there and not ink or white.
+        views.append(dict(name=view, px=bleed(px, mask, 40, trim=INK_LINE), to_cam=to_cam, axis=axis, fits=fits,
+                          iy0=iy0, iy1=iy1, mirror=False, trust=1.0 if view in ("front", "back") else SIDE_TRUST))
+    have = {v["name"] for v in views}
+    for missing, other in (("left", "right"), ("right", "left")):
+        if missing not in have and other in have:
+            # No drawing of this side: it borrows the other side's, mirrored, wherever the body is
+            # the same shape on both sides. Something worn on one side only is not carried over.
+            src = next(v for v in views if v["name"] == other)
+            views.append(dict(src, name=missing, to_cam=tuple(-c for c in src["to_cam"]), mirror=True, trust=MIRROR_TRUST))
+            log(f"paint: no {missing} drawing; that side borrows the {other} one mirrored where the body matches")
 
-    # Which drawing each face takes: the one that looks at it most squarely among those that can see it.
-    facing_score = np.stack([normals @ np.array(v["to_cam"][:]) for v in views], axis=1)
-    seen = np.zeros_like(facing_score, bool)
-    for vi, v in enumerate(views):
-        for fi in np.nonzero(facing_score[:, vi] > 0.12)[0]:
-            origin = Vector(centres[fi]) + Vector(normals[fi]) * 0.004
-            seen[fi, vi] = tree.ray_cast(origin, v["to_cam"])[0] is None
-    # The side drawings agree with the front and back ones less well than those do with each
-    # other, so a side drawing has to see a face clearly more squarely to win it.
-    weighted = facing_score * np.array([1.0, 1.0, SIDE_TRUST, SIDE_TRUST])
-    # The head is left to the front and back drawings alone. A profile has to land on the head
-    # to the centimetre or the face shows twice, and a drawn profile never matches a generated
-    # head that well; the front drawing wrapped round the cheek does.
-    head = centres[:, 2] > co[:, 2].min() + HEAD_FROM * height
-    seen[head, 2:] = False
-    # A face no drawing sees (the inside of an arm, between the legs) takes the front or the back
-    # one: there its own limb is drawn at that spot, where a side drawing has something else.
-    hidden = np.where(normals[:, 1] < 0, 0, 1)
-    choice = np.where(seen.any(axis=1), np.where(seen, weighted, -9).argmax(axis=1), hidden)
-
-    # Faces that chose differently from those around them go with the neighbours, and what is
-    # left of a drawing in patches too small to read joins the drawing around it.
-    bm = bmesh.new()
-    bm.from_mesh(me)
-    bm.faces.ensure_lookup_table()
-    around = [[g.index for e in f.edges for g in e.link_faces if g is not f] for f in bm.faces]
-    bm.free()
-    for _ in range(4):
-        nxt = choice.copy()
-        for fi, near in enumerate(around):
-            if len(near) < 2:
-                continue
-            labels = [choice[g] for g in near]
-            top = max(set(labels), key=labels.count)
-            if top != choice[fi] and labels.count(top) >= 2 and labels.count(choice[fi]) <= 1:
-                nxt[fi] = top
-        choice = nxt
-    done = np.zeros(len(around), bool)
-    merged = 0
-    for start in range(len(around)):
-        if done[start]:
-            continue
-        patch, edge, stack = [start], [], [start]
-        done[start] = True
-        while stack:
-            fi = stack.pop()
-            for g in around[fi]:
-                if choice[g] != choice[start]:
-                    edge.append(choice[g])
-                elif not done[g]:
-                    done[g] = True
-                    patch.append(g)
-                    stack.append(g)
-        if len(patch) < MIN_PATCH and edge:
-            choice[patch] = max(set(edge), key=edge.count)
-            merged += 1
-
-    uv = me.uv_layers.new(name="UVMap")
-    me.uv_layers.active = uv
-    loop_vert = np.empty(len(me.loops), np.int32)
-    me.loops.foreach_get("vertex_index", loop_vert)
-    loop_total = np.empty(len(me.polygons), np.int32)
-    me.polygons.foreach_get("loop_total", loop_total)
-    loop_choice = np.repeat(choice, loop_total)
-    lp = co[loop_vert]
-    uvs = np.zeros((len(me.loops), 2), np.float32)
-    for vi, v in enumerate(views):
-        sel = loop_choice == vi
-        along = lp[sel] @ v["axis"]
-        up = (lp[sel][:, 2] - v["z0"]) / (v["z1"] - v["z0"])
+    def project(v, p):
+        """Where points of the body fall in a drawing: columns, rows."""
+        if v["mirror"]:
+            p = p * np.array([-1, 1, 1], np.float32)
+        up = (p[:, 2] - z0) / (z1 - z0)
         first, last = v["fits"][0], v["fits"][-1]
         t = np.clip((up - first[0]) / max(last[0] - first[0], 1e-6), 0, 1)
-        u = along * (first[1] + (last[1] - first[1]) * t) + first[2] + (last[2] - first[2]) * t
-        w = v["iy0"] + (v["z1"] - lp[sel][:, 2]) / (v["z1"] - v["z0"]) * (v["iy1"] - v["iy0"])
-        u = np.clip(u, 2, TILE - 3)
-        uvs[sel, 0] = (v["ox"] + u) / (TILE * 2)
-        uvs[sel, 1] = 1.0 - (v["oy"] + w) / (TILE * 2)
-    uv.data.foreach_set("uv", uvs.ravel())
-    counts = {v["name"]: int((choice == vi).sum()) for vi, v in enumerate(views)}
-    log(f"paint: faces per drawing {counts}; {int((~seen.any(axis=1)).sum())} faces no drawing sees; {merged} small patches joined to their surroundings")
+        u = (p @ v["axis"]) * (first[1] + (last[1] - first[1]) * t) + first[2] + (last[2] - first[2]) * t
+        w = v["iy0"] + (z1 - p[:, 2]) / (z1 - z0) * (v["iy1"] - v["iy0"])
+        return u, w
 
-    image = bpy.data.images.new(f"{name}_atlas_2k", TILE * 2, TILE * 2, alpha=False)
-    image.pixels[:] = atlas[::-1].ravel()
+    def to_neighbours(flag):
+        out = flag.copy()
+        out[edges[:, 0]] |= flag[edges[:, 1]]
+        out[edges[:, 1]] |= flag[edges[:, 0]]
+        return out
+
+    # How much each drawing counts at each vertex.
+    head = co[:, 2] > z0 + HEAD_FROM * height
+    ear_line = (co[head, 1].min() + co[head, 1].max()) / 2
+    reach = np.zeros((len(co), len(views)), np.float32)
+    for vi, v in enumerate(views):
+        cam = Vector(v["to_cam"])
+        facing = vnorm @ np.array(v["to_cam"], np.float32)
+        w = np.clip((facing - 0.12) / 0.88, 0, 1)
+        hidden = np.zeros(len(co), bool)
+        for i in np.nonzero(facing > 0.12)[0]:
+            hidden[i] = tree.ray_cast(Vector(co[i]) + Vector(vnorm[i]) * 0.004, cam)[0] is not None
+        # A vertex beside a hidden one is at the edge of whatever hides it, and would carry that
+        # thing's colour onto the surface behind it.
+        w[to_neighbours(hidden)] = 0
+        if v["name"] in ("left", "right"):
+            # On the head a side drawing paints the hair behind the ear and nothing in front of
+            # it. A profile has to land on the face to the centimetre or the face shows twice
+            # from an angle, and a drawn profile never matches a generated head that well.
+            w[head & (co[:, 1] < ear_line)] = 0
+        if v["mirror"]:
+            for i in np.nonzero(w > 0)[0]:
+                there = tree.find_nearest(Vector((-co[i, 0], co[i, 1], co[i, 2])))
+                if there[3] is None or there[3] > SAME_SHAPE:
+                    w[i] = 0
+            w[to_neighbours(w == 0)] = 0
+        reach[:, vi] = w * v["trust"]
+    # A drawing that looks at a surface more squarely than another takes it over quickly, and a
+    # surface no drawing looks at better than at a glance is left to the colour around it.
+    weight = reach ** SHARP
+    strength = np.clip((reach.max(axis=1) - GLANCE) / 0.15, 0, 1)
+
+    # The colour at each vertex, and for those nothing looks at squarely, the colour around them.
+    total = weight.sum(axis=1)
+    colour = np.zeros((len(co), 3), np.float32)
+    for vi, v in enumerate(views):
+        colour += sample(v["px"], *project(v, co)) * weight[:, vi:vi + 1]
+    painted = strength > 0.5
+    colour[painted] /= total[painted, None]
+    filled = painted.copy()
+    while not filled.all():
+        acc = np.zeros_like(colour)
+        cnt = np.zeros(len(co), np.float32)
+        for a, b in ((0, 1), (1, 0)):
+            ok = filled[edges[:, a]] & ~filled[edges[:, b]]
+            np.add.at(acc, edges[ok, b], colour[edges[ok, a]])
+            np.add.at(cnt, edges[ok, b], 1)
+        grow = cnt > 0
+        if not grow.any():
+            colour[~filled] = colour[filled].mean(axis=0)
+            break
+        colour[grow] = acc[grow] / cnt[grow, None]
+        filled |= grow
+    for _ in range(12):
+        acc = np.zeros_like(colour)
+        cnt = np.zeros(len(co), np.float32)
+        for a, b in ((0, 1), (1, 0)):
+            np.add.at(acc, edges[:, b], colour[edges[:, a]])
+            np.add.at(cnt, edges[:, b], 1)
+        smooth = acc / np.maximum(cnt, 1)[:, None]
+        colour[~painted] = smooth[~painted]
+
+    # A texture of its own: the surface unwrapped, a corner kept free for the hands' skin colour.
+    activate(body)
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.smart_project(angle_limit=np.radians(66), island_margin=0.003)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    me = body.data
+    uv_layer = me.uv_layers.active
+    uvs = np.empty(len(me.loops) * 2, np.float32)
+    uv_layer.data.foreach_get("uv", uvs)
+    uvs = uvs.reshape(-1, 2) * UV_USED
+    uv_layer.data.foreach_set("uv", uvs.ravel())
+    me.calc_loop_triangles()
+    tri_loops = np.empty(len(me.loop_triangles) * 3, np.int32)
+    tri_verts = np.empty(len(me.loop_triangles) * 3, np.int32)
+    me.loop_triangles.foreach_get("loops", tri_loops)
+    me.loop_triangles.foreach_get("vertices", tri_verts)
+    tri_verts = tri_verts.reshape(-1, 3)
+    tri_px = uvs[tri_loops].reshape(-1, 3, 2) * ATLAS
+
+    # Which texels each triangle covers, and where in the triangle each one is.
+    rows, cols, tris, bary = [], [], [], []
+    for t in range(len(tri_px)):
+        (ax, ay), (bx, by), (cx, cy) = tri_px[t]
+        x0, x1 = max(int(min(ax, bx, cx) - 1), 0), min(int(max(ax, bx, cx) + 1), ATLAS - 1)
+        y0, y1 = max(int(min(ay, by, cy) - 1), 0), min(int(max(ay, by, cy) + 1), ATLAS - 1)
+        d = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy)
+        if abs(d) < 1e-9:
+            continue
+        gx, gy = np.meshgrid(np.arange(x0, x1 + 1) + 0.5, np.arange(y0, y1 + 1) + 0.5)
+        la = ((by - cy) * (gx - cx) + (cx - bx) * (gy - cy)) / d
+        lb = ((cy - ay) * (gx - cx) + (ax - cx) * (gy - cy)) / d
+        lc = 1 - la - lb
+        # a texel whose centre is just outside still shows along the triangle's edge
+        slack = 1.0 / max(abs(d) ** 0.5, 1.0)
+        inside = (la >= -slack) & (lb >= -slack) & (lc >= -slack)
+        if not inside.any():
+            continue
+        rows.append(gy[inside].astype(np.int32))
+        cols.append(gx[inside].astype(np.int32))
+        tris.append(np.full(int(inside.sum()), t, np.int32))
+        bary.append(np.stack([la[inside], lb[inside], lc[inside]], axis=1))
+    rows, cols, tris = np.concatenate(rows), np.concatenate(cols), np.concatenate(tris)
+    bary = np.clip(np.concatenate(bary), 0, 1).astype(np.float32)
+    bary /= bary.sum(axis=1, keepdims=True)
+    corner = tri_verts[tris]
+
+    def across(values):
+        return sum(values[corner[:, k]] * bary[:, k:k + 1] for k in range(3))
+
+    point = across(co)
+    share = across(weight)
+    drawn = np.zeros((len(point), 3), np.float32)
+    for vi, v in enumerate(views):
+        drawn += sample(v["px"], *project(v, point)) * share[:, vi:vi + 1]
+    drawn /= np.maximum(share.sum(axis=1, keepdims=True), 1e-9)
+    mix = across(strength[:, None])
+    out = drawn * mix + across(colour) * (1 - mix)
+
+    atlas = np.zeros((ATLAS, ATLAS, 3), np.float32)
+    done = np.zeros((ATLAS, ATLAS), bool)
+    atlas[rows, cols] = out
+    done[rows, cols] = True
+    for _ in range(8):  # colour past each island's edge, so a seam never shows what is beside it
+        acc = np.zeros_like(atlas)
+        cnt = np.zeros((ATLAS, ATLAS), np.float32)
+        for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            sh = np.roll(done, (dy, dx), axis=(0, 1))
+            acc += np.roll(atlas, (dy, dx), axis=(0, 1)) * sh[..., None]
+            cnt += sh
+        grow = ~done & (cnt > 0)
+        atlas[grow] = acc[grow] / cnt[grow, None]
+        done |= grow
+    atlas[~done] = out.mean(axis=0)
+
+    most = weight.argmax(axis=1)
+    counts = {v["name"] + (" (mirrored)" if v["mirror"] else ""): f"{(painted & (most == vi)).mean() * 100:.0f}%" for vi, v in enumerate(views)}
+    log(f"paint: surface by drawing {counts}; {(~painted).mean() * 100:.0f}% no drawing looks at squarely, coloured from around it; "
+        f"{len(rows) / ATLAS ** 2 * 100:.0f}% of the {ATLAS} px texture used")
+
+    image = bpy.data.images.new(f"{name}_atlas_2k", ATLAS, ATLAS, alpha=False)
+    image.pixels.foreach_set(np.concatenate([atlas, np.ones((ATLAS, ATLAS, 1), np.float32)], axis=2).ravel())
     image.pack()
     mat = bpy.data.materials.new(f"{name}_multiview_painted")
     mat.use_nodes = True
@@ -396,10 +527,44 @@ def hero_hands(hero_mesh, wrist_x):
     return hands
 
 
+def skin_texel(body, wrist_x):
+    """Put the colour of bare skin in the texture's kept corner, and return that corner's UV.
+
+    The colour is read off the drawn hands before they are cut off. A drawn hand is not all skin:
+    it may be wrapped or gloved in part, and it has ink lines. Skin is the bright, warm part, so
+    of the brightest quarter of the hand take a colour well up in warmth.
+    """
+    me = body.data
+    image = next(n.image for n in me.materials[0].node_tree.nodes if n.type == "TEX_IMAGE")
+    w, h = image.size
+    px = np.empty(w * h * 4, np.float32)
+    image.pixels.foreach_get(px)
+    px = px.reshape(h, w, 4)
+    co = coords(body)
+    loop_vert = np.empty(len(me.loops), np.int32)
+    me.loops.foreach_get("vertex_index", loop_vert)
+    uv = np.empty(len(me.loops) * 2, np.float32)
+    me.uv_layers.active.data.foreach_get("uv", uv)
+    uv = uv.reshape(-1, 2)[np.abs(co[loop_vert, 0]) > wrist_x + 0.03]
+    if not len(uv):
+        return _skin_uv(body, wrist_x)
+    rgb = px[np.clip((uv[:, 1] * h).astype(int), 0, h - 1), np.clip((uv[:, 0] * w).astype(int), 0, w - 1), :3]
+    bright = rgb.max(axis=1)
+    warmth = (bright - rgb.min(axis=1)) / np.maximum(bright, 1e-6)
+    lit = np.nonzero(bright >= np.percentile(bright, 75))[0]
+    skin = rgb[lit[np.argsort(warmth[lit])[len(lit) * 3 // 4]]]
+    edge = int(h * (UV_USED + 0.01))
+    px[edge:, edge:, :3] = skin
+    image.pixels.foreach_set(px.ravel())
+    image.pack()
+    log(f"hands: skin colour {tuple(int(c * 255) for c in skin)} from the drawn hands")
+    return (0.5 + UV_USED / 2 + 0.005,) * 2
+
+
 def swap_hands(body, hero_mesh, hero_arm, scale):
     wrist = hero_arm.matrix_world @ hero_arm.data.bones["mixamorig:LeftHand"].head_local
     wrist_x = abs(wrist.x)
-    skin_uv = _skin_uv(body, wrist_x)
+    skin_uv = skin_texel(body, wrist_x)
     cut_x = wrist_x + CUT * scale
     bm = bmesh.new()
     bm.from_mesh(body.data)
@@ -449,9 +614,6 @@ def main():
     args = parse_args(extra_args)
     name = args.name
     raw = os.path.join(args.project, "raw")
-    spec_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tiers", f"{name}.json")
-    spec = json.load(open(spec_path)) if os.path.exists(spec_path) else {}
-    facing = {"left": "right", "right": "left", **spec.get("facing", {})}
     out = args.out or os.path.join(REPO_ROOT, "public", "assets", "armour", f"set_{name}.glb")
 
     clear_scene()
@@ -477,7 +639,7 @@ def main():
     body = load_shape(os.path.join(raw, f"{name}_shape_white.glb"), args.tris)
     body.name = body.data.name = f"{name.capitalize()}_Mesh"
     height = fit_to_hero(body, hero_mesh)
-    paint(body, name, raw, facing, height)
+    paint(body, name, raw, height)
 
     # Rig it as the hero was rigged, in the pose it was drawn in, and straighten the arms.
     rig = build_fitted_armature(body, height / 1.65)
