@@ -1,6 +1,6 @@
 # Drawing creatures and land pieces
 
-Prompts for Gemini (Nano Banana). Each block is complete: copy the whole block and change nothing. **The slime is drawn and modelled already**, with the prompt below. See [slime-model.md](slime-model.md). The other prompts have not been tried yet.
+Prompts for Gemini (Nano Banana). Each block is complete: copy the whole block and change nothing. **The slime is drawn and modelled already**, with the prompt below. See [slime-model.md](slime-model.md). So is the [horned rabbit](horned-rabbit-model.md). The other prompts have not been tried yet.
 
 | Prompt | Attach this picture | What the drawing becomes |
 |---|---|---|
@@ -61,16 +61,18 @@ Return one finished image.
 
 ### Horned rabbit
 
+As it was drawn: `public/assets/reference/horned_rabbit/`. Built: [horned-rabbit-model.md](horned-rabbit-model.md).
+
 ```text
 Draw a model sheet of ONE creature. It will be turned into a 3D game model by software, so accuracy and consistency matter more than a beautiful composition.
 
 The attached picture is ONLY a style reference. Copy its style: hand-painted anime look, clean dark ink outlines, soft painted shading, warm natural colours. Do NOT draw the boy, his clothes or any person. Do not copy his pose.
 
 THE CREATURE
-A wild horned rabbit: a sturdy hare with one horn. Round solid body, large strong hind legs, shorter front legs. Alert and wild, but not evil.
+A wild horned rabbit: a sturdy hare with one horn. Round solid body, large strong hind legs, shorter front legs. Alert and wild, but not evil. It lives in a dark green and brown forest, so its light fur must stand out clearly there.
 
 IT MUST HAVE
-- Warm brown fur, with a cream belly, chest and underside of the tail.
+- Light sandy-cream fur, with a paler cream belly and chest, and soft reddish-brown tips on the ears.
 - Two long THICK ears, standing straight up and slightly apart.
 - Exactly ONE short, thick, smooth, cream-coloured horn with a blunt tip, in the centre of the forehead, pointing up and forward.
 - Dark round eyes, one on each side of the head.

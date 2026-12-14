@@ -32,7 +32,9 @@ import { addDaylight, setPicture, SHADOW_HALF, SUN_OFFSET } from './daylight';
 import { createForest } from './forest';
 import { Chop, CHOP_SECONDS, CONTACT, CUT_EDGE, FREE, STRIKE } from './chop';
 import { createHouse, forgetHouse, LADDER, type Site } from './house';
-import { createSlimes, type Slime } from './slime';
+import type { Critter, Herd } from './herd';
+import { createRabbits } from './rabbit';
+import { createSlimes } from './slime';
 import { createWoodcutting, makeLog, type WoodHit } from './woodcutting';
 
 type Screen = 'title' | 'playing' | 'paused';
@@ -246,7 +248,8 @@ export function startGame(): void {
     },
   });
   // The checks of the hero run without them: they would be in the way, and they do as they please.
-  const slimes = ['verify', 'lab', 'look'].some((mode) => query.has(mode))
+  const alone = ['verify', 'lab', 'look'].some((mode) => query.has(mode));
+  const slimes = alone
     ? null
     : createSlimes(level, HOUSE, {
         leap: (slime) => audio.slimeHop(nearness(slime)),
@@ -255,8 +258,21 @@ export function startGame(): void {
           if (nearness(slime) > 0.2) particles.spawnDust(slime.body.x, 0, slime.body.z, 2, 0.5 + 0.4 * weight, 0x8d8a62);
         },
       });
-  /** How well the hero hears a slime, 0..1. */
-  const nearness = (slime: Slime) => THREE.MathUtils.clamp(1 - Math.hypot(slime.body.x - body.x, slime.body.z - body.z) / 12, 0, 1) ** 1.5;
+  const rabbits = alone
+    ? null
+    : createRabbits(level, HOUSE, {
+        land: (rabbit, weight) => {
+          audio.rabbitLand(weight * nearness(rabbit));
+          if (nearness(rabbit) > 0.2 && weight > 0.45) particles.spawnDust(rabbit.body.x, 0, rabbit.body.z, 2, 0.6, 0x8d8a62);
+        },
+        thump: (rabbit) => audio.rabbitThump(nearness(rabbit)),
+      });
+  /** Every kind of creature about, and how each takes a blow. */
+  const herds: Array<{ herd: Herd; cry: () => void }> = [];
+  if (slimes) herds.push({ herd: slimes as unknown as Herd, cry: () => audio.slimeHurt() });
+  if (rabbits) herds.push({ herd: rabbits as unknown as Herd, cry: () => audio.rabbitHurt() });
+  /** How well the hero hears a creature, 0..1. */
+  const nearness = (one: Critter) => THREE.MathUtils.clamp(1 - Math.hypot(one.body.x - body.x, one.body.z - body.z) / 12, 0, 1) ** 1.5;
   const controller = new HeroController3D(hero, slashRibbon, particles);
   controller.ownTrail = false;
   slashRibbon.tint = { tip: new THREE.Color(0xe8eef5), base: new THREE.Color(0x5d7390) };
@@ -1693,12 +1709,16 @@ export function startGame(): void {
       if (!swing.landed && controller.time >= SWING_CONTACT) {
         swing.landed = true;
         const tool = equipment?.held ?? null;
-        const soft = slimes?.find(body.x, body.z, facing, tool ? 1.15 : 0.95) ?? null;
+        let soft: { herd: Herd; cry: () => void; one: Critter } | null = null;
+        for (const { herd, cry } of herds) {
+          const one = herd.find(body.x, body.z, facing, tool ? 1.15 : 0.95);
+          if (one) soft = { herd, cry, one };
+        }
         const hit = soft ? null : wood.find(body.x, body.z, facing, tool);
         if (hit) landBlow(hit);
         if (soft) {
-          slimes!.strike(soft, facing, tool ? 1.25 : 0.9);
-          audio.slimeHurt();
+          soft.herd.strike(soft.one, facing, tool ? 1.25 : 0.9);
+          soft.cry();
           controller.hitstopTimer = Math.max(controller.hitstopTimer, 0.05);
           triggerShake(0.05);
         }
@@ -2134,8 +2154,8 @@ export function startGame(): void {
     if (screen !== 'paused') {
       if (controller.hitstopTimer <= 0) {
         wood.update(dt);
-        slimes?.update(dt, body);
-        if (slimes) forest.clearFor(slimes.inSight);
+        for (const { herd } of herds) herd.update(dt, body);
+        if (herds.length) forest.clearFor(herds.flatMap(({ herd }) => herd.inSight));
       }
       syncGlb(dt);
       updateCamera(dt, screen === 'playing' ? frame : null);
@@ -2188,6 +2208,7 @@ export function startGame(): void {
     wood,
     house,
     slimes,
+    rabbits,
     get chop() {
       return chop;
     },

@@ -268,4 +268,25 @@ export class HeroAudio {
     this.playTone({ type: 'sine', freqStart: 620 * jitter, freqEnd: 260, duration: 0.2, gain: 0.1, attack: 0.01 });
     this.playNoise({ duration: 0.14, gain: 0.13, filterType: 'bandpass', freqStart: 900 * jitter, freqEnd: 260, q: 2 });
   }
+
+  /** Paws on grass. */
+  rabbitLand(weight: number): void {
+    if (weight < 0.02) return;
+    const jitter = 0.9 + Math.random() * 0.2;
+    this.playNoise({ duration: 0.06, gain: 0.07 * weight, filterType: 'bandpass', freqStart: 900 * jitter, freqEnd: 420, q: 1 });
+    this.playTone({ type: 'sine', freqStart: 120 * jitter, freqEnd: 60, duration: 0.05, gain: 0.06 * weight });
+  }
+
+  /** A hind foot stamped on the ground. */
+  rabbitThump(near: number): void {
+    if (near < 0.02) return;
+    this.playTone({ type: 'sine', freqStart: 130, freqEnd: 46, duration: 0.13, gain: 0.22 * near });
+    this.playNoise({ duration: 0.05, gain: 0.08 * near, filterType: 'lowpass', freqStart: 500 });
+  }
+
+  rabbitHurt(): void {
+    const jitter = 0.94 + Math.random() * 0.12;
+    this.playTone({ type: 'triangle', freqStart: 1150 * jitter, freqEnd: 820, duration: 0.13, gain: 0.07, attack: 0.01 });
+    this.playNoise({ duration: 0.08, gain: 0.1, filterType: 'bandpass', freqStart: 900 * jitter, freqEnd: 400, q: 1.2 });
+  }
 }

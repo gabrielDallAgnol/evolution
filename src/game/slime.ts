@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { createGlbLoader, setFillLight } from '../engine3d/glbLoader';
 import { attachInkOutline, createToonMaterial } from '../engine3d/toonMaterial';
 import { fetchAsset } from './assets';
+import { giveWay, meet, placesOf, turnTo, type Herd } from './herd';
 import { blocked, moveBody, type Body, type Level } from './level';
 
 /**
@@ -57,7 +58,6 @@ const SIZE = { radius: 0.27, height: 0.42 };
 const BLUE = 0x3fa9f8;
 
 const { clamp, smoothstep, lerp } = THREE.MathUtils;
-const turnTo = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 /** 0 before `a`, 1 from `b`. */
 const over = (t: number, a: number, b: number) => smoothstep(t, a, b);
 
@@ -391,17 +391,7 @@ interface Mind {
   hops: number;
 }
 
-export interface Slimes {
-  list: Slime[];
-  /** Where the ones near enough to see are, nearest first. */
-  inSight: Array<{ x: number; z: number; radius: number }>;
-  update: (dt: number, hero: { x: number; y: number; z: number; vx: number; vz: number; radius: number }) => void;
-  /** The nearest slime a swing from here would meet. */
-  find: (x: number, z: number, facing: THREE.Vector2, reach: number) => Slime | null;
-  strike: (slime: Slime, direction: THREE.Vector2, strength: number) => void;
-}
-
-export function createSlimes(level: Level, middle: { x: number; z: number }, events: SlimeEvents): Slimes {
+export function createSlimes(level: Level, middle: { x: number; z: number }, events: SlimeEvents): Herd<Slime> {
   const minds: Mind[] = [];
   const list: Slime[] = [];
   void (async () => {
@@ -512,51 +502,23 @@ export function createSlimes(level: Level, middle: { x: number; z: number }, eve
     }
   };
 
-  const inSight: Slimes['inSight'] = [];
+  const inSight: Herd['inSight'] = [];
   return {
     list,
     inSight,
     update: (dt, hero) => {
       for (const m of minds) {
         const { slime } = m;
-        const [dx, dz] = [slime.body.x - hero.x, slime.body.z - hero.z];
-        const distance = Math.hypot(dx, dz);
         // Far off among the trees it is neither seen nor missed.
-        slime.object.visible = distance < 45;
+        slime.object.visible = Math.hypot(slime.body.x - hero.x, slime.body.z - hero.z) < 45;
         if (!slime.object.visible) continue;
         think(m, dt, hero);
         slime.update(dt, level);
-        // Walked into, it gives way.
-        const gap = distance - hero.radius - slime.body.radius;
-        if (gap < 0 && slime.air < 0.2 && distance > 1e-3) {
-          const [nx, nz] = [dx / distance, dz / distance];
-          const out = Math.min(-gap, 4 * dt);
-          const x = slime.body.x + nx * out;
-          const z = slime.body.z + nz * out;
-          if (!blocked(level, x, z, slime.body.y, slime.body)) {
-            slime.body.x = x;
-            slime.body.z = z;
-          }
-          slime.nudge(nx, nz, dt);
-        }
+        giveWay(slime, hero, level, dt);
       }
-      const far = (s: Slime) => Math.hypot(s.body.x - hero.x, s.body.z - hero.z);
-      inSight.length = 0;
-      for (const s of list.filter((one) => one.object.visible).sort((p, q) => far(p) - far(q))) inSight.push({ x: s.body.x, z: s.body.z, radius: s.body.radius });
+      placesOf(list, hero, inSight);
     },
-    find: (x, z, facing, reach) => {
-      let best: Slime | null = null;
-      let nearest = Infinity;
-      for (const slime of list) {
-        const [dx, dz] = [slime.body.x - x, slime.body.z - z];
-        const distance = Math.hypot(dx, dz);
-        if (distance - slime.body.radius > reach || distance >= nearest) continue;
-        if (distance > 0.05 && (dx * facing.x + dz * facing.y) / distance < 0.5) continue;
-        best = slime;
-        nearest = distance;
-      }
-      return best;
-    },
+    find: (x, z, facing, reach) => meet(list, x, z, facing, reach),
     strike: (slime, direction, strength) => {
       slime.struck(direction.x, direction.y, strength);
       const m = minds.find((one) => one.slime === slime)!;

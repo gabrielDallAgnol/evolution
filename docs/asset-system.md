@@ -195,6 +195,8 @@ One body type serves every creature of that shape. A catalog entry sets the mode
 - **Temper** is one of `passive`, `skittish`, `territorial`, `hostile`.
 - **`about`** is `day`, `night` or both. Monsters that come out at night give a reason to fix the door and walls.
 
+**Tried on 14 December 2026:** the horned rabbit has a real skeleton moved by code, and it works (see [horned-rabbit-model.md](horned-rabbit-model.md)). What follows was written before that.
+
 **The weak point is four-legged animals.** `walker4` with separate rigid parts will look a little like a wooden toy at the joints. It suits the toon style, but a wolf or deer will not move as well as the hero. The alternatives are rigging each animal by hand in Blender, or finding an auto-rigging service that handles four legs; neither is tested. Until one is, the first creatures should be two-legged, blobs, hoppers and flyers.
 
 ## Layouts: where things go

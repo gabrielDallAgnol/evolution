@@ -1,5 +1,5 @@
 /**
- * The creature lab: `?creature=slime`.
+ * The creature lab: `?creature=slime`, `?creature=horned_rabbit`.
  *
  * One creature alone on a plain floor, in the game's own light, played by the game's own code:
  * every act and every expression at the press of a button, with time that stops, steps and slows,
@@ -11,7 +11,27 @@
 import * as THREE from 'three';
 import { addDaylight, setPicture, SUN_OFFSET } from './daylight';
 import { FOREST, type Level } from './level';
-import { Slime, SLIME_ACTS, SLIME_FACES, type SlimeFace } from './slime';
+import type { Critter } from './herd';
+import { Rabbit, RABBIT_ACTS, RABBIT_FACES } from './rabbit';
+import { Slime, SLIME_ACTS, SLIME_FACES } from './slime';
+
+/** What the lab needs of a creature. */
+interface Subject extends Critter {
+  act: string;
+  readonly busy: boolean;
+  forcedFace: string | null;
+  placeAt(x: number, z: number, yaw?: number): void;
+  play(act: string): void;
+  measure(): object;
+  setColour?(colour: number): void;
+  setOpacity?(opacity: number): void;
+}
+
+/** The creatures it can show: what they do, their faces, and the height it looks at and how much it takes in. */
+const CREATURES: Record<string, { make: () => Promise<unknown>; acts: string[]; faces: string[]; middle: number; half: number }> = {
+  slime: { make: () => Slime.make(), acts: SLIME_ACTS, faces: Object.keys(SLIME_FACES), middle: 0.26, half: 0.36 },
+  horned_rabbit: { make: () => Rabbit.make(), acts: RABBIT_ACTS, faces: RABBIT_FACES, middle: 0.28, half: 0.4 },
+};
 
 const SPEEDS = [1, 0.5, 0.25, 0.1];
 const FRAME = 1 / 60;
@@ -25,9 +45,10 @@ export async function startCreatureLab(name: string): Promise<void> {
   bar.id = 'creature-bar';
   bar.style.cssText = 'position:fixed;left:0;top:0;padding:8px;display:flex;flex-direction:column;gap:5px;font:13px/1.2 ui-monospace,Menlo,monospace;color:#fff;z-index:2;max-width:70vw';
   document.body.appendChild(bar);
-  const slime = name === 'slime' ? await Slime.make() : null;
+  const kind = CREATURES[name];
+  const slime = kind ? ((await kind.make()) as Subject | null) : null;
   if (!slime) {
-    bar.textContent = `There is no creature called "${name}", or its model is missing.`;
+    bar.textContent = `There is no creature called "${name}", or its model is missing. There are: ${Object.keys(CREATURES).join(', ')}.`;
     return;
   }
 
@@ -65,7 +86,7 @@ export async function startCreatureLab(name: string): Promise<void> {
   const draw = () => {
     const [w, h] = [window.innerWidth, window.innerHeight];
     const [side, tall] = [Math.round(w * 0.28), Math.round(h / 3)];
-    focus.set(slime.body.x, 0.26, slime.body.z);
+    focus.set(slime.body.x, kind.middle, slime.body.z);
     sun.target.position.copy(focus);
     sun.position.copy(focus).add(SUN_OFFSET);
     renderer.setScissorTest(true);
@@ -80,12 +101,12 @@ export async function startCreatureLab(name: string): Promise<void> {
     big.lookAt(focus);
     view(big, 0, 0, w - side, h);
     small.forEach(({ turn: at, eye }, i) => {
-      const half = 0.36;
+      const half = kind.half;
       Object.assign(eye, { left: (-half * side) / tall, right: (half * side) / tall, top: half, bottom: -half });
       eye.updateProjectionMatrix();
       const yaw = slime.yaw + at;
-      eye.position.set(focus.x + Math.sin(yaw) * 4, 0.3, focus.z + Math.cos(yaw) * 4);
-      eye.lookAt(focus.x, 0.3, focus.z);
+      eye.position.set(focus.x + Math.sin(yaw) * 4, kind.middle + 0.04, focus.z + Math.cos(yaw) * 4);
+      eye.lookAt(focus.x, kind.middle + 0.04, focus.z);
       view(eye, w - side, h - tall * (i + 1), side - 2, tall - 2);
     });
   };
@@ -135,20 +156,22 @@ export async function startCreatureLab(name: string): Promise<void> {
     slime.play(next);
   };
   const acts = row('do');
-  for (const one of SLIME_ACTS) button(acts, one, () => (one === 'hurt' ? ((act = one), slime.struck(-Math.sin(slime.yaw), -Math.cos(slime.yaw))) : play(one)), () => slime.act === one);
+  for (const one of kind.acts) button(acts, one, () => (one === 'hurt' ? ((act = one), slime.struck(-Math.sin(slime.yaw), -Math.cos(slime.yaw))) : play(one)), () => slime.act === one);
   button(acts, 'again and again', () => (again = !again), () => again);
   const faces = row('face');
   button(faces, 'its own', () => (slime.forcedFace = null), () => slime.forcedFace === null);
-  for (const one of Object.keys(SLIME_FACES) as SlimeFace[]) button(faces, one, () => (slime.forcedFace = one), () => slime.forcedFace === one);
+  for (const one of kind.faces) button(faces, one, () => (slime.forcedFace = one), () => slime.forcedFace === one);
   const time = row('time');
   button(time, 'stop / go', () => (stopped = !stopped), () => stopped);
   button(time, 'one frame', () => step());
   for (const s of SPEEDS) button(time, s === 1 ? 'full speed' : `${s}×`, () => (speed = s), () => speed === s);
   const view = row('view');
   for (const [text, at] of [['front', 0], ['corner', 0.6], ['side', Math.PI / 2], ['back', Math.PI]] as const) button(view, text, () => (turn = at), () => turn === at);
-  const look = row('colour');
-  for (const [text, hex] of [['blue', 0x3fa9f8], ['mint', 0x7fd6ab], ['lilac', 0xb096e8], ['rose', 0xee8fa0], ['amber', 0xecbb58]] as const) button(look, text, () => slime.setColour(hex));
-  for (const solid of [1, 0.85, 0.7, 0.5]) button(look, solid === 1 ? 'solid' : `${Math.round(solid * 100)}%`, () => slime.setOpacity(solid));
+  if (slime.setColour) {
+    const look = row('colour');
+    for (const [text, hex] of [['blue', 0x3fa9f8], ['mint', 0x7fd6ab], ['lilac', 0xb096e8], ['rose', 0xee8fa0], ['amber', 0xecbb58]] as const) button(look, text, () => slime.setColour!(hex));
+    for (const solid of [1, 0.85, 0.7, 0.5]) button(look, solid === 1 ? 'solid' : `${Math.round(solid * 100)}%`, () => slime.setOpacity!(solid));
+  }
 
   let last = performance.now();
   const tick = (now: number) => {
@@ -165,10 +188,10 @@ export async function startCreatureLab(name: string): Promise<void> {
 
   (window as unknown as Record<string, unknown>).__CREATURE__ = {
     creature: slime,
-    acts: SLIME_ACTS,
-    faces: Object.keys(SLIME_FACES),
+    acts: kind.acts,
+    faces: kind.faces,
     play,
-    face: (one: SlimeFace | null) => (slime.forcedFace = one),
+    face: (one: string | null) => (slime.forcedFace = one),
     /** Stops time, goes this many sixtieths of a second on, and says how it stands. */
     step,
     go: () => (stopped = false),

@@ -95,7 +95,7 @@ does not happen again. The full guide is [docs/character-checks.md](docs/charact
 | Tool | Where | Use it for |
 |---|---|---|
 | **Character lab** | http://localhost:5173/?lab | The hero alone on a bare stage. Stop time, step frames, slow motion; make it walk, run, roll, strike, carry; four-sided close views of any joint, with its angles. |
-| **Creature lab** | http://localhost:5173/?creature=slime | A creature alone in the game's light: every act and expression at a button, time that stops and steps, colour and see-through live. Scripted through `__CREATURE__`. See [docs/slime-model.md](docs/slime-model.md). |
+| **Creature lab** | http://localhost:5173/?creature=slime, `?creature=horned_rabbit` | A creature alone in the game's light: every act and expression at a button, time that stops and steps, colour and see-through live. Scripted through `__CREATURE__`. See [docs/slime-model.md](docs/slime-model.md). |
 | **Joint inspector** | http://localhost:5173/?look=wrists | The same close views beside the real game, for something seen only at a place or a moment in play. |
 | **Body report** | end of `tools/blender/build_tier.py` | Numbers for a built body: one closed skin, triangle budget, skinning, wrist shape, ledges, joins. `--strict` fails the build on it. |
 | **Animation check** | http://localhost:5173/?verify | Plays the hero through everything (about 3.5 minutes) and reports meshes inside the body, joints past their range, hands that miss, jumps. |
@@ -157,6 +157,7 @@ tools/image_to_3d.sh hero_clean 1234 384 "front back left right"
 - [docs/story-and-world.md](docs/story-and-world.md): the agreed story, world, hero and creatures. Read this before proposing content.
 - [docs/creature-art.md](docs/creature-art.md): how to have a creature, the cliff's big tree or the cliff rock drawn, with the prompts.
 - [docs/slime-model.md](docs/slime-model.md): the slime: its model, how it moves, and what to look for in the next creature.
+- [docs/horned-rabbit-model.md](docs/horned-rabbit-model.md): the horned rabbit: the first creature with legs and bones, and how to build the next one.
 - [docs/home-hill-plan.md](docs/home-hill-plan.md): the plan for the cliff and the journey to the village.
 - [docs/concept.md](docs/concept.md) and [docs/demo-plan.md](docs/demo-plan.md): what the game is and what comes first.
 
