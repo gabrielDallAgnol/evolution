@@ -247,4 +247,25 @@ export class HeroAudio {
     this.playTone({ type: 'sawtooth', freqStart: 150, freqEnd: 55, duration: 0.16, gain: 0.11 });
     this.playNoise({ duration: 0.12, gain: 0.1, filterType: 'lowpass', freqStart: 850 });
   }
+
+  /** A slime letting go of the ground. */
+  slimeHop(near: number): void {
+    if (near < 0.02) return;
+    const jitter = 0.9 + Math.random() * 0.2;
+    this.playTone({ type: 'sine', freqStart: 190 * jitter, freqEnd: 420 * jitter, duration: 0.13, gain: 0.06 * near, attack: 0.02 });
+  }
+
+  /** A slime coming down: a wet, soft slap. */
+  slimeLand(weight: number): void {
+    if (weight < 0.02) return;
+    const jitter = 0.9 + Math.random() * 0.2;
+    this.playTone({ type: 'sine', freqStart: 240 * jitter, freqEnd: 80, duration: 0.12, gain: 0.11 * weight });
+    this.playNoise({ duration: 0.09, gain: 0.09 * weight, filterType: 'bandpass', freqStart: 620 * jitter, freqEnd: 240, q: 2.4 });
+  }
+
+  slimeHurt(): void {
+    const jitter = 0.92 + Math.random() * 0.16;
+    this.playTone({ type: 'sine', freqStart: 620 * jitter, freqEnd: 260, duration: 0.2, gain: 0.1, attack: 0.01 });
+    this.playNoise({ duration: 0.14, gain: 0.13, filterType: 'bandpass', freqStart: 900 * jitter, freqEnd: 260, q: 2 });
+  }
 }

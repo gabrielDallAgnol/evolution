@@ -1,6 +1,6 @@
 # Story and world: the main ideas
 
-Agreed with the owner up to 14 December 2026, unless marked open or proposed. Where an older document disagrees, this one wins. None of it is built yet except the house and the forest.
+Agreed with the owner up to 14 December 2026, unless marked open or proposed. Where an older document disagrees, this one wins. None of it is built yet except the house, the forest and the first slimes, which do not fight yet.
 
 ## The feeling
 

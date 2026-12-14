@@ -17,6 +17,8 @@ export interface Forest {
   standAlone: (tree: TreeInstance) => { root: THREE.Object3D; upper: THREE.Object3D };
   /** Once a frame, after the camera has moved. `focus` is the point the camera looks at, `feet` where the hero stands. */
   update: (dt: number, camera: THREE.Camera, focus: THREE.Vector3, feet: { x: number; y: number; z: number }, renderer: THREE.WebGLRenderer) => void;
+  /** Where the small creatures are, so that grass and ferns do not hide them. The nearest first: only a few are heeded. */
+  clearFor: (small: Array<{ x: number; z: number; radius: number }>) => void;
   /** Old fallen trunks lying about: woodcutting.ts puts them down, since they can be split. */
   fallen: Array<{ species: 'oak' | 'birch'; x: number; z: number; yaw: number; length: number; radius: number }>;
   /** Resolves when every model has loaded (or turned out to be missing). */
@@ -27,6 +29,9 @@ export interface Forest {
 // Shared shader additions
 // ---------------------------------------------------------------------------------------------
 
+/** How many small creatures the undergrowth can give way to at once. */
+const SMALL = 6;
+
 const uniforms = {
   uForestTime: { value: 0 },
   /** How far in front of the camera the hero stands. */
@@ -34,6 +39,8 @@ const uniforms = {
   uForestRes: { value: new THREE.Vector2(1, 1) },
   /** Where the hero's feet are. */
   uForestHero: { value: new THREE.Vector3(0, -100, 0) },
+  /** Small creatures that low growth must not hide: where each stands, and how wide it is (0 for none). */
+  uForestSmall: { value: Array.from({ length: SMALL }, () => new THREE.Vector4(0, 0, 0, 0)) },
 };
 
 /**
@@ -48,7 +55,7 @@ function addForestShader(mat: THREE.Material, sway: number, seeThrough: boolean,
   mat.onBeforeCompile = (shader, renderer) => {
     inner.call(mat, shader, renderer);
     Object.assign(shader.uniforms, uniforms);
-    shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>\nuniform float uForestTime;\nuniform vec3 uForestHero;${clumps ? '\nattribute vec3 _center;\nattribute vec2 _corner;' : ''}`).replace(
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>\nuniform float uForestTime;\nuniform vec3 uForestHero;\nuniform vec4 uForestSmall[${SMALL}];${clumps ? '\nattribute vec3 _center;\nattribute vec2 _corner;' : ''}`).replace(
       '#include <project_vertex>',
       `{
         mat4 forestM = modelMatrix;
@@ -94,6 +101,20 @@ function addForestShader(mat: THREE.Material, sway: number, seeThrough: boolean,
         float part = (1.0 - smoothstep(0.12, ${clumps ? '0.95' : '0.62'}, partR)) * smoothstep(0.0, 0.3, partH) * (1.0 - smoothstep(1.2, 1.7, partH));
         if (part > 0.0) {
           mvPosition.xyz += mat3(viewMatrix) * vec3(partD.x / partR * part * 0.3, -part * partH * 0.35, partD.y / partR * part * 0.3);
+          gl_Position = projectionMatrix * mvPosition;
+        }
+        // It lies down round a small creature, and further out on the camera's side, where it would hide it.
+        float lying = 0.0;
+        for (int i = 0; i < ${SMALL}; i++) {
+          vec4 small = uForestSmall[i];
+          if (small.w <= 0.0) continue;
+          vec2 off = partP.xz - small.xz;
+          vec2 toEye = normalize(cameraPosition.xz - small.xz + vec2(1e-4));
+          off -= toEye * clamp(dot(off, toEye), 0.0, small.w * 3.2);
+          lying = max(lying, 1.0 - smoothstep(small.w * 0.9, small.w * 1.7, length(off)));
+        }
+        if (lying > 0.0) {
+          mvPosition.xyz -= mat3(viewMatrix) * vec3(0.0, lying * 0.82 * max(partP.y, 0.0), 0.0);
           gl_Position = projectionMatrix * mvPosition;
         }
       }`}`
@@ -718,5 +739,12 @@ export function createForest(level: Level): Forest {
     for (const batch of batches) batch.update(focus.x, focus.z);
   };
 
-  return { standAlone, update, ready, fallen };
+  const clearFor: Forest['clearFor'] = (small) =>
+    uniforms.uForestSmall.value.forEach((at, i) => {
+      const one = small[i];
+      if (one) at.set(one.x, 0, one.z, one.radius);
+      else at.set(0, 0, 0, 0);
+    });
+
+  return { standAlone, update, ready, fallen, clearFor };
 }

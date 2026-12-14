@@ -35,6 +35,8 @@ export function createToonMaterial(params: {
   side?: THREE.Side;
   rimColor?: THREE.ColorRepresentation;
   rimStrength?: number;
+  /** A wet, drawn shine near the top left, as seen: 0 (none) to 1 (white). */
+  glint?: number;
   emissive?: THREE.ColorRepresentation;
   emissiveIntensity?: number;
 }): THREE.MeshToonMaterial {
@@ -58,6 +60,7 @@ export function createToonMaterial(params: {
     uRimStrength: { value: rimPower },
     /** Light the thing has whatever falls on it, as a share of its own colour (see `setFillLight`). */
     uFill: { value: 0 },
+    uGlint: { value: params.glint ?? 0 },
   };
   mat.userData.rimUniforms = rimUniforms;
 
@@ -65,6 +68,7 @@ export function createToonMaterial(params: {
     shader.uniforms.uRimColor = rimUniforms.uRimColor;
     shader.uniforms.uRimStrength = rimUniforms.uRimStrength;
     shader.uniforms.uFill = rimUniforms.uFill;
+    shader.uniforms.uGlint = rimUniforms.uGlint;
 
     shader.fragmentShader = shader.fragmentShader
       .replace(
@@ -72,7 +76,8 @@ export function createToonMaterial(params: {
         `#include <common>
         uniform vec3 uRimColor;
         uniform float uRimStrength;
-        uniform float uFill;`
+        uniform float uFill;
+        uniform float uGlint;`
       )
       .replace('#include <opaque_fragment>', 'outgoingLight += diffuseColor.rgb * uFill;\n#include <opaque_fragment>')
       .replace(
@@ -82,6 +87,14 @@ export function createToonMaterial(params: {
         float rimAmt = 1.0 - max(dot(rimN, rimV), 0.0);
         float rimStep = smoothstep(0.68, 0.84, rimAmt);
         gl_FragColor.rgb += uRimColor * rimStep * uRimStrength;
+        if (uGlint > 0.0) {
+          // One long spot and a small one under it, with hard edges: ink and paint, not a reflection.
+          vec2 spot = rimN.xy - vec2(-0.46, 0.60);
+          spot = vec2(dot(spot, vec2(0.79, 0.61)), dot(spot, vec2(-0.61, 0.79)));
+          float shine = 1.0 - smoothstep(0.9, 1.1, length(spot / vec2(0.19, 0.085)));
+          shine = max(shine, 1.0 - smoothstep(0.85, 1.15, length((rimN.xy - vec2(-0.69, 0.33)) / 0.055)));
+          gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(1.0), shine * uGlint * step(0.0, rimN.z));
+        }
         #include <dithering_fragment>`
       );
   };

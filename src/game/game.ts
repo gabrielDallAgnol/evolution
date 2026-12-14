@@ -28,9 +28,11 @@ import {
   type StanceId,
 } from './heroBehaviour';
 import { buildLevel, groundHeight, moveBody, blocked, HOUSE, TRACK, type Body, type Usable } from './level';
+import { addDaylight, setPicture, SHADOW_HALF, SUN_OFFSET } from './daylight';
 import { createForest } from './forest';
 import { Chop, CHOP_SECONDS, CONTACT, CUT_EDGE, FREE, STRIKE } from './chop';
 import { createHouse, forgetHouse, LADDER, type Site } from './house';
+import { createSlimes, type Slime } from './slime';
 import { createWoodcutting, makeLog, type WoodHit } from './woodcutting';
 
 type Screen = 'title' | 'playing' | 'paused';
@@ -140,11 +142,7 @@ export function startGame(): void {
 
   // ----- Renderer, scene, light -----
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.1;
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  setPicture(renderer);
   window.addEventListener('beforeunload', () => {
     renderer.forceContextLoss();
     renderer.dispose();
@@ -155,22 +153,7 @@ export function startGame(): void {
   scene.background = sky;
   scene.fog = new THREE.Fog(sky, 60, 520);
 
-  scene.add(new THREE.HemisphereLight(0xc4d0e6, 0x4a433c, 1.7));
-  const keyLight = new THREE.DirectionalLight(0xfff0dc, 2.3);
-  keyLight.castShadow = true;
-  keyLight.shadow.mapSize.set(2048, 2048);
-  keyLight.shadow.camera.near = 1;
-  keyLight.shadow.camera.far = 55;
-  const SHADOW_HALF = 13;
-  keyLight.shadow.camera.left = -SHADOW_HALF;
-  keyLight.shadow.camera.right = SHADOW_HALF;
-  keyLight.shadow.camera.top = SHADOW_HALF;
-  keyLight.shadow.camera.bottom = -SHADOW_HALF;
-  keyLight.shadow.bias = -0.0004;
-  keyLight.shadow.normalBias = 0.02;
-  scene.add(keyLight, keyLight.target);
-  /** The light comes in over the front of the house. */
-  const keyOffset = new THREE.Vector3(-9, 18, 12);
+  const keyLight = addDaylight(scene);
 
   const camera = new THREE.PerspectiveCamera(CAMERA_FOV, 16 / 9, 0.1, 700);
 
@@ -262,6 +245,18 @@ export function startGame(): void {
       if (downTime < 0 && Math.hypot(a.x + dx * t - body.x, a.y + dz * t - body.z) < radius + body.radius + 0.1) knockDown();
     },
   });
+  // The checks of the hero run without them: they would be in the way, and they do as they please.
+  const slimes = ['verify', 'lab', 'look'].some((mode) => query.has(mode))
+    ? null
+    : createSlimes(level, HOUSE, {
+        leap: (slime) => audio.slimeHop(nearness(slime)),
+        land: (slime, weight) => {
+          audio.slimeLand(weight * nearness(slime));
+          if (nearness(slime) > 0.2) particles.spawnDust(slime.body.x, 0, slime.body.z, 2, 0.5 + 0.4 * weight, 0x8d8a62);
+        },
+      });
+  /** How well the hero hears a slime, 0..1. */
+  const nearness = (slime: Slime) => THREE.MathUtils.clamp(1 - Math.hypot(slime.body.x - body.x, slime.body.z - body.z) / 12, 0, 1) ** 1.5;
   const controller = new HeroController3D(hero, slashRibbon, particles);
   controller.ownTrail = false;
   slashRibbon.tint = { tip: new THREE.Color(0xe8eef5), base: new THREE.Color(0x5d7390) };
@@ -1697,8 +1692,16 @@ export function startGame(): void {
       leanForward = Math.max(leanForward, 0.2 * dip);
       if (!swing.landed && controller.time >= SWING_CONTACT) {
         swing.landed = true;
-        const hit = wood.find(body.x, body.z, facing, equipment?.held ?? null);
+        const tool = equipment?.held ?? null;
+        const soft = slimes?.find(body.x, body.z, facing, tool ? 1.15 : 0.95) ?? null;
+        const hit = soft ? null : wood.find(body.x, body.z, facing, tool);
         if (hit) landBlow(hit);
+        if (soft) {
+          slimes!.strike(soft, facing, tool ? 1.25 : 0.9);
+          audio.slimeHurt();
+          controller.hitstopTimer = Math.max(controller.hitstopTimer, 0.05);
+          triggerShake(0.05);
+        }
       }
     }
 
@@ -1867,8 +1870,8 @@ export function startGame(): void {
     if (shadeClock <= 0) {
       shadeClock = 0.2;
       // The crown that shades the hero stands toward the sun, about four metres up.
-      const up = 4 / keyOffset.y;
-      const [x, z] = [body.x + keyOffset.x * up, body.z + keyOffset.z * up];
+      const up = 4 / SUN_OFFSET.y;
+      const [x, z] = [body.x + SUN_OFFSET.x * up, body.z + SUN_OFFSET.z * up];
       shadeWanted = 0;
       for (const t of wood.targets) {
         if (t.kind !== 'tree' || t.species === 'dead') continue;
@@ -2085,7 +2088,7 @@ export function startGame(): void {
     const snapY = Math.round(camFocus.y / texel) * texel;
     const snapZ = Math.round(camFocus.z / texel) * texel;
     keyLight.target.position.set(snapX, snapY, snapZ);
-    keyLight.position.set(snapX, snapY, snapZ).add(keyOffset);
+    keyLight.position.set(snapX, snapY, snapZ).add(SUN_OFFSET);
   };
   updateCamera(0, null, true);
 
@@ -2129,7 +2132,11 @@ export function startGame(): void {
     }
 
     if (screen !== 'paused') {
-      if (controller.hitstopTimer <= 0) wood.update(dt);
+      if (controller.hitstopTimer <= 0) {
+        wood.update(dt);
+        slimes?.update(dt, body);
+        if (slimes) forest.clearFor(slimes.inSight);
+      }
       syncGlb(dt);
       updateCamera(dt, screen === 'playing' ? frame : null);
       house.update(dt, camFocus, camera.position, carriedMaterial());
@@ -2180,6 +2187,7 @@ export function startGame(): void {
     level,
     wood,
     house,
+    slimes,
     get chop() {
       return chop;
     },

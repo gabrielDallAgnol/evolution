@@ -597,6 +597,8 @@ function bootstrap3D() {
 // The game is the default; the character studio (for checking assets) lives at ?studio.
 if (new URLSearchParams(location.search).has('studio')) {
   bootstrap3D();
+} else if (new URLSearchParams(location.search).has('creature')) {
+  void import('./game/creatureLab').then((m) => m.startCreatureLab(new URLSearchParams(location.search).get('creature') || 'slime'));
 } else {
   void import('./game/game')
     .then((m) => m.startGame())
