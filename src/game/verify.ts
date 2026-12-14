@@ -3,6 +3,7 @@ import type { Equipment } from './equipment';
 import type { HeroAnimator } from './heroAnimator';
 import type { House } from './house';
 import type { Level } from './level';
+import { fixChance, seedOf } from './repeatable';
 
 /**
  * Animation verification: plays the hero through every stance, action and tool change and
@@ -559,6 +560,7 @@ export async function runVerification(game: VerifyTarget, onProgress: (text: str
     const takesBefore = game.takes.length;
     const measured = wanted.length === 0 || wanted.some((w) => name.toLowerCase().includes(w));
     onProgress(name);
+    fixChance(seedOf(name));
     await new Promise((resolve) => setTimeout(resolve)); // let the page draw the progress line
     // The held tool's direction every frame, in the hero's own frame, to catch it jumping.
     const steady = /standing|walking|running|carrying|change/i.test(name);
@@ -626,25 +628,28 @@ export async function runVerification(game: VerifyTarget, onProgress: (text: str
     skip(30);
   };
 
-  // ----- Fighting stance -----
+  // ----- Fighting stance (only with `?verify&armed`: the hero has no sword or shield for now) -----
+  const armed = equipment.carried.includes('sword');
   toOpen();
-  await hold('sword');
-  await scenario('Fighting stance: standing', 90);
-  // The hero walks; holding Shift runs.
-  key('KeyW', true);
-  await scenario('Fighting stance: walking', 120);
-  key('ShiftLeft', true);
-  await scenario('Fighting stance: running', 120);
-  await scenario('Fighting stance: running in a circle', 180, undefined, (f) => game.setCamera(-Math.PI / 2 + f * 0.04, 0.2));
-  key('ShiftLeft', false);
-  key('KeyW', false);
-  toOpen();
-  key('KeyK', true);
-  key('KeyW', true);
-  await scenario('Blocking while walking', 90);
-  key('KeyK', false);
-  key('KeyW', false);
-  skip(30);
+  if (armed) {
+    await hold('sword');
+    await scenario('Fighting stance: standing', 90);
+    // The hero walks; holding Shift runs.
+    key('KeyW', true);
+    await scenario('Fighting stance: walking', 120);
+    key('ShiftLeft', true);
+    await scenario('Fighting stance: running', 120);
+    await scenario('Fighting stance: running in a circle', 180, undefined, (f) => game.setCamera(-Math.PI / 2 + f * 0.04, 0.2));
+    key('ShiftLeft', false);
+    key('KeyW', false);
+    toOpen();
+    key('KeyK', true);
+    key('KeyW', true);
+    await scenario('Blocking while walking', 90);
+    key('KeyK', false);
+    key('KeyW', false);
+    skip(30);
+  }
   await scenario('Three-hit combo', 110, undefined, (f) => {
     if (f === 0 || f === 22 || f === 44) tap('KeyJ');
   });

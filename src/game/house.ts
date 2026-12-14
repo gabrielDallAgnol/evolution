@@ -138,6 +138,8 @@ export interface House {
   status: (x: number, z: number, carrying: Material | null) => string | null;
   update: (dt: number, focus: THREE.Vector3, camera: THREE.Vector3, carrying: Material | null) => void;
   slots: Slot[];
+  /** How much the fire warms someone here, 0..1. */
+  warmth: (x: number, z: number) => number;
 }
 
 export interface HouseOptions {
@@ -662,5 +664,7 @@ export function createHouse(level: Level, options: HouseOptions): House {
     }
   };
 
-  return { siteFor, loosePose, place, done, made, tools, foundTool, status, update, slots };
+  const warmth: House['warmth'] = (x, z) => (flames.visible ? 1 - THREE.MathUtils.smoothstep(Math.hypot(x - cx - flames.position.x, z - cz - flames.position.z), 1, 3) : 0);
+
+  return { warmth, siteFor, loosePose, place, done, made, tools, foundTool, status, update, slots };
 }

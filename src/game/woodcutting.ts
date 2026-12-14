@@ -3,6 +3,7 @@ import { createToonMaterial } from '../engine3d/toonMaterial';
 import { loadStaticGlb } from './assets';
 import type { Forest } from './forest';
 import type { Blocker, Level, LogSpecies, TreeInstance, TreeKind } from './level';
+import { restHeight } from './land';
 
 /**
  * Wood, from tree to log. Anything swung at it does damage; the right tool does far more.
@@ -347,7 +348,7 @@ export function createWoodcutting(level: Level, forest: Forest, effects: WoodEff
   const layTimber = (species: Species, center: THREE.Vector2, yaw: number, length: number, radius: number) => {
     const object = newLog(species);
     object.scale.set(length / LOG.length, radius / LOG.radius, radius / LOG.radius);
-    object.position.set(center.x, radius, center.y);
+    object.position.set(center.x, restHeight(center.x, center.y, radius), center.y);
     object.rotation.y = yaw;
     level.group.add(object);
     const reach = new THREE.Vector2(Math.cos(yaw), -Math.sin(yaw)).multiplyScalar(length / 2);
@@ -382,7 +383,7 @@ export function createWoodcutting(level: Level, forest: Forest, effects: WoodEff
         const x = target.a.x + direction.x * length * (0.4 + 0.22 * i) - direction.y * off * side;
         const z = target.a.y + direction.y * length * (0.4 + 0.22 * i) + direction.x * off * side;
         const object = boughs ? boughs.clone() : plainLog();
-        object.position.set(x, 0.11, z);
+        object.position.set(x, restHeight(x, z, 0.11), z);
         object.rotation.y = Math.atan2(-direction.y, direction.x) + side * 0.35;
         level.group.add(object);
         level.usables.push({ kind: 'carry', label: 'spruce branches', x, z, radius: 0, height: 0.11, object, species: 'pine', material: 'branch' });
@@ -408,7 +409,7 @@ export function createWoodcutting(level: Level, forest: Forest, effects: WoodEff
       const reach = Math.max(0.4, target.a.distanceTo(target.b) * 0.26);
       const x = (target.a.x + target.b.x) / 2 + direction.x * reach * side;
       const z = (target.a.y + target.b.y) / 2 + direction.y * reach * side;
-      object.position.set(x, LOG.radius, z);
+      object.position.set(x, restHeight(x, z, LOG.radius), z);
       object.rotation.y = yaw + side * 0.22;
       level.group.add(object);
       level.usables.push({ kind: 'carry', label: LOG_LABEL[target.species], x, z, radius: 0, height: LOG.radius, object, species: target.species });

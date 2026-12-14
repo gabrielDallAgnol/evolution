@@ -38,12 +38,24 @@ function candidateAssetUrls(path: string): string[] {
   return [...urls];
 }
 
+/** How many files are on their way. */
+export const loading = { count: 0 };
+
 /**
  * Fetch an asset that may not exist yet. Returns null when the file is missing, so the caller
  * keeps its grey placeholder. (The dev server answers unknown paths with index.html, hence the
  * content-type check.)
  */
 export async function fetchAsset(path: string): Promise<ArrayBuffer | null> {
+  loading.count++;
+  try {
+    return await fetchOne(path);
+  } finally {
+    loading.count--;
+  }
+}
+
+async function fetchOne(path: string): Promise<ArrayBuffer | null> {
   const isGlb = /\.glb$/i.test(path);
   for (const url of candidateAssetUrls(path)) {
     const ac = new AbortController();

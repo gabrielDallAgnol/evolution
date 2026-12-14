@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { depthAt, landHeight, onWaterPath, POOL, shoreAt, WET_LAND } from './land';
 
 /**
  * The first part of the game: an old house in a clearing, and the woods round it (X and Z across
@@ -18,6 +19,8 @@ export interface Surface {
   y1: number;
   /** Solid underneath (a stair built up from the floor): cannot be walked under or into from the side. */
   solid?: boolean;
+  /** The land itself: level, but for the stream and the pool, whose bed it follows (see land.ts). */
+  land?: boolean;
 }
 
 /** Something that stops the hero: a wall, a trunk, a boulder. */
@@ -84,6 +87,8 @@ export interface Level {
   usables: Usable[];
   /** Cuttable trees across the woods. */
   trees: TreeInstance[];
+  /** Metres to the waterline (below 0 in the water), where there is water at all. */
+  shore?: (x: number, z: number) => number;
   /** Name of the place at a position, for the HUD. */
   placeName: (x: number, z: number) => string;
 }
@@ -124,6 +129,39 @@ function makeLabel(text: string, height = 0.55): THREE.Sprite {
   const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false, fog: false }));
   sprite.scale.set((w / 96) * height, height, 1);
   return sprite;
+}
+
+/** The ground round the woods as a sheet, `half` metres each way from their middle: fine where the land is shaped, and one piece elsewhere. */
+export function landGeometry(half: number): THREE.BufferGeometry {
+  const lines = (middle: number, a: number, b: number) => {
+    const out = [middle - half];
+    for (let i = 0, n = Math.round((b - a) / 0.4); i <= n; i++) out.push(a + ((b - a) * i) / n);
+    out.push(middle + half);
+    return out;
+  };
+  const xs = lines(FOREST.x, WET_LAND.x0, WET_LAND.x1);
+  const zs = lines(FOREST.z, WET_LAND.z0, WET_LAND.z1);
+  const position: number[] = [];
+  const uv: number[] = [];
+  const index: number[] = [];
+  for (const z of zs) {
+    for (const x of xs) {
+      position.push(x, landHeight(x, z), z);
+      uv.push((x - FOREST.x) / (2 * half) + 0.5, 0.5 - (z - FOREST.z) / (2 * half));
+    }
+  }
+  for (let j = 0; j < zs.length - 1; j++) {
+    for (let i = 0; i < xs.length - 1; i++) {
+      const a = j * xs.length + i;
+      index.push(a, a + xs.length, a + 1, a + 1, a + xs.length, a + xs.length + 1);
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geometry.setIndex(index);
+  geometry.computeVertexNormals();
+  return geometry;
 }
 
 /** `trials` sets out the things the animation checks are run on. */
@@ -175,8 +213,14 @@ export function buildLevel({ trials = false } = {}): Level {
   };
 
   // ----- The land -----
-  box(FOREST.x - 220, FOREST.x + 220, -3, 0, FOREST.z - 220, FOREST.z + 220, PALETTE.ground);
+  // (The box only keeps the camera above ground, and above the water. What is seen is the shaped land.)
+  box(FOREST.x - 220, FOREST.x + 220, -3, 0, FOREST.z - 220, FOREST.z + 220, PALETTE.ground).visible = false;
+  const ground = new THREE.Mesh(landGeometry(220), new THREE.MeshStandardMaterial({ color: PALETTE.ground, roughness: 0.92, metalness: 0.02 })); // (its wet and its bed: game.ts)
+  ground.name = 'Ground';
+  ground.receiveShadow = true;
+  group.add(ground);
   flat(FOREST.x - 80, FOREST.x + 80, FOREST.z - 80, FOREST.z + 80, 0);
+  surfaces[surfaces.length - 1].land = true;
 
   const hx = HOME_X;
   // Things to try the hero's reach on, at ground, waist and overhead height, and one to inspect.
@@ -275,10 +319,18 @@ export function buildLevel({ trials = false } = {}): Level {
       addTree(x, z, scale, pickSpecies(x, z), rand() * Math.PI * 2);
       placed++;
     }
+    // None in the water or on its banks, nor between the yard and the pool. (Taken out afterwards, so that the rest of the woods stand as they did.)
+    for (let i = trees.length - 1; i >= 0; i--) {
+      const t = trees[i];
+      if (shoreAt(t.x, t.z) > 1.1 + t.radius && !onWaterPath(t.x, t.z)) continue;
+      blockers.splice(blockers.indexOf(t.blocker), 1);
+      trees.splice(i, 1);
+    }
   }
 
   const placeName = (x: number, z: number) => {
     if (Math.hypot(x - FOREST.x, z - FOREST.z) > WOODS_EDGE - 1.5) return 'The woods are too thick to go on';
+    if (shoreAt(x, z) < 1.5) return Math.hypot(x - POOL.x, z - POOL.z) < 11 ? 'The pool' : 'The stream';
     return Math.hypot(x - HOME_X, z + 4) < 14 ? 'Home' : 'The woods';
   };
 
@@ -290,6 +342,7 @@ export function buildLevel({ trials = false } = {}): Level {
     cameraSolids,
     usables,
     trees,
+    shore: shoreAt,
     placeName,
   };
 }
@@ -307,23 +360,30 @@ export interface Body {
   vz: number;
   radius: number;
   height: number;
+  /** The deepest water it will walk into. Left out, it keeps out of the water and off its edge. */
+  wades?: number;
 }
+
+/** How near the waterline anything that does not wade will go. */
+const DRY = 0.45;
 
 /** Tallest change in ground height taken in one move; ramps stay well under it. */
 const STEP = 0.35;
 
-const heightAt = (s: Surface, x: number) =>
-  s.y0 === s.y1 ? s.y0 : s.y0 + ((s.y1 - s.y0) * (x - s.x0)) / (s.x1 - s.x0);
+const heightAt = (s: Surface, x: number, z: number) =>
+  s.land ? landHeight(x, z) : s.y0 === s.y1 ? s.y0 : s.y0 + ((s.y1 - s.y0) * (x - s.x0)) / (s.x1 - s.x0);
 
 /**
  * The ground a body standing at height `y` would be on at (x, z), or null when it cannot be
  * there: no floor within a step (an edge, the side of a stair), or something overhead in the way.
  */
-function groundAt(level: Level, x: number, z: number, y: number, height: number): number | null {
+function groundAt(level: Level, x: number, z: number, body: Body): number | null {
+  const { y, height } = body;
+  if (level.shore && tooWet(level, x, z, body) && wetness(level, x, z, body) > wetness(level, body.x, body.z, body)) return null;
   let best: number | null = null;
   for (const s of level.surfaces) {
     if (x < s.x0 || x > s.x1 || z < s.z0 || z > s.z1) continue;
-    const h = heightAt(s, x);
+    const h = heightAt(s, x, z);
     if (h <= y + STEP) {
       if (best === null || h > best) best = h;
     } else if (s.solid || h - 0.4 < y + height) {
@@ -338,14 +398,20 @@ export function groundHeight(level: Level, x: number, z: number, y: number): num
   let best: number | null = null;
   for (const s of level.surfaces) {
     if (x < s.x0 || x > s.x1 || z < s.z0 || z > s.z1) continue;
-    const h = heightAt(s, x);
+    const h = heightAt(s, x, z);
     if (h <= y + 0.6 && (best === null || h > best)) best = h;
   }
   return best;
 }
 
+/** How much too wet a place is for a body: above 0 where it will not go. */
+const wetness = (level: Level, x: number, z: number, body: Body) => (body.wades === undefined ? DRY + body.radius - level.shore!(x, z) : depthAt(x, z) - body.wades);
+const tooWet = (level: Level, x: number, z: number, body: Body) => wetness(level, x, z, body) > 0;
+
 /** True when something solid is in the way of a body standing at (x, z). */
 export function blocked(level: Level, x: number, z: number, y: number, body: Body, rounds = true): boolean {
+  // (Only for asking whether there is room, as with round things: a moving body is stopped by `groundAt`.)
+  if (rounds && level.shore && tooWet(level, x, z, body)) return true;
   for (const b of level.blockers) {
     if (b.round !== undefined) {
       // (Only for asking whether there is room: a moving body is put off round things in `moveBody`.)
@@ -370,13 +436,28 @@ export function blocked(level: Level, x: number, z: number, y: number, body: Bod
  */
 export function moveBody(body: Body, level: Level, dt: number): void {
   const tryMove = (nx: number, nz: number): boolean => {
-    const ground = groundAt(level, nx, nz, body.y, body.height);
+    const ground = groundAt(level, nx, nz, body);
     if (ground === null || blocked(level, nx, nz, ground, body, false)) return false;
     body.x = nx;
     body.z = nz;
     body.y = ground;
     return true;
   };
+  // Where the water gets too deep (or begins, for what keeps out of it) a body goes along the edge of it.
+  if (level.shore && (body.vx !== 0 || body.vz !== 0)) {
+    const [x, z] = [body.x + body.vx * dt, body.z + body.vz * dt];
+    const wet = wetness(level, x, z, body);
+    if (wet > 0) {
+      const [gx, gz] = [wetness(level, x + 0.25, z, body) - wet, wetness(level, x, z + 0.25, body) - wet];
+      const g = Math.hypot(gx, gz);
+      const into = g > 1e-5 ? (body.vx * gx + body.vz * gz) / g : 0;
+      if (into > 0) {
+        // (A touch more than all of it, so that it does not creep in round a bend.)
+        body.vx -= (gx / g) * into * 1.02;
+        body.vz -= (gz / g) * into * 1.02;
+      }
+    }
+  }
   if (body.vx !== 0 && !tryMove(body.x + body.vx * dt, body.z)) body.vx = 0;
   if (body.vz !== 0 && !tryMove(body.x, body.z + body.vz * dt)) body.vz = 0;
 

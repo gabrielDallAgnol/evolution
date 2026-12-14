@@ -1,0 +1,45 @@
+# Playing from a command
+
+`npm run play` opens the real game in a browser nobody sees, does what it is told, and brings back pictures, timings and the hero's checks. It needs Google Chrome (or set `CHROME` to another one) and nothing else: no running server, no window.
+
+```bash
+npm run play -- "?water&rain" at=-160,1.2 look=1.35,0.3,5 hold=KeyW:2 shot=pool
+```
+
+```bash
+npm run play -- check=verify twice
+```
+
+| Step | What it does |
+|---|---|
+| `at=x,z` | Puts the hero there |
+| `look=yaw,up,far` | Turns the camera: the way round and up in radians, and how far back |
+| `wait=seconds` | Lets time go by |
+| `hold=KeyW:2` | Holds a key for that long; `KeyW+ShiftLeft:2` holds two |
+| `rain=0..1` | That much rain, at once |
+| `shot=name` | Saves `scratch/shots/name.jpg` |
+| `time=60` | Milliseconds a frame takes: the middle of nine goes of that many frames |
+| `run=file.js` | Runs a file in the page, with `g` (the game), `go(seconds)`, `hold(keys, seconds)`, `time(frames)` and `await shot(name)`. What it returns is printed |
+| `size=1920x1080` | Size of the picture |
+| `check=verify` | The animation check. `check=verify:roll,ladder` reports only those. `check=moves` is the hero's movement |
+| `twice` | Runs each check in two fresh browsers and says what was not the same |
+
+Steps are done in the order given. It ends with an error when a check fails or the page reports one, errors included that nobody would see in the picture. A first word that begins with `?` is the game's own switches; left out, it is `?fair`.
+
+It serves the files itself and does not watch them, so another session saving a file does not disturb a run.
+
+## The same every time
+
+The checks give the same numbers to the last digit. Pictures show the same woods, water and hero, but creatures may stand a little differently, as they still draw on chance while they load: take a picture twice before blaming a change for a moved slime. (`play` adds `?still`, which keeps the game from running until it is told to.) Until 14 December 2026 they did not: `?verify` found 12, 13 or 14 faults in the same game. There were three reasons:
+
+- **The game ran while it loaded**, so the pose a check began from depended on how long loading took. In `?verify` and `?moves` the ordinary loop now never runs (`manual` in `game.ts`), and they begin when everything has arrived (`allLoaded` in `repeatable.ts`).
+- **Chance.** Each scenario now has luck of its own, fixed by its name (`fixChance`), so one scenario changing does not disturb those after it.
+- **Trees were coloured in the order their models arrived**, so the woods differed at every visit. Anything that takes a number from `rand` must do it before it waits.
+
+So a check that changes now changed because of the game. Since the hero has no sword or shield for now, `?verify` leaves them out; `?verify&armed` still goes through them.
+
+## Far models
+
+`src/game/farModel.ts` makes a simpler version of each tree, stump and sapling as it loads, for use more than 24 m away. The surface may move 2.5 cm, about a pixel and a half there. It took the solid far triangles from 740,000 to 226,000, and frames from 10.0 to 9.6 ms at the pool: worth having for a bigger world, but triangles were not what cost most. Spruces are left as they are, since their boughs are two-sided cards that cannot be joined.
+
+At 1920 × 1080 on the development Mac a frame takes 13.5 ms at the pool and 9.9 in the yard. No one thing stands out: grass about 1 ms, wood 2, leaves 1, the mirror 1.5 to 2, the game itself 0.5.

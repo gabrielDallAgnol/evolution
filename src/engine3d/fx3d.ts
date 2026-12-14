@@ -267,6 +267,36 @@ export class Particles3D {
     }
   }
 
+  private readonly dropGeo = new THREE.SphereGeometry(0.014, 5, 4);
+
+  /** One drop that lets go and falls to the ground. */
+  spawnDrip(x: number, y: number, z: number): void {
+    const mat = new THREE.MeshBasicMaterial({ color: 0xcfdde4, transparent: true, opacity: 0.75, depthWrite: false });
+    const m = new THREE.Mesh(this.dropGeo, mat);
+    m.position.set(x, y, z);
+    m.renderOrder = 4;
+    this.group.add(m);
+    this.items.push({ mesh: m, vx: 0, vy: 0, vz: 0, life: 0, maxLife: Math.sqrt((2 * Math.max(y, 0.05)) / 8.5), baseScale: 0.75, kind: 'spark' });
+  }
+
+  /** Drops of water thrown up and out, that fall back. */
+  spawnSpray(x: number, y: number, z: number, count: number, strength = 1): void {
+    for (let i = 0; i < count; i++) {
+      const mat = new THREE.MeshBasicMaterial({ color: 0xdfeaee, transparent: true, opacity: 0.8, depthWrite: false });
+      const m = new THREE.Mesh(this.dropGeo, mat);
+      const a = Math.random() * Math.PI * 2;
+      const out = 0.06 + Math.random() * 0.08;
+      m.position.set(x + Math.cos(a) * out, y, z + Math.sin(a) * out);
+      m.renderOrder = 4;
+      const sc = 0.5 + Math.random() * 0.9;
+      m.scale.setScalar(sc);
+      this.group.add(m);
+      const push = (0.3 + Math.random() * 0.7) * strength;
+      const up = (0.8 + Math.random() * 1.3) * Math.sqrt(strength);
+      this.items.push({ mesh: m, vx: Math.cos(a) * push, vy: up, vz: Math.sin(a) * push, life: 0, maxLife: (2 * up) / 8.5 + 0.02, baseScale: sc, kind: 'spark' });
+    }
+  }
+
   /** Solid bits that tumble to the ground and lie there a moment: wood chips, or leaves that float down. */
   spawnBits(pos: THREE.Vector3, count: number, colors: number[], kind: 'chip' | 'leaf', spread = 0.1): void {
     for (let i = 0; i < count; i++) {

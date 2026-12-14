@@ -7,6 +7,7 @@ Prompts for Gemini (Nano Banana). Each block is complete: copy the whole block a
 | [Slime](#slime) | `public/assets/reference/hero_clean/front.png` | 3D model, by the 3D generator |
 | [Horned rabbit](#horned-rabbit) | the same | 3D model, by the 3D generator |
 | [Boar](#boar) | the same | 3D model, by the 3D generator |
+| [Fish](#fish) | the same | 3D model, by the 3D generator. Save as `public/assets/reference/fish/turnaround_4view.png` |
 | [Wolf](#wolf) | the same | The same as the boar, and it can walk as the boar does |
 | [Big tree](#the-big-tree-on-the-cliff) | `public/assets/reference/land/trees/tree_oak_a_front.png` | Leaves and bark for our own tree builder, `tools/blender/build_trees.py`. **Not** for the 3D generator |
 | [Cliff rock](#the-cliff-rock) | the same as the big tree | A flat texture on the cliff. **Not** for the 3D generator |
@@ -176,6 +177,66 @@ RULES FOR ALL FOUR DRAWINGS
 
 DO NOT ADD ANYTHING ELSE
 No ground, no shadow under the creature, no scenery, no text, no labels, no arrows, no borders, no lines between the drawings, no effects, no weapons, no extra views, no close-ups, no second creature.
+
+Return one finished image.
+```
+
+### Fish
+
+For the pool west of the house ([water.md](water.md)). It is seen mostly from above through green water, which is why its back is warm and its fins are bright.
+
+```text
+Draw a model sheet of ONE creature. It will be turned into a 3D game model by software, so accuracy and consistency matter more than a beautiful composition.
+
+The attached picture is ONLY a style reference. Copy its style: hand-painted anime look, clean dark ink outlines, soft painted shading, warm natural colours. Do NOT draw the boy, his clothes or any person. Do not copy his pose.
+
+THE CREATURE
+A plump wild freshwater fish, like a stout river trout, about as long as the boy's forearm. Healthy, smooth and lively: a good catch for dinner, not a pet goldfish and not a monster. It is mostly seen from above through blue-green water, so its warm back must stand out clearly there.
+
+IT MUST HAVE
+- A rounded, solid, streamlined body: deepest just behind the head, narrowing smoothly to the tail.
+- A warm amber-copper back and upper sides, golden lower sides and a pale cream belly, with soft changes between them.
+- Six to eight large, round, dark brown spots on each side, high on the body, the same on both sides.
+- A broad tail fin with a shallow notch, coral-orange, standing straight up and down.
+- One short, rounded fin in the middle of the back, coral-orange.
+- Two rounded fins low behind the gills, one on each side, held a little out from the body.
+- One small rounded fin under the belly, near the tail.
+- One simple curved gill line on each side.
+- Large round dark eyes, one on each side of the head, and a small closed mouth.
+
+IT MUST NOT HAVE
+- Whiskers, teeth, spikes, horns, legs or long trailing fins.
+- See-through, torn or paper-thin fins. Every fin is solid, opaque and thick, like a leaf of clay.
+- Individually drawn scales, shiny metal, rainbow colours or glowing marks.
+- A hook, fishing line, plate, water, bubbles or splashes.
+
+POSE
+It floats level and perfectly straight, as if swimming calmly, with no bend in the body or tail. Head level, mouth closed, all fins gently open and not touching each other.
+
+LAYOUT
+One square image, 2048 x 2048. Exactly four drawings of the same creature, in two rows of two, one centred in each quarter:
+- Top left: FRONT view, the fish looking straight at us.
+- Top right: BACK view, seen from directly behind the tail.
+- Bottom left: SIDE view, its head pointing to the LEFT edge of the picture.
+- Bottom right: SIDE view, its head pointing to the RIGHT edge of the picture.
+Leave wide empty white space around each drawing. Nothing touches, overlaps or is cut off.
+
+HOW EACH VIEW MUST LOOK
+- Front: a tall oval body, narrower than it is high, with one eye at each side, the two side fins sticking out evenly and the back fin standing up in the centre.
+- Back: the tail fin is a narrow upright shape in the centre, with the round body visible behind it and the two side fins sticking out evenly. No face.
+- Sides: the whole length of the fish, with the tail, back, belly and one side fin clearly visible, and one eye.
+- The second side view is the exact mirror image of the first.
+
+RULES FOR ALL FOUR DRAWINGS
+- The same creature every time, drawn at the same scale: the body is equally high in all four, with the same proportions, colours, markings and pose. Only the direction we see it from changes. The front and back views are much narrower than the side views; do not enlarge them.
+- The camera is level with the middle of the creature and exactly straight on: no three-quarter view, no view from above or below, no perspective.
+- The left and right halves of the body mirror each other.
+- Every shape is solid and thick, with a closed dark outline.
+- Soft, even light from the front. No strong shadows and no bright white shine spots.
+- Plain pure white background (#FFFFFF).
+
+DO NOT ADD ANYTHING ELSE
+No ground, no shadow under the creature, no scenery, no text, no labels, no arrows, no borders, no lines between the drawings, no effects, no extra views, no close-ups, no second creature.
 
 Return one finished image.
 ```

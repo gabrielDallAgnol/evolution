@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { WATER_LIGHT, WATER_LIGHT_PARS, waterUniforms } from './waterLight';
 
 let sharedToonGradient: THREE.DataTexture | null = null;
 
@@ -61,6 +62,12 @@ export function createToonMaterial(params: {
     /** Light the thing has whatever falls on it, as a share of its own colour (see `setFillLight`). */
     uFill: { value: 0 },
     uGlint: { value: params.glint ?? 0 },
+    /** For what carries its own wetness (see src/game/wetness.ts): how soaked, its feet, its height, and 1 if it does. */
+    uSoak: { value: new THREE.Vector4(0, 0, 1, 0) },
+    /** Wet from wading: how much, and up to what height. */
+    uDip: { value: new THREE.Vector2(0, 0) },
+    /** How much darker it is when wet, and how much it shines. */
+    uStuff: { value: new THREE.Vector2(0.2, 0.12) },
   };
   mat.userData.rimUniforms = rimUniforms;
 
@@ -69,6 +76,10 @@ export function createToonMaterial(params: {
     shader.uniforms.uRimStrength = rimUniforms.uRimStrength;
     shader.uniforms.uFill = rimUniforms.uFill;
     shader.uniforms.uGlint = rimUniforms.uGlint;
+    Object.assign(shader.uniforms, waterUniforms, { uSoak: rimUniforms.uSoak, uDip: rimUniforms.uDip, uStuff: rimUniforms.uStuff });
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\n#ifdef USE_SKINNING\nattribute float bare;\nvarying float vBare;\n#endif')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_SKINNING\nvBare = bare;\n#endif');
 
     shader.fragmentShader = shader.fragmentShader
       .replace(
@@ -77,9 +88,16 @@ export function createToonMaterial(params: {
         uniform vec3 uRimColor;
         uniform float uRimStrength;
         uniform float uFill;
-        uniform float uGlint;`
+        uniform float uGlint;
+        uniform vec4 uSoak;
+        uniform vec2 uDip;
+        uniform vec2 uStuff;
+        #ifdef USE_SKINNING
+        varying float vBare;
+        #endif
+        ${WATER_LIGHT_PARS}`
       )
-      .replace('#include <opaque_fragment>', 'outgoingLight += diffuseColor.rgb * uFill;\n#include <opaque_fragment>')
+      .replace('#include <opaque_fragment>', `outgoingLight += diffuseColor.rgb * uFill;\n${WATER_LIGHT}\n#include <opaque_fragment>`)
       .replace(
         '#include <dithering_fragment>',
         `vec3 rimN = normalize(vNormal) * (gl_FrontFacing ? 1.0 : -1.0);

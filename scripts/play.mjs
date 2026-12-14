@@ -1,0 +1,241 @@
+#!/usr/bin/env node
+/**
+ * Play the game from a command, without a window: pictures, timings and the hero's checks.
+ *
+ *   npm run play -- "?water&rain" at=-160,1.2 look=1.35,0.3,5 hold=KeyW:2 shot=pool
+ *   npm run play -- check=verify          (or check=verify:roll,ladder, or check=moves)
+ *   npm run play -- check=verify twice    (runs it in two fresh browsers and says what differed)
+ *
+ * The steps are done in the order given. See docs/playing-from-a-command.md.
+ * It serves the files itself, as they are when it starts, so edits made meanwhile do not disturb it.
+ */
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { createServer } from 'vite';
+
+const HELP = `npm run play -- ["?switches"] step step ...
+
+  at=x,z              put the hero here
+  look=yaw,up,far     the camera: the way round and up in radians, and how far back
+  wait=seconds        let time go by
+  hold=KeyW:2         hold a key this many seconds (KeyW+ShiftLeft:2 for two keys)
+  rain=0..1           this much rain, at once
+  shot=name           save a picture as scratch/shots/name.jpg
+  time=60             milliseconds a frame takes, the middle of nine goes of this many frames
+  run=file.js         run a file in the page: g is the game, go(seconds), hold(keys, seconds), await shot(name)
+  size=1280x720       the size of the picture (before the first step)
+  sounds=all          measure the game's sounds (or sounds=water,hit), and save them in scratch/sounds/ with a picture
+  check=verify|moves  the hero's checks; verify:word,word for only some. With "twice", compares two runs. "?armed" adds sword and shield`;
+
+const words = process.argv.slice(2);
+if (!words.length || words.includes('--help')) {
+  console.log(HELP);
+  process.exit(words.length ? 0 : 1);
+}
+const twice = words.includes('twice');
+const switches = words.find((w) => w.startsWith('?')) ?? '?fair';
+const steps = words.filter((w) => !w.startsWith('?') && w !== 'twice').map((w) => [w.slice(0, w.indexOf('=')), w.slice(w.indexOf('=') + 1)]);
+const KNOWN = ['at', 'look', 'wait', 'hold', 'rain', 'shot', 'time', 'run', 'size', 'check', 'sounds'];
+for (const [name] of steps) if (!KNOWN.includes(name)) throw new Error(`no step called "${name}"\n\n${HELP}`);
+const size = (steps.find(([name]) => name === 'size')?.[1] ?? '1280x720').split('x').map(Number);
+
+const CHROME = [process.env.CHROME, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/opt/pw-browsers/chromium', '/usr/bin/google-chrome', '/usr/bin/chromium'].find((f) => f && fs.existsSync(f));
+if (!CHROME) throw new Error('No Chrome found. Set CHROME to where it is.');
+
+/** A browser of its own, with nothing kept from before, on one page. */
+async function open(url) {
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'spire-play-'));
+  const chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, `--window-size=${size.join(',')}`, '--hide-scrollbars', '--no-first-run', '--mute-audio', ...(process.platform === 'darwin' ? ['--use-angle=metal'] : []), 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+  const close = async () => {
+    const gone = new Promise((r) => chrome.once('exit', r));
+    chrome.kill();
+    await gone;
+    fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  };
+  try {
+    const port = await new Promise((resolve, reject) => {
+      let said = '';
+      chrome.stderr.on('data', (d) => {
+        said += d;
+        const m = said.match(/ws:\/\/127\.0\.0\.1:(\d+)/);
+        if (m) resolve(m[1]);
+      });
+      setTimeout(() => reject(new Error(`Chrome did not start: ${said}`)), 20000).unref();
+    });
+    const page = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((t) => t.type === 'page');
+    const socket = new WebSocket(page.webSocketDebuggerUrl);
+    await new Promise((resolve, reject) => Object.assign(socket, { onopen: resolve, onerror: reject }));
+    const waiting = new Map();
+    const errors = [];
+    let id = 0;
+    socket.onmessage = ({ data }) => {
+      const m = JSON.parse(data);
+      if (m.id) {
+        waiting.get(m.id)(m);
+        waiting.delete(m.id);
+      } else if (m.method === 'Runtime.exceptionThrown') errors.push(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text);
+      else if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') {
+        const said = m.params.args.map((a) => a.value ?? a.description).join(' ');
+        if (!said.includes('[vite]')) errors.push(said); // (it misses its live reload, which is off on purpose)
+      }
+    };
+    const send = (method, params = {}) => new Promise((resolve) => {
+      waiting.set(++id, resolve);
+      socket.send(JSON.stringify({ id, method, params }));
+    });
+    const evaluate = async (code) => {
+      const { result, error } = await send('Runtime.evaluate', { expression: `(async () => {${code}\n})()`, awaitPromise: true, returnByValue: true });
+      if (error) throw new Error(error.message);
+      if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description ?? result.exceptionDetails.text);
+      return result.result.value;
+    };
+    await send('Runtime.enable');
+    await send('Page.enable');
+    await send('Emulation.setDeviceMetricsOverride', { width: size[0], height: size[1], deviceScaleFactor: 1, mobile: false });
+    await send('Page.navigate', { url });
+    return { evaluate, errors, close };
+  } catch (error) {
+    await close();
+    throw error;
+  }
+}
+
+/** In the page: hands on the game. */
+const HANDS = `
+  const until = async (ok) => { const end = Date.now() + 60000; while (!ok()) { if (Date.now() > end) throw new Error('the game did not load'); await new Promise((r) => setTimeout(r, 100)); } };
+  await until(() => window.__GAME__?.heroModel && window.__GAME__.equipment);
+  const { allLoaded, fixChance } = await import('/src/game/repeatable.ts');
+  await allLoaded();
+  window.g = window.__GAME__;
+  g.manual = true;
+  fixChance(1);
+  g.setScreen('playing');
+  document.getElementById('game-hud').style.display = 'none';
+  window.go = (s) => { for (let i = 0; i < Math.round(s * 60); i++) g.step(1 / 60); };
+  window.hold = (keys, s) => { const all = (type) => { for (const code of keys.split('+')) window.dispatchEvent(new KeyboardEvent(type, { code, key: code })); }; all('keydown'); go(s); all('keyup'); };
+  window.shots = {};
+  window.shot = async (name) => { g.step(1 / 60); window.shots[name] = g.renderer.domElement.toDataURL('image/jpeg', 0.9); };
+  window.time = (frames) => {
+    const gl = g.renderer.getContext(), px = new Uint8Array(4), all = [];
+    const done = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    for (let k = 0; k < 9; k++) { done(); const t = performance.now(); for (let i = 0; i < frames; i++) g.step(1 / 60); done(); all.push((performance.now() - t) / frames); }
+    return +all.sort((a, b) => a - b)[4].toFixed(2);
+  };
+  go(0.5);
+`;
+
+/** One of the hero's checks, in a browser of its own. */
+async function check(base, what) {
+  const [name, only = ''] = what.split(':');
+  if (name !== 'verify' && name !== 'moves') throw new Error(`no check called "${name}"`);
+  const page = await open(`${base}/?${name}=${encodeURIComponent(only)}${switches.includes('armed') ? '&armed' : ''}`);
+  try {
+    const at = `window.__${name.toUpperCase()}__`;
+    for (let i = 0; i < 1200; i++) {
+      const found = await page.evaluate(`return ${at}?.done ? { rows: ${at}.rows, failed: ${at}.failed } : null`);
+      if (found) return { name, ...found };
+      await new Promise((r) => setTimeout(r, 500));
+    }
+    throw new Error(`the ${name} check did not finish in ten minutes\n${page.errors.join('\n')}`);
+  } finally {
+    await page.close();
+  }
+}
+const wrong = (r) =>
+  [
+    r.depthCm > 2 && `${r.part} ${r.depthCm.toFixed(1)} cm inside (${r.into[r.part]}) at ${r.at.toFixed(2)} s`,
+    r.throughShield > 2 && `tool ${r.throughShield.toFixed(1)} cm through the shield`,
+    r.feetWide > 4 && `feet ${r.feetWide.toFixed(1)} cm wide`,
+    r.toolJump > 8 && `tool turns ${r.toolJump.toFixed(0)}° in a frame`,
+    r.handJump > 6 && `hand jumps ${r.handJump.toFixed(1)} cm`,
+    ...Object.entries(r.joints).filter(([, d]) => d > 5).map(([n, d]) => `${n} ${d.toFixed(0)}° past its range`),
+    ...r.missed.map((m) => `missed ${m}`),
+  ].filter(Boolean).join('; ');
+
+const server = await createServer({ cacheDir: 'node_modules/.vite-play', server: { host: '127.0.0.1', port: 5190, hmr: false, ws: false, watch: null }, logLevel: 'error' });
+let bad = false;
+let page = null;
+try {
+  await server.listen();
+  const base = `http://127.0.0.1:${server.httpServer.address().port}`;
+  for (const [name, value] of steps) {
+    if (name === 'size') continue;
+    if (name === 'check') {
+      const first = await check(base, value);
+      if (first.name === 'verify') {
+        console.log(`${first.failed.length} of ${first.rows.length} scenarios have something wrong`);
+        for (const r of first.rows) if (first.failed.includes(r.scenario)) console.log(`  ${r.scenario}: ${wrong(r)}`);
+        bad ||= first.failed.length > 0;
+      } else console.table(first.rows.map((r) => ({ move: r.scenario, 'slide cm': +r.slide.toFixed(1), 'usual cm': +r.usual.toFixed(1), 'under cm': +r.under.toFixed(1), 'start m/s²': +r.start.toFixed(0), 'rate %': r.rate === null ? null : +r.rate.toFixed(1) })));
+      if (twice) {
+        const second = await check(base, value);
+        const differ = first.rows.filter((r, i) => JSON.stringify(r) !== JSON.stringify(second.rows[i])).map((r) => r.scenario);
+        console.log(differ.length ? `NOT THE SAME TWICE: ${differ.join(', ')}` : 'The same twice, to the last digit.');
+        bad ||= differ.length > 0;
+      }
+      continue;
+    }
+    if (name === 'sounds') {
+      const lab = await open(`${base}/?sounds`);
+      try {
+        for (let i = 0; i < 100 && !(await lab.evaluate('return !!window.__SOUNDS__')); i++) await new Promise((r) => setTimeout(r, 100));
+        const words = JSON.stringify(value);
+        const { rows, faults } = await lab.evaluate(`const rows = await __SOUNDS__.measure(${words}); return { rows, faults: rows.flatMap((n) => __SOUNDS__.wrong(n).map((w) => n.sound + ': ' + w)) }`);
+        console.table(rows);
+        console.log(faults.length ? faults.map((f) => `! ${f}`).join('\n') : 'No sound is broken.');
+        bad ||= faults.length > 0;
+        const folder = path.join('scratch', 'sounds');
+        fs.mkdirSync(folder, { recursive: true });
+        for (const [title, data] of await lab.evaluate(`return __SOUNDS__.wavs(${words})`)) fs.writeFileSync(path.join(folder, `${title.replace(/ /g, '_')}.wav`), Buffer.from(data, 'base64'));
+        fs.writeFileSync(path.join(folder, 'picture.jpg'), Buffer.from((await lab.evaluate(`return __SOUNDS__.picture(${words})`)).split(',')[1], 'base64'));
+        console.log(folder);
+        if (lab.errors.length) throw new Error(lab.errors.join('\n'));
+      } finally {
+        await lab.close();
+      }
+      continue;
+    }
+    if (!page) {
+      page = await open(`${base}/${switches}&still`); // (nothing moves until it is told to)
+      await page.evaluate(HANDS);
+    }
+    const numbers = value.split(',').map(Number);
+    if (['at', 'look', 'wait', 'rain', 'time'].includes(name) && numbers.some(Number.isNaN)) throw new Error(`${name}=${value}: that wants numbers`);
+    const [keys, long = '1'] = value.split(':');
+    const say = await page.evaluate(
+      {
+        at: () => `g.teleport(${numbers[0]}, 0, ${numbers[1]}); go(0.5);`,
+        look: () => `g.setCamera(${numbers.join(',')}); go(0.1);`,
+        wait: () => `go(${numbers[0]});`,
+        hold: () => `hold(${JSON.stringify(keys)}, ${Number(long)});`,
+        rain: () => `g.weather.set(${numbers[0]}, true); go(0.1);`,
+        time: () => `return time(${numbers[0]});`,
+        run: () => fs.readFileSync(value, 'utf8'),
+        shot: () => `await shot(${JSON.stringify(value)});`,
+      }[name]()
+    );
+    const shots = await page.evaluate('const s = window.shots; window.shots = {}; return s;');
+    for (const [title, data] of Object.entries(shots)) {
+      const file = path.join('scratch', 'shots', `${title.replace(/[^\w-]/g, '_')}.jpg`);
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, Buffer.from(data.split(',')[1], 'base64'));
+      console.log(file);
+    }
+    if (name === 'time') console.log(`${say} ms a frame`);
+    else if (say !== undefined) console.log(typeof say === 'string' ? say : JSON.stringify(say, null, 1));
+  }
+  if (page?.errors.length) {
+    bad = true;
+    console.log(`\nErrors in the page:\n  ${[...new Set(page.errors)].map((e) => e.slice(0, 500)).join('\n  ')}`);
+  }
+} catch (error) {
+  bad = true;
+  console.error(error.message);
+  if (page?.errors.length) console.error(`Errors in the page:\n  ${[...new Set(page.errors)].map((e) => e.slice(0, 500)).join('\n  ')}`);
+} finally {
+  await page?.close();
+  await server.close();
+}
+process.exit(bad ? 1 : 0);

@@ -7,13 +7,15 @@ import { loadAndToonifyGlb, setFillLight, setGlbRimLight, type ImportedGlbCharac
 import { buildHeroRig3D } from '../engine3d/heroBuilder';
 import { fetchAsset, loadStaticGlb } from './assets';
 import { HeroAudio, type SurfaceKind } from './audio';
+import { named } from './hear';
 import { clearOfBody, softFloor } from './bodyShape';
 import { Equipment, PLACEHOLDER_TOOLS } from './equipment';
 import { GEAR_SETS, type GearTierId } from './gearSets';
 import { Input, type InputFrame } from './input';
 import { measureMoves, showMoves } from './heroMoves';
-import { runVerification, showReport } from './verify';
+import { failed, runVerification, showReport } from './verify';
 import { startLab } from './lab';
+import { allLoaded, fixChance, seedOf } from './repeatable';
 import { startLook } from './look';
 import { HeroAnimator, type Hand, type HandPoseName, type HoldStyle, type ReachSpec } from './heroAnimator';
 import {
@@ -31,6 +33,11 @@ import {
 import { buildLevel, groundHeight, moveBody, blocked, HOUSE, TRACK, type Body, type Usable } from './level';
 import { addDaylight, setPicture, SHADOW_HALF, SUN_OFFSET } from './daylight';
 import { createForest } from './forest';
+import { depthAt, restHeight, WATER_Y } from './land';
+import { createWater, wetGround } from './water';
+import { createWeather } from './weather';
+import { RainMap } from './rainMap';
+import { markSkin, STUFF, Wetness, type Stuff } from './wetness';
 import { Chop, CHOP_SECONDS, CONTACT, CUT_EDGE, FREE, STRIKE } from './chop';
 import { createHouse, forgetHouse, LADDER, type Site } from './house';
 import type { Critter, Herd } from './herd';
@@ -139,7 +146,8 @@ export function startGame(): void {
   const titleScreen = root.querySelector<HTMLElement>('#title-screen')!;
   const pauseScreen = root.querySelector<HTMLElement>('#pause-screen')!;
 
-  const audio = new HeroAudio();
+  // `?hear` names each sound on screen as it is played.
+  const audio = new URLSearchParams(location.search).has('hear') ? named(new HeroAudio(), root) : new HeroAudio();
   const unlockAudio = () => audio.unlock();
   window.addEventListener('keydown', unlockAudio, { passive: true });
   root.addEventListener('pointerdown', unlockAudio, { passive: true });
@@ -179,6 +187,21 @@ export function startGame(): void {
   scene.add(level.group);
 
   const forest = createForest(level);
+
+  // ----- Water and weather (see docs/water.md) -----
+  const water = createWater(level);
+  for (const name of ['Ground', 'Forest_Floor']) wetGround((level.group.getObjectByName(name) as THREE.Mesh).material as THREE.MeshStandardMaterial);
+  const modes = new URLSearchParams(location.search);
+  const weather = createWeather(
+    scene,
+    keyLight,
+    { touch: (x, z) => water.disturb(x, z, 0.1, 0.007 + Math.random() * 0.008) },
+    modes.has('rain') ? 'rain' : ['verify', 'moves', 'lab', 'look', 'fair'].some((mode) => modes.has(mode)) ? 'fair' : 'changing'
+  );
+  const rainMap = new RainMap(scene, level.group);
+  const wetness = new Wetness(rainMap, (x, y, z) => particles.spawnDrip(x, y, z));
+  water.hideInMirror.push(...forest.plain, ...weather.hideInMirror);
+  water.onMirror = forest.mirrored;
 
   // What is built is kept between visits. `?fresh` starts from the ruin again; checks neither read nor keep anything.
   const query = new URLSearchParams(location.search);
@@ -284,10 +307,10 @@ export function startGame(): void {
         },
       });
   /** Every kind of creature about, and how each takes a blow. */
-  const herds: Array<{ herd: Herd; cry: () => void }> = [];
-  if (slimes) herds.push({ herd: slimes as unknown as Herd, cry: () => audio.slimeHurt() });
-  if (rabbits) herds.push({ herd: rabbits as unknown as Herd, cry: () => audio.rabbitHurt() });
-  if (boars) herds.push({ herd: boars as unknown as Herd, cry: () => audio.boarHurt() });
+  const herds: Array<{ herd: Herd; cry: () => void; stuff: Stuff }> = [];
+  if (slimes) herds.push({ herd: slimes as unknown as Herd, cry: () => audio.slimeHurt(), stuff: STUFF.jelly });
+  if (rabbits) herds.push({ herd: rabbits as unknown as Herd, cry: () => audio.rabbitHurt(), stuff: STUFF.fur });
+  if (boars) herds.push({ herd: boars as unknown as Herd, cry: () => audio.boarHurt(), stuff: STUFF.fur });
   /** How well the hero hears a creature, 0..1. */
   const nearness = (one: Critter) => THREE.MathUtils.clamp(1 - Math.hypot(one.body.x - body.x, one.body.z - body.z) / 12, 0, 1) ** 1.5;
   const controller = new HeroController3D(hero, slashRibbon, particles);
@@ -403,8 +426,8 @@ export function startGame(): void {
   };
   /** What the hero sets out with. Everything carried hangs on the body in plain sight, so the list is short. */
   // For now that is nothing: the axe is found, and the sword and shield wait until there is something to fight.
-  // The animation checks still go through all of it, and `?armed` hands it over.
-  const STARTING_TOOLS = query.has('verify') || query.has('armed') ? ['sword', 'axe'] : [...house.tools];
+  // `?armed` hands it all over, and `?verify&armed` checks it too; `?verify` alone leaves sword and shield out.
+  const STARTING_TOOLS = query.has('armed') ? ['sword', 'axe'] : query.has('verify') ? ['axe'] : [...house.tools];
   /**
    * How fast a swing plays for a tool of this weight, against the recorded speed. The clips
    * were recorded with the sword (1.3 kg): a pick of nearly twice that takes about a third longer.
@@ -456,6 +479,8 @@ export function startGame(): void {
         if (!applied) return;
         // Another body is another shape: measure it, and tell the arms what now hangs where.
         animator?.remeasureBody();
+        // (Short sleeves. An outfit with gloves or a hood will want its own list.)
+        if (glb) markSkin(glb.root, /Head|Neck|ForeArm|Hand/);
         animator?.setObstacles(gear.obstacles());
         holdTool(gear.held);
       });
@@ -568,7 +593,9 @@ export function startGame(): void {
     }
   })();
 
-  const body: Body = { ...level.spawn, vx: 0, vz: 0, radius: 0.22, height: 1.6 };
+  const body: Body = { ...level.spawn, vx: 0, vz: 0, radius: 0.22, height: 1.6, wades: 0.62 };
+  // `?water` starts at the pool.
+  if (query.has('water')) Object.assign(body, { x: -160.2, z: 1.2 });
   /** Unit direction the hero faces on the floor plane (x, z). Starts facing the house. */
   const facing = new THREE.Vector2(-0.8, -0.6);
   const rollDir = new THREE.Vector2(1, 0);
@@ -814,7 +841,7 @@ export function startGame(): void {
       usable: carried,
       action: 'drop',
       stand: new THREE.Vector2(body.x, body.z),
-      point: new THREE.Vector3(body.x + facing.x * 0.45, body.y + (carried.material === 'door' ? 0.14 : 0.11), body.z + facing.y * 0.45),
+      point: new THREE.Vector3(body.x + facing.x * 0.45, body.y > 0.05 ? body.y + 0.11 : restHeight(body.x + facing.x * 0.45, body.z + facing.y * 0.45, carried.material === 'door' ? 0.14 : 0.11), body.z + facing.y * 0.45),
       toward: facing.clone(),
       hand: 'right',
       phase: 'act',
@@ -1800,6 +1827,17 @@ export function startGame(): void {
       }
     }
 
+    // Water holds the legs back, the more the deeper.
+    const wading = depthAt(body.x, body.z);
+    if (wading > 0.05) {
+      const most = THREE.MathUtils.lerp(locomotion.runSpeed, 1.15, THREE.MathUtils.smoothstep(wading, 0.05, 0.6));
+      const going = Math.hypot(body.vx, body.vz);
+      if (going > most) {
+        const k = 1 - (1 - most / going) * (1 - Math.exp(-9 * dt));
+        body.vx *= k;
+        body.vz *= k;
+      }
+    }
     moveBody(body, level, dt);
 
     // ----- State for the game's own events (slash trail, combos) -----
@@ -1860,9 +1898,41 @@ export function startGame(): void {
   const groundUnderHero = (x: number, z: number) => groundHeight(level, x, z, body.y);
 
   const _foot = new THREE.Vector3();
+  /** Drops thrown up from the water (or from wet ground at height `y`). */
+  const spray = (x: number, z: number, count: number, strength: number, y = WATER_Y + 0.02) => particles.spawnSpray(x, y, z, count, strength);
+  /** The legs part the water as they go through it, whatever the feet are doing. */
+  let wake = 0;
+  const stirWater = (dt: number) => {
+    const deep = depthAt(body.x, body.z);
+    const speed = Math.hypot(body.vx, body.vz);
+    wake += dt;
+    if (deep < 0.04 || wake < 1 / 30) return;
+    wake = 0;
+    const [ax, az] = speed > 0.1 ? [body.vx / speed, body.vz / speed] : [0, 0];
+    const push = Math.min(speed, 3) * 0.011 * Math.min(1, deep / 0.25);
+    // Heaped up ahead, hollow behind; standing still, only the sway of the body.
+    if (speed > 0.1) {
+      water.disturb(body.x + ax * 0.16, body.z + az * 0.16, 0.15, -push);
+      water.disturb(body.x - ax * 0.14, body.z - az * 0.14, 0.16, push);
+      if (controller.state === 'dodge' && Math.random() < 0.6) spray(body.x, body.z, 3, 1.5);
+    } else if (Math.random() < 0.06) water.disturb(body.x + (Math.random() - 0.5) * 0.2, body.z + (Math.random() - 0.5) * 0.2, 0.14, 0.012);
+  };
   const onHeroFootstep = (footPos: THREE.Vector3, speed01: number) => {
+    const deep = body.y > 0.05 ? 0 : depthAt(footPos.x, footPos.z);
+    if (deep > 0.02) {
+      const weight = 0.35 + 0.65 * speed01;
+      audio.splash(weight, deep);
+      water.disturb(footPos.x, footPos.z, 0.13 + 0.08 * weight, 0.085 * weight);
+      spray(footPos.x, footPos.z, Math.round(3 + 9 * weight), 0.6 + weight);
+      return;
+    }
     const surface = surfaceAt(body.x, body.y, body.z);
     audio.footstep(surface, speed01);
+    if (weather.wet > 0.4) {
+      // Wet ground gives a little water back.
+      audio.splash(0.12 * weather.wet * (0.5 + speed01), 0);
+      if (speed01 > 0.5) spray(footPos.x, footPos.z, 2, 0.5, 0.02);
+    }
     const y = Math.max(body.y, footPos.y - 0.04);
     const running = speed01 > 0.65;
     if (surface === 'grass') {
@@ -2178,6 +2248,16 @@ export function startGame(): void {
       updateCamera(dt, screen === 'playing' ? frame : null);
       house.update(dt, camFocus, camera.position, carriedMaterial());
       forest.update(dt, camera, camFocus, body, renderer);
+      if (controller.hitstopTimer <= 0) stirWater(dt);
+      weather.update(dt, camera, camFocus);
+      water.update(dt, camFocus);
+      // Who is in the rain, and how wet they are.
+      const rains = weather.rain > 0.01;
+      if (rains || weather.held > 0 || weather.wet > 0) rainMap.update(renderer, dt, camFocus, wetness.things, handle.manual);
+      if (glb) wetness.tend(glb.root, body, STUFF.cloth, dt, weather.rain, house.warmth(body.x, body.z));
+      for (const { herd, stuff } of herds) for (const one of herd.list) if (one.object.visible) wetness.tend(one.object, one.body, stuff, dt, weather.rain);
+      weather.inside = rains && glb !== null && (wetness.of(glb.root)?.open ?? 1) < 0.3;
+      audio.weather(screen === 'playing' ? weather.rain : weather.rain * 0.5, level.shore!(body.x, body.z), weather.inside);
       // The controls are there to be learnt: after a while in play they step back (a pause brings them up again).
       played = screen === 'playing' ? played + dt : 0;
       hudHint.style.opacity = played > 40 ? '0' : '';
@@ -2191,7 +2271,10 @@ export function startGame(): void {
       hudPrompt.textContent = prompt;
       hudPrompt.classList.toggle('hidden', !prompt);
     }
-    if (render) renderer.render(scene, camera);
+    if (render) {
+      water.reflect(renderer, scene, camera);
+      renderer.render(scene, camera);
+    }
   };
 
   let lastTs = performance.now();
@@ -2217,13 +2300,17 @@ export function startGame(): void {
 
   // Handle for automated checks and for poking at the game from the console.
   const handle = {
-    /** True while a check is stepping the game itself; the normal loop then stands still. */
-    manual: false,
+    /** True while a check is stepping the game itself; the normal loop then stands still. (In the checks it never runs: how long loading took would show in the pose they begin from.) */
+    manual: ['verify', 'moves', 'still'].some((mode) => query.has(mode)),
     body,
     controller,
     level,
     wood,
     house,
+    water,
+    weather,
+    wetness,
+    rainMap,
     slimes,
     rabbits,
     boars,
@@ -2290,15 +2377,15 @@ export function startGame(): void {
   // `?moves` measures how the hero goes over the ground: sliding feet, starts and stops (see heroMoves.ts).
   if (query.has('moves')) {
     const begin = () => {
-      if (!animator || !equipment || !glb) return void setTimeout(begin, 200);
-      handle.manual = true;
+      if (!animator || !equipment || !glb || gearChanging) return void setTimeout(begin, 200);
       setScreen('playing');
-      setTimeout(() => {
+      void Promise.all([forest.ready, allLoaded()]).then(() => {
+        fixChance(seedOf('moves'));
         for (let i = 0; i < 90; i++) step(1 / 60, false);
         const { rows, frames } = measureMoves(handle);
         showMoves(rows, root);
         (window as unknown as Record<string, unknown>).__MOVES__ = { done: true, rows, frames };
-      }, 1500);
+      });
     };
     begin();
   }
@@ -2311,10 +2398,11 @@ export function startGame(): void {
     root.appendChild(status);
     const begin = () => {
       if (!animator || !equipment || gearChanging) return void setTimeout(begin, 200); // the hero, or the tier asked for with ?gear=, is still loading
-      void runVerification(handle, (text) => (status.textContent = `Checking: ${text}`), verifyOnly).then((rows) => {
+      const settled = Promise.all([forest.ready, allLoaded()]).then(() => fixChance(seedOf('verify')));
+      void settled.then(() => runVerification(handle, (text) => (status.textContent = `Checking: ${text}`), verifyOnly)).then((rows) => {
         status.remove();
         showReport(rows, root);
-        (window as unknown as Record<string, unknown>).__VERIFY__ = { done: true, rows };
+        (window as unknown as Record<string, unknown>).__VERIFY__ = { done: true, rows, failed: rows.filter(failed).map((r) => r.scenario) };
       });
     };
     begin();

@@ -1,3 +1,5 @@
+import { foley, RATE, versions, type FoleyName } from './foley';
+
 /**
  * Lightweight procedural Web Audio foley engine for the hero.
  * Produces surface-aware footsteps, tool draw/stow clicks, weighted swing whooshes,
@@ -8,7 +10,12 @@
 export type SurfaceKind = 'grass' | 'path' | 'stone' | 'wood';
 
 export class HeroAudio {
-  private ctx: AudioContext | null = null;
+  private ctx: BaseAudioContext | null = null;
+  /** Where every sound goes. */
+  private out: AudioNode | null = null;
+  /** Seconds from now that the next sounds begin. Only the sound lab sets it, to lay a whole run of them out at once. */
+  later = 0;
+
   private noiseBuf: AudioBuffer | null = null;
   private muted = false;
 
@@ -27,25 +34,62 @@ export class HeroAudio {
     if (!this.ctx) {
       const AC = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!AC) return;
-      this.ctx = new AC();
-      this.noiseBuf = this.makeNoiseBuffer(this.ctx);
+      this.useContext(new AC());
     }
-    if (this.ctx.state === 'suspended') {
+    if (this.ctx instanceof AudioContext && this.ctx.state === 'suspended') {
       void this.ctx.resume().catch(() => {});
     }
   }
 
-  private ready(): AudioContext | null {
-    if (this.muted || !this.ctx || this.ctx.state !== 'running') return null;
+  /** Play into this: the speakers, or a recording (see soundLab.ts). */
+  useContext(ctx: BaseAudioContext): void {
+    this.ctx = ctx;
+    this.noiseBuf = this.makeNoiseBuffer(ctx);
+    this.out = ctx.destination;
+  }
+
+  private ready(): BaseAudioContext | null {
+    if (this.muted || !this.ctx || (this.ctx.state !== 'running' && !(this.ctx instanceof OfflineAudioContext))) return null;
     return this.ctx;
   }
 
-  private makeNoiseBuffer(ctx: AudioContext): AudioBuffer {
-    const length = ctx.sampleRate * 1.0;
+  private makeNoiseBuffer(ctx: BaseAudioContext): AudioBuffer {
+    // (Long enough that rain, which plays it over and over, is not heard to repeat.)
+    const length = ctx.sampleRate * 6;
     const buf = ctx.createBuffer(1, length, ctx.sampleRate);
     const data = buf.getChannelData(0);
     for (let i = 0; i < length; i++) data[i] = Math.random() * 2 - 1;
     return buf;
+  }
+
+  private readonly clips = new Map<string, AudioBuffer>();
+  private readonly lastVersion = new Map<FoleyName, number>();
+
+  private clip(name: FoleyName, version: number): AudioBuffer {
+    const key = `${name} ${version}`;
+    let buffer = this.clips.get(key);
+    if (!buffer) {
+      const x = foley(name, version);
+      buffer = this.ctx!.createBuffer(1, x.length, RATE);
+      buffer.copyToChannel(x as Float32Array<ArrayBuffer>, 0);
+      this.clips.set(key, buffer);
+    }
+    return buffer;
+  }
+
+  /** Play one of the sounds of foley.ts: another version than last time, a little higher or lower, louder or softer. */
+  private play(name: FoleyName, gain: number, rate = 1): void {
+    const ctx = this.ready();
+    if (!ctx || gain < 0.002) return;
+    const version = ((this.lastVersion.get(name) ?? Math.floor(Math.random() * 6)) + 1 + Math.floor(Math.random() * (versions(name) - 1))) % versions(name);
+    this.lastVersion.set(name, version);
+    const src = ctx.createBufferSource();
+    src.buffer = this.clip(name, version);
+    src.playbackRate.value = rate * (0.94 + Math.random() * 0.12);
+    const amp = ctx.createGain();
+    amp.gain.value = gain * (0.85 + Math.random() * 0.3);
+    src.connect(amp).connect(this.out!);
+    src.start(ctx.currentTime + this.later);
   }
 
   private playNoise(opts: {
@@ -59,7 +103,7 @@ export class HeroAudio {
   }): void {
     const ctx = this.ready();
     if (!ctx || !this.noiseBuf) return;
-    const t = ctx.currentTime;
+    const t = ctx.currentTime + this.later;
     const src = ctx.createBufferSource();
     src.buffer = this.noiseBuf;
     src.loop = true;
@@ -78,8 +122,8 @@ export class HeroAudio {
     amp.gain.linearRampToValueAtTime(opts.gain, t + atk);
     amp.gain.exponentialRampToValueAtTime(0.0001, t + opts.duration);
 
-    src.connect(filter).connect(amp).connect(ctx.destination);
-    src.start(t, Math.random() * 0.5);
+    src.connect(filter).connect(amp).connect(this.out!);
+    src.start(t, Math.random() * 5);
     src.stop(t + opts.duration + 0.02);
   }
 
@@ -93,7 +137,7 @@ export class HeroAudio {
   }): void {
     const ctx = this.ready();
     if (!ctx) return;
-    const t = ctx.currentTime;
+    const t = ctx.currentTime + this.later;
     const osc = ctx.createOscillator();
     osc.type = opts.type;
     osc.frequency.setValueAtTime(opts.freqStart, t);
@@ -105,48 +149,24 @@ export class HeroAudio {
     amp.gain.linearRampToValueAtTime(opts.gain, t + atk);
     amp.gain.exponentialRampToValueAtTime(0.0001, t + opts.duration);
 
-    osc.connect(amp).connect(ctx.destination);
+    osc.connect(amp).connect(this.out!);
     osc.start(t);
     osc.stop(t + opts.duration + 0.02);
   }
 
   footstep(surface: SurfaceKind, speed01: number): void {
-    const jitter = 0.88 + Math.random() * 0.24;
-    const vol = (0.045 + speed01 * 0.065) * jitter;
-    if (surface === 'grass') {
-      this.playNoise({ duration: 0.085, gain: vol * 0.9, filterType: 'bandpass', freqStart: 780 * jitter, freqEnd: 420, q: 0.9 });
-      this.playTone({ type: 'sine', freqStart: 95 * jitter, freqEnd: 48, duration: 0.06, gain: vol * 0.7 });
-    } else if (surface === 'path') {
-      this.playNoise({ duration: 0.075, gain: vol * 1.0, filterType: 'bandpass', freqStart: 1200 * jitter, freqEnd: 650, q: 1.3 });
-      this.playTone({ type: 'triangle', freqStart: 120 * jitter, freqEnd: 58, duration: 0.055, gain: vol * 0.75 });
-    } else if (surface === 'wood') {
-      this.playTone({ type: 'triangle', freqStart: 195 * jitter, freqEnd: 88, duration: 0.075, gain: vol * 0.9 });
-      this.playNoise({ duration: 0.045, gain: vol * 0.55, filterType: 'bandpass', freqStart: 900 * jitter, q: 1.6 });
-    } else {
-      // Stone
-      this.playNoise({ duration: 0.055, gain: vol * 0.95, filterType: 'highpass', freqStart: 1450 * jitter, freqEnd: 900, q: 1.4 });
-      this.playTone({ type: 'sine', freqStart: 155 * jitter, freqEnd: 68, duration: 0.05, gain: vol * 0.7 });
-    }
+    const name = ({ grass: 'stepGrass', path: 'stepPath', wood: 'stepWood', stone: 'stepStone' } as const)[surface];
+    this.play(name, (surface === 'grass' ? 0.055 : 0.042) + (surface === 'grass' ? 0.06 : 0.04) * speed01);
   }
 
   /** Feet digging in to stop. */
   skid(surface: SurfaceKind): void {
-    const hard = surface === 'stone';
-    this.playNoise({ duration: 0.2, gain: 0.075, filterType: hard ? 'highpass' : 'bandpass', freqStart: hard ? 1900 : 900, freqEnd: hard ? 1100 : 380, q: 0.9, attack: 0.02 });
+    this.play('skid', surface === 'stone' ? 0.045 : 0.035);
   }
 
   swing(tool: string | null, comboStep = 0): void {
-    const jitter = 0.92 + Math.random() * 0.16;
-    if (tool === 'sword') {
-      const pitch = (comboStep === 2 ? 0.82 : 1.0 + comboStep * 0.08) * jitter;
-      this.playNoise({ duration: 0.18, gain: 0.11, filterType: 'bandpass', freqStart: 1500 * pitch, freqEnd: 380 * pitch, q: 2.0, attack: 0.025 });
-      this.playTone({ type: 'sine', freqStart: 320 * pitch, freqEnd: 110 * pitch, duration: 0.14, gain: 0.035 });
-    } else if (tool === 'axe' || tool === 'pick') {
-      this.playNoise({ duration: 0.22, gain: 0.12, filterType: 'bandpass', freqStart: 880 * jitter, freqEnd: 260, q: 1.6, attack: 0.035 });
-      this.playTone({ type: 'triangle', freqStart: 190 * jitter, freqEnd: 72, duration: 0.17, gain: 0.045 });
-    } else {
-      this.playNoise({ duration: 0.14, gain: 0.09, filterType: 'bandpass', freqStart: 1150 * jitter, freqEnd: 460, q: 1.8, attack: 0.02 });
-    }
+    // (The last of three is the heaviest.)
+    this.play(tool ? 'swingTool' : 'swingHand', tool ? 0.06 : 0.032, comboStep === 2 ? 0.86 : 1 + comboStep * 0.06);
   }
 
   /** Breath let go with a blow; `strain` is 0..1. */
@@ -158,12 +178,7 @@ export class HeroAudio {
 
   /** A trunk giving way. */
   woodCrack(): void {
-    for (let i = 0; i < 4; i++) {
-      window.setTimeout(() => {
-        this.playNoise({ duration: 0.05 + Math.random() * 0.05, gain: 0.14, filterType: 'bandpass', freqStart: 1700 - i * 260, freqEnd: 500, q: 1.4 });
-      }, i * (50 + Math.random() * 60));
-    }
-    this.playTone({ type: 'sawtooth', freqStart: 130, freqEnd: 62, duration: 0.35, gain: 0.035 });
+    this.play('crack', 0.17);
   }
 
   /** A tree coming down on the ground. */
@@ -174,21 +189,11 @@ export class HeroAudio {
   }
 
   impact(tool: string | null): void {
-    const jitter = 0.9 + Math.random() * 0.2;
-    if (tool === 'axe') {
-      this.playTone({ type: 'triangle', freqStart: 175 * jitter, freqEnd: 58, duration: 0.12, gain: 0.16 });
-      this.playNoise({ duration: 0.09, gain: 0.12, filterType: 'bandpass', freqStart: 950 * jitter, freqEnd: 420, q: 1.1 });
-    } else if (tool === 'fist') {
-      this.playTone({ type: 'sine', freqStart: 150 * jitter, freqEnd: 70, duration: 0.08, gain: 0.12 });
-    } else if (tool === 'pick') {
-      this.playTone({ type: 'sine', freqStart: 1480 * jitter, freqEnd: 920 * jitter, duration: 0.14, gain: 0.08 });
-      this.playNoise({ duration: 0.075, gain: 0.11, filterType: 'highpass', freqStart: 1800, q: 1.4 });
-    } else if (tool === 'hammer') {
-      this.playTone({ type: 'triangle', freqStart: 240 * jitter, freqEnd: 78, duration: 0.11, gain: 0.15 });
-      this.playNoise({ duration: 0.06, gain: 0.09, filterType: 'bandpass', freqStart: 1200 * jitter, q: 1.5 });
-    } else {
-      this.playNoise({ duration: 0.08, gain: 0.1, filterType: 'bandpass', freqStart: 1100 * jitter, freqEnd: 500, q: 1.2 });
-    }
+    if (tool === 'axe') this.play('axeWood', 0.34);
+    else if (tool === 'fist' || tool === null) this.play('fistWood', 0.18);
+    else if (tool === 'pick') this.play('pick', 0.14);
+    else if (tool === 'hammer') this.play('hammerWood', 0.16);
+    else this.play('axeWood', 0.3, 1.25);
   }
 
   toolEquip(tool: string | null, drawing: boolean): void {
@@ -219,8 +224,7 @@ export class HeroAudio {
   }
 
   roll(): void {
-    this.playNoise({ duration: 0.28, gain: 0.09, filterType: 'bandpass', freqStart: 420, freqEnd: 190, q: 0.9, attack: 0.04 });
-    this.playTone({ type: 'sine', freqStart: 110, freqEnd: 52, duration: 0.16, gain: 0.06 });
+    this.play('roll', 0.12);
   }
 
   blockRaise(): void {
@@ -244,8 +248,8 @@ export class HeroAudio {
   }
 
   hit(): void {
-    this.playTone({ type: 'sawtooth', freqStart: 150, freqEnd: 55, duration: 0.16, gain: 0.11 });
-    this.playNoise({ duration: 0.12, gain: 0.1, filterType: 'lowpass', freqStart: 850 });
+    this.play('blow', 0.36, 0.88);
+    this.effort(1);
   }
 
   /** A slime letting go of the ground. */
@@ -264,9 +268,7 @@ export class HeroAudio {
   }
 
   slimeHurt(): void {
-    const jitter = 0.92 + Math.random() * 0.16;
-    this.playTone({ type: 'sine', freqStart: 620 * jitter, freqEnd: 260, duration: 0.2, gain: 0.1, attack: 0.01 });
-    this.playNoise({ duration: 0.14, gain: 0.13, filterType: 'bandpass', freqStart: 900 * jitter, freqEnd: 260, q: 2 });
+    this.play('blowWet', 0.16);
   }
 
   /** Paws on grass. */
@@ -285,9 +287,9 @@ export class HeroAudio {
   }
 
   rabbitHurt(): void {
+    this.play('blow', 0.28, 1.25);
     const jitter = 0.94 + Math.random() * 0.12;
-    this.playTone({ type: 'triangle', freqStart: 1150 * jitter, freqEnd: 820, duration: 0.13, gain: 0.07, attack: 0.01 });
-    this.playNoise({ duration: 0.08, gain: 0.1, filterType: 'bandpass', freqStart: 900 * jitter, freqEnd: 400, q: 1.2 });
+    this.playTone({ type: 'triangle', freqStart: 1150 * jitter, freqEnd: 820, duration: 0.13, gain: 0.03, attack: 0.02 });
   }
 
   /** A hoof, with a good deal of weight on it. */
@@ -307,8 +309,45 @@ export class HeroAudio {
   }
 
   boarHurt(): void {
-    const jitter = 0.94 + Math.random() * 0.12;
-    this.playTone({ type: 'sawtooth', freqStart: 330 * jitter, freqEnd: 150, duration: 0.24, gain: 0.085, attack: 0.015 });
-    this.playNoise({ duration: 0.16, gain: 0.12, filterType: 'bandpass', freqStart: 1000 * jitter, freqEnd: 420, q: 1.3 });
+    this.play('blow', 0.34, 0.9);
+    this.boarSnort(0.45);
+  }
+
+  /** A foot going through water: `weight` 0..1, `deep` in metres. */
+  splash(weight: number, deep: number): void {
+    if (deep <= 0.02) this.play('squelch', 0.2 * weight);
+    else if (deep > 0.35) this.play('wade', 0.035 + 0.025 * weight);
+    else this.play('stepWater', 0.02 + 0.032 * weight, 1.08 - 0.5 * deep);
+  }
+
+  private around: { rain: GainNode; patter: GainNode; stream: GainNode } | null = null;
+
+  /** The sounds that go on: rain (0..1), and running water `shore` metres away. Called every frame. */
+  weather(rain: number, shore: number, inside = false): void {
+    const ctx = this.ctx;
+    if (!this.ready() || !ctx || !this.noiseBuf) return;
+    if (!this.around) {
+      const loop = (buffer: AudioBuffer, top = 20000) => {
+        const src = ctx.createBufferSource();
+        src.buffer = buffer;
+        src.loop = true;
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.value = top;
+        filter.Q.value = 0.3;
+        const amp = ctx.createGain();
+        amp.gain.value = 0;
+        src.connect(filter).connect(amp).connect(this.out!);
+        src.start();
+        return amp;
+      };
+      this.around = { rain: loop(this.noiseBuf, 1300), patter: loop(this.clip('patter', 0)), stream: loop(this.clip('stream', 0)) };
+    }
+    const t = ctx.currentTime;
+    const on = this.muted ? 0 : 1;
+    const near = Math.min(1, Math.max(0, 1 - shore / 15)) ** 2;
+    this.around.rain.gain.setTargetAtTime(on * (inside ? 0.028 : 0.038) * rain, t, 0.3);
+    this.around.patter.gain.setTargetAtTime(on * (inside ? 0.012 : 0.06) * rain, t, 0.3);
+    this.around.stream.gain.setTargetAtTime(on * 0.045 * near, t, 0.3);
   }
 }

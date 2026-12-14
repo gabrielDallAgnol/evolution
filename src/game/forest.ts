@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { attachInkOutline, createToonMaterial } from '../engine3d/toonMaterial';
 import { loadStaticGlb } from './assets';
-import { FOREST, HOME_X, HOUSE, TRACK, type Level, type TreeInstance, type TreeKind } from './level';
+import { farModel, farModelsReady } from './farModel';
+import { landHeight, onWaterPath, POOL, shoreAt, streamLine } from './land';
+import { FOREST, HOME_X, HOUSE, landGeometry, TRACK, type Level, type TreeInstance, type TreeKind } from './level';
 
 /**
  * Draws the woods: every standing tree, the undergrowth and the forest floor around home.
@@ -21,6 +23,10 @@ export interface Forest {
   clearFor: (small: Array<{ x: number; z: number; radius: number }>) => void;
   /** Old fallen trunks lying about: woodcutting.ts puts them down, since they can be split. */
   fallen: Array<{ species: 'oak' | 'birch'; x: number; z: number; yaw: number; length: number; radius: number }>;
+  /** What the water does not mirror: grass, leaf litter, ink and the ground, which cost much and would hardly be missed. */
+  plain: THREE.Object3D[];
+  /** The mirror is being drawn: nothing is dissolved in front of the hero there. */
+  mirrored: (on: boolean) => void;
   /** Resolves when every model has loaded (or turned out to be missing). */
   ready: Promise<void>;
 }
@@ -170,6 +176,8 @@ interface BatchOptions {
   /** Drawn with ink outline and shadow within this distance. */
   detail?: number;
   castShadow?: boolean;
+  /** Where its ink goes, so that it can be hidden apart from the rest. */
+  ink?: THREE.Group;
 }
 
 /** Draws many copies of a model. Only those near the hero carry an outline and a shadow. */
@@ -187,21 +195,22 @@ class Batch {
     readonly items: Item[],
     private options: BatchOptions = {}
   ) {
-    const make = (geometry: THREE.BufferGeometry, material: THREE.Material, castShadow: boolean, receiveShadow: boolean) => {
+    const make = (geometry: THREE.BufferGeometry, material: THREE.Material, castShadow: boolean, receiveShadow: boolean, into = group) => {
       const mesh = new THREE.InstancedMesh(geometry, material, Math.max(1, items.length));
       mesh.count = 0;
       mesh.castShadow = castShadow;
       mesh.receiveShadow = receiveShadow;
+      mesh.userData.leaves = material.alphaTest > 0; // growing, so some of the rain comes through (see rainMap.ts)
       mesh.frustumCulled = false; // the copies surround the hero
-      group.add(mesh);
+      into.add(mesh);
       return mesh;
     };
     const split = options.detail !== undefined;
     for (const part of parts) {
       const lit = part.receiveShadow ?? true;
       this.near.push(make(part.geometry, part.material, options.castShadow ?? false, lit));
-      if (split) this.far.push(make(part.geometry, part.material, false, false));
-      const outline = part.outline ? make(part.outline.geometry, part.outline.material, false, false) : null;
+      if (split) this.far.push(make(farModel(part.geometry), part.material, false, false));
+      const outline = part.outline ? make(part.outline.geometry, part.outline.material, false, false, options.ink ?? group) : null;
       if (outline) outline.renderOrder = -1;
       this.outlines.push(outline);
     }
@@ -352,6 +361,46 @@ function fernGeometry(rand: () => number): THREE.BufferGeometry {
     }
   }
   return f.build();
+}
+
+/** A clump of reeds: tall blades that bend over at the top, and a bulrush or two standing above them. */
+function reedGeometry(rand: () => number, heads: number): THREE.BufferGeometry {
+  const q = new Foliage();
+  const [low, high, dry] = [new THREE.Color(0x2f3d1c), new THREE.Color(0x7d9448), new THREE.Color(0xb0a25c)];
+  for (let i = 0; i < 17; i++) {
+    const [a, out] = [rand() * 6.3, rand() * 0.17];
+    const lean = 0.12 + rand() * 0.38;
+    const tall = 0.65 + rand() * 0.85;
+    const [dx, dz] = [Math.cos(a), Math.sin(a)];
+    const w = 0.011 + rand() * 0.011;
+    const tip = high.clone().lerp(dry, rand() * 0.6);
+    const at = (t: number, s: number) => v(dx * (out + lean * t * t) - dz * w * s * (1 - t * t * 0.9), tall * (t - 0.16 * lean * t * t), dz * (out + lean * t * t) + dx * w * s * (1 - t * t * 0.9));
+    const shade = (t: number) => low.clone().lerp(tip, t);
+    for (let k = 0; k < 4; k++) {
+      const [t0, t1] = [k / 4, (k + 1) / 4];
+      const [c0, c1] = [shade(t0), shade(t1)];
+      for (const s of [1, -1]) {
+        q.tri(at(t0, -s), at(t0, s), at(t1, s), c0, c0, c1);
+        q.tri(at(t0, -s), at(t1, s), at(t1, -s), c0, c1, c1);
+      }
+    }
+  }
+  const [stalk, brown] = [new THREE.Color(0x6f7d40), new THREE.Color(0x5a3a20)];
+  const rod = (x: number, z: number, y0: number, y1: number, r: number, c: THREE.Color) => {
+    for (let i = 0; i < 5; i++) {
+      const [a, b] = [(i / 5) * 6.2832, ((i + 1) / 5) * 6.2832];
+      const p = (t: number, y: number) => v(x + Math.cos(t) * r, y, z + Math.sin(t) * r);
+      q.tri(p(a, y0), p(b, y1), p(b, y0), c);
+      q.tri(p(a, y0), p(a, y1), p(b, y1), c);
+    }
+  };
+  for (let i = 0; i < heads; i++) {
+    const [x, z, tall] = [(rand() - 0.5) * 0.24, (rand() - 0.5) * 0.24, 1.15 + rand() * 0.45];
+    rod(x, z, 0, tall, 0.006, stalk);
+    rod(x, z, tall - 0.04, tall + 0.14, 0.021, brown);
+    rod(x, z, tall + 0.14, tall + 0.22, 0.004, stalk);
+  }
+  return q.build();
 }
 
 function flowerGeometry(): THREE.BufferGeometry {
@@ -508,9 +557,8 @@ function forestFloor(level: Level, rand: () => number): THREE.Mesh {
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 8;
   const mat = new THREE.MeshStandardMaterial({ map, transparent: true, depthWrite: false, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(size, size), mat);
-  mesh.rotation.x = -Math.PI / 2;
-  mesh.position.set(FOREST.x, 0.008, FOREST.z);
+  const mesh = new THREE.Mesh(landGeometry(size / 2), mat);
+  mesh.position.y = 0.008;
   mesh.receiveShadow = true;
   mesh.name = 'Forest_Floor';
   return mesh;
@@ -524,6 +572,9 @@ export function createForest(level: Level): Forest {
   const group = new THREE.Group();
   group.name = 'Forest';
   level.group.add(group);
+  const undergrowth = new THREE.Group();
+  const ink = new THREE.Group();
+  group.add(undergrowth, ink);
 
   let seed = 4211;
   const rand = () => {
@@ -535,7 +586,7 @@ export function createForest(level: Level): Forest {
   const item = (x: number, z: number, yaw: number, scale: number, tint = new THREE.Color(1, 1, 1), squash = 1): Item => ({
     x,
     z,
-    matrix: new THREE.Matrix4().compose(v(x, 0, z), new THREE.Quaternion().setFromAxisAngle(UP, yaw), v(scale, scale * squash, scale)),
+    matrix: new THREE.Matrix4().compose(v(x, landHeight(x, z), z), new THREE.Quaternion().setFromAxisAngle(UP, yaw), v(scale, scale * squash, scale)),
     color: tint,
   });
 
@@ -549,7 +600,7 @@ export function createForest(level: Level): Forest {
   /** Solid things (and what the hero walks on) keep clear of the track and the yard. */
   const open = (x: number, z: number, gap: number) =>
     clearing(x, z) || (x > HOME_X && x < TRACK.end && Math.abs(z - TRACK.z) < 3 + gap) || level.trees.some((t) => Math.hypot(t.x - x, t.z - z) < gap + t.radius);
-  const spots = (count: number, ok: (x: number, z: number) => boolean) => {
+  const spots = (count: number, ok: (x: number, z: number) => boolean, ashore = 0.25) => {
     const out: Array<[number, number]> = [];
     for (let tries = 0; out.length < count && tries < count * 12; tries++) {
       const a = rand() * Math.PI * 2;
@@ -557,20 +608,22 @@ export function createForest(level: Level): Forest {
       const [x, z] = [FOREST.x + Math.cos(a) * r, FOREST.z + Math.sin(a) * r];
       if (ok(x, z)) out.push([x, z]);
     }
-    return out;
+    // (None in the water; taken out afterwards, so that the rest of the woods grow as they did.)
+    return out.filter(([x, z]) => shoreAt(x, z) > ashore);
   };
   const tinted = (hexes: number[], vary = 0.12) => new THREE.Color(hexes[Math.floor(rand() * hexes.length)]).multiplyScalar(1 - vary + rand() * vary * 2);
 
-  group.add(forestFloor(level, rand));
+  const floor = forestFloor(level, rand);
+  group.add(floor);
 
   // ----- Soft undergrowth: walked through, drawn only near the hero -----
-  const leafy = (geometry: THREE.BufferGeometry, sway: number): Part[] => {
+  const leafy = (geometry: THREE.BufferGeometry, sway: number, tall = false): Part[] => {
     const material = new THREE.MeshLambertMaterial({ vertexColors: true });
-    addForestShader(material, sway, false, false, true);
+    addForestShader(material, sway, tall, false, true); // (what is tall enough to hide the hero is seen through)
     return [{ geometry, material, offset: new THREE.Matrix4() }];
   };
   const greens = [0xffffff, 0xf2f0d0, 0xdcecc8, 0xfff0c4];
-  const soft = (geometry: THREE.BufferGeometry, sway: number, range: number, items: Item[]) => batches.push(new Batch(group, leafy(geometry, sway), items, { range }));
+  const soft = (geometry: THREE.BufferGeometry, sway: number, range: number, items: Item[], into = undergrowth, tall = false) => batches.push(new Batch(into, leafy(geometry, sway, tall), items, { range }));
   for (let i = 0; i < 3; i++) {
     soft(grassGeometry(rand), 0.4, 25, spots(11000, (x, z) => !trodden(x, z)).map(([x, z]) => item(x, z, rand() * 6.3, 0.75 + rand() * 0.75, tinted(greens))));
   }
@@ -584,6 +637,34 @@ export function createForest(level: Level): Forest {
     26,
     spots(700, (x, z) => !trodden(x, z) && (clearing(x, z) || (x > HOME_X && x < TRACK.end && Math.abs(z - TRACK.z) < 7) || rand() < 0.15)).map(([x, z]) => item(x, z, rand() * 6.3, 0.8 + rand() * 0.5, tinted([0xe8e2d0, 0xd8c46a, 0xa9a4cc], 0.06)))
   );
+
+  // ----- Along the water: reeds standing in the shallows in beds, with gaps to see through, and taller grass on the bank -----
+  const reeds = new THREE.Group();
+  group.add(reeds);
+  const beds = (x: number, z: number) => Math.sin(x * 0.55 + 0.8) + Math.sin(z * 0.62 + 2.1) + 0.6 * Math.sin((x + z) * 1.1);
+  for (const heads of [0, 2, 3]) {
+    const where: Array<[number, number]> = [];
+    const bank = (x: number, z: number) => {
+      const shore = shoreAt(x, z);
+      if (shore > -0.75 && shore < 0.3 && beds(x, z) > 0.35 && !onWaterPath(x - 1.5, z) && !(x > POOL.x + 3 && Math.abs(z - POOL.z + 0.5) < 2.6)) where.push([x, z]);
+    };
+    for (let i = 0; i < 420; i++) {
+      const a = rand() * 6.3;
+      const out = 0.8 + rand() * 0.4;
+      bank(POOL.x + Math.cos(a) * POOL.rx * out, POOL.z + Math.sin(a) * POOL.rz * out);
+    }
+    for (const p of streamLine) if (rand() < 0.7) bank(p.x + (rand() < 0.5 ? -1 : 1) * p.half * (0.8 + rand() * 0.3), p.z + rand() * 1.5);
+    soft(reedGeometry(rand, heads), 0.06, 46, where.map(([x, z]) => item(x, z, rand() * 6.3, 0.75 + rand() * 0.45, tinted(greens))), reeds, true);
+  }
+  for (let i = 0; i < 2; i++) {
+    const where: Array<[number, number]> = [];
+    for (const p of streamLine) for (let k = 0; k < 9; k++) where.push([p.x + (rand() < 0.5 ? -1 : 1) * (p.half + 0.1 + rand() * 1.1), p.z + (rand() - 0.5) * 2]);
+    for (let k = 0; k < 330; k++) {
+      const [a, out] = [rand() * 6.3, 1.02 + rand() * 0.24];
+      where.push([POOL.x + Math.cos(a) * POOL.rx * out, POOL.z + Math.sin(a) * POOL.rz * out]);
+    }
+    soft(grassGeometry(rand), 0.4, 30, where.filter(([x, z]) => shoreAt(x, z) > 0.12 && shoreAt(x, z) < 1.6).map(([x, z]) => item(x, z, rand() * 6.3, 1 + rand() * 0.75, tinted(greens))));
+  }
 
   // ----- Nobody has lived here for years: the yard stands high, and weeds crowd the walls, inside as well -----
   const yard = (count: number): Array<[number, number]> =>
@@ -609,7 +690,7 @@ export function createForest(level: Level): Forest {
   soft(fernGeometry(rand), 0.1, 36, [...yard(16), ...byWalls(34, 0.12)].map(([x, z]) => item(x, z, rand() * 6.3, 0.6 + rand() * 0.5, tinted(greens))));
 
   // ----- Bushes and boulders -----
-  const solidOptions: BatchOptions = { detail: 24, castShadow: true };
+  const solidOptions: BatchOptions = { detail: 24, castShadow: true, ink };
   /** `sway` is for the leaves; trunks, branches and stones stand still. */
   const forestParts = (model: THREE.Object3D, sway: number, givesWay = false) => {
     const parts = partsOf(model);
@@ -625,23 +706,45 @@ export function createForest(level: Level): Forest {
     return parts;
   };
   /** Bushes between the trees, and a thicket around the outside, so that no bare horizon shows between the trunks. */
-  const bushes = spots(380, (x, z) => !open(x, z, 1.3)).map(([x, z]) => item(x, z, rand() * 6.3, 0.75 + rand() * 0.75, tinted(greens, 0.08)));
+  const bushes = spots(380, (x, z) => !open(x, z, 1.3), 0.8).filter(([x, z]) => !onWaterPath(x, z)).map(([x, z]) => item(x, z, rand() * 6.3, 0.75 + rand() * 0.75, tinted(greens, 0.08)));
   for (const [x, z, s] of [[-2.9, -2.3, 0.75], [-0.4, -2.35, 0.6], [2.7, -2.5, 0.85], [-5.1, 2.4, 0.7], [4.4, -3.6, 0.8], [-2.95, 2.25, 0.45]]) bushes.push(item(HOUSE.x + x, HOUSE.z + z, rand() * 6.3, s, tinted(greens, 0.08)));
   const thicket: Item[] = [];
   for (let i = 0; i < 420; i++) {
     const a = (i / 420) * Math.PI * 2;
     const r = FOREST.radius - 9 + rand() * 13;
     const [x, z] = [FOREST.x + Math.cos(a) * r, FOREST.z + Math.sin(a) * r];
-    thicket.push(item(x, z, rand() * 6.3, 1.9 + rand() * 1.6, tinted([0xb4c4a4, 0xa2b498], 0.1)));
+    const bush = item(x, z, rand() * 6.3, 1.9 + rand() * 1.6, tinted([0xb4c4a4, 0xa2b498], 0.1));
+    if (shoreAt(x, z) > 0.9) thicket.push(bush);
   }
   const block = (x: number, z: number, rx: number, rz: number, top: number) => level.blockers.push({ x0: x - rx, x1: x + rx, z0: z - rz, z1: z + rz, y0: 0, y1: top, round: (rx + rz) / 2 });
   {
+    const bankStones: Item[] = [];
+    const bankStone = (x: number, z: number, s: number) => {
+      const shore = shoreAt(x, z);
+      if (shore > 0.7 || shore < -0.9 || onWaterPath(x, z)) return;
+      const one = item(x, z, rand() * 6.3, s);
+      one.matrix.elements[13] -= 0.08 * s;
+      bankStones.push(one);
+      if (s > 0.4) level.blockers.push({ x0: x - 0.5 * s, x1: x + 0.5 * s, z0: z - 0.5 * s, z1: z + 0.5 * s, y0: -1, y1: landHeight(x, z) + 0.6 * s, round: 0.5 * s });
+    };
     const model = lumpModel(rand, [[0, 0.2, 0, 0.55], [0.42, 0.1, 0.16, 0.34]], 0x57564f, 0x8a9160, 0.06);
-    const items = spots(46, (x, z) => !open(x, z, 1.6)).map(([x, z]) => {
+    const items = spots(46, (x, z) => !open(x, z, 1.6), 0.8).map(([x, z]) => {
       const s = 0.6 + rand() * 1.1;
       block(x, z, 0.5 * s, 0.5 * s, 0.6 * s);
       return item(x, z, rand() * 6.3, s);
     });
+    // Stones in the stream and round the pool, some of them awash. The big ones are gone round.
+    for (const p of streamLine) {
+      for (let i = 0; i < 2; i++) {
+        const [a, out] = [rand() * 6.3, p.half * (0.75 + rand() * 0.45)];
+        bankStone(p.x + Math.cos(a) * out, p.z + Math.sin(a) * out, 0.16 + rand() ** 2 * 0.6);
+      }
+    }
+    for (let i = 0; i < 60; i++) {
+      const a = rand() * 6.3;
+      bankStone(POOL.x + Math.cos(a) * (POOL.rx + rand() * 0.9 - 0.4), POOL.z + Math.sin(a) * (POOL.rz + rand() * 0.9 - 0.4), 0.14 + rand() ** 2 * 0.65);
+    }
+    items.push(...bankStones);
     batches.push(new Batch(group, forestParts(model, 0), items, solidOptions));
   }
 
@@ -650,29 +753,30 @@ export function createForest(level: Level): Forest {
 
   const loadTrees = async (kind: TreeKind) => {
     const mine = level.trees.filter((t) => t.kind === kind);
-    const model = await loadStaticGlb(`land/${kind}.glb`);
+    // (Before waiting: luck taken as each model arrives would colour the woods differently every time.)
+    const tints = kind === 'tree_dead_a' ? [0xffffff, 0xe6e0da] : kind.startsWith('tree_pine') ? [0xffffff, 0xe2f2e2, 0xf6f2d6] : [0xffffff, 0xf4f6cc, 0xffe6b8, 0xdcecc4];
+    const items = mine.map((t) => item(t.x, t.z, t.yaw, t.scale, tinted(tints, 0.08)));
+    const [model] = await Promise.all([loadStaticGlb(`land/${kind}.glb`), farModelsReady]);
     if (!model) {
       for (const t of mine) level.group.add(t.placeholder);
       return;
     }
-    const tints = kind === 'tree_dead_a' ? [0xffffff, 0xe6e0da] : kind.startsWith('tree_pine') ? [0xffffff, 0xe2f2e2, 0xf6f2d6] : [0xffffff, 0xf4f6cc, 0xffe6b8, 0xdcecc4];
-    const items = mine.map((t) => item(t.x, t.z, t.yaw, t.scale, tinted(tints, 0.08)));
     const parts = forestParts(model, 0.0011);
-    const batch = new Batch(group, parts, items, { detail: 26, castShadow: true });
+    const batch = new Batch(group, parts, items, { detail: 26, castShadow: true, ink });
     batches.push(batch);
     mine.forEach((t, i) => treeItems.set(t, { item: items[i], batch, model }));
   };
 
   const scatterModel = async (path: string, sway: number, items: Item[], givesWay = false) => {
-    const model = await loadStaticGlb(path);
+    const [model] = await Promise.all([loadStaticGlb(path), farModelsReady]);
     if (model) batches.push(new Batch(group, forestParts(model, sway, givesWay), items, solidOptions));
   };
-  const saplings = spots(150, (x, z) => !open(x, z, 1.2)).map(([x, z]) => item(x, z, rand() * 6.3, 0.6 + rand() * 0.8));
+  const saplings = spots(150, (x, z) => !open(x, z, 1.2), 0.7).map(([x, z]) => item(x, z, rand() * 6.3, 0.6 + rand() * 0.8));
   for (const [x, z, s] of [[-4.5, 3.3, 1.2], [3.5, -2.9, 1.35], [-3.9, -3.3, 1.0], [4.3, 3.4, 0.9], [-1.7, -3.2, 1.5]]) saplings.push(item(HOUSE.x + x, HOUSE.z + z, rand() * 6.3, s));
   const solids: Array<[number, number]> = [];
   const solidSpots = (count: number, gap: number) =>
     spots(count, (x, z) => {
-      if (open(x, z, gap) || solids.some(([sx, sz]) => Math.hypot(sx - x, sz - z) < 5)) return false;
+      if (open(x, z, gap) || shoreAt(x, z) < 1.2 || solids.some(([sx, sz]) => Math.hypot(sx - x, sz - z) < 5)) return false;
       solids.push([x, z]);
       return true;
     });
@@ -723,10 +827,12 @@ export function createForest(level: Level): Forest {
   };
 
   const cam = new THREE.Vector3();
+  const lastFocus = new THREE.Vector3();
   const update = (dt: number, camera: THREE.Camera, focus: THREE.Vector3, feet: { x: number; y: number; z: number }, renderer: THREE.WebGLRenderer) => {
     uniforms.uForestHero.value.set(feet.x, feet.y, feet.z);
     uniforms.uForestTime.value += dt;
     camera.getWorldPosition(cam);
+    lastFocus.copy(focus);
     uniforms.uForestFocus.value = cam.distanceTo(focus);
     renderer.getDrawingBufferSize(uniforms.uForestRes.value);
     for (const [tree, { item: it, batch }] of treeItems) {
@@ -746,5 +852,17 @@ export function createForest(level: Level): Forest {
       else at.set(0, 0, 0, 0);
     });
 
-  return { standAlone, update, ready, fallen, clearFor };
+  const ground = level.group.getObjectByName('Ground');
+  return {
+    standAlone,
+    update,
+    ready,
+    fallen,
+    clearFor,
+    plain: [undergrowth, ink, floor, ...(ground ? [ground] : [])],
+    mirrored: (on) => {
+      if (on) uniforms.uForestFocus.value = -1000;
+      else uniforms.uForestFocus.value = cam.distanceTo(lastFocus);
+    },
+  };
 }
