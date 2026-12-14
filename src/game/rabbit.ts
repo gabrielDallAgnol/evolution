@@ -3,7 +3,7 @@ import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { createGlbLoader, setFillLight } from '../engine3d/glbLoader';
 import { attachInkOutline, createToonMaterial } from '../engine3d/toonMaterial';
 import { fetchAsset } from './assets';
-import { giveWay, meet, placesOf, roomAt, turnTo, type Herd } from './herd';
+import { giveWay, meet, placesOf, roomAt, turnTo, type Contact, type Herd } from './herd';
 import { blocked, moveBody, type Body, type Level } from './level';
 
 /**
@@ -74,6 +74,7 @@ interface Paw {
   /** A small step to get back under the body: seconds into it, or -1. */
   step: number;
   stepFrom: number;
+  stepAside: number;
   /** How far the paw is from where it should be: what the leg could not reach. */
   slip: number;
 }
@@ -93,6 +94,10 @@ interface Pose {
   pawFore: number;
   pawRise: number;
   carried: number;
+  /** On the ground: one front paw scraping, forward and up, and the left hind foot raised to stamp. */
+  scrape: number;
+  scrapeRise: number;
+  stamp: number;
   /** The hind feet, off the ground, and how far the heel is lifted. */
   footFore: number;
   footRise: number;
@@ -102,7 +107,7 @@ interface Pose {
   spread: number;
   roll: number;
 }
-const REST: Pose = { rise: 0, fore: 0, pitch: 0, chest: 0, neck: 0, head: 0, headYaw: 0, headRoll: 0, pawFore: 0, pawRise: 0, carried: 0, footFore: 0, footRise: 0, heel: 0, ears: 0, spread: 0, roll: 0 };
+const REST: Pose = { rise: 0, fore: 0, pitch: 0, chest: 0, neck: 0, head: 0, headYaw: 0, headRoll: 0, pawFore: 0, pawRise: 0, carried: 0, scrape: 0, scrapeRise: 0, stamp: 0, footFore: 0, footRise: 0, heel: 0, ears: 0, spread: 0, roll: 0 };
 
 const { clamp, smoothstep, lerp } = THREE.MathUtils;
 const over = (t: number, a: number, b: number) => smoothstep(t, a, b);
@@ -111,6 +116,7 @@ const during = (t: number, a: number, b: number, c: number, d: number) => over(t
 /** A path from `a` to `b` that starts at speed `va` and ends at `vb`, over `span` seconds. */
 const curve = (u: number, span: number, a: number, va: number, b: number, vb: number) =>
   (2 * u ** 3 - 3 * u ** 2 + 1) * a + (u ** 3 - 2 * u ** 2 + u) * span * va + (3 * u ** 2 - 2 * u ** 3) * b + (u ** 3 - u ** 2) * span * vb;
+const offsetOf = new THREE.Vector3();
 const X = new THREE.Vector3(1, 0, 0);
 const Y = new THREE.Vector3(0, 1, 0);
 const Z = new THREE.Vector3(0, 0, 1);
@@ -171,6 +177,9 @@ export class Rabbit {
   private landed = 9;
   private landing = 0;
   private jumping = false;
+  private leaning = 0;
+  /** The way it is going: set by the push, and not to be changed in the air. */
+  private course = 0;
   private bounds = 0;
   /** Height of the hips over where they rest, from bounding. */
   private lift = 0;
@@ -232,7 +241,7 @@ export class Rabbit {
     this.pace = this.lift = this.air = this.lastHeight = 0;
     this.bound = null;
     this.landed = 9;
-    for (const [name, paw] of Object.entries(this.legs)) Object.assign(paw, newPaw(), this.spot(restOf(name).z));
+    for (const [name, paw] of Object.entries(this.legs)) Object.assign(paw, newPaw(), this.spot(restOf(name).z, restOf(name).x));
     this.settle(this.pose, 1);
     this.place();
   }
@@ -256,17 +265,26 @@ export class Rabbit {
     if (this.bound) return;
     const carry = this.landed < 0.07 && this.pace > 0.4;
     const from = carry ? this.pace : 0;
+    // Off to one side it pushes off aslant; to go back the way it came, it first hops round.
+    const left = turnTo(this.yaw, this.heading);
+    this.course = this.yaw + clamp(left, -0.5, 0.5);
+    if (Math.abs(left) > 1.1) speed = Math.min(speed, 0.4);
     this.bound = { carry, from, to: clamp(speed, from - SPEED.push * 1.3, from + SPEED.push), time: carry ? this.landed : 0, flying: false, aloft: 0, fall: carry ? this.landing : 0 };
     this.bounds++;
   }
 
-  /** The place in the world this far ahead of the middle of the body (in the model's own metres). */
-  private spot(ahead: number): { x: number; z: number } {
-    return { x: this.body.x + Math.sin(this.yaw) * ahead * this.scale, z: this.body.z + Math.cos(this.yaw) * ahead * this.scale };
+  /** The place in the world this far ahead of the middle of the body, and to its left (in the model's own metres). */
+  private spot(ahead: number, across: number): { x: number; z: number } {
+    const [sin, cos] = [Math.sin(this.yaw) * this.scale, Math.cos(this.yaw) * this.scale];
+    return { x: this.body.x + sin * ahead + cos * across, z: this.body.z + cos * ahead - sin * across };
   }
   /** How far a paw that is down now stands ahead of where it rests. */
   private offset(name: string, paw: Paw): number {
     return ((paw.x - this.body.x) * Math.sin(this.yaw) + (paw.z - this.body.z) * Math.cos(this.yaw)) / this.scale - restOf(name).z;
+  }
+  /** And how far to the left of it. */
+  private aslant(name: string, paw: Paw): number {
+    return ((paw.x - this.body.x) * Math.cos(this.yaw) - (paw.z - this.body.z) * Math.sin(this.yaw)) / this.scale - restOf(name).x;
   }
 
   /**
@@ -364,10 +382,11 @@ export class Rabbit {
       // (The two front paws come down one just ahead of the other.)
       const lead = name === 'front_r' ? -0.035 * clamp(this.pace / 2, 0, 1) : 0;
       let off = paw.down ? this.offset(name, paw) : 0;
+      const aside = paw.down ? this.aslant(name, paw) : 0;
       const late = !!b && b.time > 0.07; // (the push is nearly over: what lets go now stays up)
       if (flying) paw.down = false;
       // A foot lets go when the leg has no more to give.
-      else if (!front && paw.down && this.pace > 1 && (off < -0.23 || paw.slip > 0.012)) paw.down = false;
+      else if (!front && paw.down && this.pace > 1 && (off < 0 && Math.hypot(off, 1.3 * aside) + this.pace * dt * 0.5 > 0.25 || paw.slip > 0.004)) paw.down = false;
       else if (b && !b.carry) {
         // From standing the front leaves first, and the hind feet stay down to the end of the push.
         if (front && b.time > START.gather + START.push * 0.3) paw.down = false;
@@ -375,20 +394,20 @@ export class Rabbit {
       else if (!paw.down && !(b && front && b.time > 0.05) && (front || since > 0.025 || (b && b.time > 0.025)) && !(b && !front && late)) {
         // Down, ahead of where it rests: the body is about to come over it.
         const ahead = this.landed < 0.2 ? (front ? clamp(this.pace * 0.02, 0, 0.075) : clamp(this.pace * 0.035, 0, 0.13)) : 0;
-        Object.assign(paw, this.spot(restOf(name).z + ahead + lead), { down: true, step: -1 });
+        Object.assign(paw, this.spot(restOf(name).z + ahead + lead, restOf(name).x), { down: true, step: -1 });
         off = ahead + lead;
       }
       paw.on = clamp(paw.on + (paw.down ? dt / 0.03 : -dt / 0.035), 0, 1);
 
       // Standing still with a paw out of place, it takes a small step: front first, and one at a time.
-      if (paw.step < 0 && paw.down && !b && ((this.pace < 0.2 && since > 0.12 && Math.abs(off) > 0.012) || Math.abs(off) > 0.085)) {
-        const waiting = Math.abs(off) < 0.085 && Object.values(this.legs).some((other) => other !== paw && other.step >= 0 && other.step < 0.06);
-        if (!waiting) Object.assign(paw, { step: 0, stepFrom: off });
+      if (paw.step < 0 && paw.down && !b && ((this.pace < 0.2 && since > 0.12 && Math.hypot(off, aside) > 0.012) || Math.hypot(off, aside) > 0.085)) {
+        const waiting = Math.hypot(off, aside) < 0.085 && Object.values(this.legs).some((other) => other !== paw && other.step >= 0 && other.step < 0.06);
+        if (!waiting) Object.assign(paw, { step: 0, stepFrom: off, stepAside: aside });
       }
       if (paw.step >= 0) {
         paw.step += dt;
         const u = Math.min(1, paw.step / 0.13);
-        Object.assign(paw, this.spot(restOf(name).z + lerp(paw.stepFrom, 0, over(u, 0, 1))));
+        Object.assign(paw, this.spot(restOf(name).z + lerp(paw.stepFrom, 0, over(u, 0, 1)), restOf(name).x + lerp(paw.stepAside, 0, over(u, 0, 1))));
         if (u >= 1 || b) paw.step = -1;
       }
     }
@@ -458,7 +477,7 @@ export class Rabbit {
       p.spread = -0.08;
       // Then one foot stamped.
       const foot = during(t, 0.55, 0.66, 0.68, 0.72);
-      p.footRise = 0.035 * foot;
+      p.stamp = 0.035 * foot;
       if (t > 0.72 && !this.thumped) {
         this.thumped = true;
         this.events.thump?.(this);
@@ -491,8 +510,7 @@ export class Rabbit {
       const s = during(t, 0.15, 0.55, 0.8, 1.2);
       p.rise = 0.022 * s;
       p.pitch = 0.2 * s;
-      p.fore = -0.03 * s;
-      p.pawFore = 0.06 * s;
+      p.fore = -0.04 * s;
       p.neck = -0.35 * s;
       p.ears = 0.5 * s;
     } else if (this.act === 'charge') {
@@ -508,8 +526,8 @@ export class Rabbit {
         // Drawn back, pawing the ground.
         p.fore = -0.035 * aim;
         p.rise = -0.018 * aim;
-        p.pawFore = 0.03 * Math.max(0, Math.sin(t * 26)) * aim;
-        p.pawRise = 0.02 * Math.max(0, Math.cos(t * 26)) * aim;
+        p.scrape = 0.03 * Math.max(0, Math.sin(t * 26)) * aim;
+        p.scrapeRise = 0.02 * Math.max(0, Math.cos(t * 26)) * aim;
       }
     } else if (this.act === 'happy') {
       face = t > 0.1 ? 'happy' : this.mood;
@@ -557,10 +575,13 @@ export class Rabbit {
     const flying = !!this.bound?.flying || this.jumping;
 
     // ----- Over the ground -----
-    const [sin, cos] = [Math.sin(this.yaw), Math.cos(this.yaw)];
+    if (!this.bound && this.pace < 0.01) this.course = this.yaw;
+    const [sin, cos] = [Math.sin(this.course), Math.cos(this.course)];
+    // (All of the shove there is in this moment, so it goes as far at any frame rate.)
+    const spent = (1 - Math.exp(-6 * dt)) / (6 * dt);
+    this.body.vx = sin * this.pace * this.scale + this.push.x * spent;
+    this.body.vz = cos * this.pace * this.scale + this.push.y * spent;
     this.push.multiplyScalar(Math.exp(-6 * dt));
-    this.body.vx = sin * this.pace * this.scale + this.push.x;
-    this.body.vz = cos * this.pace * this.scale + this.push.y;
     if (Math.hypot(this.body.vx, this.body.vz) > 0.01) {
       const [x, z] = [this.body.x, this.body.z];
       moveBody(this.body, level, dt);
@@ -572,9 +593,14 @@ export class Rabbit {
       }
     }
     if (this.act !== 'sleep' && this.act !== 'alert') {
-      const turn = turnTo(this.yaw, this.heading) * (1 - Math.exp(-(flying ? 4 : 9) * dt));
+      // It turns in the air. On the ground its feet hold it: a little, over them, and for more it hops about.
+      const left = turnTo(this.yaw, this.heading);
+      const most = flying ? 9 : this.bound ? 0 : Math.abs(left) < 0.3 && this.pace < 0.2 ? 1.2 : 0;
+      const turn = clamp(left * (1 - Math.exp(-14 * dt)), -most * dt, most * dt);
       this.yaw += turn;
-      p.roll -= clamp(turn / Math.max(dt, 1e-4), -5, 5) * 0.03;
+      this.leaning += (clamp(turn / Math.max(dt, 1e-4), -6, 6) * (flying ? 0.03 : 0) - this.leaning) * (1 - Math.exp(-18 * dt));
+      p.roll -= this.leaning;
+      if (!this.bound && this.act === 'idle' && Math.abs(left) >= 0.3 && this.pace < 0.2 && this.landed > 0.12) this.spring(0.35);
     }
 
     // ----- Ears and tail, on springs: they lag behind what the body does -----
@@ -630,8 +656,27 @@ export class Rabbit {
         one.where.copy(one.at).sub(one.parent.at).applyQuaternion(one.parent.now).add(one.parent.where);
       } else one.where.copy(one.at).add(offset);
     };
-    bend('hips', p.pitch);
+    bend('hips', p.pitch, 0, p.roll);
     bend('chest', p.chest);
+    // Front paws that stay on the ground hold the body down to where they can reach it.
+    if (!this.bound && !this.jumping) {
+      let sink = 0;
+      for (let i = 0; i < 3; i++) {
+        let most = 0;
+        for (const s of ['l', 'r'] as const) {
+          const [paw, arm, hand] = [this.legs[`front_${s}`], j(`arm_${s}`), j(`hand_${s}`)];
+          if (!paw.down) continue;
+          const at = offsetOf.copy(arm.at).sub(j('chest').at).applyQuaternion(j('chest').now).add(j('chest').where);
+          const long = Math.hypot(hand.at.y - arm.at.y, hand.at.z - arm.at.z) + Math.hypot(PAW(s).y - hand.at.y, PAW(s).z - hand.at.z) - 0.0005;
+          const away = Math.hypot(PAW(s).z + this.offset(`front_${s}`, paw) - at.z, this.aslant(`front_${s}`, paw));
+          most = Math.max(most, (at.y - PAW(s).y - Math.sqrt(Math.max(0, long * long - away * away))) * (1 - clamp(p.carried * 8, 0, 1)));
+        }
+        if (most < 0.0003) break;
+        sink += most / 0.22; // (the shoulders are this far ahead of the hips)
+        bend('hips', p.pitch + sink, 0, p.roll);
+        bend('chest', p.chest);
+      }
+    }
     bend('neck', p.neck, p.headYaw * 0.35);
     bend('head', p.head, p.headYaw * 0.65, p.headRoll);
     bend('tail', this.tail.at * 0.6);
@@ -652,7 +697,10 @@ export class Rabbit {
       const [by, bz] = [end.y - lower.at.y, end.z - lower.at.z];
       const [la, lb] = [Math.hypot(ay, az), Math.hypot(by, bz)];
       const fold = Math.sign(ay * bz - az * by) || 1;
-      let [dy, dz] = [aim.y - upper.where.y, aim.z - upper.where.z];
+      // Out to one side, the whole leg swings about the shoulder: it is solved upright and then leant.
+      const slant = aim.x - upper.where.x - (end.x - upper.at.x);
+      const lean = Math.atan2(slant, Math.max(0.02, upper.where.y - aim.y));
+      let [dy, dz] = [-Math.hypot(upper.where.y - aim.y, slant) * Math.sign(upper.where.y - aim.y || 1), aim.z - upper.where.z];
       const d = clamp(Math.hypot(dy, dz), Math.abs(la - lb) + 1e-3, la + lb - 1e-4);
       const way = Math.atan2(dz, dy);
       [dy, dz] = [Math.cos(way) * d, Math.sin(way) * d];
@@ -661,8 +709,11 @@ export class Rabbit {
       const second = Math.atan2(dz - mz, dy - my);
       upper.now.setFromAxisAngle(X, first - Math.atan2(az, ay));
       lower.now.setFromAxisAngle(X, second - Math.atan2(bz, by));
-      lower.where.set(lower.at.x, upper.where.y + my, upper.where.z + mz);
-      return new THREE.Vector3(end.x, upper.where.y + dy, upper.where.z + dz);
+      q.setFromAxisAngle(Z, lean);
+      upper.now.premultiply(q);
+      lower.now.premultiply(q);
+      lower.where.copy(lower.at).sub(upper.at).applyQuaternion(upper.now).add(upper.where);
+      return end.clone().sub(lower.at).applyQuaternion(lower.now).add(lower.where);
     };
     /** A point that rests at `rest`, carried with a joint. */
     const carry = (rest: THREE.Vector3, by: Joint) => hung.copy(rest).sub(by.at).applyQuaternion(by.now).add(by.where);
@@ -672,7 +723,9 @@ export class Rabbit {
       const held = Math.max(p.carried, 1 - front.on);
       const stepped = (one: Paw) => (one.step >= 0 ? 0.022 * Math.sin(Math.PI * Math.min(1, one.step / 0.13)) : 0);
       const down = front.down ? this.offset(`front_${s}`, front) : 0;
-      aim.set(paw.x, paw.y + p.pawRise * p.carried + (held < 1 && !this.bound ? p.pawRise * (1 - p.carried) : 0) + stepped(front), paw.z + down + (this.bound ? 0 : p.pawFore));
+      const wide = front.down ? this.aslant(`front_${s}`, front) : 0;
+      const scraping = s === 'r' ? 1 : 0;
+      aim.set(paw.x + wide, paw.y + p.scrapeRise * scraping + stepped(front), paw.z + down + p.scrape * scraping);
       const wanted = aim.z;
       if (held > 0.001) aim.lerp(carry(paw, j('chest')).add(new THREE.Vector3(0, p.pawRise, p.pawFore)), held);
       // (No paw goes under the ground, however the body is held.)
@@ -685,10 +738,10 @@ export class Rabbit {
       const foot = j(`foot_${s}`);
       const toe = TOE(s);
       const back = hind.down ? this.offset(`hind_${s}`, hind) : 0;
+      const out = hind.down ? this.aslant(`hind_${s}`, hind) : 0;
       // The heel comes up round the toes, the further the body has gone past them.
       const heel = lerp(p.heel, 1.25 * over(-back, 0.02, 0.3), this.bound ? hind.on : 0);
-      const stamp = this.act === 'notice' && s === 'l' ? p.footRise : 0; // (only one foot stamps)
-      const at = new THREE.Vector3(toe.x, toe.y + stamp + stepped(hind), toe.z + back + (this.bound ? 0 : p.footFore));
+      const at = new THREE.Vector3(toe.x + out, toe.y + (s === 'l' ? p.stamp : 0) + stepped(hind), toe.z + back);
       const planted = at.clone();
       if (hind.on < 0.999) at.lerp(carry(toe, j('hips')).add(new THREE.Vector3(0, p.footRise, p.footFore)), 1 - hind.on);
       at.y = Math.max(at.y, toe.y - this.air / this.scale);
@@ -734,7 +787,19 @@ export class Rabbit {
   private place(): void {
     const { x, y, z } = this.body;
     this.object.position.set(x, y + this.air, z);
-    this.object.rotation.set(0, this.yaw, this.pose.roll, 'YXZ');
+    this.object.rotation.set(0, this.yaw, 0);
+  }
+
+  /** Read back from the bones as they are drawn, and not from where the legs were sent. */
+  contacts(): Contact[] {
+    this.object.updateMatrixWorld(true);
+    return Object.entries(this.legs).map(([name, paw]) => {
+      const [pair, s] = name.split('_') as ['front' | 'hind', 'l' | 'r'];
+      const last = this.joints.get(`${pair === 'front' ? 'hand' : 'foot'}_${s}`)!;
+      const end = pair === 'front' ? PAW(s) : TOE(s);
+      const at = last.bone.localToWorld(end.sub(last.at).applyQuaternion(last.turn.clone().invert()));
+      return { name, at, down: paw.down && paw.on >= 1 && paw.step < 0 && !(pair === 'front' ? this.pose.carried > 0.01 || (s === 'r' && this.pose.scrapeRise + this.pose.scrape > 0.002) : s === 'l' && this.pose.stamp > 0.001) };
+    });
   }
 
   measure() {
@@ -744,8 +809,8 @@ export class Rabbit {
   }
 }
 
-const newPaw = (): Paw => ({ down: true, x: 0, z: 0, on: 1, step: -1, stepFrom: 0, slip: 0 });
-const restOf = (name: string) => (name.startsWith('front') ? PAW('l') : TOE('l'));
+const newPaw = (): Paw => ({ down: true, x: 0, z: 0, on: 1, step: -1, stepFrom: 0, stepAside: 0, slip: 0 });
+const restOf = (name: string) => (name.startsWith('front') ? PAW : TOE)(name.endsWith('_l') ? 'l' : 'r');
 
 /** Where the paws touch the ground at rest: the ends of the last bones in build_rabbit.py, at the model's size. */
 const UNIT = 0.56 / 1.966;

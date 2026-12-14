@@ -1,0 +1,243 @@
+import * as THREE from 'three';
+import { CREATURES, type CheckName, type Kind, type Subject } from './creatures';
+import { FOREST, type Level } from './level';
+
+/**
+ * The movement check: `npm run check:creatures` (scripts/check_creatures.mjs).
+ *
+ * Plays every creature through every act on open ground, with the game's own code, and measures how
+ * it moves. A still picture cannot show that a creature is dragged, skates or floats: each pose can
+ * be right and the motion wrong, as it was with the rabbit's first run. The feet are read back from
+ * the bones as drawn, not from what the code meant them to do.
+ */
+
+/** What is measured, and the most it may be. */
+export const LIMITS: Record<CheckName, { most: number; unit: string; what: string }> = {
+  gravity: { most: 1.5, unit: 'm/s²', what: 'how far the fall is from 9.8' },
+  air: { most: 0.1, unit: 'm/s', what: 'speed over the ground gained or lost in the air' },
+  start: { most: 45, unit: 'm/s²', what: 'hardest start or stop' },
+  slide: { most: 1.5, unit: 'cm', what: 'furthest a foot slides while it holds the ground' },
+  ground: { most: 1.5, unit: 'cm', what: 'furthest a foot that is down is from the ground, or any foot under it' },
+  rate: { most: 8, unit: '%', what: 'difference in distance gone at 30, 60 and 144 frames a second' },
+};
+
+export interface Row {
+  creature: string;
+  scenario: string;
+  found: Partial<Record<CheckName, number>>;
+  /** Why it could not be measured, if it could not. */
+  broken?: string;
+}
+export interface Finding {
+  row: Row;
+  check: CheckName;
+  value: number;
+  allowed: string | null;
+}
+
+const GRAVITY = 9.8;
+
+/** Open ground. */
+const open: Level = {
+  group: new THREE.Group(),
+  surfaces: [{ x0: FOREST.x - 90, x1: FOREST.x + 90, z0: FOREST.z - 90, z1: FOREST.z + 90, y0: 0, y1: 0 }],
+  blockers: [],
+  spawn: { x: FOREST.x, y: 0, z: FOREST.z },
+  cameraSolids: [],
+  usables: [],
+  trees: [],
+  placeName: () => '',
+};
+
+interface Scenario {
+  name: string;
+  /** Called before every frame. */
+  lead: (one: Subject, frame: number, dt: number) => void;
+  /** Struck or pushed: its speed may change at once. */
+  pushed?: boolean;
+  seconds: number;
+}
+
+function scenarios(kind: Kind): Scenario[] {
+  const out: Scenario[] = [];
+  for (const act of kind.acts) {
+    const times = kind.travels[act] ?? 1;
+    let done = 0;
+    if (act === 'hurt') {
+      out.push({ name: 'struck', pushed: true, seconds: 2.5, lead: (one, frame) => void (frame === 0 && one.struck(0, -1)) });
+      continue;
+    }
+    out.push({
+      name: times > 1 ? `${act} x${times}` : act,
+      seconds: times > 1 ? 4.5 : 3.6,
+      lead: (one, frame) => {
+        if (frame === 0) done = 0;
+        if (act === 'idle' || one.busy || done >= times) return;
+        done++;
+        one.play(act);
+      },
+    });
+  }
+  out.push({ name: 'turning about', seconds: 2.5, lead: (one, frame) => void (frame === 0 && (one.heading = one.yaw + 2.4)) });
+  for (const [act, times] of Object.entries(kind.travels)) {
+    let done = 0;
+    out.push({
+      name: `${act}, swerving`,
+      seconds: 4.5,
+      lead: (one, frame) => {
+        if (frame === 0) done = 0;
+        if (one.busy || done >= times) return;
+        done++;
+        one.heading = one.yaw + (done % 2 ? 0.7 : -0.7);
+        one.play(act);
+      },
+    });
+  }
+  return out;
+}
+
+/** Everything chance decides is the same in every run. */
+function steadied<T>(run: () => T): T {
+  const real = Math.random;
+  let seed = 20141;
+  Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  try {
+    return run();
+  } finally {
+    Math.random = real;
+  }
+}
+
+function play(one: Subject, scenario: Scenario, fps: number): { found: Partial<Record<CheckName, number>>; gone: number } {
+  const dt = 1 / fps;
+  one.play('idle');
+  one.placeAt(FOREST.x, FOREST.z - 20, 0);
+  one.yaw = one.heading = 0;
+  for (let i = 0; i < fps; i++) one.update(dt, open);
+  const start = new THREE.Vector2(one.body.x, one.body.z);
+
+  const found = { air: 0, start: 0, slide: 0, ground: 0 };
+  const falls: number[] = [];
+  /** Where each foot came down. */
+  const held = new Map<string, THREE.Vector3>();
+  let before = { x: one.body.x, z: one.body.z, speed: 0, height: 0, rise: 0, flown: 0 };
+  let gone = 0;
+  for (let frame = 0; frame < scenario.seconds * fps; frame++) {
+    scenario.lead(one, frame, dt);
+    one.update(dt, open);
+    const feet = one.contacts();
+    const speed = Math.hypot(one.body.x - before.x, one.body.z - before.z) / dt;
+    gone += speed * dt;
+    const height = one.object.position.y;
+    const rise = (height - before.height) / dt;
+    const flown = feet.every((f) => !f.down) && height > 0 ? before.flown + 1 : 0;
+    if (![speed, height, ...feet.flatMap((f) => f.at.toArray())].every(Number.isFinite)) throw new Error(`not a number at ${(frame * dt).toFixed(2)} s`);
+    if (!scenario.pushed) {
+      // (Not the frame it left the ground in, which is part push, nor the change from that one to the next.)
+      if (flown > 2) found.air = Math.max(found.air, Math.abs(speed - before.speed));
+      found.start = Math.max(found.start, Math.abs(speed - before.speed) / dt);
+      if (flown > 2) falls.push((before.rise - rise) / dt);
+    }
+    for (const foot of feet) {
+      found.ground = Math.max(found.ground, (foot.down ? Math.abs(foot.at.y - REST(one, foot.name)) : REST(one, foot.name) - foot.at.y) * 100);
+      const spot = held.get(foot.name);
+      if (!foot.down) held.delete(foot.name);
+      else if (!spot) held.set(foot.name, foot.at.clone());
+      else if (!scenario.pushed) found.slide = Math.max(found.slide, Math.hypot(foot.at.x - spot.x, foot.at.z - spot.z) * 100);
+    }
+    before = { x: one.body.x, z: one.body.z, speed, height, rise, flown };
+  }
+  falls.sort((a, b) => a - b);
+  const all: Partial<Record<CheckName, number>> = { ...found };
+  if (falls.length > 4) all.gravity = Math.abs(falls[falls.length >> 1] - GRAVITY);
+  return { found: all, gone: Math.max(gone, start.distanceTo(new THREE.Vector2(one.body.x, one.body.z))) };
+}
+
+/** How high each foot's point is when it stands at rest: a paw has some thickness. */
+const rests = new WeakMap<object, Map<string, number>>();
+function REST(one: Subject, name: string): number {
+  return rests.get(one)?.get(name) ?? 0;
+}
+function learnRest(one: Subject): void {
+  one.placeAt(FOREST.x, FOREST.z - 20, 0);
+  rests.set(one, new Map(one.contacts().map((c) => [c.name, c.at.y])));
+}
+
+export async function checkCreature(name: string, kind: Kind): Promise<Row[]> {
+  const one = await kind.make();
+  if (!one) return [{ creature: name, scenario: 'loading', found: {}, broken: 'its model is missing' }];
+  learnRest(one);
+  return scenarios(kind).map((scenario) => {
+    const row: Row = { creature: name, scenario: scenario.name, found: {} };
+    try {
+      const runs = [30, 60, 144].map((fps) => steadied(() => play(one, scenario, fps)));
+      row.found = runs[1].found;
+      const far = runs.map((r) => r.gone);
+      if (Math.min(...far) > 0.3) row.found.rate = ((Math.max(...far) - Math.min(...far)) / far[1]) * 100;
+    } catch (error) {
+      row.broken = String(error instanceof Error ? error.message : error);
+    }
+    return row;
+  });
+}
+
+export function judge(rows: Row[], allowed: Kind['allowed']): Finding[] {
+  return rows.flatMap((row) =>
+    (Object.keys(LIMITS) as CheckName[]).flatMap((check) => {
+      const value = row.found[check];
+      if (value === undefined || value <= LIMITS[check].most) return [];
+      const let_ = allowed?.[check];
+      return [{ row, check, value, allowed: let_ && value <= let_.upTo ? let_.why : null }];
+    })
+  );
+}
+
+/**
+ * A creature that moves as the rabbit's first run did: still on the ground, at full speed the moment
+ * it leaves it, and down at twice gravity. The check is tried on it every time: if this one passes,
+ * the check is broken.
+ */
+function dragged(): Subject {
+  const object = new THREE.Group();
+  const body = { x: 0, y: 0, z: 0, vx: 0, vz: 0, radius: 0.2, height: 0.5 };
+  const one = {
+    object, body, yaw: 0, heading: 0, air: 0, act: 'idle', time: 0, forcedFace: null,
+    get busy() { return one.act !== 'idle'; },
+    placeAt(x: number, z: number) { Object.assign(body, { x, z }); one.air = 0; object.position.set(x, 0, z); },
+    play(act: string) { one.act = act; one.time = 0; },
+    struck() {}, nudge() {}, measure: () => ({}),
+    update(dt: number) {
+      one.time += dt;
+      const u = (one.time - 0.06) / 0.24;
+      one.air = 0;
+      if (one.act === 'run' && u > 0 && u < 1) {
+        one.air = 4 * 0.13 * u * (1 - u);
+        body.z += 5.6 * dt;
+      }
+      // A foot that is said to be down, under a body that goes on regardless.
+      if (one.act === 'run' && one.time > 0.36) one.play('idle');
+      if (one.act === 'skate') body.z += 0.4 * dt;
+      object.position.set(body.x, one.air, body.z);
+    },
+    contacts: () => [{ name: 'foot', at: object.position.clone(), down: one.air <= 0 }],
+  };
+  return one as unknown as Subject;
+}
+
+export async function selfTest(): Promise<string[]> {
+  const kind: Kind = { make: async () => dragged(), acts: ['run', 'skate'], faces: [], middle: 0, half: 0, travels: { run: 5 } };
+  const caught = new Set(judge(await checkCreature('a dragged block', kind), undefined).map((f) => f.check));
+  return (['gravity', 'start', 'slide'] as const).filter((c) => !caught.has(c));
+}
+
+export async function checkAll(only: string[] = []): Promise<Array<{ name: string; rows: Row[]; findings: Finding[] }>> {
+  const unknown = only.filter((n) => !CREATURES[n]);
+  if (unknown.length) throw new Error(`no creature called ${unknown.join(', ')}; there are: ${Object.keys(CREATURES).join(', ')}`);
+  const out = [];
+  for (const [name, kind] of Object.entries(CREATURES)) {
+    if (only.length && !only.includes(name)) continue;
+    const rows = await checkCreature(name, kind);
+    out.push({ name, rows, findings: judge(rows, kind.allowed) });
+  }
+  return out;
+}

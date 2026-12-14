@@ -1,0 +1,60 @@
+# Checking how a creature moves
+
+```bash
+npm run check:creatures
+```
+
+About a second, no browser. `npm run check:creatures -- horned_rabbit` tries one. It fails (exit 1) when something is wrong. **Run it after any change to a creature's movement or skeleton, and before saying a new creature is done.**
+
+It plays every creature through every act on open ground with the game's own code (`src/game/creatureCheck.ts`), strings its hops and runs together, makes it turn about and swerve, strikes it, and measures:
+
+| Column | What it is | At most |
+|---|---|---|
+| `gravity` | How far its fall is from 9.8 m/s² | 1.5 |
+| `air` | Speed over the ground gained or lost in the air, where there is nothing to push on | 0.1 m/s |
+| `start` | Its hardest start or stop. A body that is at full speed at once looks dragged | 45 m/s² |
+| `slide` | Furthest a foot slides while it holds the ground | 1.5 cm |
+| `ground` | Furthest a foot that is down is from the ground, or any foot is under it | 1.5 cm |
+| `rate` | Difference in distance gone at 30, 60 and 144 frames a second | 8 % |
+
+`!` is wrong. `~` is past the limit and allowed, with the reason printed. The limits were set on two creatures: if a new one fails, look at it in the creature lab before deciding whether the creature or the limit is wrong.
+
+**It does not see** how a pose looks, whether the skin pinches, whether feet or body pass through each other, or anything in the woods. Use the creature lab for those: http://localhost:5173/?creature=horned_rabbit.
+
+## Adding a creature
+
+1. List it in `CREATURES` in `src/game/creatures.ts`. The lab and this check both read that list.
+2. Give it `contacts()`: where its feet really are, read back from its **bones**, and which are holding the ground. Not where the code sent them: that is the mistake below.
+3. If it is meant to break a limit, say so in `allowed`, with how far and why.
+
+## What it was made for
+
+The rabbit's first run looked right in every still and was wrong in motion: it moved only while in the air. The owner saw it; the pictures did not show it. Every run of the check first tries itself on a block that moves that way, and says so if the block passes.
+
+On its first use it found, on a rabbit already called finished:
+
+- paws creeping 3 to 5 cm as it came to a stop. The legs' positions in the air were still being eased away after they had landed;
+- front paws 3 cm off the ground when startled or stretching: the body was held higher than they could reach;
+- feet skating 17 cm when it turned on the spot. It hops round now;
+- the slime hanging above the ground for a moment after landing.
+
+The rabbit's own measure had said 1 mm of slip. It compared the paws with where they were sent, and they were being sent to the wrong place.
+
+## The hero
+
+He only exists inside the whole game, so he has a page and not a command: http://localhost:5173/?moves. The results are also in `__MOVES__`. He is driven by the game's keys, and his feet are measured on the skin of the soles, under each heel and ball, while they are within 1.2 cm of the ground (`src/game/heroMoves.ts`).
+
+First measured 14 December 2026. **None of this is fixed yet.**
+
+| Move | Worst slide of a planted foot | When | The ordinary step |
+|---|---|---|---|
+| Walking | 23 cm | the first 0.1 s | 2.5 cm, good |
+| Running | 56 cm | the first 0.3 s | 2.7 cm, good |
+| From a run to a walk | 29 cm | while slowing | 2.7 cm |
+| Running, about turn | 48 cm | as he turns | 2.7 cm |
+| Turning on the spot | 47 cm | all through | he spins as a statue does |
+| Punching | 42 cm | after the blow, as his feet come back together | |
+
+His speed is sound: starts and stops are 15 to 34 m/s², and frame rate changes the distance by 1.4 % at most. Two moves begin at full speed at once: the roll (6.4 m/s in one frame, 384 m/s²) and the step into a punch (108). That is what makes them answer at once, so it is a choice to weigh and not plainly a fault.
+
+The cause is one thing: his steps are fitted to his speed, which holds while the speed does. When it changes, or one clip gives way to another, nothing keeps a foot that is down where it is. The rabbit has that (`tread` in `rabbit.ts`).

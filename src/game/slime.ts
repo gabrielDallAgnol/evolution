@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { createGlbLoader, setFillLight } from '../engine3d/glbLoader';
 import { attachInkOutline, createToonMaterial } from '../engine3d/toonMaterial';
 import { fetchAsset } from './assets';
-import { giveWay, meet, placesOf, turnTo, type Herd } from './herd';
+import { giveWay, meet, placesOf, turnTo, type Contact, type Herd } from './herd';
 import { blocked, moveBody, type Body, type Level } from './level';
 
 /**
@@ -238,6 +238,8 @@ export class Slime {
 
     // ----- A leap: down, up long and thin, and down flat -----
     let along = 0;
+    // How much of this moment it is off the ground, so that it goes as far at any frame rate.
+    if (leap) along = ((leap.length * this.scale * this.reach) / (leap.down - leap.up)) * clamp((Math.min(t, leap.down) - Math.max(t - dt, leap.up)) / dt, 0, 1);
     if (leap) {
       const flying = t >= leap.up && t < leap.down;
       if (t < leap.up) tall = lerp(1, this.act === 'lunge' ? 0.58 : this.act === 'hop' ? 0.74 : 0.88, over(t, 0, leap.up * 0.8));
@@ -245,7 +247,6 @@ export class Slime {
         const u = (t - leap.up) / (leap.down - leap.up);
         this.air = 4 * leap.height * this.scale * u * (1 - u);
         tall = 1.16 - 0.14 * Math.sin(Math.PI * u);
-        along = (leap.length * this.scale * this.reach) / (leap.down - leap.up);
         if (!this.airborne) {
           this.airborne = true;
           this.tall.speed += 4;
@@ -255,6 +256,7 @@ export class Slime {
     }
     if (this.airborne && (!leap || t >= leap.down)) {
       this.airborne = false;
+      if (leap) this.air = 0; // (it is down, and not just above the ground)
       const weight = clamp((leap?.height ?? 0.1) / 0.32, 0, 1);
       this.tall.speed -= 4.5 + 4 * weight;
       this.events.land?.(this, weight);
@@ -264,9 +266,10 @@ export class Slime {
 
     // ----- Over the ground -----
     const [sin, cos] = [Math.sin(this.yaw), Math.cos(this.yaw)];
+    const spent = (1 - Math.exp(-5 * dt)) / (5 * dt);
+    this.body.vx = sin * along + this.push.x * spent;
+    this.body.vz = cos * along + this.push.y * spent;
     this.push.multiplyScalar(Math.exp(-5 * dt));
-    this.body.vx = sin * along + this.push.x;
-    this.body.vz = cos * along + this.push.y;
     if (Math.hypot(this.body.vx, this.body.vz) > 0.01) moveBody(this.body, level, dt);
     // It turns on the ground, and only a little in the air.
     if (this.act !== 'sleep') {
@@ -349,6 +352,11 @@ export class Slime {
     // Scaled, and sheared so the base stays where it is and the top leans.
     this.flesh.matrix.set(w, this.aside.at * h, 0, 0, 0, h, 0, 0, 0, this.ahead.at * h, w, 0, 0, 0, 0, 1);
     this.flesh.matrixWorldNeedsUpdate = true;
+  }
+
+  contacts(): Contact[] {
+    this.object.updateMatrixWorld(true);
+    return [{ name: 'base', at: new THREE.Vector3().setFromMatrixPosition(this.flesh.matrixWorld), down: !this.airborne && this.air <= 0 }];
   }
 
   /** For the lab and for checks. */

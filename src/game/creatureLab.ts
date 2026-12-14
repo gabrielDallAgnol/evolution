@@ -10,28 +10,9 @@
  */
 import * as THREE from 'three';
 import { addDaylight, setPicture, SUN_OFFSET } from './daylight';
+import { CREATURES } from './creatures';
 import { FOREST, type Level } from './level';
-import type { Critter } from './herd';
-import { Rabbit, RABBIT_ACTS, RABBIT_FACES } from './rabbit';
-import { Slime, SLIME_ACTS, SLIME_FACES } from './slime';
 
-/** What the lab needs of a creature. */
-interface Subject extends Critter {
-  act: string;
-  readonly busy: boolean;
-  forcedFace: string | null;
-  placeAt(x: number, z: number, yaw?: number): void;
-  play(act: string): void;
-  measure(): object;
-  setColour?(colour: number): void;
-  setOpacity?(opacity: number): void;
-}
-
-/** The creatures it can show: what they do, their faces, and the height it looks at and how much it takes in. */
-const CREATURES: Record<string, { make: () => Promise<unknown>; acts: string[]; faces: string[]; middle: number; half: number }> = {
-  slime: { make: () => Slime.make(), acts: SLIME_ACTS, faces: Object.keys(SLIME_FACES), middle: 0.26, half: 0.36 },
-  horned_rabbit: { make: () => Rabbit.make(), acts: RABBIT_ACTS, faces: RABBIT_FACES, middle: 0.28, half: 0.4 },
-};
 
 const SPEEDS = [1, 0.5, 0.25, 0.1];
 const FRAME = 1 / 60;
@@ -46,7 +27,7 @@ export async function startCreatureLab(name: string): Promise<void> {
   bar.style.cssText = 'position:fixed;left:0;top:0;padding:8px;display:flex;flex-direction:column;gap:5px;font:13px/1.2 ui-monospace,Menlo,monospace;color:#fff;z-index:2;max-width:70vw';
   document.body.appendChild(bar);
   const kind = CREATURES[name];
-  const slime = kind ? ((await kind.make()) as Subject | null) : null;
+  const slime = kind ? await kind.make() : null;
   if (!slime) {
     bar.textContent = `There is no creature called "${name}", or its model is missing. There are: ${Object.keys(CREATURES).join(', ')}.`;
     return;

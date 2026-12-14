@@ -11,6 +11,7 @@ import { clearOfBody, softFloor } from './bodyShape';
 import { Equipment, PLACEHOLDER_TOOLS } from './equipment';
 import { GEAR_SETS, type GearTierId } from './gearSets';
 import { Input, type InputFrame } from './input';
+import { measureMoves, showMoves } from './heroMoves';
 import { runVerification, showReport } from './verify';
 import { startLab } from './lab';
 import { startLook } from './look';
@@ -182,7 +183,7 @@ export function startGame(): void {
   const query = new URLSearchParams(location.search);
   if (query.has('fresh')) forgetHouse();
   const house = createHouse(level, {
-    save: !query.has('verify'),
+    save: !query.has('verify') && !query.has('moves'),
     toolModel: (id) => PLACEHOLDER_TOOLS.find((t) => t.id === id)?.build?.() ?? null,
     onHome: (slot, done) => {
       if (slot.material === 'branch') {
@@ -248,7 +249,7 @@ export function startGame(): void {
     },
   });
   // The checks of the hero run without them: they would be in the way, and they do as they please.
-  const alone = ['verify', 'lab', 'look'].some((mode) => query.has(mode));
+  const alone = ['verify', 'moves', 'lab', 'look'].some((mode) => query.has(mode));
   const slimes = alone
     ? null
     : createSlimes(level, HOUSE, {
@@ -2268,6 +2269,22 @@ export function startGame(): void {
   const lookAt = new URLSearchParams(location.search).get('look');
   if (labJoint !== null) startLab(handle, root, labJoint);
   else if (lookAt !== null) startLook(handle, root, lookAt);
+
+  // `?moves` measures how the hero goes over the ground: sliding feet, starts and stops (see heroMoves.ts).
+  if (query.has('moves')) {
+    const begin = () => {
+      if (!animator || !equipment || !glb) return void setTimeout(begin, 200);
+      handle.manual = true;
+      setScreen('playing');
+      setTimeout(() => {
+        for (let i = 0; i < 90; i++) step(1 / 60, false);
+        const { rows, frames } = measureMoves(handle);
+        showMoves(rows, root);
+        (window as unknown as Record<string, unknown>).__MOVES__ = { done: true, rows, frames };
+      }, 1500);
+    };
+    begin();
+  }
 
   // `?verify` plays the hero through everything and reports any mesh inside the body.
   const verifyOnly = new URLSearchParams(location.search).get('verify');

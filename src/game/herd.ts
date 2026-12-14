@@ -14,6 +14,14 @@ export interface Critter {
   /** Shoved aside by something walking into it. */
   nudge(x: number, z: number, dt: number): void;
   update(dt: number, level: Level): void;
+  /** Where its feet (or its base) really are in the world, as drawn, and which of them are holding the ground. */
+  contacts(): Contact[];
+}
+
+export interface Contact {
+  name: string;
+  at: THREE.Vector3;
+  down: boolean;
 }
 
 type Hero = { x: number; y: number; z: number; vx: number; vz: number; radius: number };

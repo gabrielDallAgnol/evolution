@@ -99,6 +99,8 @@ does not happen again. The full guide is [docs/character-checks.md](docs/charact
 | **Joint inspector** | http://localhost:5173/?look=wrists | The same close views beside the real game, for something seen only at a place or a moment in play. |
 | **Body report** | end of `tools/blender/build_tier.py` | Numbers for a built body: one closed skin, triangle budget, skinning, wrist shape, ledges, joins. `--strict` fails the build on it. |
 | **Animation check** | http://localhost:5173/?verify | Plays the hero through everything (about 3.5 minutes) and reports meshes inside the body, joints past their range, hands that miss, jumps. |
+| **Movement check** | `npm run check:creatures` | How every creature moves, in a second: gravity, speed in the air, starts and stops, sliding or floating feet, frame rate. Run it after any change to a creature, and before calling a new one done. See [docs/creature-checks.md](docs/creature-checks.md). |
+| **Hero's movement** | http://localhost:5173/?moves | The same questions asked of the hero, on the skin of his soles: sliding feet, starts and stops, frame rate. About 10 seconds. See [docs/creature-checks.md](docs/creature-checks.md#the-hero). |
 | **Asset check** | `npm run check:assets` | Triangle and texture budgets, clips, sockets, bones. |
 | **Turnaround check** | `python3 tools/check_turnaround_sheet.py <sheet> --strict` | Checks a 2×2 creature model sheet for `#FFFFFF` margins, height/width parity, front/back symmetry and mirrored opposite side views; `--slice` outputs centered `front/back/left/right` PNGs for `image_to_3d.sh`. |
 
@@ -156,6 +158,7 @@ tools/image_to_3d.sh hero_clean 1234 384 "front back left right"
 - [docs/blender-pipeline.md](docs/blender-pipeline.md): the hero's own asset pipeline.
 - [docs/story-and-world.md](docs/story-and-world.md): the agreed story, world, hero and creatures. Read this before proposing content.
 - [docs/creature-art.md](docs/creature-art.md): how to have a creature, the cliff's big tree or the cliff rock drawn, with the prompts.
+- [docs/creature-checks.md](docs/creature-checks.md): how to check that a creature moves as a body would, and how to add a creature to the check.
 - [docs/slime-model.md](docs/slime-model.md): the slime: its model, how it moves, and what to look for in the next creature.
 - [docs/horned-rabbit-model.md](docs/horned-rabbit-model.md): the horned rabbit: the first creature with legs and bones, and how to build the next one.
 - [docs/home-hill-plan.md](docs/home-hill-plan.md): the plan for the cliff and the journey to the village.

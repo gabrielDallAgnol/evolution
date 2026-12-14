@@ -35,7 +35,7 @@ There are no recorded clips. An act says how the body is held; the legs work the
 - Speed changes only while the hind feet push against the ground: 0 to 2.4 m/s in the first bound, 4.3 in the second. In the air it is constant.
 - In the air only gravity acts, at 9.8 m/s². How long a bound is in the air (0.23 to 0.27 s) decides how high it goes (7 to 9 cm), and not the other way round.
 - The fall of one landing is taken up by the legs and carries into the next bound. With none to follow, it slows with a shorter bound first, and then stops.
-- A paw that is down stays at its spot in the world while the body passes over it, and lets go when the leg runs out of reach. Measured: 1 mm of slip at most.
+- A paw that is down stays at its spot in the world while the body passes over it, and lets go when the leg runs out of reach. It turns in the air, and hops round to turn on the spot. Measured on the bones by `npm run check:creatures`: 6 mm of slide at most, swerving at full speed.
 
 | Act | What it does |
 |---|---|
@@ -52,7 +52,7 @@ See it alone at http://localhost:5173/?creature=horned_rabbit.
 
 ## What was learned
 
-- **Moving only while off the ground looks like being dragged.** The first version went at a steady 5.6 m/s in the air and stood still on the ground, and fell at 18 m/s², nearly twice gravity. Each pose looked right in stills; only the motion was wrong. For the next animal, check these numbers from `measure()` frame by frame: no change of speed in the air, a fall of 9.8, and `slip` near 0.
+- **Moving only while off the ground looks like being dragged.** The first version went at a steady 5.6 m/s in the air and stood still on the ground, and fell at 18 m/s², nearly twice gravity. Each pose looked right in stills; only the motion was wrong. `npm run check:creatures` measures this now: see [creature-checks.md](creature-checks.md).
 - **Four legs on real bones work**, which `docs/asset-system.md` had as untested. The boar and the wolf can be built the same way: bones placed by reading the side drawing, Blender's automatic weights, and legs solved from the paws. `BONES` in `build_rabbit.py` is the part to change.
 - **Drawn fur becomes crumbs on the shape.** It is smoothed away, all but the face, ears, horn and paws, and the paint carries the fur.
 - **Ink lines inside a drawing smear.** Where a leg is drawn in front of a thigh, the line lands on the thigh behind. They are taken out before painting, but for the face and toes.
