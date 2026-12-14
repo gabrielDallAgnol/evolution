@@ -12,6 +12,8 @@ import { Equipment, PLACEHOLDER_TOOLS } from './equipment';
 import { GEAR_SETS, type GearTierId } from './gearSets';
 import { Input, type InputFrame } from './input';
 import { runVerification, showReport } from './verify';
+import { startLab } from './lab';
+import { startLook } from './look';
 import { HeroAnimator, type Hand, type HandPoseName, type HoldStyle, type ReachSpec } from './heroAnimator';
 import {
   ACTIONS,
@@ -186,7 +188,7 @@ export function startGame(): void {
   window.addEventListener('resize', resize);
 
   // ----- World -----
-  const level = buildLevel({ trials: new URLSearchParams(location.search).has('verify') });
+  const level = buildLevel({ trials: ['verify', 'lab'].some((mode) => new URLSearchParams(location.search).has(mode)) });
   scene.add(level.group);
   // Floor 1's bell is not in the game yet (step 2), so its gate starts open; floor 2's stays shut.
   for (const gate of level.gates) level.setGateOpen(gate, gate.floor === 1);
@@ -542,8 +544,8 @@ export function startGame(): void {
       chop = new Chop(equipment, animator);
       holdTool(equipment.carried.includes('sword') ? 'sword' : null);
       const initialGear = new URLSearchParams(location.search).get('gear') as GearTierId | null;
-      if (initialGear) selectGearSet(initialGear);
-      else if (gearSetIndex !== 0) selectGearSet(gearSetIndex);
+      // Always, the first set too: with no gear on the hero still takes a body of its own.
+      selectGearSet(initialGear ?? gearSetIndex);
     } catch (err) {
       console.warn('hero_master.glb could not be loaded; using the built-in hero', err);
       hero.group.visible = true;
@@ -2253,6 +2255,13 @@ export function startGame(): void {
   };
   (window as unknown as Record<string, unknown>).__GAME__ = handle;
   requestAnimationFrame(tick);
+
+  // `?lab` is the hero alone on a bare stage, with time and what it does under your hand (see lab.ts).
+  // `?look=wrists` keeps the game as it is in a pane and shows its joints close up beside it (see look.ts).
+  const labJoint = new URLSearchParams(location.search).get('lab');
+  const lookAt = new URLSearchParams(location.search).get('look');
+  if (labJoint !== null) startLab(handle, root, labJoint);
+  else if (lookAt !== null) startLook(handle, root, lookAt);
 
   // `?verify` plays the hero through everything and reports any mesh inside the body.
   const verifyOnly = new URLSearchParams(location.search).get('verify');

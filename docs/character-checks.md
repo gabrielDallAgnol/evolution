@@ -1,0 +1,150 @@
+# Checking a character
+
+How to tell whether a body is right, before anyone has to play the game to find out.
+
+The clean hero's hands took several rounds to join to its arms, each one found by eye in play: a
+hand that was a separate piece, a wrist as thick as the forearm, two wrists in a row, a join that
+pulled apart when the thumb moved, a band of the wrong colour. Every one of those can be seen in
+half a minute in the lab or read off a number in the report. This page is the order to do it in.
+
+## The four checks
+
+| Check | Where | What it catches | How long |
+|---|---|---|---|
+| **Body report** | end of `build_tier.py` | shape, joins and skinning that are wrong as numbers | part of the build |
+| **Lab** | `?lab` in the game | anything that looks wrong: proportion, ledges, bands, pinching, in any pose | a minute or two |
+| **Animation check** | `?verify` in the game | meshes passing through the body, joints past their range, hands that miss, jumps | about 3.5 minutes |
+| **Asset check** | `npm run check:assets` | triangle and texture budgets, missing clips, sockets and bones | seconds |
+
+Do them in that order. The report costs nothing and stops a bad build before anyone looks at it;
+the lab is where a person or an agent decides it looks right; the animation check and the asset
+check are the gates before it is committed.
+
+## 1. The body report
+
+`build_tier.py` measures every body it builds and prints a line per check, `ok` or `FAIL`, with
+what it found and what it wanted. The same goes to
+`evolution-3d/export/previews/<name>/report.json`. `--strict` makes a failed report fail the build
+(the body is still exported, so it can be looked at).
+
+```bash
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python-exit-code 1 --python tools/blender/build_tier.py -- --name hero_clean --bare-wrists --preview --strict
+```
+
+What it measures, and the mistake each one was written for:
+
+- **One closed skin**: pieces and open edges. A hand that is only pushed into the arm is a second
+  piece.
+- **Triangles** and **skinning**: the character budget; no vertex without a bone, none on more
+  than four.
+- **The wrist is narrower than the forearm**, both ways, with the forearm, wrist and palm sizes
+  in centimetres. A wrist as thick as the arm is a club.
+- **No ledge from forearm to hand**: the largest change in the arm's size from one centimetre to
+  the next. A wrist that steps in, or a second wrist, shows as a jump.
+- **The wrist moves as one**: how differently two joined vertices follow the bones. Where that
+  is large the skin tears when the joint moves.
+- **The two wrists match**. The hero's own were 7.4 and 9.4 cm thick.
+- **Colour across the wrist**, in levels out of 255.
+
+The limits sit at the top of the report's section in `build_tier.py`. They were set on the clean
+hero, the only body measured so far: when a new body fails one, look at it in the lab before
+deciding whether the body or the limit is wrong.
+
+The shape checks only run for a body with bare wrists (`--bare-wrists`). Under a wrist wrap the
+hand's end is hidden and none of them apply.
+
+## 2. The lab
+
+```
+http://localhost:5173/?lab
+```
+
+The game itself, with the same body, skeleton and animation code, but the world is not drawn: the
+hero stands on a plain gridded floor, with only the things it can pick up or work at. Nothing can
+stand in front of what you are checking.
+
+- **Left**: the stage, with the game's own camera (drag to look, wheel to zoom).
+- **Right**: the same frame close up from the front, the hero's left, the back and its right, at
+  one joint, without perspective, and under them how far each wrist is bent and turned and each
+  elbow and knee folded.
+- **Top left**, the controls:
+  - *time*: stop, one frame at a time, or half, quarter and tenth speed;
+  - *do*: walk, run, roll, strike, block, change tool, use, take a hit, be knocked down;
+  - *look at*: wrists, hands, elbows, shoulders, neck, face, hips, knees, ankles, whole body;
+  - *camera*: front, either side, back; whole figure or close;
+  - *go to*: the open floor, or beside each thing to pick up, carry or work at;
+  - *world*: draw the world again.
+
+Keys: `P` stops and starts time, `.` steps a frame, `[` and `]` change joint.
+
+Other bodies: `?lab&body=file` is the body in the hero's own file; `?lab&gear=scavenger` a gear
+tier; `?lab=elbows` starts on another joint.
+
+### What to look at, for a new body
+
+1. Standing, *look at* **body**: proportions from all four sides.
+2. Each joint in turn, standing: wrists, elbows, shoulders, neck, knees, ankles.
+3. **Run** at a tenth speed with *look at* **wrists**, then **elbows**, then **knees**. Stop on
+   the frames where a limb is most bent.
+4. *Go to* **log**, **use**: carrying turns each wrist about 86 degrees, the hardest thing a wrist
+   is asked to do here.
+5. **Roll** and **knock down**, stepping frame by frame.
+6. **Change tool** with *look at* **hands**.
+
+A joint is right when, from all four sides, its outline has no step and no pinch, no band of
+colour crosses it, and no ink line runs round it.
+
+### From a script
+
+An agent drives the lab through the page's console and takes pictures of the result:
+
+```js
+const press = (label) => [...document.querySelectorAll('#lab-bar button')].find((b) => b.textContent === label).click();
+press('run'); press('0.25×'); press('wrists');
+__LOOK__.measure();   // { 'Left wrist bent': 5, 'Left wrist turned': -16, 'Left elbow': 35, ... }
+__LOOK__.freeze();    // stop time
+__LAB__.step(5);      // five frames on
+__LAB__.goTo(x, z); __LAB__.cameraFrom(Math.PI); __LAB__.setSpeed(0.1); __LAB__.world(true);
+```
+
+## The same views, in the real world
+
+```
+http://localhost:5173/?look=wrists
+```
+
+The game as it is played, in a pane, with the close views beside it. Use this when something is
+only seen at a place or in a moment of play: go there, and the views show it from all sides. The
+close views still draw only the hero.
+
+## 3 and 4. The gates
+
+```
+http://localhost:5173/?verify
+```
+
+```bash
+npm run check:assets
+```
+
+`?verify&body=file` runs the animation check on the body in the hero's own file, to compare.
+
+## When something still looks wrong
+
+1. Find it in the lab, stop time on the frame, and say which joint, which view and which action.
+   A picture of the lab is worth more than one from play: it has all four sides and the angles.
+2. Ask what it is before changing anything. In the hands' case every round fixed something real
+   and the wrist still looked wrong, because the cause was upstream: the hand had been widened
+   for another arm. Measure both things that meet (the report prints the forearm, the wrist and
+   the palm) before reshaping either.
+3. Give it a number and put it in the report, so the next body is checked for it without anyone
+   having to look.
+
+## Not covered yet
+
+- **A wrist turned a long way.** All of a hand's turn about the arm is taken up at the wrist,
+  because the skeleton has no bone along the forearm to share it. Carrying a log (86 degrees) the
+  wrist narrows a little. A forearm twist bone would fix it; nothing measures it yet.
+- **Elbows, shoulders, knees and neck** are looked at in the lab but have no numbers in the
+  report.
+- **The report's limits** come from one body.

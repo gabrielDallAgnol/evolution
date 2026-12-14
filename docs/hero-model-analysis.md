@@ -39,6 +39,8 @@ Observed from the high-rear-quarter camera angle during idle/walk/run:
   tools/image_to_3d.sh hero_clean 1234 384 "front back left right"
   blender -b --factory-startup --python-exit-code 1 --python tools/blender/build_tier.py -- --name hero_clean --bare-wrists --preview
   ```
+- The game uses it as the hero's body when no gear is on (`BASE_BODY` in `src/game/equipment.ts`), in
+  place of the body in `hero_master.glb`, which still carries the skeleton, the clips and the sockets.
 
 ### Case C — Upcoming Villager Clothes & Gear Tiers (`t1`–`t4`)
 - `tools/blender/build_tier.py` and `tools/blender/hands.py` serve every body that shares `Hero_Armature`:
@@ -47,8 +49,31 @@ Observed from the high-rear-quarter camera angle during idle/walk/run:
     glance (the top of a shoulder, the inside of an arm) takes its colour from the surface around it.
     This replaces the per-triangle paint, and with it the shoulder-ridge and ink-bleed patches that
     were written for that painter: a grazing surface is no longer painted from a drawing's edge at all.
-  - **Bare-wrist fit (`--bare-wrists`):** flares the grafted hand's rim to meet a bare forearm when a
-    character has no wrist wraps hiding the cut seam.
+  - **Bare-wrist join (`--bare-wrists`):** the hero's hand comes as a closed piece whose stub sits
+    inside the arm's open end, which a wrist wrap hides and a bare arm does not. With this flag:
+    - the hand gets back the wrist it was modelled with. When the hands were put on the hero their
+      wrist ends were widened to the hero's arm (8.8 x 7.4 cm on the left, 8.6 x 9.4 on the right)
+      to close the join under its wraps; as modelled the wrist is 5.4 x 5.2 cm. Left widened on a
+      bare arm it is a club: a wrist as thick as the forearm with a slim hand after it;
+    - the arm is cut at its real wrist, 1.4 cm past the joint. The cut a wrap hides is 4.7 cm past
+      it, which on a bare arm leaves the heel of the drawn hand on the arm and the new hand's
+      wrist after it: two wrists in a row;
+    - neither thing that meets has a wrist worth keeping: a drawn forearm is a round tube to its
+      end (7.7 x 7.0 cm on the clean hero) and the modelled hand ends in a round stub narrower
+      than its own fingers. So the wrist is sized from the palm it leads into: four fifths of the
+      palm's width, and oval (6.8 x 6.5 cm here, from a palm 8.5 cm wide). The forearm slims into
+      it over its last 15 cm, as a real one does, and comes over to the hand's line as it goes
+      (the hand stays on its own bones); the hand widens to it over its first 4.5 cm; and the two
+      are bridged into one closed skin;
+    - arm and hand follow the bones by one rule across the wrist (forearm to hand by position
+      along the arm; the fingers' bones only take up their share 4.5 cm past the rim), so the join
+      does not pull apart when the wrist or the thumb moves;
+    - the directions the hand's surface faced in the hero's file are cleared and worked out afresh,
+      so light falls the same either side of the join;
+    - the forearm's drawn shading eases into the forearm's own skin colour over its last 7 cm, and
+      the hand's painting is brought to exactly that colour at its rim.
   - **Painted hands:** `swap_hands()` copies the hero's painted hand UV block into a strip along the top
     of the body's texture (one material, as `glbLoader.ts` needs), tinted to the body's own skin colour,
     with a flat skin swatch as the fallback when the hero's hands are not painted.
+
+How to check a body once it is built (the report, the lab, the gates) is in `docs/character-checks.md`.

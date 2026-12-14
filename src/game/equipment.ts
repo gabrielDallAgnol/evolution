@@ -296,6 +296,12 @@ interface StowedToolEntry {
   slot: StowSlot | null;
 }
 
+/**
+ * The body the hero has with no gear on: public/assets/armour/set_<this>.glb.
+ * `?body=file` keeps the body in the hero's own file instead, to compare the two.
+ */
+const BASE_BODY = new URLSearchParams(location.search).get('body') === 'file' ? 'none' : 'hero_clean';
+
 export class Equipment {
   private bones = new Map<string, THREE.Bone>();
   private skeletons: THREE.Skeleton[] = [];
@@ -592,10 +598,13 @@ export class Equipment {
    */
   async applyGearSet(set: GearSetDef): Promise<boolean> {
     this.activeGearSetId = set.id;
-    const body = set.tier > 0 ? await this.bodyOf(set.id) : null;
+    // With no gear on, the hero wears the clean clothes-only body; the body in the hero's own
+    // file (bag and rope modelled on) only shows if that one is missing.
+    const bodyId = set.tier > 0 ? set.id : BASE_BODY;
+    const body = await this.bodyOf(bodyId);
     if (this.activeGearSetId !== set.id) return false;
     this.unwearAll();
-    this.setBody(body ? set.id : null, body);
+    this.setBody(body ? bodyId : null, body);
 
     if (!body) for (const wearable of set.wearables) this.wear(wearable);
 
