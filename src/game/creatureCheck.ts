@@ -125,6 +125,8 @@ function play(one: Subject, scenario: Scenario, fps: number): { found: Partial<R
   for (let frame = 0; frame < scenario.seconds * fps; frame++) {
     scenario.lead(one, frame, dt);
     one.update(dt, open);
+    // (A frame can take no time at all: two drawn in the same instant. It must change nothing.)
+    if (frame % 7 === 3) one.update(0, open);
     const feet = one.contacts();
     const speed = Math.hypot(one.body.x - before.x, one.body.z - before.z) / dt;
     gone += speed * dt;
@@ -225,7 +227,7 @@ function dragged(): Subject {
 }
 
 export async function selfTest(): Promise<string[]> {
-  const kind: Kind = { make: async () => dragged(), acts: ['run', 'skate'], faces: [], middle: 0, half: 0, travels: { run: 5 } };
+  const kind: Kind = { make: async () => dragged(), acts: ['run', 'skate'], faces: [], middle: 0, half: 0, face: { ahead: 0, up: 0, half: 0 }, travels: { run: 5 } };
   const caught = new Set(judge(await checkCreature('a dragged block', kind), undefined).map((f) => f.check));
   return (['gravity', 'start', 'slide'] as const).filter((c) => !caught.has(c));
 }

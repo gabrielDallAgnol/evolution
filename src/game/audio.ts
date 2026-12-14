@@ -289,4 +289,26 @@ export class HeroAudio {
     this.playTone({ type: 'triangle', freqStart: 1150 * jitter, freqEnd: 820, duration: 0.13, gain: 0.07, attack: 0.01 });
     this.playNoise({ duration: 0.08, gain: 0.1, filterType: 'bandpass', freqStart: 900 * jitter, freqEnd: 400, q: 1.2 });
   }
+
+  /** A hoof, with a good deal of weight on it. */
+  boarStep(weight: number): void {
+    if (weight < 0.02) return;
+    const jitter = 0.88 + Math.random() * 0.24;
+    this.playTone({ type: 'sine', freqStart: 105 * jitter, freqEnd: 44, duration: 0.09, gain: 0.17 * weight });
+    this.playNoise({ duration: 0.06, gain: 0.08 * weight, filterType: 'bandpass', freqStart: 620 * jitter, freqEnd: 300, q: 0.9 });
+  }
+
+  /** A blast through the snout, with a grunt under it. */
+  boarSnort(near: number): void {
+    if (near < 0.02) return;
+    const jitter = 0.92 + Math.random() * 0.16;
+    this.playNoise({ duration: 0.3, gain: 0.2 * near, filterType: 'bandpass', freqStart: 820 * jitter, freqEnd: 360, q: 1.1, attack: 0.02 });
+    this.playTone({ type: 'sawtooth', freqStart: 118 * jitter, freqEnd: 70, duration: 0.26, gain: 0.075 * near, attack: 0.03 });
+  }
+
+  boarHurt(): void {
+    const jitter = 0.94 + Math.random() * 0.12;
+    this.playTone({ type: 'sawtooth', freqStart: 330 * jitter, freqEnd: 150, duration: 0.24, gain: 0.085, attack: 0.015 });
+    this.playNoise({ duration: 0.16, gain: 0.12, filterType: 'bandpass', freqStart: 1000 * jitter, freqEnd: 420, q: 1.3 });
+  }
 }

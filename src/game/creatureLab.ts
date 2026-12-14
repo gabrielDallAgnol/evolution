@@ -1,5 +1,5 @@
 /**
- * The creature lab: `?creature=slime`, `?creature=horned_rabbit`.
+ * The creature lab: `?creature=slime`, `?creature=horned_rabbit`, `?creature=boar`.
  *
  * One creature alone on a plain floor, in the game's own light, played by the game's own code:
  * every act and every expression at the press of a button, with time that stops, steps and slows,
@@ -63,11 +63,14 @@ export async function startCreatureLab(name: string): Promise<void> {
   const big = new THREE.PerspectiveCamera(30, 1, 0.05, 80);
   const small = [0, Math.PI / 2, Math.PI].map((turn) => ({ turn, eye: new THREE.OrthographicCamera(-0.5, 0.5, 0.5, -0.5, 0.05, 20) }));
   let turn = 0.6;
+  /** Close up on its face, and not the whole of it. */
+  let close = false;
   const focus = new THREE.Vector3();
   const draw = () => {
     const [w, h] = [window.innerWidth, window.innerHeight];
     const [side, tall] = [Math.round(w * 0.28), Math.round(h / 3)];
-    focus.set(slime.body.x, kind.middle, slime.body.z);
+    const [half, middle, ahead] = close ? [kind.face.half, kind.face.up, kind.face.ahead] : [kind.half, kind.middle, 0];
+    focus.set(slime.body.x + Math.sin(slime.yaw) * ahead, middle, slime.body.z + Math.cos(slime.yaw) * ahead);
     sun.target.position.copy(focus);
     sun.position.copy(focus).add(SUN_OFFSET);
     renderer.setScissorTest(true);
@@ -78,16 +81,15 @@ export async function startCreatureLab(name: string): Promise<void> {
     };
     big.aspect = (w - side) / h;
     big.updateProjectionMatrix();
-    big.position.set(focus.x + Math.sin(turn) * 2.3, 0.85, focus.z + Math.cos(turn) * 2.3);
+    big.position.set(focus.x + Math.sin(turn) * 5.8 * half, close ? middle + half * 0.9 : 0.35 + half * 1.3, focus.z + Math.cos(turn) * 5.8 * half);
     big.lookAt(focus);
     view(big, 0, 0, w - side, h);
     small.forEach(({ turn: at, eye }, i) => {
-      const half = kind.half;
       Object.assign(eye, { left: (-half * side) / tall, right: (half * side) / tall, top: half, bottom: -half });
       eye.updateProjectionMatrix();
       const yaw = slime.yaw + at;
-      eye.position.set(focus.x + Math.sin(yaw) * 4, kind.middle + 0.04, focus.z + Math.cos(yaw) * 4);
-      eye.lookAt(focus.x, kind.middle + 0.04, focus.z);
+      eye.position.set(focus.x + Math.sin(yaw) * 4, middle + 0.04, focus.z + Math.cos(yaw) * 4);
+      eye.lookAt(focus.x, middle + 0.04, focus.z);
       view(eye, w - side, h - tall * (i + 1), side - 2, tall - 2);
     });
   };
@@ -148,6 +150,7 @@ export async function startCreatureLab(name: string): Promise<void> {
   for (const s of SPEEDS) button(time, s === 1 ? 'full speed' : `${s}×`, () => (speed = s), () => speed === s);
   const view = row('view');
   for (const [text, at] of [['front', 0], ['corner', 0.6], ['side', Math.PI / 2], ['back', Math.PI]] as const) button(view, text, () => (turn = at), () => turn === at);
+  button(view, 'face', () => (close = !close), () => close);
   if (slime.setColour) {
     const look = row('colour');
     for (const [text, hex] of [['blue', 0x3fa9f8], ['mint', 0x7fd6ab], ['lilac', 0xb096e8], ['rose', 0xee8fa0], ['amber', 0xecbb58]] as const) button(look, text, () => slime.setColour!(hex));
@@ -177,6 +180,8 @@ export async function startCreatureLab(name: string): Promise<void> {
     step,
     go: () => (stopped = false),
     turn: (to: number) => (turn = to),
+    /** Close up on the face, or not. */
+    close: (on: boolean) => (close = on),
     measure: () => slime.measure(),
   };
 }

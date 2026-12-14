@@ -1,13 +1,13 @@
 # Drawing creatures and land pieces
 
-Prompts for Gemini (Nano Banana). Each block is complete: copy the whole block and change nothing. **The slime is drawn and modelled already**, with the prompt below. See [slime-model.md](slime-model.md). So is the [horned rabbit](horned-rabbit-model.md). The other prompts have not been tried yet.
+Prompts for Gemini (Nano Banana). Each block is complete: copy the whole block and change nothing. **The slime is drawn and modelled already**, with the prompt below. See [slime-model.md](slime-model.md). So are the [horned rabbit](horned-rabbit-model.md) and the [boar](boar-model.md). The other prompts have not been tried yet.
 
 | Prompt | Attach this picture | What the drawing becomes |
 |---|---|---|
 | [Slime](#slime) | `public/assets/reference/hero_clean/front.png` | 3D model, by the 3D generator |
 | [Horned rabbit](#horned-rabbit) | the same | 3D model, by the 3D generator |
-| [Boar](#boar) | the same | 3D model, by the 3D generator. Has to be cut into parts to walk: not tested yet |
-| [Wolf](#wolf) | the same | The same as the boar. Make it only after the boar works |
+| [Boar](#boar) | the same | 3D model, by the 3D generator |
+| [Wolf](#wolf) | the same | The same as the boar, and it can walk as the boar does |
 | [Big tree](#the-big-tree-on-the-cliff) | `public/assets/reference/land/trees/tree_oak_a_front.png` | Leaves and bark for our own tree builder, `tools/blender/build_trees.py`. **Not** for the 3D generator |
 | [Cliff rock](#the-cliff-rock) | the same as the big tree | A flat texture on the cliff. **Not** for the 3D generator |
 
@@ -120,6 +120,8 @@ Return one finished image.
 
 ### Boar
 
+As it was drawn: `public/assets/reference/boar/`. Built: [boar-model.md](boar-model.md).
+
 ```text
 Draw a model sheet of ONE creature. It will be turned into a 3D game model by software, so accuracy and consistency matter more than a beautiful composition.
 
@@ -129,8 +131,9 @@ THE CREATURE
 An aggressive wild boar, the first truly dangerous animal of the game. Heavy and powerful: massive shoulders, high back, smaller hindquarters, and a big low head with a broad flat snout.
 
 IT MUST HAVE
-- Dark brown fur, darker on the legs and slightly lighter on the snout.
-- One thick ridge of darker mane along the spine from head to rump, drawn as a single chunky solid shape.
+- Warm rust-red-brown fur on the body, clearly redder and lighter than tree bark.
+- Near-black lower legs, and a paler, dusty tan snout and cheeks.
+- One thick ridge of near-black mane along the spine from head to rump, drawn as a single chunky solid shape.
 - Exactly TWO short, thick ivory tusks, one on each side of the mouth, curving up, the same size.
 - Small amber eyes with heavy angry brows.
 - One old pale scar straight across the top of the snout, reaching both sides.

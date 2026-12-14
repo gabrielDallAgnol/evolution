@@ -34,6 +34,7 @@ import { createForest } from './forest';
 import { Chop, CHOP_SECONDS, CONTACT, CUT_EDGE, FREE, STRIKE } from './chop';
 import { createHouse, forgetHouse, LADDER, type Site } from './house';
 import type { Critter, Herd } from './herd';
+import { createBoars } from './boar';
 import { createRabbits } from './rabbit';
 import { createSlimes } from './slime';
 import { createWoodcutting, makeLog, type WoodHit } from './woodcutting';
@@ -268,10 +269,25 @@ export function startGame(): void {
         },
         thump: (rabbit) => audio.rabbitThump(nearness(rabbit)),
       });
+  const boars = alone
+    ? null
+    : createBoars(level, HOUSE, {
+        step: (boar, weight) => {
+          audio.boarStep(weight * nearness(boar));
+          if (weight > 0.6 && nearness(boar) > 0.1) particles.spawnDust(boar.body.x, 0, boar.body.z, 1, 0.9, 0x8d8a62);
+        },
+        snort: (boar) => audio.boarSnort(Math.max(nearness(boar), 0.15)),
+        skid: (boar) => {
+          audio.skid('grass');
+          particles.spawnDust(boar.body.x + Math.sin(boar.yaw) * 0.4, 0, boar.body.z + Math.cos(boar.yaw) * 0.4, 9, 1.4, 0x8d8a62);
+          if (nearness(boar) > 0.5) triggerShake(0.06);
+        },
+      });
   /** Every kind of creature about, and how each takes a blow. */
   const herds: Array<{ herd: Herd; cry: () => void }> = [];
   if (slimes) herds.push({ herd: slimes as unknown as Herd, cry: () => audio.slimeHurt() });
   if (rabbits) herds.push({ herd: rabbits as unknown as Herd, cry: () => audio.rabbitHurt() });
+  if (boars) herds.push({ herd: boars as unknown as Herd, cry: () => audio.boarHurt() });
   /** How well the hero hears a creature, 0..1. */
   const nearness = (one: Critter) => THREE.MathUtils.clamp(1 - Math.hypot(one.body.x - body.x, one.body.z - body.z) / 12, 0, 1) ** 1.5;
   const controller = new HeroController3D(hero, slashRibbon, particles);
@@ -2210,6 +2226,7 @@ export function startGame(): void {
     house,
     slimes,
     rabbits,
+    boars,
     get chop() {
       return chop;
     },

@@ -53,7 +53,7 @@ See it alone at http://localhost:5173/?creature=horned_rabbit.
 ## What was learned
 
 - **Moving only while off the ground looks like being dragged.** The first version went at a steady 5.6 m/s in the air and stood still on the ground, and fell at 18 m/s², nearly twice gravity. Each pose looked right in stills; only the motion was wrong. `npm run check:creatures` measures this now: see [creature-checks.md](creature-checks.md).
-- **Four legs on real bones work**, which `docs/asset-system.md` had as untested. The boar and the wolf can be built the same way: bones placed by reading the side drawing, Blender's automatic weights, and legs solved from the paws. `BONES` in `build_rabbit.py` is the part to change.
+- **Four legs on real bones work**, which `docs/asset-system.md` had as untested. The boar and the wolf can be built the same way: bones placed by reading the side drawing, Blender's automatic weights, and legs solved from the paws. `BONES` in `build_rabbit.py` is the part to change. (The boar was: see [boar-model.md](boar-model.md).)
 - **Drawn fur becomes crumbs on the shape.** It is smoothed away, all but the face, ears, horn and paws, and the paint carries the fur.
 - **Ink lines inside a drawing smear.** Where a leg is drawn in front of a thigh, the line lands on the thigh behind. They are taken out before painting, but for the face and toes.
 - **The drawn eyes are painted over** and made as their own mesh, so it can blink, and no eye is painted twice.

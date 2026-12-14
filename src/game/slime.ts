@@ -190,6 +190,7 @@ export class Slime {
   }
 
   update(dt: number, level: Level): void {
+    if (dt <= 0) return; // (two frames drawn in the same instant: nothing has happened)
     this.time += dt;
     this.clock += dt;
     if (this.time >= SECONDS[this.act]) this.play('idle');
@@ -515,6 +516,7 @@ export function createSlimes(level: Level, middle: { x: number; z: number }, eve
     list,
     inSight,
     update: (dt, hero) => {
+      if (dt <= 0) return;
       for (const m of minds) {
         const { slime } = m;
         // Far off among the trees it is neither seen nor missed.

@@ -30,7 +30,7 @@ export interface Forest {
 // ---------------------------------------------------------------------------------------------
 
 /** How many small creatures the undergrowth can give way to at once. */
-const SMALL = 6;
+const SMALL = 8;
 
 const uniforms = {
   uForestTime: { value: 0 },

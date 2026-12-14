@@ -427,6 +427,7 @@ export class Rabbit {
   }
 
   update(dt: number, level: Level): void {
+    if (dt <= 0) return; // (two frames drawn in the same instant: nothing has happened)
     this.time += dt;
     this.clock += dt;
     if (this.time >= SECONDS[this.act]) this.play('idle');
@@ -959,6 +960,7 @@ export function createRabbits(level: Level, middle: { x: number; z: number }, ev
     list,
     inSight,
     update: (dt, hero) => {
+      if (dt <= 0) return;
       for (const m of minds) {
         const r = m.rabbit;
         r.object.visible = Math.hypot(r.body.x - hero.x, r.body.z - hero.z) < 45;
