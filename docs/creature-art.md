@@ -387,6 +387,19 @@ python3 tools/check_turnaround_sheet.py path/to/sheet.png \
   --write-sheet scratch/slime_sheet_2048.png
 ```
 
+For swimming or flying creatures (such as the fish or bird) where a small rear fin or tucked toes appear in one of the front/back views but not the other, use `--align-vertical top` (or `center`) and `--height-mode envelope` (which checks `max(front, back)` against `max(left, right)` and compares front/back body-core heights). Add `--match-height` and `--auto-split` when normalizing a raw sheet whose side views were drawn slightly smaller or whose views drifted across the midpoint, and `--align-strip scratch/align.png` to inspect a 1 × 4 horizontal guide-line strip across all four views:
+
+```bash
+python3 tools/check_turnaround_sheet.py path/to/raw_bird.jpg \
+  --auto-split --match-height --align-vertical top --mirror-right \
+  --slice public/assets/reference/bird \
+  --write-sheet public/assets/reference/bird/turnaround_4view.png \
+  --align-strip scratch/bird_align.png
+
+python3 tools/check_turnaround_sheet.py public/assets/reference/bird/turnaround_4view.png \
+  --height-mode envelope --strict --strict-warnings
+```
+
 It needs Python with Pillow (`pip install pillow`). It measures outlines, not what is drawn, so look at the sheet as well:
 
 **Creatures**

@@ -11,6 +11,9 @@ Usage:
   python3 tools/check_turnaround_sheet.py <sheet.png|jpg> [--strict] [--json]
   python3 tools/check_turnaround_sheet.py <sheet.png|jpg> \\
       --slice evolution-3d/raw --name slime --write-sheet public/assets/reference/slime/sheet_2048.png
+  python3 tools/check_turnaround_sheet.py <raw_bird_or_fish.jpg> \\
+      --auto-split --match-height --align-vertical top --mirror-right --height-mode envelope \\
+      --write-sheet scratch/sheet_2048.png --align-strip scratch/align.png
 """
 
 from __future__ import annotations
@@ -23,7 +26,7 @@ from pathlib import Path
 import sys
 from typing import Dict, List, Tuple
 
-from PIL import Image, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter
 
 
 QUADRANTS: List[Tuple[str, int, int]] = [
@@ -216,6 +219,46 @@ def check_seams_and_borders(img: Image.Image, thresh: int = 242) -> Dict[str, ob
     }
 
 
+def core_height(fg: List[List[bool]], width_frac: float = 0.35) -> int:
+    """Vertical span of rows whose foreground width >= width_frac * peak row width."""
+    widths = [sum(1 for v in row if v) for row in fg]
+    peak = max(widths) if widths else 0
+    if peak == 0:
+        return 0
+    thresh = peak * width_frac
+    ys = [y for y, rw in enumerate(widths) if rw >= thresh]
+    return (ys[-1] - ys[0] + 1) if ys else 0
+
+
+def find_empty_split(img: Image.Image, axis: str, thresh: int = 242) -> int:
+    """Find the midpoint of the widest clear white band near the image center along axis ('x' or 'y')."""
+    w, h = img.size
+    px = img.load()
+    if axis == "y":
+        lo, hi = int(h * 0.35), int(h * 0.65)
+        empty = [y for y in range(lo, hi) if all(min(px[x, y]) >= thresh for x in range(w))]
+        if not empty:
+            return h // 2
+    else:
+        lo, hi = int(w * 0.35), int(w * 0.65)
+        empty = [x for x in range(lo, hi) if all(min(px[x, y]) >= thresh for y in range(h))]
+        if not empty:
+            return w // 2
+    # Pick the longest contiguous run of empty rows/columns
+    best_start = best_end = empty[0]
+    cur_start = cur_end = empty[0]
+    for v in empty[1:]:
+        if v == cur_end + 1:
+            cur_end = v
+        else:
+            if (cur_end - cur_start) > (best_end - best_start):
+                best_start, best_end = cur_start, cur_end
+            cur_start = cur_end = v
+    if (cur_end - cur_start) > (best_end - best_start):
+        best_start, best_end = cur_start, cur_end
+    return (best_start + best_end) // 2
+
+
 def analyze_sheet(
     sheet_path: Path,
     bg_thresh: int = 242,
@@ -224,10 +267,13 @@ def analyze_sheet(
     min_margin_pct: float = 5.0,
     min_symmetry_iou: float = 0.90,
     min_side_mirror_iou: float = 0.92,
+    height_mode: str = "bbox",
+    auto_split: bool = False,
 ) -> Tuple[Dict[str, object], Dict[str, Image.Image], Dict[str, Tuple[int, int, int, int]]]:
     src = Image.open(sheet_path).convert("RGB")
     w, h = src.size
-    qw, qh = w // 2, h // 2
+    split_x = find_empty_split(src, "x", thresh=bg_thresh) if auto_split else (w // 2)
+    split_y = find_empty_split(src, "y", thresh=bg_thresh) if auto_split else (h // 2)
 
     errors: List[str] = []
     warnings: List[str] = []
@@ -240,21 +286,29 @@ def analyze_sheet(
         warnings.append(f"Sheet resolution is {w}x{h}; 2048x2048 is recommended for crisp slicing.")
 
     seams = check_seams_and_borders(src, thresh=bg_thresh)
-    if not seams["vertical_seam_clear"]:
-        errors.append(
-            f"Vertical center seam (x={w // 2}) is not clear (min channel={seams['vertical_seam_min_channel']}); "
-            "views may overlap or a divider line is drawn."
-        )
-    if not seams["horizontal_seam_clear"]:
-        errors.append(
-            f"Horizontal center seam (y={h // 2}) is not clear (min channel={seams['horizontal_seam_min_channel']}); "
-            "views may overlap or a divider line is drawn."
-        )
+    if not auto_split:
+        if not seams["vertical_seam_clear"]:
+            errors.append(
+                f"Vertical center seam (x={w // 2}) is not clear (min channel={seams['vertical_seam_min_channel']}); "
+                "views may overlap or a divider line is drawn."
+            )
+        if not seams["horizontal_seam_clear"]:
+            errors.append(
+                f"Horizontal center seam (y={h // 2}) is not clear (min channel={seams['horizontal_seam_min_channel']}); "
+                "views may overlap or a divider line is drawn."
+            )
     if not seams["border_pure_white"]:
         warnings.append(
             f"Outer border has {seams['border_non_pure_white_px']} pixels not equal to #FFFFFF "
             f"(min channel={seams['border_min_channel']})."
         )
+
+    quad_boxes = {
+        "front": (0, 0, split_x, split_y),
+        "back": (split_x, 0, w, split_y),
+        "left": (0, split_y, split_x, h),
+        "right": (split_x, split_y, w, h),
+    }
 
     quad_stats: Dict[str, Dict[str, object]] = {}
     cleaned_quads: Dict[str, Image.Image] = {}
@@ -262,8 +316,10 @@ def analyze_sheet(
     cropped_masks: Dict[str, List[List[bool]]] = {}
     cropped_imgs: Dict[str, Image.Image] = {}
 
-    for name, qx, qy in QUADRANTS:
-        crop = src.crop((qx * qw, qy * qh, (qx + 1) * qw, (qy + 1) * qh))
+    for name, _, _ in QUADRANTS:
+        qx0, qy0, qx1, qy1 = quad_boxes[name]
+        qw, qh = qx1 - qx0, qy1 - qy0
+        crop = src.crop((qx0, qy0, qx1, qy1))
         cleaned, fg = flood_fill_background(crop, thresh=bg_thresh)
         cleaned_quads[name] = cleaned
         box = mask_bbox(fg)
@@ -294,6 +350,7 @@ def analyze_sheet(
             "bbox": [x0, y0, x1, y1],
             "width": bw,
             "height": bh,
+            "core_height": core_height(cmask),
             "margins_px": margins,
             "min_margin_pct": round(min_margin_pct_actual, 2),
             "center_offset_pct": [round(offset_x_pct, 2), round(offset_y_pct, 2)],
@@ -324,14 +381,44 @@ def analyze_sheet(
     if len(bboxes) == 4:
         heights = {k: bboxes[k][3] - bboxes[k][1] for k in bboxes}
         widths = {k: bboxes[k][2] - bboxes[k][0] for k in bboxes}
+        cores = {k: int(quad_stats[k]["core_height"]) for k in bboxes}
 
         mean_h = sum(heights.values()) / 4.0
         h_spread_pct = 100.0 * (max(heights.values()) - min(heights.values())) / mean_h
+        fb_env_h = max(heights["front"], heights["back"])
+        lr_env_h = max(heights["left"], heights["right"])
+        env_h_diff_pct = 100.0 * abs(fb_env_h - lr_env_h) / ((fb_env_h + lr_env_h) / 2.0)
+        lr_h_diff_pct = 100.0 * abs(heights["left"] - heights["right"]) / ((heights["left"] + heights["right"]) / 2.0)
+        fb_core_mean = (cores["front"] + cores["back"]) / 2.0
+        fb_core_h_diff_pct = (100.0 * abs(cores["front"] - cores["back"]) / fb_core_mean) if fb_core_mean else 0.0
+
+        parity["height_mode"] = height_mode
         parity["height_spread_pct"] = round(h_spread_pct, 2)
-        if h_spread_pct > height_tol_pct:
-            errors.append(
-                f"Height differs across views by {h_spread_pct:.2f}% (> {height_tol_pct:.1f}%): {heights}."
-            )
+        parity["envelope_height_diff_pct"] = round(env_h_diff_pct, 2)
+        parity["front_back_core_height_diff_pct"] = round(fb_core_h_diff_pct, 2)
+        parity["left_right_height_diff_pct"] = round(lr_h_diff_pct, 2)
+
+        if height_mode == "envelope":
+            if env_h_diff_pct > height_tol_pct:
+                errors.append(
+                    f"Envelope height differs between F/B ({fb_env_h}) and L/R ({lr_env_h}) "
+                    f"by {env_h_diff_pct:.2f}% (> {height_tol_pct:.1f}%)."
+                )
+            if fb_core_h_diff_pct > height_tol_pct:
+                errors.append(
+                    f"Front/back body-core height differs by {fb_core_h_diff_pct:.2f}% (> {height_tol_pct:.1f}%): "
+                    f"front={cores['front']}, back={cores['back']}."
+                )
+            if lr_h_diff_pct > height_tol_pct:
+                errors.append(
+                    f"Left/right height differs by {lr_h_diff_pct:.2f}% (> {height_tol_pct:.1f}%): "
+                    f"left={heights['left']}, right={heights['right']}."
+                )
+        else:
+            if h_spread_pct > height_tol_pct:
+                errors.append(
+                    f"Height differs across views by {h_spread_pct:.2f}% (> {height_tol_pct:.1f}%): {heights}."
+                )
 
         fb_w_diff_pct = 100.0 * abs(widths["front"] - widths["back"]) / ((widths["front"] + widths["back"]) / 2.0)
         lr_w_diff_pct = 100.0 * abs(widths["left"] - widths["right"]) / ((widths["left"] + widths["right"]) / 2.0)
@@ -383,6 +470,7 @@ def analyze_sheet(
     report: Dict[str, object] = {
         "file": str(sheet_path),
         "size": [w, h],
+        "split": [split_x, split_y],
         "seams_and_borders": seams,
         "quadrants": quad_stats,
         "parity": parity,
@@ -399,9 +487,21 @@ def compose_normalized_views(
     tile_size: int = 1024,
     fill_ratio: float = 0.72,
     mirror_right: bool = False,
+    align_vertical: str = "bottom",
+    match_height: bool = False,
     bg_thresh: int = 250,
 ) -> Dict[str, Image.Image]:
-    """Scale all 4 views uniformly, align their flat baselines, and center each on pure #FFFFFF."""
+    """Scale and place all 4 views onto pure #FFFFFF tiles.
+
+    align_vertical:
+      - 'bottom': align flat floor baselines (grounded creatures: slime, rabbit, boar, wolf)
+      - 'top':    align top edges (e.g. fish dorsal fin or gliding bird crown)
+      - 'center': center each view vertically in its tile
+    match_height:
+      - When True, scales the front/back pair (as one locked pair) and the left/right pair
+        (as one locked pair) so max(front_h, back_h) == max(left_h, right_h) while keeping
+        all views within tile_size * fill_ratio.
+    """
     if len(bboxes) != 4:
         raise ValueError("All four quadrants must be non-empty to slice or normalize.")
 
@@ -411,23 +511,84 @@ def compose_normalized_views(
     if mirror_right:
         crops["right"] = crops["left"].transpose(Image.Transpose.FLIP_LEFT_RIGHT)
 
-    max_dim = max(max(im.width, im.height) for im in crops.values())
-    scale = (tile_size * fill_ratio) / max_dim
-    max_scaled_h = max(int(round(im.height * scale)) for im in crops.values())
-    baseline_y = (tile_size + max_scaled_h) // 2
+    max_allowed = tile_size * fill_ratio
+    if match_height:
+        fb_h = max(crops["front"].height, crops["back"].height)
+        lr_h = max(crops["left"].height, crops["right"].height)
+        fb_w = max(crops["front"].width, crops["back"].width)
+        lr_w = max(crops["left"].width, crops["right"].width)
+        # Largest target envelope height H such that both pairs fit within max_allowed in W and H
+        target_h = min(
+            max_allowed,
+            max_allowed * fb_h / fb_w,
+            max_allowed * lr_h / lr_w,
+        )
+        scales = {
+            "front": target_h / fb_h,
+            "back": target_h / fb_h,
+            "left": target_h / lr_h,
+            "right": target_h / lr_h,
+        }
+    else:
+        max_dim = max(max(im.width, im.height) for im in crops.values())
+        s = max_allowed / max_dim
+        scales = {k: s for k in crops}
+
+    max_scaled_h = max(int(round(crops[k].height * scales[k])) for k in crops)
+    top_line_y = (tile_size - max_scaled_h) // 2
+    baseline_y = top_line_y + max_scaled_h
 
     tiles: Dict[str, Image.Image] = {}
     for name, im in crops.items():
-        nw = max(1, int(round(im.width * scale)))
-        nh = max(1, int(round(im.height * scale)))
+        s = scales[name]
+        nw = max(1, int(round(im.width * s)))
+        nh = max(1, int(round(im.height * s)))
         resized = im.resize((nw, nh), Image.Resampling.LANCZOS)
         resized, _ = flood_fill_background(resized, thresh=bg_thresh)
         tile = Image.new("RGB", (tile_size, tile_size), (255, 255, 255))
         px = (tile_size - nw) // 2
-        py = baseline_y - nh
+        if align_vertical == "top":
+            py = top_line_y
+        elif align_vertical == "center":
+            py = (tile_size - nh) // 2
+        else:
+            py = baseline_y - nh
         tile.paste(resized, (px, py))
         tiles[name] = tile
     return tiles
+
+
+def write_alignment_strip(tiles: Dict[str, Image.Image], out_path: Path) -> None:
+    """Write a 1x4 horizontal alignment contact sheet with subtle rule lines across all 4 tiles."""
+    order = ["front", "back", "left", "right"]
+    tile_size = tiles["front"].width
+    # Crop a shared vertical band covering the creature across all 4 tiles plus padding
+    y_min, y_max = tile_size, 0
+    for name in order:
+        _, fg = flood_fill_background(tiles[name], thresh=250)
+        box = mask_bbox(fg)
+        if box:
+            y_min = min(y_min, box[1])
+            y_max = max(y_max, box[3])
+    pad = max(24, int((y_max - y_min) * 0.12))
+    cy0 = max(0, y_min - pad)
+    cy1 = min(tile_size, y_max + pad)
+    band_h = max(1, cy1 - cy0)
+
+    strip = Image.new("RGB", (tile_size * 4, band_h), (255, 255, 255))
+    for i, name in enumerate(order):
+        strip.paste(tiles[name].crop((0, cy0, tile_size, cy1)), (i * tile_size, 0))
+
+    draw = ImageDraw.Draw(strip)
+    span = max(1, y_max - y_min)
+    for step in range(11):
+        gy = (y_min - cy0) + int(round(span * step / 10.0))
+        draw.line([(0, gy), (strip.width, gy)], fill=(225, 175, 175), width=1)
+    for i in range(1, 4):
+        draw.line([(i * tile_size, 0), (i * tile_size, band_h)], fill=(235, 235, 235), width=1)
+
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    strip.save(out_path, format="PNG", optimize=True)
 
 
 def print_report(report: Dict[str, object]) -> None:
@@ -451,13 +612,16 @@ def print_report(report: Dict[str, object]) -> None:
             extra = f"  sym_iou={q['bilateral_silhouette_iou']:.3f}"
         print(
             f"  {name:6s}: {q['width']:4d}x{q['height']:<4d} "
+            f"core_h={q['core_height']:<4d} "
             f"min_margin={q['min_margin_pct']:4.1f}% "
             f"offset=({ox:+5.1f}%,{oy:+5.1f}%){extra}"
         )
     parity: Dict[str, object] = report["parity"]  # type: ignore[assignment]
     if parity:
         print(
-            f"  Parity: height_spread={parity['height_spread_pct']:.2f}% | "
+            f"  Parity ({parity['height_mode']}): height_spread={parity['height_spread_pct']:.2f}% | "
+            f"env_h_diff={parity['envelope_height_diff_pct']:.2f}% | "
+            f"fb_core_h_diff={parity['front_back_core_height_diff_pct']:.2f}% | "
             f"F/B_w_diff={parity['front_back_width_diff_pct']:.2f}% | "
             f"L/R_w_diff={parity['left_right_width_diff_pct']:.2f}%"
         )
@@ -483,11 +647,34 @@ def main() -> int:
     parser.add_argument("--strict-warnings", action="store_true", help="With --strict, also fail on warnings.")
     parser.add_argument("--json", action="store_true", help="Output the report as JSON.")
     parser.add_argument("--bg-thresh", type=int, default=242, help="Near-white threshold for background detection (default: 242).")
-    parser.add_argument("--height-tol", type=float, default=4.0, help="Max allowed height spread across views in %% (default: 4.0).")
+    parser.add_argument("--height-tol", type=float, default=4.0, help="Max allowed height spread/diff across views in %% (default: 4.0).")
     parser.add_argument("--width-tol", type=float, default=4.0, help="Max allowed F/B or L/R width difference in %% (default: 4.0).")
+    parser.add_argument(
+        "--height-mode",
+        choices=("bbox", "envelope"),
+        default="bbox",
+        help="Height parity check mode: 'bbox' checks all 4 raw heights; 'envelope' compares max(F,B) vs max(L,R) and F/B body-core height (for swimming/flying creatures with small occluded fins or toes).",
+    )
+    parser.add_argument(
+        "--auto-split",
+        action="store_true",
+        help="Split raw sheets along the widest empty white horizontal/vertical band near the center instead of rigid W/2, H/2.",
+    )
     parser.add_argument("--slice", type=Path, help="Output directory for sliced <name>_{front,back,left,right}.png (or front.png..right.png if --name omitted).")
     parser.add_argument("--name", type=str, default="", help="Optional prefix for sliced files (e.g. 'slime' -> slime_front.png).")
     parser.add_argument("--write-sheet", type=Path, help="Write a cleaned, uniformly scaled, quadrant-centered 2048x2048 PNG sheet.")
+    parser.add_argument("--align-strip", type=Path, help="Write a 1x4 horizontal guide-line alignment check strip from the normalized tiles.")
+    parser.add_argument(
+        "--align-vertical",
+        choices=("bottom", "center", "top"),
+        default="bottom",
+        help="Vertical alignment when slicing/writing: 'bottom' for grounded creatures (default), 'top' or 'center' for swimming/flying creatures.",
+    )
+    parser.add_argument(
+        "--match-height",
+        action="store_true",
+        help="When slicing/writing, isotropically scale F/B (as a pair) and L/R (as a pair) to match envelope height.",
+    )
     parser.add_argument("--tile-size", type=int, default=1024, help="Per-view output size in px when slicing/writing (default: 1024 -> 2048x2048 sheet).")
     parser.add_argument("--fill", type=float, default=0.72, help="Max creature size as a fraction of each tile (default: 0.72).")
     parser.add_argument("--mirror-right", action="store_true", help="Replace right view with an exact horizontal mirror of left when slicing/writing.")
@@ -498,15 +685,19 @@ def main() -> int:
         bg_thresh=args.bg_thresh,
         height_tol_pct=args.height_tol,
         width_tol_pct=args.width_tol,
+        height_mode=args.height_mode,
+        auto_split=args.auto_split,
     )
 
-    if args.slice or args.write_sheet:
+    if args.slice or args.write_sheet or args.align_strip:
         tiles = compose_normalized_views(
             cleaned_quads,
             bboxes,
             tile_size=args.tile_size,
             fill_ratio=args.fill,
             mirror_right=args.mirror_right,
+            align_vertical=args.align_vertical,
+            match_height=args.match_height,
         )
         if args.slice:
             args.slice.mkdir(parents=True, exist_ok=True)
@@ -524,6 +715,9 @@ def main() -> int:
                 sheet_out.paste(tiles[name], (qx * args.tile_size, qy * args.tile_size))
             sheet_out.save(args.write_sheet, format="PNG", optimize=True)
             report["written_sheet"] = str(args.write_sheet)
+        if args.align_strip:
+            write_alignment_strip(tiles, args.align_strip)
+            report["alignment_strip"] = str(args.align_strip)
 
     if args.json:
         print(json.dumps(report, indent=2))
