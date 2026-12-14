@@ -1,0 +1,5 @@
+{
+  "comment": "Clean clothes-only hero (no bag/pouch, no rope, no wrist wraps). All four views are already clean on white, so no mask edits are needed before image-to-3D and build_tier.py.",
+  "views": "public/assets/reference/hero_clean",
+  "edits": {}
+}

@@ -44,6 +44,10 @@ TILE = 1024  # each drawing's square in the atlas
 SIDE_TRUST = 0.75  # how much a side drawing counts against the front and back ones
 HEAD_FROM = 0.77   # of the body's height: above this is the head
 INK_LINE = 9       # pixels: the outline's ink, which the colour fill starts inside of
+BLEED_PX = 80      # pixels: outward bleed past the silhouette so stretched seams never hit background
+SHOULDER_BAND = (0.62, 0.78)  # fraction of height: keep side views off the upward-facing shoulder ridge
+SHOULDER_TOP_Z = 0.62         # normal.z above this (below head) insets away from top-edge ink outlines
+SHOULDER_INSET_PX = 10        # pixels downward into clean interior cloth on grazing shoulder tops
 MIN_PATCH = 60     # faces; a smaller patch of one drawing inside another is not worth its seam
 
 
@@ -51,6 +55,8 @@ def extra_args(p):
     p.add_argument("--hero", default=os.path.join(REPO_ROOT, "public", "assets", "hero", "hero_master.glb"))
     p.add_argument("--out", default=None, help="default public/assets/armour/set_<name>.glb")
     p.add_argument("--tris", type=int, default=20000, help="triangles to thin the generated shape down to")
+    p.add_argument("--bare-wrists", action="store_true",
+                   help="character has no wrist wraps hiding the hand seam; match forearm thickness flush at the cut")
 
 
 def only(objs, kind):
@@ -164,6 +170,19 @@ def fit_to_hero(body, hero_mesh):
 
 # ----- 2. the paint -----
 
+def _ink_safe_bleed(px, mask, iterations, trim):
+    """Bleed silhouette interior colours outward while excluding dark outline ink from the seed ring."""
+    rgb = px[..., :3]
+    is_ink = rgb.max(axis=2) < 0.25
+    # Drop dark outline ink near the silhouette boundary so stretched seams never pull black stripes.
+    inner = mask.copy()
+    for _ in range(trim):
+        inner &= np.roll(inner, 1, 0) & np.roll(inner, -1, 0) & np.roll(inner, 1, 1) & np.roll(inner, -1, 1)
+    border = mask & ~inner
+    safe_mask = mask & ~(border & is_ink)
+    return bleed(px, safe_mask, iterations, trim=trim)
+
+
 def paint(body, name, raw_dir, facing, height):
     """Give every face the drawing that sees it best. Returns the atlas image."""
     me = body.data
@@ -185,9 +204,9 @@ def paint(body, name, raw_dir, facing, height):
         ix0, ix1, iy0, iy1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
         ox, oy = (i % 2) * TILE, (i // 2) * TILE
         # The drawings have an ink line round the outline. Faces turned away from a drawing reach
-        # past its outline for their colour, so the fill has to start inside that line, or it
-        # spreads ink and the body's sides come out black.
-        atlas[oy:oy + TILE, ox:ox + TILE] = bleed(px, mask, 60, trim=INK_LINE)
+        # past its outline for their colour, so the fill starts inside that line and skips dark ink
+        # pixels so stretched top/side seams never smear black.
+        atlas[oy:oy + TILE, ox:ox + TILE] = _ink_safe_bleed(px, mask, BLEED_PX, trim=INK_LINE)
         if view == "front":
             to_cam, axis = Vector((0, -1, 0)), np.array([1.0, 0, 0])
         elif view == "back":
@@ -230,8 +249,16 @@ def paint(body, name, raw_dir, facing, height):
     # The head is left to the front and back drawings alone. A profile has to land on the head
     # to the centimetre or the face shows twice, and a drawn profile never matches a generated
     # head that well; the front drawing wrapped round the cheek does.
-    head = centres[:, 2] > co[:, 2].min() + HEAD_FROM * height
+    rel_z = (centres[:, 2] - co[:, 2].min()) / max(height, 1e-6)
+    head = rel_z > HEAD_FROM
     seen[head, 2:] = False
+    # Upward-facing shoulder ridges must also stay on front/back so side collar/neck pixels never
+    # streak across the top of the shoulder.
+    shoulder_top = (
+        (rel_z >= SHOULDER_BAND[0]) & (rel_z <= SHOULDER_BAND[1])
+        & (normals[:, 2] > 0.5) & (np.abs(normals[:, 0]) < 0.55)
+    )
+    seen[shoulder_top, 2:] = False
     # A face no drawing sees (the inside of an arm, between the legs) takes the front or the back
     # one: there its own limb is drawn at that spot, where a side drawing has something else.
     hidden = np.where(normals[:, 1] < 0, 0, 1)
@@ -281,6 +308,10 @@ def paint(body, name, raw_dir, facing, height):
     loop_total = np.empty(len(me.polygons), np.int32)
     me.polygons.foreach_get("loop_total", loop_total)
     loop_choice = np.repeat(choice, loop_total)
+    # Upward-facing non-head triangles graze the top silhouette of front/back drawings; inset them
+    # slightly downward into clean interior cloth so they do not stretch the top-edge ink outline.
+    top_grazing = (~head) & (normals[:, 2] > SHOULDER_TOP_Z)
+    loop_top_grazing = np.repeat(top_grazing, loop_total)
     lp = co[loop_vert]
     uvs = np.zeros((len(me.loops), 2), np.float32)
     for vi, v in enumerate(views):
@@ -291,12 +322,16 @@ def paint(body, name, raw_dir, facing, height):
         t = np.clip((up - first[0]) / max(last[0] - first[0], 1e-6), 0, 1)
         u = along * (first[1] + (last[1] - first[1]) * t) + first[2] + (last[2] - first[2]) * t
         w = v["iy0"] + (v["z1"] - lp[sel][:, 2]) / (v["z1"] - v["z0"]) * (v["iy1"] - v["iy0"])
+        if vi in (0, 1):
+            w = np.where(loop_top_grazing[sel], np.minimum(w + SHOULDER_INSET_PX, v["iy1"] - 2), w)
         u = np.clip(u, 2, TILE - 3)
         uvs[sel, 0] = (v["ox"] + u) / (TILE * 2)
         uvs[sel, 1] = 1.0 - (v["oy"] + w) / (TILE * 2)
     uv.data.foreach_set("uv", uvs.ravel())
     counts = {v["name"]: int((choice == vi).sum()) for vi, v in enumerate(views)}
-    log(f"paint: faces per drawing {counts}; {int((~seen.any(axis=1)).sum())} faces no drawing sees; {merged} small patches joined to their surroundings")
+    log(f"paint: faces per drawing {counts}; {int((~seen.any(axis=1)).sum())} faces no drawing sees; "
+        f"{int(shoulder_top.sum())} shoulder-ridge faces kept off sides; {int(top_grazing.sum())} upward grazing faces inset; "
+        f"{merged} small patches joined to their surroundings")
 
     image = bpy.data.images.new(f"{name}_atlas_2k", TILE * 2, TILE * 2, alpha=False)
     image.pixels[:] = atlas[::-1].ravel()
@@ -396,7 +431,118 @@ def hero_hands(hero_mesh, wrist_x):
     return hands
 
 
-def swap_hands(body, hero_mesh, hero_arm, scale):
+def _pack_hero_hand_patch(body, hands, hero_mesh):
+    """Copy the hero's painted hand UV block into an unused corner of `body`'s atlas if space is free.
+
+    Keeps a single material (required by src/engine3d/glbLoader.ts) while preserving painted
+    finger/palm shading instead of collapsing the hands onto a single flat skin texel.
+    Returns True if hand UVs were remapped, False to fall back to single-texel skin sampling.
+    """
+    if not hands.data.uv_layers.active or not body.data.uv_layers.active:
+        return False
+    hero_img = next((n.image for m in hero_mesh.data.materials if m and m.use_nodes
+                     for n in m.node_tree.nodes if n.type == "TEX_IMAGE" and n.image), None)
+    body_img = next((n.image for m in body.data.materials if m and m.use_nodes
+                     for n in m.node_tree.nodes if n.type == "TEX_IMAGE" and n.image), None)
+    if not hero_img or not body_img:
+        return False
+
+    huv = np.empty(len(hands.data.loops) * 2, np.float32)
+    hands.data.uv_layers.active.data.foreach_get("uv", huv)
+    huv = huv.reshape(-1, 2)
+    u0, v0 = huv.min(axis=0)
+    u1, v1 = huv.max(axis=0)
+    if (u1 - u0) < 0.02 or (v1 - v0) < 0.02:
+        return False
+
+    # Check whether the bottom-right margin of the right-side tile is unused by body UVs.
+    # In Blender UV space (v=0 bottom), this is u in [0.85, 0.995], v in [0.005, 0.15].
+    dst_u0, dst_u1, dst_v0, dst_v1 = 0.855, 0.992, 0.008, 0.145
+    buv = np.empty(len(body.data.loops) * 2, np.float32)
+    body.data.uv_layers.active.data.foreach_get("uv", buv)
+    buv = buv.reshape(-1, 2)
+    if np.any((buv[:, 0] >= dst_u0 - 0.005) & (buv[:, 1] <= dst_v1 + 0.005)):
+        return False
+
+    hw, hh = hero_img.size
+    bw, bh = body_img.size
+    hpx = np.array(hero_img.pixels[:], dtype=np.float32).reshape(hh, hw, 4)
+    bpx = np.array(body_img.pixels[:], dtype=np.float32).reshape(bh, bw, 4)
+
+    sx0, sx1 = max(0, int(u0 * hw)), min(hw, int(np.ceil(u1 * hw)))
+    sy0, sy1 = max(0, int(v0 * hh)), min(hh, int(np.ceil(v1 * hh)))
+    dx0, dx1 = int(dst_u0 * bw), int(dst_u1 * bw)
+    dy0, dy1 = int(dst_v0 * bh), int(dst_v1 * bh)
+    if sx1 <= sx0 or sy1 <= sy0 or dx1 <= dx0 or dy1 <= dy0:
+        return False
+
+    # Nearest/bilinear grid resample from hero hand UV block into body atlas corner
+    ys = np.linspace(sy0, sy1 - 1, dy1 - dy0)
+    xs = np.linspace(sx0, sx1 - 1, dx1 - dx0)
+    y0i = np.floor(ys).astype(int)
+    x0i = np.floor(xs).astype(int)
+    y1i = np.minimum(y0i + 1, hh - 1)
+    x1i = np.minimum(x0i + 1, hw - 1)
+    wy = (ys - y0i)[:, None, None]
+    wx = (xs - x0i)[None, :, None]
+    patch = (
+        hpx[np.ix_(y0i, x0i)] * (1 - wy) * (1 - wx)
+        + hpx[np.ix_(y0i, x1i)] * (1 - wy) * wx
+        + hpx[np.ix_(y1i, x0i)] * wy * (1 - wx)
+        + hpx[np.ix_(y1i, x1i)] * wy * wx
+    )
+    bpx[dy0:dy1, dx0:dx1] = patch
+    body_img.pixels[:] = bpx.ravel()
+    body_img.pack()
+
+    remapped = np.empty_like(huv)
+    remapped[:, 0] = dst_u0 + (huv[:, 0] - u0) / (u1 - u0) * (dst_u1 - dst_u0)
+    remapped[:, 1] = dst_v0 + (huv[:, 1] - v0) / (v1 - v0) * (dst_v1 - dst_v0)
+    for layer in list(hands.data.uv_layers):
+        hands.data.uv_layers.remove(layer)
+    layer = hands.data.uv_layers.new(name="UVMap")
+    layer.data.foreach_set("uv", remapped.ravel())
+    return True
+
+
+def _fit_bare_wrists(hands, body, wrist_x, cut_x, wrist_z, scale):
+    """Flare the grafted hand's wrist rim to meet a bare forearm flush when no wrist wraps exist."""
+    bco = coords(body)
+    hco = coords(hands)
+    for sign in (1.0, -1.0):
+        band = bco[(bco[:, 0] * sign > cut_x - 0.045 * scale) & (bco[:, 0] * sign < cut_x - 0.005 * scale)
+                   & (np.abs(bco[:, 2] - wrist_z) < 0.15 * scale)]
+        if len(band) < 12:
+            continue
+        by0, by1 = np.percentile(band[:, 1], [8, 92])
+        bz0, bz1 = np.percentile(band[:, 2], [8, 92])
+        arm_cy, arm_cz = (by0 + by1) / 2, (bz0 + bz1) / 2
+        arm_ry, arm_rz = max((by1 - by0) / 2, 1e-4), max((bz1 - bz0) / 2, 1e-4)
+
+        side_sel = hco[:, 0] * sign > wrist_x
+        if not side_sel.any():
+            continue
+        x_along = hco[:, 0] * sign
+        x_min = x_along[side_sel].min()
+        rim = side_sel & (x_along < x_min + 0.015 * scale)
+        if rim.sum() < 6:
+            continue
+        hy0, hy1 = hco[rim, 1].min(), hco[rim, 1].max()
+        hz0, hz1 = hco[rim, 2].min(), hco[rim, 2].max()
+        h_cy, h_cz = (hy0 + hy1) / 2, (hz0 + hz1) / 2
+        h_ry, h_rz = max((hy1 - hy0) / 2, 1e-4), max((hz1 - hz0) / 2, 1e-4)
+        sy = np.clip(arm_ry / h_ry, 0.85, 1.25)
+        sz = np.clip(arm_rz / h_rz, 0.85, 1.25)
+        t = np.clip(1.0 - (x_along - x_min) / (0.045 * scale), 0.0, 1.0)
+        t = t * t * (3.0 - 2.0 * t)
+        m = side_sel & (t > 0)
+        hco[m, 1] = h_cy + (arm_cy - h_cy) * t[m] + (hco[m, 1] - h_cy) * (1.0 + (sy - 1.0) * t[m])
+        hco[m, 2] = h_cz + (arm_cz - h_cz) * t[m] + (hco[m, 2] - h_cz) * (1.0 + (sz - 1.0) * t[m])
+    hands.data.vertices.foreach_set("co", hco.ravel())
+    hands.data.update()
+
+
+def swap_hands(body, hero_mesh, hero_arm, scale, bare_wrists=False):
     wrist = hero_arm.matrix_world @ hero_arm.data.bones["mixamorig:LeftHand"].head_local
     wrist_x = abs(wrist.x)
     skin_uv = _skin_uv(body, wrist_x)
@@ -415,18 +561,23 @@ def swap_hands(body, hero_mesh, hero_arm, scale):
     bm.free()
 
     hands = hero_hands(hero_mesh, wrist_x)
+    if bare_wrists:
+        _fit_bare_wrists(hands, body, wrist_x, cut_x, wrist.z, scale)
+    shaded = _pack_hero_hand_patch(body, hands, hero_mesh)
     hands.data.materials.clear()
     hands.data.materials.append(body.data.materials[0])
-    for layer in list(hands.data.uv_layers):
-        hands.data.uv_layers.remove(layer)
-    layer = hands.data.uv_layers.new(name="UVMap")
-    layer.data.foreach_set("uv", np.tile(np.array(skin_uv, np.float32), len(hands.data.loops)))
+    if not shaded:
+        for layer in list(hands.data.uv_layers):
+            hands.data.uv_layers.remove(layer)
+        layer = hands.data.uv_layers.new(name="UVMap")
+        layer.data.foreach_set("uv", np.tile(np.array(skin_uv, np.float32), len(hands.data.loops)))
     added = len(hands.data.vertices)
     activate(body)
     hands.select_set(True)
     bpy.ops.object.join()
+    uv_note = "packed shaded hand UVs into atlas corner" if shaded else f"flat skin from uv {skin_uv[0]:.3f},{skin_uv[1]:.3f}"
     log(f"hands: cut {before - (len(body.data.vertices) - added)} vertices of fused hand off at x={cut_x:.3f}, "
-        f"added the hero's hands ({added} vertices), skin from uv {skin_uv[0]:.3f},{skin_uv[1]:.3f}")
+        f"added the hero's hands ({added} vertices, bare_wrists={bare_wrists}), {uv_note}")
 
 
 def arm_report(body, hero_arm):
@@ -491,7 +642,7 @@ def main():
     bpy.data.objects.remove(rig, do_unlink=True)
     log(f"arms after straightening: {arm_report(body, hero_arm)}")
 
-    swap_hands(body, hero_mesh, hero_arm, height / 1.65)
+    swap_hands(body, hero_mesh, hero_arm, height / 1.65, bare_wrists=args.bare_wrists)
     bpy.data.objects.remove(hero_mesh, do_unlink=True)
 
     # Onto the hero's skeleton. The groups already carry its bone names.
