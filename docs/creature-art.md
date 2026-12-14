@@ -1,6 +1,6 @@
 # Drawing creatures and land pieces
 
-Prompts for Gemini (Nano Banana). Each block is complete: copy the whole block and change nothing. **The slime is drawn and modelled already**, in a newer look than the prompt below: pale blue, with no leaf. See [slime-model.md](slime-model.md). The other prompts have not been tried yet.
+Prompts for Gemini (Nano Banana). Each block is complete: copy the whole block and change nothing. **The slime is drawn and modelled already**, with the prompt below. See [slime-model.md](slime-model.md). The other prompts have not been tried yet.
 
 | Prompt | Attach this picture | What the drawing becomes |
 |---|---|---|
@@ -17,63 +17,44 @@ Prompts for Gemini (Nano Banana). Each block is complete: copy the whole block a
 2. Attach only the picture named in the table.
 3. Paste the whole block.
 4. Check the result against the list below. If one thing is wrong, use a correction line instead of starting again.
-5. Save the creature sheets as `public/assets/reference/creatures/<slime, rabbit, boar or wolf>/turnaround_4view.png`, the tree as `public/assets/reference/land/trees/tree_big_front.png` and the rock as `public/assets/reference/land/cliff_rock.png`.
+5. Save the creature sheets as `public/assets/reference/<rabbit, boar or wolf>/turnaround_4view.png`, the tree as `public/assets/reference/land/trees/tree_big_front.png` and the rock as `public/assets/reference/land/cliff_rock.png`.
 
-Do not cut the creature sheet yourself: it is cut into `front`, `back`, `left` and `right` drawings afterwards. `left` is the one facing the picture's left edge.
+Do not cut the creature sheet yourself: the checker below does it. `left` is the one facing the picture's left edge.
 
 ## Creatures
 
 ### Slime
 
+As it was drawn: `public/assets/reference/slime/`. An earlier moss-green one with a sprout on top was turned down: it belonged too much to the forest, and blended into it.
+
 ```text
-Draw a model sheet of ONE creature. It will be turned into a 3D game model by software, so accuracy and consistency matter more than a beautiful composition.
+Create a character reference sheet of ONE creature, to be turned into a 3D game model.
 
-The attached picture is ONLY a style reference. Copy its style: hand-painted anime look, clean dark ink outlines, soft painted shading, warm natural colours. Do NOT draw the boy, his clothes or any person. Do not copy his pose.
+The attached picture is ONLY a style reference. Match its style: hand-painted anime look, clean dark ink outlines, soft painted shading, warm natural feel. Do NOT draw the boy, his clothes or any person.
 
-THE CREATURE
-A small forest slime, the first and weakest monster of the game. A smooth rounded dome of thick jelly, slightly wider than it is tall. It looks simple, a little cute, and alive.
-
-IT MUST HAVE
-- One single smooth dome body with a flat base and a soft, thick, rounded lower edge.
-- Moss green colour, lighter on top and gradually darker towards the bottom.
-- A completely OPAQUE surface, like thick painted clay.
-- Two simple dark oval eyes, set apart on the front, and one tiny closed mouth between and just below them.
-- One small sprout on the very top, in the centre: a short thick stem with two thick rounded leaves, one to the left and one to the right.
-
-IT MUST NOT HAVE
-- Arms, legs, feet, ears, horns, teeth or a tongue.
-- Transparency, glow, bubbles, or anything visible inside the body.
-- Drips, splashes, slime trails or a puddle around the base.
-- More than one sprout, flowers, mushrooms, moss tufts or stones on the body.
-
-POSE
-Resting on its flat base, perfectly upright, not squashed, stretched or leaning. Calm face.
+CREATURE
+A small, cute, elementless slime, knee-high to the boy. One single solid, plump, bubbly rounded cushion-dome body, slightly wider than tall, resting upright on a flat base, with gentle, thick, pillowy rounded bubble-lobes smoothly merged along the lower cheeks and base rim (one clean unbroken dark ink outline; no detached floating bubbles). Very light, clean, pale milky ice-blue (nearly pearl-white-blue on top, softly shading to pale sky-blue near the bottom) with no pink cheeks or other colours, so it stands out against green woods and can easily be tinted or made translucent later in 3D. Painted completely OPAQUE like smooth porcelain-jelly clay for clean 3D reconstruction: not see-through, nothing visible inside. Two simple dark oval eyes set apart on the front and a tiny calm closed smile. No leaf, no sprout, no horns, no arms, no legs, no drips, no puddle.
 
 LAYOUT
-One square image, 2048 x 2048. Exactly four drawings of the same creature, in two rows of two, one centred in each quarter:
-- Top left: FRONT view, the creature looking straight at us.
-- Top right: BACK view, seen from directly behind.
-- Bottom left: SIDE view, its face turned to the LEFT edge of the picture.
-- Bottom right: SIDE view, its face turned to the RIGHT edge of the picture.
-Leave wide empty white space around each drawing. Nothing touches, overlaps or is cut off.
+One square image, 2048 x 2048, with exactly four views in a 2 x 2 arrangement, one centred in each quarter:
+- Top left: FRONT view, looking straight at us.
+- Top right: BACK view, seen from directly behind (no face at all).
+- Bottom left: SIDE view, facing the LEFT edge of the picture.
+- Bottom right: SIDE view, facing the RIGHT edge of the picture.
+Keep wide empty pure white space around each view. Nothing touches, overlaps or is cut off.
 
-HOW EACH VIEW MUST LOOK
-- Front: both eyes, the mouth and both leaves are visible.
-- Back: no face at all, only the smooth body and the sprout.
-- Sides: the same dome outline. One eye is visible, near the front edge. The sprout's two leaves line up, so it looks narrow.
-- The second side view is the exact mirror image of the first.
-
-RULES FOR ALL FOUR DRAWINGS
-- The same creature every time: same height, proportions, colours, markings and pose. Only the direction we see it from changes.
-- The camera is level with the middle of the creature and exactly straight on: no three-quarter view, no view from above or below, no perspective.
+RULES
+- The same creature in all four views: same height, proportions, colours and pose.
+- Flat, straight-on orthographic views at the creature's own height, with no three-quarter angle, no perspective and no tilt.
 - The left and right halves of the body mirror each other.
-- Every shape is solid and thick, with a closed dark outline.
-- The body outline is one clean unbroken curve.
-- Soft, even light from the front. No strong shadows and no bright white shine spots.
+- Features that stick out to the left and right (ears, cheeks, horns, leaves) line up narrow in the side views.
+- The second side view is the exact horizontal mirror image of the first.
+- Neutral standing pose, calm face, mouth closed.
+- Soft, even, centred light from the front. Clear, solid, thick shapes with closed dark outlines; no strong shadows, no bright white shine spots, no loose strands or thin wisps.
 - Plain pure white background (#FFFFFF).
 
-DO NOT ADD ANYTHING ELSE
-No ground, no shadow under the creature, no scenery, no text, no labels, no arrows, no borders, no lines between the drawings, no effects, no weapons, no extra views, no close-ups, no second creature.
+DO NOT ADD
+Ground, shadows on the ground, scenery, text, labels, arrows, borders, grid lines, effects, weapons, or extra views.
 
 Return one finished image.
 ```
@@ -322,6 +303,25 @@ Return one finished image.
 ```
 
 ## Check before using a picture
+
+Run the turnaround checker before sending drawings to 3D:
+
+```bash
+python3 tools/check_turnaround_sheet.py path/to/sheet.png --strict
+```
+
+It measures square size, pure `#FFFFFF` borders, clear centre seams, per-quadrant margins and centering, height and width parity across views, front/back bilateral silhouette symmetry, and whether the two side views mirror each other and face opposite ways.
+
+To clean off-white margins, centre all four views on one baseline, mirror the right view from the left if desired, and slice straight into `evolution-3d/raw/<name>_{front,back,left,right}.png` for `tools/image_to_3d.sh`:
+
+```bash
+python3 tools/check_turnaround_sheet.py path/to/sheet.png \
+  --mirror-right \
+  --slice evolution-3d/raw --name slime \
+  --write-sheet scratch/slime_sheet_2048.png
+```
+
+It needs Python with Pillow (`pip install pillow`). It measures outlines, not what is drawn, so look at the sheet as well:
 
 **Creatures**
 

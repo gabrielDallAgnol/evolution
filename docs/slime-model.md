@@ -1,6 +1,6 @@
 # The slime
 
-`public/assets/creatures/slime.glb`, built 14 December 2026 from the drawings on branch `slime-turnaround-sheet` (`public/assets/reference/slime/`). Three live in the woods by the house, moved by `src/game/slime.ts`.
+`public/assets/creatures/slime.glb`, built 14 December 2026 from the drawings in `public/assets/reference/slime/`. Three live in the woods by the house, moved by `src/game/slime.ts`.
 
 | | |
 |---|---|
@@ -38,7 +38,9 @@ __CREATURE__.face('angry');                       // hold an expression; null le
 
 ## Building it again
 
-Copy the four drawings to `evolution-3d/raw/slime_<front, back, left, right>.png`, then:
+```bash
+for v in front back left right; do cp public/assets/reference/slime/$v.png evolution-3d/raw/slime_$v.png; done
+```
 
 ```bash
 tools/image_to_3d.sh slime 1234 256 "front back left right"

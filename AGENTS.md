@@ -100,6 +100,7 @@ does not happen again. The full guide is [docs/character-checks.md](docs/charact
 | **Body report** | end of `tools/blender/build_tier.py` | Numbers for a built body: one closed skin, triangle budget, skinning, wrist shape, ledges, joins. `--strict` fails the build on it. |
 | **Animation check** | http://localhost:5173/?verify | Plays the hero through everything (about 3.5 minutes) and reports meshes inside the body, joints past their range, hands that miss, jumps. |
 | **Asset check** | `npm run check:assets` | Triangle and texture budgets, clips, sockets, bones. |
+| **Turnaround check** | `python3 tools/check_turnaround_sheet.py <sheet> --strict` | Checks a 2×2 creature model sheet for `#FFFFFF` margins, height/width parity, front/back symmetry and mirrored opposite side views; `--slice` outputs centered `front/back/left/right` PNGs for `image_to_3d.sh`. |
 
 Useful switches: `?lab=elbows` starts on another joint; `?lab&body=file` and `?verify&body=file`
 use the body in the hero's own file, to compare; `?lab&gear=scavenger` shows a gear tier.
