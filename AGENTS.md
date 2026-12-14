@@ -4,6 +4,78 @@ A third-person game in Three.js and TypeScript (Vite): a hero, an old house and 
 it. This page is for any agent picking the project up. It says what tools exist for checking
 work, because the ones for characters are easy to miss and expensive to do without.
 
+## This project will grow: propose tools, and propose improvements
+
+There will be more characters, more outfits, more animations and more of the world. Anything
+that is hard to get right once will have to be got right many times. So two things are asked of
+every agent working here, and both are wanted, not just allowed.
+
+### When a fix is a struggle, stop and propose a tool
+
+A struggle is a sign that a way of seeing or measuring is missing. Do not push through it by
+hand a third time. These are the signs:
+
+- You are on the second round of fixing the same thing.
+- Something you reported as done is reported back as still wrong.
+- You are judging from a picture that is not what the player sees (a render from another
+  program, a far shot, a single pose, a still of something that moves).
+- You are guessing at a cause when it could be measured.
+- Checking the result takes a long sequence done by hand each time.
+- The same question has to be asked of every new character, level or asset.
+
+When you see one, say so plainly and propose the tool before going on:
+
+1. **What the struggle is**, in a sentence: what keeps going wrong, and why the present way of
+   checking does not show it.
+2. **What tool would end it**: what it shows or measures, and how it is run (a URL, a command, a
+   flag).
+3. **What it costs**: roughly how much work, and what it touches.
+4. **Ask.** Building a tool is the owner's call. If it is small and plainly inside the task you
+   were given, build it and say that you did.
+
+The character lab is the example to follow. The hands of the clean hero were "fixed" five times
+from Blender renders and distant stills while the owner was looking at them close up and moving.
+The lab took less time to build than those rounds, found the real cause on its first use, and
+found a second problem nobody had reported.
+
+A tool worth having here:
+
+- runs the game's real code and real assets, so that what it shows is what play shows;
+- takes away whatever was in the way (the world, the camera, the speed of time, chance);
+- gives a number or a picture from a fixed view, so two attempts can be set side by side;
+- is one URL, one command or one flag, with no setup;
+- can be driven from a script, so an agent can use it without a person;
+- is written down in `docs/` and listed in the table below, in the same change that adds it.
+
+Then make what it found permanent: if a defect can be given a number, add the check to the
+report or the checker that already runs, so that the next asset is checked for it without anyone
+having to look.
+
+### Every time you solve something, say what would make the project better
+
+While you are working out a problem you see things nobody else is looking at: a number that was
+guessed and never measured, a step done by hand that could be checked, a rule that lives in one
+person's head, a file that two things depend on for different reasons, a document that is out of
+date. Say them. They are among the most useful things you can bring back.
+
+- Put them at the end of your reply, apart from the work you were asked for, under their own
+  heading.
+- Each one in a line or two: **what**, **why it would help**, and **roughly what it costs**.
+- Three good ones are better than ten. Leave out the ones you would not do yourself.
+- Propose; do not do them unasked. They are the owner's to choose between.
+- Say which ones the present task made urgent, if any.
+
+Kinds of idea that have been worth raising here: a check that would have caught the bug you just
+fixed; a limit that was set on one example and needs a second; a pipeline step that fails
+silently; a convention (a file name, a pose, a scale) that should be checked and not just
+described; a tool that exists but is not where someone would look for it.
+
+### Write down what you learn
+
+When you find a cause, put it in `docs/` with the numbers, in the document about that thing, and
+say what was tried that did not work. The next agent starts from what is written, not from what
+you remember. If you add a tool, a check or a rule, update this page too.
+
 ## Running it
 
 ```bash
