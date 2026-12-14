@@ -150,10 +150,12 @@ for (const file of glbs) {
   const isHero = rel === 'hero/hero_master.glb';
   const isTool = rel.startsWith('tools/');
   const isArmour = rel.startsWith('armour/');
+  // A whole body that takes the hero's place (armour/set_<tier>.glb) is a character, not a piece worn over one.
+  const isBody = isArmour && path.basename(rel).startsWith('set_');
   const isCharacter = isHero || rel.startsWith('npc/') || rel.startsWith('enemies/') || rel.startsWith('creatures/');
 
   // Triangle budget
-  const triLimit = isCharacter ? 22000 : rel.startsWith('home/house_') ? 25000 : 3500;
+  const triLimit = isCharacter || isBody ? 22000 : rel.startsWith('home/house_') ? 25000 : 3500;
   if (tris <= triLimit) ok(`Triangles: ${tris.toLocaleString()} (budget <= ${triLimit.toLocaleString()}), ${(bytes / 1024).toFixed(0)} KB`);
   else fail(`Triangles: ${tris.toLocaleString()} exceeds budget of ${triLimit.toLocaleString()}`);
 
@@ -163,7 +165,7 @@ for (const file of glbs) {
   } else {
     for (const img of images) {
       const dims = img.width && img.height ? `${img.width}x${img.height}` : 'unknown dims';
-      const maxDim = isHero || rel.startsWith('home/house_') ? 2048 : 1024;
+      const maxDim = isHero || isBody || rel.startsWith('home/house_') ? 2048 : 1024;
       if (img.width && Math.max(img.width, img.height) > maxDim) {
         warn(`Texture "${img.name}" is ${dims} (recommended <= ${maxDim}px)`);
       } else {

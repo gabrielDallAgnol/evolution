@@ -24,7 +24,8 @@ What it does:
      look at it squarely and are not hidden from it, mixed; what none looks at squarely takes
      its colour from around it.
   3. Rigs it the way the hero was rigged and straightens its arms into the hero's T-pose.
-  4. Cuts its fused hands off and puts the hero's own hands on, fingers and all.
+  4. Cuts its fused hands off and puts the hero's own hands on, fingers and all, with their
+     painting tinted to this body's skin. --bare-wrists flares them to meet a bare forearm.
   5. Binds it to the hero's skeleton and exports it.
 """
 import os
@@ -38,7 +39,7 @@ from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _common import REPO_ROOT, clear_scene, ensure_dir, log, parse_args, render_preview, tri_count  # noqa: E402
-from hands import CUT, _skin_uv  # noqa: E402
+from hands import CUT  # noqa: E402
 from project_texture import bleed, load_pixels  # noqa: E402
 import rig_for_mixamo  # noqa: E402
 from rig_for_mixamo import build_armature, skin, straighten_arms_to_t_pose  # noqa: E402
@@ -46,11 +47,13 @@ from rig_for_mixamo import build_armature, skin, straighten_arms_to_t_pose  # no
 VIEWS = ("front", "back", "left", "right")
 TILE = 1024  # each drawing is this many pixels square
 ATLAS = 2048  # the body's texture
-UV_USED = 0.96      # of the texture, from its bottom left; the rest is kept for the hands' skin colour
+BODY_ROWS = 0.83    # of the texture's height, from the bottom, is the body's; the strip above is the hands'
 SIDE_TRUST = 0.75   # how much a side drawing counts against the front and back ones
 MIRROR_TRUST = 0.5  # and a side drawing borrowed, mirrored, for the side that has none
 SAME_SHAPE = 0.02   # metres: the two sides of the body match where they are this close, mirrored
 SHARP = 6           # how fast a drawing gives way to one that looks at the surface more squarely
+ARM_REACH = 0.085   # metres at the hero's size: this close to an arm's middle is arm, for the side drawings
+ARM_SHADOW = 0.03   # metres: how much wider than itself an arm hides the body behind it from a side drawing
 GLANCE = 0.12       # a drawing looking at a surface no more squarely than this only glances off it
 HEAD_FROM = 0.77    # of the body's height: above this is the head
 INK_LINE = 9        # pixels: the outline's ink, which the colour fill starts inside of
@@ -59,7 +62,10 @@ INK_LINE = 9        # pixels: the outline's ink, which the colour fill starts in
 def extra_args(p):
     p.add_argument("--hero", default=os.path.join(REPO_ROOT, "public", "assets", "hero", "hero_master.glb"))
     p.add_argument("--out", default=None, help="default public/assets/armour/set_<name>.glb")
-    p.add_argument("--tris", type=int, default=36000, help="triangles to thin the generated shape down to")
+    p.add_argument("--bare-wrists", action="store_true",
+                   help="character has no wrist wraps hiding the hand seam; match forearm thickness flush at the cut")
+    p.add_argument("--tris", type=int, default=18500,
+                   help="triangles to thin the generated shape down to; with the hands on, this default lands under the asset check's 22,000")
 
 
 def only(objs, kind):
@@ -288,6 +294,26 @@ def paint(body, name, raw_dir, height):
         out[edges[:, 1]] |= flag[edges[:, 0]]
         return out
 
+    # The arms, as the pose they were drawn in. From the side an arm hangs in front of the body,
+    # and the drawn arm never lies exactly where this body's arm does: a side drawing would put
+    # tunic on the arm's edge and arm on the tunic beside it. So the arms are left to the front and
+    # back drawings, and so is the strip of the body the arm hangs in front of.
+    scale = height / 1.65
+    on_arm = np.zeros(len(co), bool)
+    for sign in (1.0, -1.0):
+        at = [np.array(rig_for_mixamo.SIDE[n], np.float32) * np.array([sign, 1, 1], np.float32) * scale
+              for n in ("Arm", "ForeArm", "Hand", "HandEnd")]
+        line = [at[0] + (at[1] - at[0]) * 0.25, at[1], at[2], at[3] + (at[3] - at[2])]  # the shoulder cap stays
+        # Drawn from the side the arm may hang anywhere from its true foreshortened length to
+        # straight down, so the strip runs from under the shoulder cap to where a straight arm ends.
+        length = sum(float(np.linalg.norm(b - a)) for a, b in zip(line, line[1:]))
+        top = at[0][2] - 0.05 * scale
+        on_arm |= (np.abs(co[:, 1] - at[0][1]) < ARM_REACH * scale) & (co[:, 2] < top) & (co[:, 2] > top - length)
+        for a, b in zip(line, line[1:]):
+            d = b - a
+            t = np.clip(((co - a) @ d) / (d @ d), 0, 1)
+            on_arm |= np.linalg.norm(co - (a + t[:, None] * d), axis=1) < ARM_REACH * scale
+
     # How much each drawing counts at each vertex.
     head = co[:, 2] > z0 + HEAD_FROM * height
     ear_line = (co[head, 1].min() + co[head, 1].max()) / 2
@@ -296,13 +322,25 @@ def paint(body, name, raw_dir, height):
         cam = Vector(v["to_cam"])
         facing = vnorm @ np.array(v["to_cam"], np.float32)
         w = np.clip((facing - 0.12) / 0.88, 0, 1)
+        side_view = v["name"] in ("left", "right")
+        # From the side, whatever stands in front (an arm) hides a little more than its own outline.
+        nudges = [Vector((0, 0, 0))] + ([Vector((0, dy, dz)) * ARM_SHADOW for dy, dz in ((1, 0), (-1, 0), (0, 1), (0, -1))] if side_view else [])
         hidden = np.zeros(len(co), bool)
         for i in np.nonzero(facing > 0.12)[0]:
-            hidden[i] = tree.ray_cast(Vector(co[i]) + Vector(vnorm[i]) * 0.004, cam)[0] is not None
+            start = Vector(co[i]) + Vector(vnorm[i]) * 0.004
+            hidden[i] = tree.ray_cast(start, cam)[0] is not None
+            for n in nudges[1:]:
+                if hidden[i]:
+                    break
+                # beside the point the ray may start under the body's own skin: only something
+                # standing clear of the surface counts
+                gap = tree.ray_cast(start + n, cam)[3]
+                hidden[i] = gap is not None and gap > 2 * ARM_SHADOW
         # A vertex beside a hidden one is at the edge of whatever hides it, and would carry that
         # thing's colour onto the surface behind it.
         w[to_neighbours(hidden)] = 0
-        if v["name"] in ("left", "right"):
+        if side_view:
+            w[on_arm] = 0
             # On the head a side drawing paints the hair behind the ear and nothing in front of
             # it. A profile has to land on the face to the centimetre or the face shows twice
             # from an angle, and a drawn profile never matches a generated head that well.
@@ -349,7 +387,7 @@ def paint(body, name, raw_dir, height):
         smooth = acc / np.maximum(cnt, 1)[:, None]
         colour[~painted] = smooth[~painted]
 
-    # A texture of its own: the surface unwrapped, a corner kept free for the hands' skin colour.
+    # A texture of its own: the surface unwrapped, a strip along the top kept free for the hands.
     activate(body)
     bpy.ops.object.mode_set(mode="EDIT")
     bpy.ops.mesh.select_all(action="SELECT")
@@ -359,7 +397,7 @@ def paint(body, name, raw_dir, height):
     uv_layer = me.uv_layers.active
     uvs = np.empty(len(me.loops) * 2, np.float32)
     uv_layer.data.foreach_get("uv", uvs)
-    uvs = uvs.reshape(-1, 2) * UV_USED
+    uvs = uvs.reshape(-1, 2) * np.array([1.0, BODY_ROWS], np.float32)
     uv_layer.data.foreach_set("uv", uvs.ravel())
     me.calc_loop_triangles()
     tri_loops = np.empty(len(me.loop_triangles) * 3, np.int32)
@@ -527,44 +565,142 @@ def hero_hands(hero_mesh, wrist_x):
     return hands
 
 
-def skin_texel(body, wrist_x):
-    """Put the colour of bare skin in the texture's kept corner, and return that corner's UV.
+def atlas_of(obj):
+    return next(n.image for m in obj.data.materials if m and m.use_nodes for n in m.node_tree.nodes
+                if n.type == "TEX_IMAGE" and n.image)
 
-    The colour is read off the drawn hands before they are cut off. A drawn hand is not all skin:
-    it may be wrapped or gloved in part, and it has ink lines. Skin is the bright, warm part, so
-    of the brightest quarter of the hand take a colour well up in warmth.
-    """
-    me = body.data
-    image = next(n.image for n in me.materials[0].node_tree.nodes if n.type == "TEX_IMAGE")
+
+def image_pixels(image):
     w, h = image.size
     px = np.empty(w * h * 4, np.float32)
     image.pixels.foreach_get(px)
-    px = px.reshape(h, w, 4)
+    return px.reshape(h, w, 4)  # bottom row first, as UVs count
+
+
+def loop_uvs(obj):
+    uv = np.empty(len(obj.data.loops) * 2, np.float32)
+    obj.data.uv_layers.active.data.foreach_get("uv", uv)
+    return uv.reshape(-1, 2)
+
+
+def drawn_skin(body, wrist_x):
+    """The colour of bare skin on the drawn hands, read before they are cut off.
+
+    A drawn hand is not all skin: it may be wrapped or gloved in part, and it has ink lines. Skin
+    is the bright, warm part, so of the brightest quarter of the hand take a colour well up in warmth.
+    """
+    me = body.data
+    px = image_pixels(atlas_of(body))
+    h, w = px.shape[:2]
     co = coords(body)
     loop_vert = np.empty(len(me.loops), np.int32)
     me.loops.foreach_get("vertex_index", loop_vert)
-    uv = np.empty(len(me.loops) * 2, np.float32)
-    me.uv_layers.active.data.foreach_get("uv", uv)
-    uv = uv.reshape(-1, 2)[np.abs(co[loop_vert, 0]) > wrist_x + 0.03]
+    uv = loop_uvs(body)[np.abs(co[loop_vert, 0]) > wrist_x + 0.03]
     if not len(uv):
-        return _skin_uv(body, wrist_x)
+        return None
     rgb = px[np.clip((uv[:, 1] * h).astype(int), 0, h - 1), np.clip((uv[:, 0] * w).astype(int), 0, w - 1), :3]
     bright = rgb.max(axis=1)
     warmth = (bright - rgb.min(axis=1)) / np.maximum(bright, 1e-6)
     lit = np.nonzero(bright >= np.percentile(bright, 75))[0]
-    skin = rgb[lit[np.argsort(warmth[lit])[len(lit) * 3 // 4]]]
-    edge = int(h * (UV_USED + 0.01))
-    px[edge:, edge:, :3] = skin
+    return rgb[lit[np.argsort(warmth[lit])[len(lit) * 3 // 4]]]
+
+
+def paint_hands(body, hands, hero_mesh, skin):
+    """Give the hero's hands a place in the body's texture, in the strip kept for them.
+
+    The hero's hands are painted (knuckles, nails, the lines of the palm), and that painting is
+    copied across, tinted to this body's skin so the hand and the arm are one colour at the wrist.
+    A hero whose hands are one flat colour gives a flat swatch of this body's skin instead.
+    """
+    image = atlas_of(body)
+    px = image_pixels(image)
+    h, w = px.shape[:2]
+    lo, hi = BODY_ROWS + 0.01, 0.995
+    huv = loop_uvs(hands) if hands.data.uv_layers.active else None
+    hero_image = next((n.image for m in hero_mesh.data.materials if m and m.use_nodes
+                       for n in m.node_tree.nodes if n.type == "TEX_IMAGE" and n.image), None)
+    painted = huv is not None and hero_image is not None and np.ptp(huv[:, 0]) > 0.02 and np.ptp(huv[:, 1]) > 0.02
+    if painted:
+        src = image_pixels(hero_image)
+        sh, sw = src.shape[:2]
+        (u0, v0), (u1, v1) = huv.min(axis=0), huv.max(axis=0)
+        pad = 6 / sw  # a little of what the hero's texture has round its hands, for the seams
+        u0, v0, u1, v1 = u0 - pad, v0 - pad, u1 + pad, v1 + pad
+        wide = min((hi - lo) * (u1 - u0) / (v1 - v0), 0.99)
+        x0, y0 = int(0.005 * w), int(lo * h)
+        nx, ny = int(wide * w), int((hi - lo) * h)
+        xs = np.clip(np.linspace(u0 * sw, u1 * sw, nx), 0, sw - 1.001)
+        ys = np.clip(np.linspace(v0 * sh, v1 * sh, ny), 0, sh - 1.001)
+        xi, yi = xs.astype(int), ys.astype(int)
+        fx, fy = (xs - xi)[None, :, None], (ys - yi)[:, None, None]
+        rgb = src[..., :3]
+        patch = (rgb[np.ix_(yi, xi)] * (1 - fy) * (1 - fx) + rgb[np.ix_(yi, xi + 1)] * (1 - fy) * fx
+                 + rgb[np.ix_(yi + 1, xi)] * fy * (1 - fx) + rgb[np.ix_(yi + 1, xi + 1)] * fy * fx)
+        note = "the hero's painted hands"
+        if skin is not None:
+            own = src[np.clip((huv[:, 1] * sh).astype(int), 0, sh - 1), np.clip((huv[:, 0] * sw).astype(int), 0, sw - 1), :3]
+            tint = np.clip(skin / np.maximum(np.median(own, axis=0), 1e-3), 0.5, 1.6)
+            patch = np.clip(patch * tint, 0, 1)
+            note += f", tinted to this body's skin {tuple(int(c * 255) for c in skin)}"
+        px[y0:y0 + ny, x0:x0 + nx, :3] = patch
+        uv = np.empty_like(huv)
+        uv[:, 0] = (x0 + (huv[:, 0] - u0) / (u1 - u0) * nx) / w
+        uv[:, 1] = (y0 + (huv[:, 1] - v0) / (v1 - v0) * ny) / h
+    else:
+        colour = skin if skin is not None else px[: int(BODY_ROWS * h), :, :3].reshape(-1, 3).mean(axis=0)
+        px[int(lo * h):, :, :3] = colour
+        uv = np.tile(np.array([0.5, (lo + hi) / 2], np.float32), (len(hands.data.loops), 1))
+        note = f"one flat skin colour {tuple(int(c * 255) for c in colour)}"
     image.pixels.foreach_set(px.ravel())
     image.pack()
-    log(f"hands: skin colour {tuple(int(c * 255) for c in skin)} from the drawn hands")
-    return (0.5 + UV_USED / 2 + 0.005,) * 2
+    for layer in list(hands.data.uv_layers):
+        hands.data.uv_layers.remove(layer)
+    layer = hands.data.uv_layers.new(name="UVMap")
+    layer.data.foreach_set("uv", uv.astype(np.float32).ravel())
+    return note
 
 
-def swap_hands(body, hero_mesh, hero_arm, scale):
+def _fit_bare_wrists(hands, body, wrist_x, cut_x, wrist_z, scale):
+    """Flare the grafted hand's wrist rim to meet a bare forearm flush when no wrist wraps exist."""
+    bco = coords(body)
+    hco = coords(hands)
+    for sign in (1.0, -1.0):
+        band = bco[(bco[:, 0] * sign > cut_x - 0.045 * scale) & (bco[:, 0] * sign < cut_x - 0.005 * scale)
+                   & (np.abs(bco[:, 2] - wrist_z) < 0.15 * scale)]
+        if len(band) < 12:
+            continue
+        by0, by1 = np.percentile(band[:, 1], [8, 92])
+        bz0, bz1 = np.percentile(band[:, 2], [8, 92])
+        arm_cy, arm_cz = (by0 + by1) / 2, (bz0 + bz1) / 2
+        arm_ry, arm_rz = max((by1 - by0) / 2, 1e-4), max((bz1 - bz0) / 2, 1e-4)
+
+        side_sel = hco[:, 0] * sign > wrist_x
+        if not side_sel.any():
+            continue
+        x_along = hco[:, 0] * sign
+        x_min = x_along[side_sel].min()
+        rim = side_sel & (x_along < x_min + 0.015 * scale)
+        if rim.sum() < 6:
+            continue
+        hy0, hy1 = hco[rim, 1].min(), hco[rim, 1].max()
+        hz0, hz1 = hco[rim, 2].min(), hco[rim, 2].max()
+        h_cy, h_cz = (hy0 + hy1) / 2, (hz0 + hz1) / 2
+        h_ry, h_rz = max((hy1 - hy0) / 2, 1e-4), max((hz1 - hz0) / 2, 1e-4)
+        sy = np.clip(arm_ry / h_ry, 0.85, 1.25)
+        sz = np.clip(arm_rz / h_rz, 0.85, 1.25)
+        t = np.clip(1.0 - (x_along - x_min) / (0.045 * scale), 0.0, 1.0)
+        t = t * t * (3.0 - 2.0 * t)
+        m = side_sel & (t > 0)
+        hco[m, 1] = h_cy + (arm_cy - h_cy) * t[m] + (hco[m, 1] - h_cy) * (1.0 + (sy - 1.0) * t[m])
+        hco[m, 2] = h_cz + (arm_cz - h_cz) * t[m] + (hco[m, 2] - h_cz) * (1.0 + (sz - 1.0) * t[m])
+    hands.data.vertices.foreach_set("co", hco.ravel())
+    hands.data.update()
+
+
+def swap_hands(body, hero_mesh, hero_arm, scale, bare_wrists=False):
     wrist = hero_arm.matrix_world @ hero_arm.data.bones["mixamorig:LeftHand"].head_local
     wrist_x = abs(wrist.x)
-    skin_uv = skin_texel(body, wrist_x)
+    skin = drawn_skin(body, wrist_x)
     cut_x = wrist_x + CUT * scale
     bm = bmesh.new()
     bm.from_mesh(body.data)
@@ -580,18 +716,17 @@ def swap_hands(body, hero_mesh, hero_arm, scale):
     bm.free()
 
     hands = hero_hands(hero_mesh, wrist_x)
+    if bare_wrists:
+        _fit_bare_wrists(hands, body, wrist_x, cut_x, wrist.z, scale)
+    note = paint_hands(body, hands, hero_mesh, skin)
     hands.data.materials.clear()
     hands.data.materials.append(body.data.materials[0])
-    for layer in list(hands.data.uv_layers):
-        hands.data.uv_layers.remove(layer)
-    layer = hands.data.uv_layers.new(name="UVMap")
-    layer.data.foreach_set("uv", np.tile(np.array(skin_uv, np.float32), len(hands.data.loops)))
     added = len(hands.data.vertices)
     activate(body)
     hands.select_set(True)
     bpy.ops.object.join()
     log(f"hands: cut {before - (len(body.data.vertices) - added)} vertices of fused hand off at x={cut_x:.3f}, "
-        f"added the hero's hands ({added} vertices), skin from uv {skin_uv[0]:.3f},{skin_uv[1]:.3f}")
+        f"added the hero's hands ({added} vertices{', flared to the bare forearm' if bare_wrists else ''}) with {note}")
 
 
 def arm_report(body, hero_arm):
@@ -653,7 +788,7 @@ def main():
     bpy.data.objects.remove(rig, do_unlink=True)
     log(f"arms after straightening: {arm_report(body, hero_arm)}")
 
-    swap_hands(body, hero_mesh, hero_arm, height / 1.65)
+    swap_hands(body, hero_mesh, hero_arm, height / 1.65, bare_wrists=args.bare_wrists)
     bpy.data.objects.remove(hero_mesh, do_unlink=True)
 
     # Onto the hero's skeleton. The groups already carry its bone names.

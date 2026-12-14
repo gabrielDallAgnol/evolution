@@ -67,7 +67,7 @@ def _source_frame(verts, faces, sets):
     return wrist, fingers, palm, thumb, abs((middle_tip - wrist).dot(fingers))
 
 
-def _shape(verts, faces, sets, scale, arm_half_thick, arm_half_wide):
+def _shape(verts, faces, sets, scale, arm_half_thick, arm_half_wide, wrist_fit=WRIST_FIT):
     """The source hand, resized for the character, as offsets from its wrist in hand axes (along, palm, thumb).
 
     `arm_half_thick` and `arm_half_wide` are the arm's own half sizes at the cut, top to bottom
@@ -78,8 +78,8 @@ def _shape(verts, faces, sets, scale, arm_half_thick, arm_half_wide):
     cap = {i for f, s in zip(faces, sets) if s == WRIST_SETS[1] for i in f}
     source_thick = max(abs((verts[i] - wrist).dot(palm)) for i in cap) * size
     source_wide = max(abs((verts[i] - wrist).dot(thumb)) for i in cap) * size
-    flare_thick = arm_half_thick * WRIST_FIT / source_thick
-    flare_wide = arm_half_wide * WRIST_FIT / source_wide
+    flare_thick = arm_half_thick * wrist_fit / source_thick
+    flare_wide = arm_half_wide * wrist_fit / source_wide
     shaped = []
     for v in verts:
         d = v - wrist
@@ -149,7 +149,7 @@ def _weights(shaped, faces, sets, side):
     return smooth
 
 
-def _graft(mesh_obj, arm_obj, side, scale, uv, source, log):
+def _graft(mesh_obj, arm_obj, side, scale, uv, source, log, wrist_fit=WRIST_FIT):
     verts, faces, sets = source
     sign = 1.0 if side == "Left" else -1.0
     hand_bone = arm_obj.data.bones[f"mixamorig:{side}Hand"]
@@ -175,7 +175,7 @@ def _graft(mesh_obj, arm_obj, side, scale, uv, source, log):
         centre_y, centre_z, half_wide, half_thick = wrist.y, wrist.z, 0.043 * scale, 0.043 * scale
     log(f"{side} arm at the cut: centre y={centre_y:.3f} z={centre_z:.3f} (bone y={wrist.y:.3f} z={wrist.z:.3f}), "
         f"{half_wide * 2:.3f} front to back, {half_thick * 2:.3f} top to bottom")
-    shaped = _shape(verts, faces, sets, scale, half_thick, half_wide)
+    shaped = _shape(verts, faces, sets, scale, half_thick, half_wide, wrist_fit=wrist_fit)
     origin = Vector((wrist.x, centre_y, centre_z))
 
     # Hand axes -> the world, for this side of a T-pose: fingers out along the arm, palm down,
@@ -267,7 +267,7 @@ def _skin_uv(mesh_obj, wrist_x):
     return samples[len(samples) * 2 // 3][1]
 
 
-def add_hands(arm_obj, mesh_obj, log):
+def add_hands(arm_obj, mesh_obj, log, wrist_fit=WRIST_FIT):
     """Replace both hands on `mesh_obj` and add their finger bones to `arm_obj`. Returns the bone names."""
     arm_obj.data.pose_position = "REST"
     bpy.context.view_layer.update()
@@ -280,7 +280,7 @@ def add_hands(arm_obj, mesh_obj, log):
 
     specs = []
     for side in ("Left", "Right"):
-        specs += _graft(mesh_obj, arm_obj, side, scale, uv, source, log)
+        specs += _graft(mesh_obj, arm_obj, side, scale, uv, source, log, wrist_fit=wrist_fit)
 
     bpy.ops.object.select_all(action="DESELECT")
     arm_obj.select_set(True)
