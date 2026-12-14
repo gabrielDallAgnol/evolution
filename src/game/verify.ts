@@ -618,7 +618,7 @@ export async function runVerification(game: VerifyTarget, onProgress: (text: str
     }
   };
 
-  // Open ground on the path, clear of trees.
+  // Open ground on the track, clear of trees.
   const open = { x: game.level.spawn.x + 28, z: -1.5 };
   const toOpen = () => {
     game.teleport(open.x, 0, open.z);

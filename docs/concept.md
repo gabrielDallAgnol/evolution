@@ -2,6 +2,14 @@
 
 The concept as agreed so far. Art and animation are covered in [blender-pipeline.md](blender-pipeline.md); what the first demo needs is in [demo-plan.md](demo-plan.md).
 
+## The first part is the house and the forest (13 December 2026)
+
+This section wins over everything below it.
+
+- The first part of the game is only the old house and the woods around it. The grey-box tower, its floors, gates and bells are out of the world (they are in git history, last in commit `2a1788a`).
+- An overgrown track leads from the yard and is lost among the trees. A thicket closes the woods on every side.
+- The story and the world beyond are in [story-and-world.md](story-and-world.md). What the tower is, is still open.
+
 ## New direction (12 December 2026)
 
 The focus is moving toward management and away from combat. The sections below this one describe the earlier combat-led concept and have not been rewritten yet; where they disagree with this section, this section wins.

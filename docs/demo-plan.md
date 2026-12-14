@@ -14,6 +14,8 @@ How assets are named, reused and upgraded is designed in [asset-system.md](asset
 
 Names of items, creatures and the friend below are placeholders. Several parts of this plan rest on proposals that are not agreed yet; they are listed in [Decisions that block work](#decisions-that-block-work).
 
+> **13 December 2026:** the tower has been taken out of the world; the first part is the house and the forest only (see [concept.md](concept.md)). Everything about the tower below is on hold.
+
 ## What the demo has to prove
 
 That fixing up the house is satisfying on its own, and that the tower makes it better. One session of 20 to 30 minutes:
@@ -49,7 +51,7 @@ If a player reaches step 3 and wants to keep going before the tower has appeared
 | Have | Where |
 |---|---|
 | Third-person game shell: title, pause, mouse and stick camera that avoids walls, keyboard and gamepad | `src/game/game.ts`, `input.ts` |
-| Grey-box world: the house (a solid box), 150 trees, a path, the tower on the horizon with three floors and stairs | `src/game/level.ts` |
+| The world: the house and its yard, 560 trees, an overgrown track, a thicket all round | `src/game/level.ts` |
 | Movement in every direction with walls, obstacles, ramps and edges; roll, three-hit combo, block | `src/game/level.ts`, `game.ts` |
 | Hero mesh, rigged, 14k tris, combat clips only (`idle walk run attack1 attack2 attack3 block roll jump hit`) | `public/assets/hero/hero_master.glb` |
 | Toon ramp and ink outline for any GLB; slash trail, dust, sparks | `src/engine3d/` |

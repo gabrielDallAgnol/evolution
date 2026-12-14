@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { attachInkOutline, createToonMaterial } from '../engine3d/toonMaterial';
 import { loadStaticGlb } from './assets';
-import { FOREST, HOME_X, HOUSE, type Level, type TreeInstance, type TreeKind } from './level';
+import { FOREST, HOME_X, HOUSE, TRACK, type Level, type TreeInstance, type TreeKind } from './level';
 
 /**
  * Draws the woods: every standing tree, the undergrowth and the forest floor around home.
@@ -441,10 +441,12 @@ function forestFloor(level: Level, rand: () => number): THREE.Mesh {
   for (let i = 0; i < 2600; i++) {
     dab(FOREST.x + (rand() - 0.5) * size, FOREST.z + (rand() - 0.5) * size, 0.6 + rand() * 2.6, tones[Math.floor(rand() * tones.length)], 0.3 + rand() * 0.3);
   }
-  // Worn earth before the door, at the start of the path and along both its edges.
+  // Worn earth before the door.
   for (let i = 0; i < 90; i++) dab(HOME_X + rand() * 10, -2.6 + (rand() - 0.5) * 3.2, 0.5 + rand() * 1.3, '101,90,68', 0.13); // (long unused)
-  for (let x = HOME_X + 7; x < FOREST.x + size / 2; x += 0.5) {
-    for (const z of [-2.7, -0.3]) dab(x, z + (rand() - 0.5) * 0.7, 0.4 + rand() * 0.6, '97,88,68', 0.45);
+  // The track: two worn ruts that fade as the woods take them back.
+  for (let x = HOME_X + 7; x < TRACK.end; x += 0.4) {
+    const worn = 1 - (x - HOME_X - 7) / (TRACK.end - HOME_X - 7);
+    for (const z of [TRACK.z - 0.75, TRACK.z + 0.75]) dab(x, z + (rand() - 0.5) * 0.5, 0.4 + rand() * 0.6, '97,88,68', 0.15 + 0.4 * worn);
   }
   // The house has no floor but trodden earth, with a worn way out of the door and the ash of an old fire.
   for (let i = 0; i < 120; i++) {
@@ -520,12 +522,12 @@ export function createForest(level: Level): Forest {
   const trodden = (x: number, z: number) =>
     (Math.abs(x - HOUSE.x) < HOUSE.halfX + 0.14 && Math.abs(z - HOUSE.z) < HOUSE.halfZ + 0.14) || // the house
     (x > HOME_X + 3 && x < HOME_X + 9 && Math.abs(z + 2.4) < 0.6) || // what is left of the way to the door
-    (x > HOME_X + 7 && Math.abs(z + 1.5) < 1.3) || // the path
+    (x > HOME_X + 7 && x < TRACK.end && Math.abs(Math.abs(z - TRACK.z) - 0.75) < 0.5 * (1 - (x - HOME_X) / (TRACK.end - HOME_X))) || // the ruts of the track
     (x > HOME_X + 2 && x < HOME_X + 12.5 && z > 1.8 && z < 4); // the things to try
   const clearing = (x: number, z: number) => Math.hypot(x - HOME_X, z + 4) < 10 || (x > HOME_X && x < HOME_X + 14 && z > -7 && z < 7);
-  /** Solid things (and what the hero walks on) keep well clear of the path and the yard. */
+  /** Solid things (and what the hero walks on) keep clear of the track and the yard. */
   const open = (x: number, z: number, gap: number) =>
-    clearing(x, z) || (x > HOME_X && Math.abs(z + 1.5) < 4.5 + gap) || level.trees.some((t) => Math.hypot(t.x - x, t.z - z) < gap + t.radius);
+    clearing(x, z) || (x > HOME_X && x < TRACK.end && Math.abs(z - TRACK.z) < 3 + gap) || level.trees.some((t) => Math.hypot(t.x - x, t.z - z) < gap + t.radius);
   const spots = (count: number, ok: (x: number, z: number) => boolean) => {
     const out: Array<[number, number]> = [];
     for (let tries = 0; out.length < count && tries < count * 12; tries++) {
@@ -559,7 +561,7 @@ export function createForest(level: Level): Forest {
     flowerGeometry(),
     0.3,
     26,
-    spots(700, (x, z) => !trodden(x, z) && (clearing(x, z) || Math.abs(z + 1.5) < 7 || rand() < 0.15)).map(([x, z]) => item(x, z, rand() * 6.3, 0.8 + rand() * 0.5, tinted([0xe8e2d0, 0xd8c46a, 0xa9a4cc], 0.06)))
+    spots(700, (x, z) => !trodden(x, z) && (clearing(x, z) || (x > HOME_X && x < TRACK.end && Math.abs(z - TRACK.z) < 7) || rand() < 0.15)).map(([x, z]) => item(x, z, rand() * 6.3, 0.8 + rand() * 0.5, tinted([0xe8e2d0, 0xd8c46a, 0xa9a4cc], 0.06)))
   );
 
   // ----- Nobody has lived here for years: the yard stands high, and weeds crowd the walls, inside as well -----
@@ -609,7 +611,6 @@ export function createForest(level: Level): Forest {
     const a = (i / 420) * Math.PI * 2;
     const r = FOREST.radius - 9 + rand() * 13;
     const [x, z] = [FOREST.x + Math.cos(a) * r, FOREST.z + Math.sin(a) * r];
-    if (x > HOME_X && Math.abs(z + 1.5) < 9) continue;
     thicket.push(item(x, z, rand() * 6.3, 1.9 + rand() * 1.6, tinted([0xb4c4a4, 0xa2b498], 0.1)));
   }
   const block = (x: number, z: number, rx: number, rz: number, top: number) => level.blockers.push({ x0: x - rx, x1: x + rx, z0: z - rz, z1: z + rz, y0: 0, y1: top, round: (rx + rz) / 2 });

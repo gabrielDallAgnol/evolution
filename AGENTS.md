@@ -152,6 +152,9 @@ tools/image_to_3d.sh hero_clean 1234 384 "front back left right"
 - [docs/hero-model-analysis.md](docs/hero-model-analysis.md): what was wrong with the hero's model and how the body build deals with it.
 - [docs/hero-spec.md](docs/hero-spec.md): how the hero moves, and the animation check's limits.
 - [docs/blender-pipeline.md](docs/blender-pipeline.md): the hero's own asset pipeline.
+- [docs/story-and-world.md](docs/story-and-world.md): the agreed story, world, hero and creatures. Read this before proposing content.
+- [docs/creature-art.md](docs/creature-art.md): how to have a creature drawn, with the prompts.
+- [docs/home-hill-plan.md](docs/home-hill-plan.md): the plan for the cliff and the journey to the village.
 - [docs/concept.md](docs/concept.md) and [docs/demo-plan.md](docs/demo-plan.md): what the game is and what comes first.
 
 ## Working in this folder

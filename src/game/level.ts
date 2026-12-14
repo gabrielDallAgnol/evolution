@@ -1,11 +1,10 @@
 import * as THREE from 'three';
 
 /**
- * The Spire as one continuous world seen from above and in front (X across, Z toward the
- * camera, Y up). Each floor is a wide, deep room with its front wall cut away; the hero moves
- * freely across it. Home sits on the ground beside the tower's foot and the floors stack above
- * it, so going home is the same view scrolled down. Everything here is grey-box: boxes stand
- * in for the kit pieces listed in docs/demo-plan.md.
+ * The first part of the game: an old house in a clearing, and the woods round it (X and Z across
+ * the ground, Y up). An overgrown track leads away from the yard and is lost among the trees;
+ * past the thicket at the woods' edge there is nowhere to go yet. The house itself is built in
+ * house.ts and the woods are drawn by forest.ts.
  */
 
 /** A walkable rectangle. Flat when y0 === y1, otherwise a ramp rising along X from x0 to x1. */
@@ -21,7 +20,7 @@ export interface Surface {
   solid?: boolean;
 }
 
-/** Something that stops the hero: a wall, a pillar, a crate, a gate. */
+/** Something that stops the hero: a wall, a trunk, a boulder. */
 export interface Blocker {
   x0: number;
   x1: number;
@@ -31,24 +30,6 @@ export interface Blocker {
   y1: number;
   /** Round (a trunk, a stump, a boulder): this far from the middle of the box. A body slides off it instead of catching on a corner. */
   round?: number;
-  /** Set on gate doors; an open gate does not block. */
-  gate?: Gate;
-}
-
-export interface Gate {
-  /** The floor whose bell opens it (1-based). */
-  floor: number;
-  open: boolean;
-  mesh: THREE.Mesh;
-}
-
-export interface FloorInfo {
-  /** 1-based floor number. */
-  n: number;
-  /** Height of the walking surface. */
-  y: number;
-  /** Where the floor's bell hangs. */
-  bell: THREE.Vector3;
 }
 
 /** Something the hero can walk up to and use. What happens depends on its kind and what is in hand. */
@@ -96,8 +77,6 @@ export interface Level {
   group: THREE.Group;
   surfaces: Surface[];
   blockers: Blocker[];
-  gates: Gate[];
-  floors: FloorInfo[];
   spawn: { x: number; y: number; z: number };
   /** Meshes the third-person camera must not pass through. */
   cameraSolids: THREE.Object3D[];
@@ -106,73 +85,23 @@ export interface Level {
   /** Cuttable trees across the woods. */
   trees: TreeInstance[];
   /** Name of the place at a position, for the HUD. */
-  placeName: (x: number, y: number) => string;
-  setGateOpen: (gate: Gate, open: boolean) => void;
+  placeName: (x: number, z: number) => string;
 }
 
-export const TOWER_W = 48;
-/** Home is a walk away from the tower, which stands on the horizon from the house. */
+/** The middle of the yard, across. */
 export const HOME_X = -150;
 /** The first house: the middle of its floor, half its size wall to wall, and half its doorway (toward +z). Built in house.ts. */
 export const HOUSE = { x: HOME_X, z: -6, halfX: 2.21, halfZ: 1.64, door: 0.49 };
 /** The thick woods around home: a circle centred on the yard. */
 export const FOREST = { x: HOME_X, z: -4, radius: 60 };
-export const STOREY_H = 9;
-export const FLOOR1_Y = 5;
-/** A room runs from its back wall to its open front edge. */
-export const Z_BACK = -8;
-export const Z_FRONT = 4;
-const SLAB = 1;
-const STAIRWELL_W = 9;
-const WALL = 0.6;
-
-/** Walking-surface height of floor n (1-based). */
-export const floorY = (n: number) => FLOOR1_Y + (n - 1) * STOREY_H;
-
-/** One storey's layout, written left-to-right from the floor's start to its gate; even floors are mirrored. */
-interface StoreyPlan {
-  /** Things in the way: x/z of the near-left corner, width, depth, height. */
-  obstacles: Array<{ x: number; z: number; w: number; d: number; h: number }>;
-  bell: { x: number; z: number };
-}
-
-const PLANS: Record<number, StoreyPlan> = {
-  1: {
-    obstacles: [
-      { x: 8, z: -6.5, w: 1.2, d: 1.2, h: 7.5 },
-      { x: 8, z: -1.5, w: 2.4, d: 1.4, h: 1.0 },
-      { x: 15, z: -3.5, w: 1.6, d: 3.2, h: 1.1 },
-      { x: 20, z: -6.5, w: 1.2, d: 1.2, h: 7.5 },
-      { x: 23, z: 1.2, w: 3, d: 1.2, h: 0.9 },
-      { x: 28, z: -4, w: 1.4, d: 1.4, h: 1.3 },
-    ],
-    bell: { x: 34, z: -3 },
-  },
-  2: {
-    obstacles: [
-      { x: 9, z: -6.5, w: 1.2, d: 1.2, h: 7.5 },
-      { x: 12, z: -2, w: 1.2, d: 6, h: 1.4 },
-      { x: 17, z: -8, w: 1.2, d: 5, h: 1.4 },
-      { x: 22, z: -6.5, w: 1.2, d: 1.2, h: 7.5 },
-      { x: 24, z: -1, w: 2.6, d: 2.6, h: 0.8 },
-      { x: 29, z: -5.5, w: 1.4, d: 1.4, h: 1.3 },
-    ],
-    bell: { x: 34, z: -3 },
-  },
-};
+/** How far from the middle of the woods the hero can go: up to the thicket, not through it. */
+const WOODS_EDGE = 51;
+/** What is left of the road that once led here: it runs along +x from the yard, and the trees have closed over the rest. */
+export const TRACK = { z: -1.5, end: HOME_X + 42 };
 
 const PALETTE = {
   ground: 0x5f6649,
-  path: 0x5d5646,
   house: 0x6b5a4a,
-  towerOuter: 0x565a64,
-  backWall: [0x5a554e, 0x66615d, 0x6c686a],
-  slab: [0x6a6258, 0x77726c, 0x7f7c7c],
-  obstacle: [0x7a6f60, 0x8a847c, 0x8e8c8c],
-  stair: 0x8d8778,
-  gate: 0xb0563c,
-  gateOpen: 0x4f7a5a,
-  bell: 0xc9a44a,
 };
 
 function makeLabel(text: string, height = 0.55): THREE.Sprite {
@@ -203,8 +132,6 @@ export function buildLevel({ trials = false } = {}): Level {
   group.name = 'Level';
   const surfaces: Surface[] = [];
   const blockers: Blocker[] = [];
-  const gates: Gate[] = [];
-  const floors: FloorInfo[] = [];
   const cameraSolids: THREE.Object3D[] = [];
   const usables: Usable[] = [];
   const trees: TreeInstance[] = [];
@@ -247,10 +174,9 @@ export function buildLevel({ trials = false } = {}): Level {
     group.add(s);
   };
 
-  // ----- The land: ground, the house among trees, the path to the tower -----
-  box(HOME_X - 140, TOWER_W + 140, -3, 0, -160, 160, PALETTE.ground);
-  flat(HOME_X - 80, TOWER_W + 70, -70, 70, 0);
-  box(HOME_X + 8, -10, 0, 0.04, -2.6, -0.4, PALETTE.path); // trodden path from the door to the tower
+  // ----- The land -----
+  box(FOREST.x - 220, FOREST.x + 220, -3, 0, FOREST.z - 220, FOREST.z + 220, PALETTE.ground);
+  flat(FOREST.x - 80, FOREST.x + 80, FOREST.z - 80, FOREST.z + 80, 0);
 
   const hx = HOME_X;
   // Things to try the hero's reach on, at ground, waist and overhead height, and one to inspect.
@@ -288,9 +214,8 @@ export function buildLevel({ trials = false } = {}): Level {
     label('TRY: E', hx + 7, 2.5, 3, 0.35);
   }
 
-  // Trees: thick around the house, thinner along the way, clear of the path
-  // and of the line of sight from the door to the tower. Drawn by forest.ts; the cones here
-  // only show when a land/tree_*.glb is missing.
+  // Trees: thick all round the house, clear of the yard and the track. Drawn by forest.ts; the
+  // cones here only show when a land/tree_*.glb is missing.
   {
     const trunkMat = mat(0x4f3f30);
     const leafMat = mat(0x3f5a3a);
@@ -304,12 +229,6 @@ export function buildLevel({ trials = false } = {}): Level {
     const stand = (x: number, z: number) => Math.sin(x * 0.11 + 1.3) + Math.sin(z * 0.13 - 0.4) + Math.sin((x + z) * 0.07);
     const pickSpecies = (x: number, z: number): TreeKind => {
       const r = rand();
-      if (x > -58) {
-        // Near the Spire: dead snags & wind-swept pines
-        if (r < 0.45) return 'tree_dead_a';
-        if (r < 0.78) return 'tree_pine_b';
-        return 'tree_pine_a';
-      }
       if (r < 0.03) return 'tree_dead_a';
       const s = stand(x, z) + (rand() - 0.5) * 1.6;
       if (s > 0.75) return r < 0.6 ? 'tree_pine_a' : 'tree_pine_b';
@@ -337,12 +256,11 @@ export function buildLevel({ trials = false } = {}): Level {
       trees.push({ kind, x, z, scale, yaw, radius: r, placeholder, blocker });
     };
 
-    /** Ground that stays clear: the yard, the things to try, the path and the view along it, the tower's foot. */
+    /** Ground that stays clear: the yard, the things to try, and the track, which narrows until the trees have it. */
     const keptClear = (x: number, z: number) =>
       Math.hypot(x - HOME_X, z + 4) < 9.5 ||
       (x > HOME_X && x < HOME_X + 14 && z > -7 && z < 7) ||
-      (x > HOME_X && Math.abs(z + 1.5) < 4.6 + (x - HOME_X) * 0.05) ||
-      (x > -25 && x < TOWER_W + 12 && z > -22 && z < 16);
+      (x > HOME_X && x < TRACK.end && Math.abs(z - TRACK.z) < 4.6 - ((x - HOME_X) / (TRACK.end - HOME_X)) * 1.6);
     const crowded = (x: number, z: number, gap: number) => trees.some((t) => Math.hypot(t.x - x, t.z - z) < gap);
 
     // The forest around home. Trees at the edge of the yard are younger; the old ones stand deeper in.
@@ -357,170 +275,22 @@ export function buildLevel({ trials = false } = {}): Level {
       addTree(x, z, scale, pickSpecies(x, z), rand() * Math.PI * 2);
       placed++;
     }
-
-    // Scattered trees along the way to the tower.
-    for (let placed = 0; placed < 100; ) {
-      const x = HOME_X + 40 + rand() * (TOWER_W + 10 - HOME_X);
-      const z = -65 + rand() * 130;
-      if (Math.hypot(x - FOREST.x, z - FOREST.z) < FOREST.radius || keptClear(x, z) || crowded(x, z, 3.5)) continue;
-      addTree(x, z, 0.88 + rand() * 0.3, pickSpecies(x, z), rand() * Math.PI * 2);
-      placed++;
-    }
   }
 
-  // Entrance stair: a solid ramp from the ground up to floor 1's doorway.
-  const ENTRY = { x0: -10, x1: 0, z0: -3, z1: 0 };
-  surfaces.push({ ...ENTRY, y0: 0, y1: FLOOR1_Y, solid: true });
-  {
-    const steps = 20;
-    const run = (ENTRY.x1 - ENTRY.x0) / steps;
-    for (let i = 0; i < steps; i++) {
-      const x0 = ENTRY.x0 + i * run;
-      box(x0, x0 + run, 0, ((i + 1) * FLOOR1_Y) / steps, ENTRY.z0, ENTRY.z1, PALETTE.stair);
-    }
-  }
-
-  // ----- The tower shell -----
-  const top = floorY(4);
-  blockBox(0, TOWER_W, 0, top, Z_BACK - 0.3, Z_BACK, PALETTE.backWall[0]); // back wall, full height
-  blockBox(TOWER_W, TOWER_W + WALL, 0, top, Z_BACK, Z_FRONT, PALETTE.towerOuter); // right outer wall
-  // The rest of the Spire, rising out of reach: what you see from home.
-  for (let i = 0; i < 6; i++) {
-    const inset = i * 3.2;
-    const spire = box(inset, TOWER_W - inset, top + i * 16, top + (i + 1) * 16, Z_BACK - 0.3 + inset * 0.2, Z_FRONT - inset * 0.2, PALETTE.towerOuter);
-    spire.castShadow = false;
-  }
-  // Left outer wall, with floor 1's doorway where the entrance stair arrives.
-  box(-WALL, 0, FLOOR1_Y, top, Z_BACK, ENTRY.z0, PALETTE.towerOuter);
-  box(-WALL, 0, FLOOR1_Y, top, ENTRY.z1, Z_FRONT, PALETTE.towerOuter);
-  box(-WALL, 0, FLOOR1_Y + 3, top, ENTRY.z0, ENTRY.z1, PALETTE.towerOuter);
-  // Undercroft pillars: the foot of the tower, open to the marsh.
-  for (const px of [1, 12.5, 24, 35.5, TOWER_W - 1]) {
-    for (const pz of [Z_BACK + 1, Z_FRONT - 1]) {
-      blockBox(px - 0.5, px + 0.5, 0, FLOOR1_Y - SLAB, pz - 0.5, pz + 0.5, PALETTE.towerOuter);
-    }
-  }
-  label('TOWER FOOT', 6.5, 2.8, Z_FRONT, 0.5);
-
-  // ----- Storeys -----
-  const builtStoreys = 3; // floors 1 and 2 are playable; floor 3 is visible, behind a shut gate
-  for (let n = 1; n <= builtStoreys; n++) {
-    const y = floorY(n);
-    const tint = Math.min(n - 1, 2);
-    const mirrored = n % 2 === 0;
-    /** Plan coordinates run from the floor's start to its gate; even floors run right-to-left. */
-    const span = (a: number, b: number): [number, number] => (mirrored ? [TOWER_W - b, TOWER_W - a] : [a, b]);
-    const at = (x: number) => (mirrored ? TOWER_W - x : x);
-    /** A ramp between two plan X positions with the heights at each. */
-    const ramp = (xa: number, xb: number, ya: number, yb: number, z0: number, z1: number, solid: boolean) => {
-      const [ra, rb] = [at(xa), at(xb)];
-      if (ra < rb) surfaces.push({ x0: ra, x1: rb, z0, z1, y0: ya, y1: yb, solid });
-      else surfaces.push({ x0: rb, x1: ra, z0, z1, y0: yb, y1: ya, solid });
-    };
-
-    box(0, TOWER_W, y, y + STOREY_H, Z_BACK - 0.3, Z_BACK, PALETTE.backWall[tint]);
-
-    // Floor slab. Above floor 1 it stops short of the shaft where the stair from below arrives.
-    const [s0, s1] = n === 1 ? [0, TOWER_W] : span(STAIRWELL_W - WALL, TOWER_W);
-    box(s0, s1, y - SLAB, y, Z_BACK, Z_FRONT, PALETTE.slab[tint]);
-    flat(s0, s1, Z_BACK, Z_FRONT, y);
-
-    const plan = PLANS[n];
-    if (!plan) {
-      label(`FLOOR ${n}`, TOWER_W / 2, y + 4, Z_BACK + 0.5, 0.9);
-      continue;
-    }
-
-    // ----- Stairwell at the gate end: a wall with the gate in it, then a switchback stair -----
-    const wellStart = TOWER_W - STAIRWELL_W; // plan x where the stairwell begins
-    // The lower flight is the front one, so neither flight hides the hero from the camera.
-    const flightA = { z0: -4, z1: -1 }; // in front, rising toward the outer wall
-    const flightB = { z0: -7.5, z1: -4.5 }; // behind it, coming back up to the next floor
-    const [g0, g1] = span(wellStart, wellStart + WALL);
-    const door = blockBox(g0, g1, y, y + 3, flightA.z0, flightA.z1, PALETTE.gate);
-    const gate: Gate = { floor: n, open: false, mesh: door.mesh };
-    door.blocker.gate = gate;
-    door.mesh.material = new THREE.MeshStandardMaterial({ color: PALETTE.gate, roughness: 0.8 });
-    gates.push(gate);
-    box(g0, g1, y + 3, y + STOREY_H - SLAB, flightA.z0, flightA.z1, PALETTE.towerOuter); // lintel
-    blockBox(g0, g1, y, y + STOREY_H - SLAB, Z_BACK, flightA.z0, PALETTE.towerOuter);
-    blockBox(g0, g1, y, y + STOREY_H - SLAB, flightA.z1, Z_FRONT, PALETTE.towerOuter);
-    label(`GATE ${n} → ${n + 1}`, at(wellStart - 0.6), y + 3.6, flightA.z1, 0.4);
-
-    const steps = 18;
-    const half = STOREY_H / 2;
-    const flightStart = wellStart + WALL;
-    const flightEnd = flightStart + 7.2;
-    const run = (flightEnd - flightStart) / steps;
-    ramp(flightStart, flightEnd, y, y + half, flightA.z0, flightA.z1, true);
-    ramp(flightEnd, flightStart, y + half, y + STOREY_H, flightB.z0, flightB.z1, false);
-    for (let i = 0; i < steps; i++) {
-      const a = span(flightStart + i * run, flightStart + (i + 1) * run);
-      box(a[0], a[1], y, y + ((i + 1) * half) / steps, flightA.z0, flightA.z1, PALETTE.stair);
-      const b = span(flightEnd - (i + 1) * run, flightEnd - i * run);
-      const by = y + half + ((i + 1) * half) / steps;
-      box(b[0], b[1], by - 0.3, by, flightB.z0, flightB.z1, PALETTE.stair);
-    }
-    const [l0, l1] = span(flightEnd, TOWER_W);
-    box(l0, l1, y + half - 0.3, y + half, flightB.z0, flightA.z1, PALETTE.stair);
-    flat(l0, l1, flightB.z0, flightA.z1, y + half);
-
-    // ----- Things in the way -----
-    for (const o of plan.obstacles) {
-      const [x0, x1] = span(o.x, o.x + o.w);
-      blockBox(x0, x1, y, y + o.h, o.z, o.z + o.d, PALETTE.obstacle[tint]);
-    }
-
-    // ----- The bell (placeholder for props/bell.glb): two posts, a beam, the bell hanging -----
-    const bx = at(plan.bell.x);
-    const bz = plan.bell.z;
-    blockBox(bx - 1.4, bx - 1.1, y, y + 4.2, bz - 0.15, bz + 0.15, PALETTE.towerOuter);
-    blockBox(bx + 1.1, bx + 1.4, y, y + 4.2, bz - 0.15, bz + 0.15, PALETTE.towerOuter);
-    box(bx - 1.6, bx + 1.6, y + 4.2, y + 4.5, bz - 0.25, bz + 0.25, PALETTE.towerOuter);
-    const bell = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.28, 0.78, 1.3, 20, 1, true),
-      new THREE.MeshStandardMaterial({ color: PALETTE.bell, roughness: 0.45, metalness: 0.6, side: THREE.DoubleSide })
-    );
-    bell.name = `Bell_${n}`;
-    bell.position.set(bx, y + 3.4, bz);
-    bell.castShadow = true;
-    group.add(bell);
-    label(`BELL ${n}`, bx, y + 5.0, bz, 0.4);
-    floors.push({ n, y, bell: bell.position.clone() });
-
-    label(`FLOOR ${n}`, at(4.5), y + 4.2, Z_BACK + 0.5, 0.9);
-  }
-
-  // Cap above the last built storey.
-  box(0, TOWER_W, floorY(builtStoreys + 1) - SLAB, floorY(builtStoreys + 1), Z_BACK, Z_FRONT, PALETTE.slab[2]);
-
-  const setGateOpen = (gate: Gate, open: boolean) => {
-    gate.open = open;
-    const m = gate.mesh.material as THREE.MeshStandardMaterial;
-    m.color.setHex(open ? PALETTE.gateOpen : PALETTE.gate);
-    m.transparent = open;
-    m.opacity = open ? 0.25 : 1;
-    gate.mesh.castShadow = !open;
-  };
-
-  const placeName = (x: number, y: number) => {
-    if (y >= FLOOR1_Y - 0.5) return `The Spire · Floor ${Math.floor((y + 0.6 - FLOOR1_Y) / STOREY_H) + 1}`;
-    if (x > -25) return 'The foot of the Spire';
-    return x < HOME_X + 45 ? 'Home' : 'The path to the Spire';
+  const placeName = (x: number, z: number) => {
+    if (Math.hypot(x - FOREST.x, z - FOREST.z) > WOODS_EDGE - 1.5) return 'The woods are too thick to go on';
+    return Math.hypot(x - HOME_X, z + 4) < 14 ? 'Home' : 'The woods';
   };
 
   return {
     group,
     surfaces,
     blockers,
-    gates,
-    floors,
     spawn: { x: HOME_X + 6, y: 0, z: -1.5 },
     cameraSolids,
     usables,
     trees,
     placeName,
-    setGateOpen,
   };
 }
 
@@ -577,7 +347,6 @@ export function groundHeight(level: Level, x: number, z: number, y: number): num
 /** True when something solid is in the way of a body standing at (x, z). */
 export function blocked(level: Level, x: number, z: number, y: number, body: Body, rounds = true): boolean {
   for (const b of level.blockers) {
-    if (b.gate?.open) continue;
     if (b.round !== undefined) {
       // (Only for asking whether there is room: a moving body is put off round things in `moveBody`.)
       if (rounds && Math.hypot(x - (b.x0 + b.x1) / 2, z - (b.z0 + b.z1) / 2) < b.round + body.radius && y + body.height > b.y0 && y + 0.05 < b.y1) return true;
@@ -631,6 +400,19 @@ export function moveBody(body: Body, level: Level, dt: number): void {
     if (into < 0) {
       body.vx -= dx * into;
       body.vz -= dz * into;
+    }
+  }
+
+  // The thicket at the edge of the woods: a body goes round along it, not through.
+  const [ox, oz] = [body.x - FOREST.x, body.z - FOREST.z];
+  const out = Math.hypot(ox, oz);
+  if (out > WOODS_EDGE) {
+    const [nx, nz] = [ox / out, oz / out];
+    tryMove(FOREST.x + nx * WOODS_EDGE, FOREST.z + nz * WOODS_EDGE);
+    const away = body.vx * nx + body.vz * nz;
+    if (away > 0) {
+      body.vx -= nx * away;
+      body.vz -= nz * away;
     }
   }
 }

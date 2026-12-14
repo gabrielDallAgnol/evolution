@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" font-family="system-ui, sans-serif" font-size="15" fill="#2b2e26">
+<rect width="900" height="600" fill="#eef0e6"/>
+<text x="24" y="34" font-size="19" font-weight="600">From above (a sketch, not to scale)</text>
+<path d="M24 60H876V120Q760 150 600 130Q420 108 300 130Q140 150 24 120Z" fill="#c9ced1"/><path d="M70 120L120 70L160 118L220 66L275 120L340 72L400 116L470 68L530 120L600 74L660 124L730 70L800 126Z" fill="#aab2b8"/>
+<text x="560" y="152" fill="#4b5560">Mountains. The pass is closed by snow</text>
+<path d="M70 150Q180 130 290 150Q330 190 300 235Q200 275 90 235Q55 190 70 150Z" fill="#b9c79d"/><path d="M78 226Q190 280 304 232" fill="none" stroke="#6f5a45" stroke-width="8"/>
+<rect x="170" y="180" width="20" height="14" fill="#7a3f2c"/><text x="118" y="172" font-weight="600">Home</text><circle cx="216" cy="238" r="9" fill="#3f6b3a"/><text x="236" y="222">Big tree</text><text x="80" y="285" fill="#6f5a45" font-weight="600">Cliff, about 120 m</text>
+<path d="M192 190Q330 170 390 215T520 250T600 320T740 330T800 385" fill="none" stroke="#b08d57" stroke-width="6" stroke-dasharray="11 6"/>
+<path d="M560 155Q590 240 560 300T600 400" fill="none" stroke="#8fb0cc" stroke-width="10"/>
+<g font-weight="600"><text x="352" y="194">1. Deep forest</text><text x="430" y="300">2. River</text><text x="640" y="310">3. Open fields</text><text x="776" y="424">Village</text></g>
+<g fill="#d8682e"><path d="M452 232l9-18 9 18z"/><path d="M610 336l9-18 9 18z"/></g><text x="420" y="256" fill="#a34a1c">camp</text><text x="588" y="358" fill="#a34a1c">camp</text>
+<g fill="#8a6a4f"><rect x="786" y="388" width="14" height="10"/><rect x="806" y="396" width="14" height="10"/><rect x="826" y="386" width="14" height="10"/></g>
+<text x="24" y="440" font-size="19" font-weight="600">From the side</text>
+<path d="M24 490L60 455L96 482H190L206 560Q420 548 620 562T876 566V585H24Z" fill="#b9c79d"/><path d="M190 482L206 560" stroke="#6f5a45" stroke-width="7"/><rect x="130" y="469" width="18" height="13" fill="#7a3f2c"/><circle cx="178" cy="465" r="10" fill="#3f6b3a"/><path d="M178 469V482" stroke="#4b3a29" stroke-width="3"/>
+<g fill="#8a6a4f"><rect x="690" y="554" width="14" height="10"/><rect x="712" y="555" width="14" height="10"/></g><path d="M842 566V470L849 456L856 470V566Z" fill="#8596a6"/>
+<path d="M190 474L690 548" stroke="#5c7ea8" stroke-width="2" stroke-dasharray="3 5"/><text x="390" y="484" fill="#41648f">about 650 m as the bird flies, 2 km on foot</text><text x="672" y="542">village</text><text x="752" y="480">tower, far off</text>
+</svg>

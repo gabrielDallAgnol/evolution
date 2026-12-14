@@ -27,7 +27,7 @@ import {
   type ActionId,
   type StanceId,
 } from './heroBehaviour';
-import { buildLevel, groundHeight, moveBody, blocked, type Body, type Usable } from './level';
+import { buildLevel, groundHeight, moveBody, blocked, HOUSE, TRACK, type Body, type Usable } from './level';
 import { createForest } from './forest';
 import { Chop, CHOP_SECONDS, CONTACT, CUT_EDGE, FREE, STRIKE } from './chop';
 import { createHouse, forgetHouse, LADDER, type Site } from './house';
@@ -111,7 +111,7 @@ export function startGame(): void {
     </div>
     <div id="title-screen" class="overlay">
       <h1>The Spire</h1>
-      <p class="tagline">Every floor has a bell. Silence it.</p>
+      <p class="tagline">An old house, and the woods around it.</p>
       <p class="prompt">Press Enter</p>
       <a class="studio-link" href="?studio">Character studio</a>
     </div>
@@ -169,7 +169,7 @@ export function startGame(): void {
   keyLight.shadow.bias = -0.0004;
   keyLight.shadow.normalBias = 0.02;
   scene.add(keyLight, keyLight.target);
-  /** The light comes in through the tower's open front, so every storey is lit the same way. */
+  /** The light comes in over the front of the house. */
   const keyOffset = new THREE.Vector3(-9, 18, 12);
 
   const camera = new THREE.PerspectiveCamera(CAMERA_FOV, 16 / 9, 0.1, 700);
@@ -190,20 +190,6 @@ export function startGame(): void {
   // ----- World -----
   const level = buildLevel({ trials: ['verify', 'lab'].some((mode) => new URLSearchParams(location.search).has(mode)) });
   scene.add(level.group);
-  // Floor 1's bell is not in the game yet (step 2), so its gate starts open; floor 2's stays shut.
-  for (const gate of level.gates) level.setGateOpen(gate, gate.floor === 1);
-
-  // Real assets replace placeholders when their files exist (paths from docs/demo-plan.md).
-  void loadStaticGlb('props/bell.glb').then((bell) => {
-    if (!bell) return;
-    for (const floor of level.floors) {
-      const placeholder = level.group.getObjectByName(`Bell_${floor.n}`);
-      if (placeholder) placeholder.visible = false;
-      const copy = bell.clone();
-      copy.position.copy(floor.bell);
-      level.group.add(copy);
-    }
-  });
 
   const forest = createForest(level);
 
@@ -528,6 +514,7 @@ export function startGame(): void {
       hero.group.visible = false;
       hero.clothCape.mesh.visible = false;
       glb = loaded;
+      setGlbRimLight(glb.root, 0xffe9c8, 0.18); // warm, as under an open sky
       animator = new HeroAnimator(loaded);
       // `?noclear` turns keeping clear off, to see what the clips and reaches do by themselves.
       if (new URLSearchParams(location.search).has('noclear')) animator.keepClearOfBody = false;
@@ -554,14 +541,15 @@ export function startGame(): void {
   })();
 
   const body: Body = { ...level.spawn, vx: 0, vz: 0, radius: 0.22, height: 1.6 };
-  /** Unit direction the hero faces on the floor plane (x, z). Starts facing the tower. */
-  const facing = new THREE.Vector2(1, 0);
+  /** Unit direction the hero faces on the floor plane (x, z). Starts facing the house. */
+  const facing = new THREE.Vector2(-0.8, -0.6);
   const rollDir = new THREE.Vector2(1, 0);
   /** Drawn height: follows the body but eases, so stairs read as a slope rather than a judder. */
   let drawY = body.y;
 
-  /** Camera orbit: yaw 0 puts the camera on the +z side; it starts behind the hero, facing the tower. */
-  let camYaw = -Math.PI / 2;
+  /** Camera orbit: yaw 0 puts the camera on the +z side; it starts behind the hero, facing the house. */
+  const START_YAW = Math.atan2(0.8, 0.6);
+  let camYaw = START_YAW;
   let camPitch = 0.22;
   let camDist = CAMERA_DISTANCE;
   /** How far back and how high the camera sits; changed only by checks that need a close look. */
@@ -570,7 +558,7 @@ export function startGame(): void {
   const input = new Input(canvas);
   let screen: Screen = 'title';
   const setScreen = (next: Screen) => {
-    if (screen === 'title' && next === 'playing') camYaw = -Math.PI / 2; // end the title drift behind the hero
+    if (screen === 'title' && next === 'playing') camYaw = START_YAW; // end the title drift behind the hero
     screen = next;
     titleScreen.classList.toggle('hidden', next !== 'title');
     pauseScreen.classList.toggle('hidden', next !== 'paused');
@@ -631,7 +619,6 @@ export function startGame(): void {
   let wasBlocking = false;
   /** Seconds until the next skid may be heard. */
   let skid = 0;
-  let wasInTower: boolean | null = null;
   let shakeAmp = 0;
   let shakePhase = 0;
   let curFov = CAMERA_FOV;
@@ -641,9 +628,10 @@ export function startGame(): void {
   };
 
   const surfaceAt = (x: number, y: number, z: number): SurfaceKind => {
-    if (x > -8 || y > 1.0) return 'stone';
-    if (Math.abs(z) < 2.2) return 'path';
-    return 'grass';
+    if (y > 1) return 'wood'; // the ladder
+    const indoors = Math.abs(x - HOUSE.x) < HOUSE.halfX && Math.abs(z - HOUSE.z) < HOUSE.halfZ;
+    const onTrack = x > HOUSE.x + 7 && x < TRACK.end && Math.abs(z - TRACK.z) < 1.3;
+    return indoors || onTrack ? 'path' : 'grass'; // trodden earth, or not
   };
 
   const refreshStance = () => {
@@ -1903,13 +1891,6 @@ export function startGame(): void {
     if (!animator || !equipment || !glb) return;
     if (controller.hitstopTimer > 0) return;
 
-    // Zone-matched rim light: warm sunlight outdoors, cool stone light inside the Spire.
-    const inTower = body.x > -8;
-    if (inTower !== wasInTower) {
-      wasInTower = inTower;
-      setGlbRimLight(glb.root, inTower ? 0x9ec8e8 : 0xffe9c8, inTower ? 0.22 : 0.18);
-    }
-
     const speed = Math.hypot(body.vx, body.vz);
 
     // Optional two-handed second-hand support when a held tool defines `grip_l` and sits comfortably ahead.
@@ -2129,7 +2110,7 @@ export function startGame(): void {
       updateHero(dt, noInput);
       // A slow drift around the hero while the title is up.
       titleTime += dt;
-      camYaw = -Math.PI / 2 - 0.35 + Math.sin(titleTime * 0.15) * 0.25;
+      camYaw = START_YAW - 0.35 + Math.sin(titleTime * 0.15) * 0.25;
     } else if (screen === 'paused') {
       const stray = frame.pausePressed && performance.now() - pausedAt < 400;
       if ((frame.pausePressed && !stray) || frame.confirmPressed) setScreen('playing');
@@ -2144,10 +2125,6 @@ export function startGame(): void {
         selectGearSet(frame.gearTierPressed);
         audio.toolEquip('sword', true);
       }
-      if (frame.debugGatesPressed) {
-        const open = !level.gates.every((g) => g.open);
-        for (const gate of level.gates) level.setGateOpen(gate, open);
-      }
       updateHero(dt, frame);
     }
 
@@ -2161,7 +2138,7 @@ export function startGame(): void {
       played = screen === 'playing' ? played + dt : 0;
       hudHint.style.opacity = played > 40 ? '0' : '';
       news.time = Math.max(0, news.time - dt);
-      hudPlace.textContent = news.time > 0 ? news.text : (house.status(body.x, body.z, carriedMaterial()) ?? level.placeName(body.x, body.y));
+      hudPlace.textContent = news.time > 0 ? news.text : (house.status(body.x, body.z, carriedMaterial()) ?? level.placeName(body.x, body.z));
       const free = screen === 'playing' && !task && downTime < 0;
       const usable = free && !carried ? nearestUsable() : null;
       const site = free && carried ? house.siteFor(body.x, body.z, carriedMaterial()!) : null;

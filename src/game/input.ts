@@ -20,8 +20,6 @@ export interface InputFrame {
   confirmPressed: boolean;
   /** Esc / Select: pause */
   pausePressed: boolean;
-  /** Dev key (G): open or shut every gate */
-  debugGatesPressed: boolean;
   /** Still held down: swing after swing. */
   attackHeld: boolean;
   /** Shift: run instead of walk. (A stick does this by how far it is pushed: see `moveAnalog`.) */
@@ -63,7 +61,6 @@ const KEY_ACTIONS: Record<string, keyof Held> = {
   KeyK: 'block',
   Enter: 'confirm',
   Escape: 'pause',
-  KeyG: 'debugGates',
   KeyQ: 'tool',
   KeyT: 'debugArmour',
   KeyH: 'debugHit',
@@ -90,7 +87,6 @@ interface Held {
   block: boolean;
   confirm: boolean;
   pause: boolean;
-  debugGates: boolean;
   tool: boolean;
   debugArmour: boolean;
   debugHit: boolean;
@@ -119,7 +115,6 @@ const emptyHeld = (): Held => ({
   block: false,
   confirm: false,
   pause: false,
-  debugGates: false,
   tool: false,
   debugArmour: false,
   debugHit: false,
@@ -280,7 +275,6 @@ export class Input {
       blockHeld: now.block,
       confirmPressed: now.confirm && !this.prev.confirm,
       pausePressed: now.pause && !this.prev.pause,
-      debugGatesPressed: now.debugGates && !this.prev.debugGates,
       toolPressed: now.tool && !this.prev.tool,
       debugHitPressed: now.debugHit && !this.prev.debugHit,
       debugKnockPressed: now.debugKnock && !this.prev.debugKnock,
