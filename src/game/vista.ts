@@ -87,7 +87,6 @@ const color = (hex: number) => new THREE.Color(hex);
 const GRASS = [color(0x6f7a45), color(0x7c8a4c), color(0x86884e), color(0x657244)];
 const WOOD = color(0x3f4f33);
 const ROCK = color(0x7a756c);
-const SNOW = color(0xe8ecef);
 
 const hash = (x: number, z: number) => {
   const s = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453;
@@ -438,68 +437,69 @@ function chimneySmoke(chimneys: THREE.Object3D[]): { mesh: THREE.InstancedMesh; 
 }
 
 /**
- * The mountains behind home and to both sides: a ring of ridges between 1.5 and 4 km out, snow on the
- * high ones, open only to the south where the valley runs away to the far hills.
+ * The mountains behind home, as a painter puts them behind a landscape: three ridges one behind the
+ * other, each a flat shape against the sky, paler and bluer the further off, with snow along the top
+ * of the last. (They were a lit mesh with snow by slope: seen from the yard, a grey smear with streaks.)
+ * Open to the south, over the valley. The pass to the north-east is a dip in the last ridge.
  */
-function mountains(): THREE.Mesh {
-  const position: number[] = [];
-  const index: number[] = [];
+function mountains(): THREE.Group {
+  const group = new THREE.Group();
+  group.name = 'Mountains';
   const centre = { x: -150, z: 0 };
-  const angles = 340;
-  const rings = 44;
-  // Angle 0 is north (-z); they wrap round to about 103° either side.
-  const reach = 1.8;
-  for (let j = 0; j <= rings; j++) {
-    for (let i = 0; i <= angles; i++) {
-      const a = -reach + (2 * reach * i) / angles;
-      const t = j / rings;
-      // (Rings closer together in front, where the faces are seen.)
-      const r = 1900 + t * t * 2800;
-      const x = centre.x + Math.sin(a) * r;
-      const z = centre.z - Math.cos(a) * r;
-      const ridge = 1 - Math.abs(noise(x * 0.0016, z * 0.0016) * 2 - 1);
-      const body = noise(x * 0.0008 + 11, z * 0.0008);
-      const crags = noise(x * 0.005 + 4, z * 0.005) * 0.3 + noise(x * 0.012, z * 0.012 + 2) * 0.08;
-      const k = Math.max(0, Math.min(1, (reach - Math.abs(a)) / 1.0));
-      const sideways = k * k * (3 - 2 * k);
-      const rise = Math.sin(Math.min(1, ((r - 1900) / 2800) * 2.4) * Math.PI * 0.5);
-      let y = VALLEY_Y - 30 + (180 + 650 * ridge ** 1.6 + 420 * body + 380 * crags) * rise * sideways;
-      // The pass the snow keeps shut, north-east, where the ridge dips.
-      y -= 380 * Math.exp(-(((a - 0.55) / 0.08) ** 2)) * rise;
-      position.push(x, y, z);
-    }
-  }
-  const n = angles + 1;
-  for (let j = 0; j < rings; j++) {
-    for (let i = 0; i < angles; i++) {
-      const a = j * n + i;
-      index.push(a, a + 1, a + n, a + 1, a + n + 1, a + n);
-    }
-  }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
-  geometry.setIndex(index);
-  geometry.computeVertexNormals();
-  // Coloured by height and by slope: woods low down, rock where it is steep, snow high up where it can lie.
-  const normal = geometry.getAttribute('normal');
-  const colors: number[] = [];
+  const layers = [
+    { r: 1900, top: 260, rough: 0.9, color: 0x4d5a4c, ridge: 0x5f6b58, reach: 1.75, seed: 3 },
+    { r: 2900, top: 520, rough: 1.1, color: 0x6a7582, ridge: 0x7d8894, reach: 1.85, seed: 11 },
+    { r: 4300, top: 1150, rough: 1.3, color: 0x8a95a6, ridge: 0xf0f3f6, reach: 1.95, seed: 23 },
+  ];
   const c = new THREE.Color();
-  for (let k = 0; k < normal.count; k++) {
-    const [x, y, z] = [position[k * 3], position[k * 3 + 1], position[k * 3 + 2]];
-    const flat = Math.abs(normal.getY(k));
-    const above = y - VALLEY_Y;
-    c.copy(WOOD).lerp(GRASS[3], 0.3);
-    c.lerp(ROCK, Math.min(1, Math.max(0, (above - 260) / 220)));
-    c.lerp(ROCK, Math.min(1, Math.max(0, (0.75 - flat) / 0.3)) * 0.8);
-    const snowLine = 470 + 120 * noise(x * 0.004, z * 0.004);
-    const snow = Math.min(1, Math.max(0, (above - snowLine) / 80)) * Math.min(1, Math.max(0, (flat - 0.45) / 0.2));
-    c.lerp(SNOW, snow);
-    colors.push(c.r, c.g, c.b);
-  }
-  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  const mesh = new THREE.Mesh(geometry, hazed(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), 0.3));
-  mesh.name = 'Mountains';
-  return mesh;
+  layers.forEach((layer, k) => {
+    const n = 420;
+    const position: number[] = [];
+    const colors: number[] = [];
+    const index: number[] = [];
+    for (let i = 0; i <= n; i++) {
+      const a = -layer.reach + (2 * layer.reach * i) / n;
+      // Peaks and saddles: sharp crests from folded noise, broad shoulders under them.
+      const p = a * 7 + layer.seed;
+      const crest = 1 - Math.abs(noise(p * 0.55, layer.seed) * 2 - 1);
+      const shoulder = noise(p * 0.18 + 5, layer.seed * 2);
+      const crag = noise(p * 2.2, layer.seed + 9) * 0.12 * layer.rough;
+      // Dying away to the sides, where the valley opens.
+      const k2 = Math.max(0, Math.min(1, (layer.reach - Math.abs(a)) / 0.9));
+      const side = k2 * k2 * (3 - 2 * k2);
+      let h = layer.top * (0.35 + 0.65 * crest ** 1.4 * 0.7 + 0.45 * shoulder + crag) * side;
+      if (k === 2) h -= layer.top * 0.55 * Math.exp(-(((a - 0.55) / 0.07) ** 2));
+      const [sx, cz] = [Math.sin(a), -Math.cos(a)];
+      const x = centre.x + sx * layer.r;
+      const z = centre.z + cz * layer.r;
+      // The foot well under the horizon, a row just under the ridge, and the ridge: the colour changes only
+      // near the top, as snow lies on the last ridge and light catches the nearer ones.
+      const snowy = k === 2 ? Math.min(1, Math.max(0, (h - layer.top * 0.8) / (layer.top * 0.3))) : 0;
+      // (Ragged where it ends, as snow lies in gullies and not on the ribs between.)
+      const cap = k === 2 ? (40 + 220 * snowy) * (0.6 + 0.8 * noise(p * 3.1, 2)) : 30 + h * 0.15;
+      const topY = VALLEY_Y + 40 + h;
+      position.push(x, VALLEY_Y - 200, z, x, topY - cap, z, x, topY, z);
+      c.set(layer.color).multiplyScalar(0.9);
+      colors.push(c.r, c.g, c.b);
+      c.set(layer.color);
+      colors.push(c.r, c.g, c.b);
+      c.set(layer.color).lerp(new THREE.Color(layer.ridge), k === 2 ? snowy : 0.45);
+      colors.push(c.r, c.g, c.b);
+      if (i < n) {
+        const [a0, b0] = [i * 3, i * 3 + 3];
+        index.push(a0, b0, a0 + 1, a0 + 1, b0, b0 + 1, a0 + 1, b0 + 1, a0 + 2, a0 + 2, b0 + 1, b0 + 2);
+      }
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+    geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    geometry.setIndex(index);
+    // Flat colour, as painted: the air between does the rest. (Lit, they would show the strips they are made of.)
+    const mesh = new THREE.Mesh(geometry, hazed(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }), [0.42, 0.2, 0.11][k], undefined, true));
+    mesh.renderOrder = -2 - k;
+    group.add(mesh);
+  });
+  return group;
 }
 
 /** The tower: a thin dark shape far off to the south-east, standing over the horizon's haze. Nothing more is known of it. */
