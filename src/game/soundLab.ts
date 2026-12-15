@@ -236,8 +236,9 @@ export function wrong(n: Numbers): string[] {
   const say = (bad: boolean, what: string) => bad && out.push(what);
   say(n['peak dB'] > -3, 'so loud that two at once break up');
   if (n.sound.startsWith('step')) {
-    say(n['loud dB'] > -36, 'too loud for something heard three times a second');
-    say(n['loud dB'] < -50, 'too quiet to hear');
+    // (Steps sit far under the birds: the owner stood still to hear them. 15 December 2026.)
+    say(n['loud dB'] > -46, 'too loud for something heard three times a second');
+    say(n['loud dB'] < -58, 'too quiet to hear');
     say(n['heard ms'] < 60, 'a click: gone before it is heard as a step');
     say(n['static %'] > 12, 'static');
     say(n['alike %'] > 60, 'every step the same');

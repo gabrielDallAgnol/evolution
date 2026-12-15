@@ -163,7 +163,8 @@ export class HeroAudio {
 
   footstep(surface: SurfaceKind, speed01: number): void {
     const name = ({ grass: 'stepGrass', path: 'stepPath', wood: 'stepWood', stone: 'stepStone' } as const)[surface];
-    this.play(name, (surface === 'grass' ? 0.038 : 0.032) + (surface === 'grass' ? 0.03 : 0.026) * speed01);
+    // (Far under the birds: the owner stood still to hear them over their own feet. 15 December 2026.)
+    this.play(name, (surface === 'grass' ? 0.013 : 0.014) + (surface === 'grass' ? 0.012 : 0.012) * speed01);
   }
 
   /** Feet digging in to stop. */
@@ -396,9 +397,10 @@ export class HeroAudio {
 
   /** A foot going through water: `weight` 0..1, `deep` in metres. */
   splash(weight: number, deep: number): void {
-    if (deep <= 0.02) this.play('squelch', 0.2 * weight);
-    else if (deep > 0.35) this.play('wade', 0.035 + 0.025 * weight);
-    else this.play('stepWater', 0.02 + 0.032 * weight, 1.08 - 0.5 * deep);
+    // (As quiet as the steps on dry ground: see `footstep`.)
+    if (deep <= 0.02) this.play('squelch', 0.07 * weight);
+    else if (deep > 0.35) this.play('wade', 0.013 + 0.009 * weight);
+    else this.play('stepWater', 0.008 + 0.011 * weight, 1.08 - 0.5 * deep);
   }
 
   private around: { rain: GainNode; patter: GainNode; stream: GainNode } | null = null;

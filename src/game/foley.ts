@@ -111,13 +111,13 @@ export const FOLEY = {
   // is the grass or the grit under it. Two hard low thuds, heel then toe, sounded like knocking on a door.)
   stepGrass: () =>
     new Clip(0.3)
-      .thud(0, 150, 0.03, 0.45, 0.012)
-      .rush(0.005, 0.13, () => 700, () => 1700, 0.32, (u) => Math.sin(Math.PI * Math.min(1, u * 1.6)) ** 2 * (1 - u))
-      .grains(0.01, 0.16, 22, 800, 2600, 0.2, 0.005),
+      .thud(0, 140, 0.035, 0.4, 0.02)
+      .rush(0.01, 0.16, () => 500, () => 1300, 0.36, (u) => Math.sin(Math.PI * Math.min(1, u * 1.4)) ** 2 * (1 - u))
+      .grains(0.02, 0.17, 14, 600, 1800, 0.12, 0.006),
   stepPath: () =>
     new Clip(0.26)
-      .thud(0, 180, 0.026, 0.5, 0.01)
-      .grains(0, 0.12, 36, 700, 2600, 0.36, 0.004)
+      .thud(0, 170, 0.03, 0.45, 0.016)
+      .grains(0.01, 0.13, 26, 600, 2000, 0.3, 0.005)
       .rush(0.01, 0.08, () => 1100, () => 2400, 0.12, (u) => Math.exp(-u * 4)),
   stepWood: () => wood(new Clip(0.3).thud(0, 420, 0.014, 0.6), 0, [132, 291, 474, 810], 0.05, 0.5),
   stepStone: () => new Clip(0.2).thud(0, 500, 0.01, 0.8).grains(0, 0.08, 14, 1400, 4200, 0.35, 0.003),

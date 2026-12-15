@@ -44,3 +44,7 @@ The owner heard water steps and "running or hitting" as terrible. Measured:
   time. Now they are about half as loud (stream -52 dB, was -46; falls and wind -53) and each swells and settles
   on its own over tens of seconds, between 0.55 and 1 of its level (`swell` in audio.ts). The stream's top is
   taken off above 1.6 kHz. Steps are a quarter quieter (grass walk -42 dB).
+- **And the steps still drowned the birds:** the owner stood still to hear them. Steps are now about 12 dB lower
+  again and duller (rustle under 1.3 kHz, a slower press): grass walk -54 dB, running -48, against bird song at
+  -36. Splashes, wading and wet ground were brought down with them. The lab now calls a step louder than -46 dB
+  too loud, and one quieter than -58 too quiet to hear.
