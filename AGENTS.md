@@ -125,6 +125,25 @@ When reporting a character change, say which joints, views and actions were look
 lab. When a new kind of defect turns up, give it a number in the body report so the next body is
 checked for it without anyone having to look.
 
+## Posing and acting without clips: the pose lab
+
+http://localhost:5173/?pose is a lab where the hero is posed, and does short actions, with **no recorded or written
+animation**: only a description of his body and of the thing. He sits, reaches the floor, picks up a 17 kg log with
+his fingers round it, takes an apple from a shelf. Nothing in the game uses it yet. **Read
+[docs/posing-without-clips.md](docs/posing-without-clips.md) before touching it**: it is short, and it holds what
+was learned the hard way.
+
+- The body, its rules and the solver are in `src/game/poseRig.ts`; the page, the search, grips, things and actions in
+  `src/game/poseLab.ts`. It is driven from the page's console through `__POSE__`.
+- After any change to the rules or the body, run `__POSE__.fuzz(110, seed)` with three or four seeds: it tries the
+  rules against the body's real skin. After any change to the search, the grips or the fingers, run
+  `__POSE__.rehearse(action)` for each action: it counts the frames that break a rule and the faults of the grip.
+- A pose that looks wrong while every joint reads low stress means a way the body turns is not being measured.
+  Find it and add it to `AXES`; do not tune the numbers.
+- When something a person does easily is refused, ask what gives in a real body at that moment (the heels lift, the
+  back rounds, the shoulder comes forward), and model that.
+- An agent cannot see motion. Build the number that shows a fault before changing the code that causes it.
+
 ## Building a body
 
 A body is built from four drawings (front, back, left, right) onto the hero's own skeleton, so
@@ -158,6 +177,7 @@ tools/image_to_3d.sh hero_clean 1234 384 "front back left right"
 ## Where things are written down
 
 - [docs/character-checks.md](docs/character-checks.md): how to check a character, and what each check catches.
+- [docs/posing-without-clips.md](docs/posing-without-clips.md): the guide to posing and acting with no clips: how the pose lab works, its checks, what was learned, and what it cannot do yet. Read this first; pose-lab.md is the full record.
 - [docs/pose-lab.md](docs/pose-lab.md): the pose lab: posing by limits and stress with no recorded motion, its rules, and what is guessed in them.
 - [docs/hero-model-analysis.md](docs/hero-model-analysis.md): what was wrong with the hero's model and how the body build deals with it.
 - [docs/hero-spec.md](docs/hero-spec.md): how the hero moves, and the animation check's limits.
