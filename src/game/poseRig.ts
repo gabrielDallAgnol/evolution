@@ -221,6 +221,12 @@ export function lerpPose(a: Pose, b: Pose, t: number): Pose {
   };
 }
 
+/**
+ * Which way a knee points, from the way it was asked to point along the ground: with the leg under him that is the
+ * same thing, and with the leg laid out ahead of him the knee points up.
+ */
+const kneeWay = (along: V3) => along.clone().normalize().add(new THREE.Vector3(0, 0.6, 0));
+
 /** A bone's own slice of the body, as its skin has it: an oval tube along the bone. */
 interface Volume {
   name: string;
@@ -322,6 +328,8 @@ export class PoseRig {
   private hangs: Pair<V3> = [new THREE.Vector3(), new THREE.Vector3()];
   /** How far each planted foot or held hand is from where it was put, after the last solve. */
   private readonly miss = { hand: [0, 0], foot: [0, 0] };
+  /** After the last solve: a foot on the ground with its leg laid out rests on its heel, toes up, and is not flat. */
+  private readonly onHeel = [false, false];
   private last: Pose;
   /**
    * Measuring for a search, a rule counts as broken a hair before its limit; measuring a pose that was taken, a hair
@@ -545,7 +553,7 @@ export class PoseRig {
     const chest = this.bones.get('Spine2')!;
     const chestTurn = chest.getWorldQuaternion(new THREE.Quaternion());
     for (let k = 0; k < 2; k++) {
-      const target = hold?.[k] ?? (p.hang[k] ? this.at(`${SIDES[k]}Arm`).add(this.hangs[k]) : p.pinned ? p.handWorld[k] : chest.localToWorld(p.hand[k].clone()));
+      const target = hold?.[k] ?? (p.hang[k] ? this.hangsAt(k) : p.pinned ? p.handWorld[k] : chest.localToWorld(p.hand[k].clone()));
       this.miss.hand[k] = this.twoBone(this.arms[k], target, p.elbow[k].clone().applyQuaternion(chestTurn));
       // The hand, turned at the wrist to point where it is asked to.
       const forearm = this.arms[k].nowB;
@@ -553,8 +561,9 @@ export class PoseRig {
       const bend = new THREE.Quaternion().setFromUnitVectors(this.palmRest[k].clone().applyQuaternion(forearm), p.palm[k].clone().normalize().applyQuaternion(forearm));
       this.arms[k].c.quaternion.copy(forearm.clone().invert().multiply(bend).multiply(rest));
       // A planted foot is flat, turned on the ground; a lifted one hangs from its shin as it does standing.
+      this.onHeel[k] = false;
       if (!this.planted(p, k)) {
-        this.miss.foot[k] = this.twoBone(this.legs[k], p.foot[k], p.knee[k]);
+        this.miss.foot[k] = this.twoBone(this.legs[k], p.foot[k], kneeWay(p.knee[k]));
         continue;
       }
       // With the heel raised the foot turns about the joint of its toes, which stay on the ground.
@@ -563,10 +572,26 @@ export class PoseRig {
       const toes = p.foot[k].clone().add(this.toeFrom[k].clone().applyQuaternion(yaw));
       const ankle = toes.clone().sub(this.toeFrom[k].clone().applyQuaternion(lift));
       const footTurn = lift.clone().multiply(this.footFlat[k]);
-      this.miss.foot[k] = this.twoBone(this.legs[k], ankle, p.knee[k], footTurn);
+      // A leg laid out along the ground (the shin more than 55° from upright) has its foot on its heel, hanging from
+      // the shin as it does standing: a flat foot there would be bent further than an ankle goes.
+      const hip = new THREE.Vector3().setFromMatrixPosition(this.legs[k].a.matrixWorld);
+      const along = Math.hypot(p.foot[k].x - hip.x, p.foot[k].z - hip.z);
+      this.onHeel[k] = hip.y < 0.3 && along > 0.3;
+      if (this.onHeel[k]) {
+        this.miss.foot[k] = this.twoBone(this.legs[k], p.foot[k], kneeWay(p.knee[k]));
+        continue;
+      }
+      this.miss.foot[k] = this.twoBone(this.legs[k], ankle, kneeWay(p.knee[k]), footTurn);
       this.bones.get(`${SIDES[k]}ToeBase`)!.quaternion.copy(footTurn.invert().multiply(yaw.multiply(this.toeFlat[k])));
     }
     this.root.updateMatrixWorld(true);
+  }
+
+  /** Where a hand nobody placed hangs: under its shoulder, and no lower than lets the fingers clear the ground. */
+  private hangsAt(k: number): V3 {
+    const at = this.at(`${SIDES[k]}Arm`).add(this.hangs[k]);
+    at.y = Math.max(at.y, 0.2);
+    return at;
   }
 
   /** Two bones to a place, the joint between them pointing `poke`'s way. Returns how far short it fell. */
@@ -654,6 +679,12 @@ export class PoseRig {
     SIDES.forEach((s, k) => {
       if (!this.planted(p, k)) return;
       const ankle = p.foot[k];
+      if (this.onHeel[k]) {
+        // On its heel it touches the ground at one place.
+        middle[k] = press[k] = flat(ankle);
+        points.push(press[k]!);
+        return;
+      }
       const [x0, x1, z0full, z1] = this.sole[k];
       // On its toes only the front of the sole is on the ground. (The back edge is brought forward over the first
       // 10° of the heel's rise and not all at once, so that a search can find its way onto the toes by small steps.)
@@ -682,12 +713,17 @@ export class PoseRig {
     });
     // Sitting: the seat carries him under the hips and along the thighs as far as its edge.
     const hipsAt = at('Hips');
-    const seated = this.seat !== null && hipsAt.z < SEAT_FRONT && hipsAt.y < this.seat + SEAT_UNDER + 0.015;
+    const onSeat = this.seat !== null && hipsAt.z < SEAT_FRONT && hipsAt.y < this.seat + SEAT_UNDER + 0.015;
+    const onGround = hipsAt.y < SEAT_UNDER + 0.015;
+    const seated = onSeat || onGround;
     const sat: THREE.Vector2[] = [];
     if (seated) {
       for (const s of SIDES) {
         const hip = at(`${s}UpLeg`);
-        sat.push(new THREE.Vector2(hip.x, hip.z - 0.1), new THREE.Vector2(hip.x, Math.min(SEAT_FRONT, at(`${s}Leg`).z)));
+        const knee = at(`${s}Leg`);
+        // Under the hips, and along the thigh: to the seat's edge, or on the ground as far as the thigh lies on it.
+        const reach = onSeat ? Math.min(SEAT_FRONT, knee.z) - hip.z : knee.y < 0.14 ? (knee.z - hip.z) * 0.8 : 0.04;
+        sat.push(new THREE.Vector2(hip.x, hip.z - 0.1), new THREE.Vector2(hip.x, hip.z + reach));
       }
       points.push(...sat);
     }
@@ -800,7 +836,7 @@ export class PoseRig {
       // how far the whole leg is turned about its own length from where the pelvis faces.
       const t = knee.clone().sub(hip).normalize().applyQuaternion(pelvisBack);
       const down = ankle.clone().sub(hip).normalize();
-      const ahead = new THREE.Vector3(0, 0, 1).applyQuaternion(pelvisTurn);
+      const ahead = kneeWay(new THREE.Vector3(0, 0, 1)).applyQuaternion(pelvisTurn);
       const turned = -about(down, ahead, this.legs[k].way) * OUT[k];
       add(`${side} hip`, hip, carried ? onHip : pull(hip, Object.values(leg[k])), STRENGTH.hip, [
         ['forward', Math.atan2(t.z, -t.y) * DEG, AXES.hipForward, lerp(RANGE.hipForwardStraight, AXES.hipForward[3], clamp(bent / 60, 0, 1))],
@@ -868,7 +904,7 @@ export class PoseRig {
       under(`${side} elbow`, at(`${s}ForeArm`), 0.03);
       under(`${side} knee`, at(`${s}Leg`), 0.05);
     });
-    under('hips', at('Hips'), 0.12);
+    under('hips', at('Hips'), SEAT_UNDER);
     // Over the seat, its top is the ground.
     if (this.seat !== null) {
       const top = this.seat;

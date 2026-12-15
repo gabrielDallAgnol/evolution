@@ -23,7 +23,7 @@ import { PoseRig, SEAT_FRONT, badness, clonePose, lerpPose, type Broken, type Po
 import { SkinInside } from './poseSkin';
 
 const DEG = THREE.MathUtils.RAD2DEG;
-const PRESETS = ['stand', 'squat', 'bend', 'reach up', 'reach forward', 'one leg', 'sit', 'take from the floor'];
+const PRESETS = ['stand', 'squat', 'bend', 'reach up', 'reach forward', 'one leg', 'sit', 'sit on the floor', 'take from the floor'];
 
 interface Handle {
   name: string;
@@ -678,6 +678,24 @@ export async function startPoseLab(): Promise<void> {
         if (rig.seat === null) api.seat(0.28);
         api.preset('stand');
         return api.pull('hips', 0, (rig.seat ?? 0.28) + 0.095, SEAT_FRONT - 0.2);
+      }
+      if (name === 'sit on the floor') {
+        // Put there and not led there: between standing and sitting on the ground there is no pose that balances
+        // without the hands, which is how a person gets down. Then the body settles under the hips.
+        api.seat(null);
+        api.preset('stand');
+        const down = clonePose(rig.standing);
+        down.hips.set(0, 0.097, -0.2);
+        down.lean = -0.2;
+        for (const k of [0, 1]) down.foot[k].z = down.hips.z + 0.52;
+        api.put(down);
+        placed.add('hips');
+        const hips = handles.find((h) => h.name === 'hips')!;
+        luck = 12345;
+        for (let i = 0; follow && i < 80 && settleRound(hips, down.hips, 2); i++);
+        show();
+        countSkin();
+        return reading.broken.map((b) => b.text);
       }
       if (name === 'take from the floor') {
         // Both hands to a thing on the ground ahead of his feet: one, which then stays there, and the other.

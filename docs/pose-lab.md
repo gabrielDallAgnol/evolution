@@ -232,5 +232,24 @@ was then uphill both ways, so how low a hand came went up and down with the cap 
 squat, squat on the toes), each part of the way and all the way from where he is. That is strategy written by
 hand, and the first place where rules and stress alone were not enough.
 
-Not done: sitting on the ground (a foot is either flat on the ground or hanging from its shin; it cannot rest on
-its heel), and a knee on the ground is counted as carrying weight but no pose button kneels.
+Not done: a knee on the ground is counted as carrying weight but no pose button kneels.
+
+## Sixth round (15 December 2026): sitting on the ground
+
+`sit on the floor`. What it took:
+
+- **The ground carries the hips** as a seat does: under the hip joints, and along the thighs where they lie on it.
+  (The hips used to be refused under 12 cm; the skin he sits on is 9 cm under the hip bone.)
+- **A foot rests on its heel.** With the hips low and the foot more than 0.3 m ahead of them, the foot is not laid
+  flat: it hangs from its shin as it does standing, toes up, and touches the ground at one place. Flat, the ankle
+  would be bent 90°, twice what it goes.
+- **A knee points up when the leg is laid out.** Which way a knee points was asked along the ground ("ahead"); with
+  the leg itself pointing ahead that says nothing, and the knees folded down into the ground. `kneeWay` adds "and
+  up", which changes nothing with the leg under him.
+- **A hand nobody placed hangs no lower than 0.2 m**, so its fingers clear the ground.
+- **He is put there, not led there.** Between standing and sitting on the ground no pose balances without the
+  hands, which is how a person gets down, so the button sets the pose and lets the body settle under the hips.
+
+What comes out: hips on the ground, knees 21 cm up, feet on their heels, the trunk leaning back 24°; no rule
+broken, the hips at 48% (forward 105° of 121°) and the back at 46%. Leaning back is the search easing the hips,
+as a person does. His hands hang behind him and do not yet carry weight: propping on them would ease the back.
