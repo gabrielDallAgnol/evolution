@@ -1505,8 +1505,11 @@ export function startGame(): void {
         task = null; // could not get to it
         return false;
       }
-      facing.copy(t.toward);
-      const off = Math.atan2(facing.x, facing.y) - heroYaw;
+      // (Eased round, not set: told to face it at once, the body set off turning at full rate, and what
+      // was carried in the arms was left behind, a jolt in the hands.)
+      if (carried) facing.lerp(t.toward, 1 - Math.exp(-6 * dt)).normalize();
+      else facing.copy(t.toward);
+      const off = Math.atan2(t.toward.x, t.toward.y) - heroYaw;
       if (Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) < 0.14 || t.time > 0.65) {
         t.phase = 'act';
         t.time = 0;
