@@ -144,6 +144,36 @@ shows what it looks like. All three were needed on 15 December 2026: the check s
 inside the head", the sheet showed the axe being lifted over the head to hang behind the shoulder,
 and the cause was the rule that chose where it hangs.
 
+## Hands and feet against the world
+
+The animation check also tests each forearm and hand, and each shin and foot, against the solid
+things round the hero: walls, logs, trunks, stumps, the bench, the ladder, stones. A point is
+inside one when rays from it along the six axes all leave through the back of a surface (at least
+four must meet something), and how deep is the nearest of those. A hand on bark touches; one
+in the bark by more than 2 cm fails, and the report says what it was in and when. Leaves, grass,
+water, the ground and anything 8 m across or more (floors, the cliff) are left out, and so is what
+is being carried. Last in the check are two scenarios that are all about this: walking into a
+tree and pushing on, and wading deep into the pool.
+
+It was added because the faults of December 2026 in reaching, drinking and bracing were all
+between a hand and the world, which the check did not look at. The first version cast rays at
+every mesh near the hero, ground included, and took more than ten minutes; leaving out what is
+wider than a field, and gathering the solids only when the hero has moved on, brought the whole check
+back to about two minutes.
+
+What it found on its first run (15 December 2026), none of it seen before:
+
+| Scenario | What | How deep |
+|---|---|---|
+| Walking into a tree, punching a tree, picking up beside a stump | a foot in the roots of the stump. The hero stops at the trunk's round blocker, and the roots flare out past it | 11 to 22 cm |
+| Placing a log in the wall | the right hand in the log below, as the new one goes down | 5 cm |
+| Placing a log high in the wall | the left hand still round the log just placed, as it lets go | 8 cm |
+| Hanging the door | a foot in the old door leaning by the frame | 6 cm |
+| Putting a log on the workbench, working at the bench | a hand in the bench's top, and the steadying hand in the log being worked | 6 and 10 cm |
+
+The roots are the largest and the easiest: a blocker as wide as the roots, or a step that stops the
+feet short of them. The hands at the house want the reach to stop at the surface it goes to.
+
 ## When something still looks wrong
 
 1. Find it in the lab, stop time on the frame, and say which joint, which view and which action.

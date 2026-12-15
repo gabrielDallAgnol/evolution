@@ -33,6 +33,10 @@ import { fixChance, seedOf } from './repeatable';
  *    which are fast by design.
  *  - **Hands that missed:** every time the hero takes, puts away, picks up or lifts something,
  *    how far the hand was from it. A hand that is not there takes nothing.
+ *  - **Into the world:** points on each forearm and hand, and each shin and foot, tested against
+ *    the solid things near the hero (walls, logs, trunks, the bench, stones, the ladder): how
+ *    far inside one a point went. A hand on bark or a foot on a log touches; one through it is
+ *    wrong. Leaves, grass, water, the ground and what is being carried do not count.
  *
  * "Inside" is decided by the winding number of the body's surface around the point, which
  * holds up on a mesh with holes and loose shells (as image-to-3D output has). How deep is the
@@ -55,6 +59,8 @@ export interface VerifyTarget {
   readonly task: unknown;
   readonly toolSwitch: unknown;
   readonly carried: unknown;
+  /** The whole scene, to test the hero's limbs against what is solid in it. */
+  readonly scene?: THREE.Scene;
   /** Every time a hand went to take or leave something: what, how far off it was, and whether that was near enough. */
   readonly takes: Array<{ what: string; cm: number; ok: boolean }>;
 }
@@ -91,6 +97,10 @@ export interface VerifyRow {
   handJumpDoing?: string;
   /** Biggest change, from one frame to the next, in how far a wrist moves in a frame, in centimetres. */
   handJump: number;
+  /** Deepest a limb went into something solid of the world, in centimetres, what into, and when. */
+  worldCm: number;
+  worldPart?: string;
+  worldAt?: number;
   samples: number;
 }
 
@@ -110,6 +120,7 @@ export const failed = (r: VerifyRow) =>
   r.toolJump > (/change/i.test(r.scenario) ? CHANGE_JUMP_TOLERANCE_DEG : JUMP_TOLERANCE_DEG) ||
   r.handJump > HAND_JUMP_TOLERANCE_CM ||
   r.missed.length > 0 ||
+  r.worldCm > TOLERANCE_CM ||
   Object.values(r.joints).some((deg) => deg > JOINT_TOLERANCE_DEG);
 /** A held tool whose turning changes by more than this in one frame, outside swings and changes, counts as a failure. */
 export const JUMP_TOLERANCE_DEG = 8;
@@ -439,6 +450,123 @@ class GearProbe {
   }
 }
 
+/**
+ * The solid things of the world near the hero, and how deep a point is inside one. A point is
+ * inside when rays from it in the six directions of the axes leave through the back of a surface,
+ * every one that meets anything at all (and at least four do). How deep is the nearest of those.
+ * Leaves, grass, water, ground and sky are left out; so are the hero and whatever is carried.
+ */
+class WorldProbe {
+  /** Each solid thing near the hero, one copy of an instanced batch at a time, with the ball round it. */
+  private solids: Array<{ mesh: THREE.Mesh; sphere: THREE.Sphere; name: string }> = [];
+  private near: THREE.Mesh[] = [];
+  private sides = new Map<THREE.Material, THREE.Side>();
+  private where = new THREE.Vector3(Infinity, 0, 0);
+  private ray = new THREE.Raycaster();
+  private hits: THREE.Intersection[] = [];
+  private normal = new THREE.Vector3();
+  private normalMatrix = new THREE.Matrix3();
+  private static readonly AXES = [new THREE.Vector3(1, 0, 0), new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, -1, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 0, -1)];
+
+  constructor(
+    private scene: THREE.Object3D,
+    private hero: THREE.Object3D
+  ) {}
+
+  /** What is solid within reach of `at`. Gathered again when the hero has moved on. */
+  gather(at: THREE.Vector3, held: THREE.Object3D[], again = false): void {
+    if (!again && at.distanceTo(this.where) < 1.5) return;
+    this.where.copy(at);
+    this.solids = [];
+    const skip = new Set<THREE.Object3D>([this.hero, ...held]);
+    const instance = new THREE.Matrix4();
+    const keep = (geometry: THREE.BufferGeometry, material: THREE.Material, matrix: THREE.Matrix4, name: string) => {
+      if (!geometry.boundingSphere) geometry.computeBoundingSphere();
+      const sphere = geometry.boundingSphere!.clone().applyMatrix4(matrix);
+      // (Ground, floors and the cliff are as wide as a field: rays through all their triangles for every
+      // point would take minutes, and a hand is never inside them. Nothing a hand meets is that big.)
+      if (sphere.distanceToPoint(at) > 4 || sphere.radius > 8) return;
+      // A copy that stands where this one does, to put rays to.
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.matrixAutoUpdate = false;
+      mesh.matrixWorld.copy(matrix);
+      this.solids.push({ mesh, sphere, name });
+    };
+    const walk = (obj: THREE.Object3D) => {
+      if (!obj.visible || skip.has(obj) || obj.name === 'Vista' || /^(Under_|Ground|Forest_Floor|Water|Rain|Sky|Floor_Paint)/.test(obj.name)) return;
+      const mesh = obj as THREE.Mesh;
+      if (mesh.isMesh && !(mesh as THREE.SkinnedMesh).isSkinnedMesh && !mesh.name.endsWith('_outline') && !Array.isArray(mesh.material) && this.solid(mesh.material)) {
+        const batch = mesh as THREE.InstancedMesh;
+        if (batch.isInstancedMesh) {
+          for (let i = 0; i < batch.count; i++) {
+            batch.getMatrixAt(i, instance);
+            keep(batch.geometry, batch.material as THREE.Material, instance.premultiply(batch.matrixWorld).clone(), `${nameOf(batch)} ${(batch.material as THREE.Material).type}/${batch.geometry.getAttribute('position').count}`);
+          }
+        } else keep(mesh.geometry, mesh.material, mesh.matrixWorld.clone(), `${nameOf(mesh)} ${mesh.material.type}/${mesh.geometry.getAttribute('position').count}`);
+      }
+      for (const child of obj.children) walk(child);
+    };
+    walk(this.scene);
+  }
+
+  /** Something that a hand cannot go through: drawn solid, not cut out, not see-through. */
+  private solid(m: THREE.Material): boolean {
+    // (An ink outline is a shell drawn round a thing from behind, a little outside it; grass and ferns are walked through.)
+    return !!m && m.alphaTest === 0 && !m.transparent && m.depthWrite && m.visible && m.side !== THREE.BackSide && !m.userData.walkedThrough;
+  }
+
+  /** Around the questions: surfaces must answer from behind as well, so a ray from inside meets them. */
+  begin(): void {
+    for (const { mesh } of this.solids) {
+      const m = mesh.material as THREE.Material;
+      if (!this.sides.has(m)) this.sides.set(m, m.side);
+      m.side = THREE.DoubleSide;
+    }
+  }
+
+  end(): void {
+    for (const [m, side] of this.sides) m.side = side;
+    this.sides.clear();
+  }
+
+  /** How deep a point is inside something solid, in metres, and what it is in; 0 when it is outside. */
+  depth(point: THREE.Vector3): { depth: number; what: string } {
+    // Only what the point is within the ball of can have the point inside it.
+    this.near.length = 0;
+    const names = new Map<THREE.Mesh, string>();
+    for (const s of this.solids) {
+      if (s.sphere.containsPoint(point)) {
+        this.near.push(s.mesh);
+        names.set(s.mesh, s.name);
+      }
+    }
+    if (this.near.length === 0) return { depth: 0, what: '' };
+    let met = 0;
+    let deepest = Infinity;
+    let what = '';
+    for (const axis of WorldProbe.AXES) {
+      this.ray.set(point, axis);
+      this.ray.far = 3;
+      this.hits.length = 0;
+      this.ray.intersectObjects(this.near, false, this.hits);
+      const first = this.hits[0];
+      if (!first?.face) continue;
+      met++;
+      // Which way the surface met faces, in the world: from inside, it faces away along the ray.
+      this.normal.copy(first.face.normal).applyMatrix3(this.normalMatrix.getNormalMatrix(first.object.matrixWorld)).normalize();
+      if (this.normal.dot(axis) <= 0) return { depth: 0, what: '' };
+      if (first.distance < deepest) [deepest, what] = [first.distance, names.get(first.object as THREE.Mesh) ?? 'something'];
+    }
+    return met >= 4 ? { depth: deepest, what } : { depth: 0, what: '' };
+  }
+}
+
+/** What a thing of the world is called, from its own name or the nearest named above it. */
+const nameOf = (obj: THREE.Object3D): string => {
+  for (let o: THREE.Object3D | null = obj; o; o = o.parent) if (o.name && !/^(mesh|group|Scene)?\d*$/i.test(o.name)) return o.name;
+  return 'something';
+};
+
 const pretty = (label: string) => {
   const [kind, name] = label.split(':');
   if (kind === 'held') return `${name} in hand`;
@@ -463,6 +591,7 @@ export async function runVerification(game: VerifyTarget, onProgress: (text: str
   const body = new BodyProbe(root);
   const gear = new GearProbe(root);
   const joints = new JointProbe(root);
+  const world = game.scene ? new WorldProbe(game.scene, root) : null;
   const rows: VerifyRow[] = [];
   const point = new THREE.Vector3();
 
@@ -502,6 +631,21 @@ export async function runVerification(game: VerifyTarget, onProgress: (text: str
       for (const i of body.limbSamples[limb]) note(LIMB_NAMES[limb], body.depth(body.vertex(i, point), limb));
     }
     joints.each((name, degrees) => (row.joints[name] = Math.max(row.joints[name] ?? 0, degrees)));
+
+    // The limbs against the solid things round about.
+    if (world) {
+      // What is carried, and whatever can be taken up, is held: a hand round it is not in it.
+      const held = [(game.carried as { object?: THREE.Object3D } | null)?.object, ...game.level.usables.map((u) => u.object)].filter((o): o is THREE.Object3D => !!o);
+      world.gather(point.set(game.body.x, game.body.y, game.body.z), held, row.samples % 30 === 1);
+      world.begin();
+      for (let limb = 1; limb <= 4; limb++) {
+        for (const i of body.limbSamples[limb]) {
+          const { depth, what } = world.depth(body.vertex(i, point));
+          if (depth * 100 > row.worldCm) [row.worldCm, row.worldPart, row.worldAt] = [depth * 100, `${LIMB_NAMES[limb]} in ${what}`, seconds];
+        }
+      }
+      world.end();
+    }
 
     // What is in the right hand against the shield on the left arm.
     let tool: THREE.Object3D | null = null;
@@ -560,7 +704,7 @@ export async function runVerification(game: VerifyTarget, onProgress: (text: str
 
   /** Run a scenario: step the game, sampling every fourth frame, until `done` or `maxFrames`. */
   const scenario = async (name: string, maxFrames: number, done?: () => boolean, each?: (frame: number) => void) => {
-    const row: VerifyRow = { scenario: name, part: null, depthCm: 0, at: 0, parts: {}, into: {}, joints: {}, missed: [], takes: 0, throughShield: 0, feetWide: 0, toolJump: 0, handJump: 0, samples: 0 };
+    const row: VerifyRow = { scenario: name, part: null, depthCm: 0, at: 0, parts: {}, into: {}, joints: {}, missed: [], takes: 0, throughShield: 0, feetWide: 0, toolJump: 0, handJump: 0, worldCm: 0, samples: 0 };
     last.t = -1;
     plainGait = /walking|running|carrying/i.test(name) && !/blocking/i.test(name);
     const takesBefore = game.takes.length;
@@ -835,6 +979,34 @@ export async function runVerification(game: VerifyTarget, onProgress: (text: str
   await drinkAt('Drinking from the pool', null);
   await drinkAt('Drinking from the pool, axe in hand', 'axe');
 
+  // Walking into a tree and pushing on: a hand goes out flat against the trunk, and must not go into it.
+  {
+    await hold(null);
+    const home = game.level.spawn;
+    const tree = [...game.level.trees].sort((a, b) => Math.hypot(a.x - home.x, a.z - home.z) - Math.hypot(b.x - home.x, b.z - home.z))[0];
+    game.teleport(tree.x, 0, tree.z - tree.radius - 1.6);
+    game.setCamera(Math.PI, 0.2);
+    skip(20);
+    key('KeyW', true);
+    await scenario('Walking into a tree', 150, undefined, (f) => {
+      if (f === 110) key('KeyW', false);
+    });
+    key('KeyW', false);
+    skip(20);
+  }
+  // Wading into the middle of the pool: the hands are held over the water.
+  {
+    game.teleport(-160.6, 0, 2.2);
+    game.setCamera(Math.PI / 2, 0.2);
+    skip(20);
+    key('KeyW', true);
+    await scenario('Wading deep', 240, undefined, (f) => {
+      if (f === 150) key('KeyW', false);
+    });
+    key('KeyW', false);
+    skip(20);
+  }
+
   game.manual = false;
   return rows;
 }
@@ -853,12 +1025,12 @@ export function showReport(rows: VerifyRow[], host: HTMLElement): void {
       .filter(([, deg]) => deg > JOINT_TOLERANCE_DEG)
       .map(([joint, deg]) => `${joint} ${deg.toFixed(0)}°`)
       .join(', ');
-    return `<tr class="${failed(r) ? 'bad' : 'ok'}"><td>${r.scenario}</td><td>${r.part ? `${r.part} (in ${r.into[r.part]})` : 'nothing'}</td><td>${r.depthCm.toFixed(1)}</td><td>${r.part ? r.at.toFixed(2) : ''}</td><td>${others}</td><td>${bent}</td><td>${r.throughShield > TOLERANCE_CM ? r.throughShield.toFixed(0) : ''}</td><td>${r.feetWide > FEET_TOLERANCE_CM ? r.feetWide.toFixed(0) : ''}</td><td>${r.toolJump > (/change/i.test(r.scenario) ? CHANGE_JUMP_TOLERANCE_DEG : JUMP_TOLERANCE_DEG) ? r.toolJump.toFixed(0) : ''}</td><td>${r.handJump > HAND_JUMP_TOLERANCE_CM ? r.handJump.toFixed(0) : ''}</td><td>${r.missed.join(', ')}</td></tr>`;
+    return `<tr class="${failed(r) ? 'bad' : 'ok'}"><td>${r.scenario}</td><td>${r.part ? `${r.part} (in ${r.into[r.part]})` : 'nothing'}</td><td>${r.depthCm.toFixed(1)}</td><td>${r.part ? r.at.toFixed(2) : ''}</td><td>${others}</td><td>${bent}</td><td>${r.throughShield > TOLERANCE_CM ? r.throughShield.toFixed(0) : ''}</td><td>${r.feetWide > FEET_TOLERANCE_CM ? r.feetWide.toFixed(0) : ''}</td><td>${r.toolJump > (/change/i.test(r.scenario) ? CHANGE_JUMP_TOLERANCE_DEG : JUMP_TOLERANCE_DEG) ? r.toolJump.toFixed(0) : ''}</td><td>${r.handJump > HAND_JUMP_TOLERANCE_CM ? r.handJump.toFixed(0) : ''}</td><td>${r.missed.join(', ')}</td><td>${r.worldCm > TOLERANCE_CM ? `${r.worldPart} ${r.worldCm.toFixed(1)} at ${(r.worldAt ?? 0).toFixed(2)} s` : ''}</td></tr>`;
   };
   panel.innerHTML = `
     <h2>Animation check: ${bad.length === 0 ? 'nothing wrong' : `${bad.length} of ${rows.length} scenarios have something wrong`}</h2>
-    <p>Deepest point inside the body's mesh in each scenario (over ${TOLERANCE_CM} cm fails), joints more than ${JOINT_TOLERANCE_DEG}° past their range, the held tool's length inside the shield (over ${TOLERANCE_CM} cm fails), feet wider apart than the hips while moving (over ${FEET_TOLERANCE_CM} cm fails), and hands that were not on what they went to take.</p>
-    <table><thead><tr><th>Scenario</th><th>Deepest</th><th>cm</th><th>at (s)</th><th>Also over ${TOLERANCE_CM} cm</th><th>Joints past range</th><th>Tool through shield (cm)</th><th>Feet wider than hips (cm)</th><th>Tool jumps (° in a frame)</th><th>Hand jumps (cm in a frame)</th><th>Hand missed</th></tr></thead>
+    <p>Deepest point inside the body's mesh in each scenario (over ${TOLERANCE_CM} cm fails), joints more than ${JOINT_TOLERANCE_DEG}° past their range, the held tool's length inside the shield (over ${TOLERANCE_CM} cm fails), feet wider apart than the hips while moving (over ${FEET_TOLERANCE_CM} cm fails), hands that were not on what they went to take, and hands and feet that went into something solid of the world (over ${TOLERANCE_CM} cm fails).</p>
+    <table><thead><tr><th>Scenario</th><th>Deepest</th><th>cm</th><th>at (s)</th><th>Also over ${TOLERANCE_CM} cm</th><th>Joints past range</th><th>Tool through shield (cm)</th><th>Feet wider than hips (cm)</th><th>Tool jumps (° in a frame)</th><th>Hand jumps (cm in a frame)</th><th>Hand missed</th><th>Into the world (cm)</th></tr></thead>
     <tbody>${rows.map(line).join('')}</tbody></table>`;
   host.appendChild(panel);
 }

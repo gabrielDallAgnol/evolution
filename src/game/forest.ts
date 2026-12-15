@@ -603,6 +603,7 @@ export function createForest(level: Level): Forest {
   // ----- Soft undergrowth: walked through, drawn only near the hero -----
   const leafy = (geometry: THREE.BufferGeometry, sway: number, tall = false): Part[] => {
     const material = new THREE.MeshLambertMaterial({ vertexColors: true });
+    material.userData.walkedThrough = true; // (the animation check does not count a foot in it: verify.ts)
     addForestShader(material, sway, tall, false, true); // (what is tall enough to hide the hero is seen through)
     return [{ geometry, material, offset: new THREE.Matrix4() }];
   };

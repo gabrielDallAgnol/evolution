@@ -184,6 +184,7 @@ const wrong = (r) =>
     r.handJump > 6 && `${r.handJumped ?? ''} hand jumps ${r.handJump.toFixed(1)} cm${r.handJumpAt !== undefined ? ` at ${r.handJumpAt.toFixed(2)} s` : ''}${r.handJumpDoing ? ` (${r.handJumpDoing})` : ''}`.trim(),
     ...Object.entries(r.joints).filter(([, d]) => d > 5).map(([n, d]) => `${n} ${d.toFixed(0)}° past its range`),
     ...r.missed.map((m) => `missed ${m}`),
+    r.worldCm > 2 && `${r.worldPart} ${r.worldCm.toFixed(1)} cm at ${(r.worldAt ?? 0).toFixed(2)} s`,
   ].filter(Boolean).join('; ');
 
 // Two sessions can play at once: give the second another PLAY_PORT (each port keeps a cache of its own).
