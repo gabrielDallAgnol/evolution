@@ -172,7 +172,7 @@ Built on the current hero, with its ten existing clips. All of it is computed in
 | **Body in two halves** | Every clip is split at the waist. A full-body action (attack, roll, hit) takes both halves; an upper-body one leaves the legs walking | Working for block: the shield stays up while walking |
 | **Lean** | The body banks into turns and tips with acceleration | Working |
 | **Feet on the ground** | Each foot is placed on the ground actually under it, and the hips lower to let the downhill foot reach | Working on stairs and ramps |
-| **Head look** | Neck and head turn toward what the hero is using, otherwise where the camera looks, and give up past the shoulder | Working |
+| **Head look** | Neck and head turn toward what the hero is using, otherwise where the camera looks, and give up past the shoulder. An animal moving within 7 m, in front or to the side, draws the eye and holds it a second or two after it stops (`animalInView` in `game.ts`) | Working |
 | **Reach** | The right arm bends to bring the hand to a point in the world, blended in and out | Working |
 | **Use something** | `E` near a tree: walk to the right spot, turn to face it, then act. With a tool in hand the act is a swing that lands on the trunk; with empty hands it is a reach to the trunk | Working on trees only |
 | **Nothing inside the body** | After the clips and the reaches, each arm, the tool in the hand and the shield on the forearm are moved out of the body and off what hangs on it: the wrist turns a held tool away, the elbow swings round, the hand is drawn back, or the arm turns at the shoulder or elbow. If that leaves more in the way than the clips had, the arm is put back | Working; see the animation check |

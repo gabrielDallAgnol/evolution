@@ -1334,6 +1334,31 @@ export function startGame(): void {
   };
   /** Seconds to the village bell's next ringing. */
   let bellIn = 25;
+  /**
+   * An animal close by that is moving, in front or to the side (not behind): the nearest. Once looked at,
+   * it is watched for a second or two after it stops, and then let go.
+   */
+  let watched: { one: Critter; until: number } | null = null;
+  let watchClock = 0;
+  const animalInView = (): Critter | null => {
+    watchClock += 1 / 60;
+    let best: Critter | null = null;
+    let bestScore = Infinity;
+    for (const { herd } of herds) {
+      for (const one of herd.list) {
+        if (!one.object.visible) continue;
+        const [dx, dz] = [one.body.x - body.x, one.body.z - body.z];
+        const d = Math.hypot(dx, dz);
+        if (d > 7 || d < 0.6 || (dx * facing.x + dz * facing.y) / d < -0.2) continue;
+        const moving = Math.hypot(one.body.vx, one.body.vz) > 0.25 || one.air > 0.05;
+        if (!moving && watched?.one !== one) continue;
+        if (d < bestScore) [best, bestScore] = [one, d];
+      }
+    }
+    if (best && (Math.hypot(best.body.vx, best.body.vz) > 0.25 || best.air > 0.05)) watched = { one: best, until: watchClock + 1.6 };
+    if (watched && watchClock > watched.until) watched = null;
+    return watched?.one ?? null;
+  };
   /** Whether the hero has stood at the edge and looked down yet, this visit. */
   let sawValley = false;
   /** How much the hero is looking over the cliff's edge, 0..1. */
@@ -2280,8 +2305,12 @@ export function startGame(): void {
     if (stood === 0) glance = { until: 0, next: 4, yaw: 0, pitch: 0 };
     const near = speed < 2.5 && !carried ? nearestUsable() : null;
     const thing = near?.kind === 'water' ? null : near; // (it is not stared at all along the bank)
+    const animal = thing ? null : animalInView();
     if (thing && Math.hypot(thing.x - body.x, thing.z - body.z) > 0.3) {
       lookTarget.set(thing.x, body.y + thing.height, thing.z);
+    } else if (animal) {
+      // Something alive moving close by draws the eye, and holds it a moment after.
+      lookTarget.copy(animal.object.position).y += 0.25 + animal.air;
     } else if (stood > glance.next) {
       glance = { until: stood + 1.4 + Math.random() * 1.6, next: stood + 4.5 + Math.random() * 4, yaw: (Math.random() < 0.5 ? -1 : 1) * (0.5 + Math.random() * 0.8), pitch: Math.random() * 0.5 - 0.12 };
     }
