@@ -39,6 +39,24 @@ export function withWorld(shader: THREE.WebGLProgramParametersWithUniforms): voi
   shader.fragmentShader = shader.fragmentShader.replace('void main() {', 'varying vec3 vWorld;\nvoid main() {');
 }
 
+/**
+ * A drawn edge for plain far shapes: darker where the surface turns away from the eye, as the ink line
+ * round the near trees does, so that the far woods are drawn in the same hand.
+ */
+export const INKED = {
+  key: 'inked',
+  change: (shader: THREE.WebGLProgramParametersWithUniforms): void => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <opaque_fragment>',
+      `{
+        float facing = abs(dot(normalize(normal), normalize(vViewPosition)));
+        outgoingLight *= mix(0.42, 1.0, smoothstep(0.08, 0.42, facing));
+      }
+      #include <opaque_fragment>`
+    );
+  },
+};
+
 /** Fields drawn per pixel: a patchwork of strips in a few crops, with hedges between, where \`aTilled\` says the land is farmed. */
 const FIELDS = /* glsl */ `
   {
@@ -169,7 +187,7 @@ function farWoods(rand: () => number): THREE.InstancedMesh[] {
     place.push({ x, y: valleyHeight(x, z) - 0.5, z, s, tone: Math.floor(rand() * tones.length), kind: rand() < 0.55 ? 0 : 1 });
   }
   // In blocks 300 m wide, so that those out of sight are not drawn at all.
-  const material = hazed(new THREE.MeshToonMaterial({ gradientMap: getToonGradientMap() }));
+  const material = hazed(new THREE.MeshToonMaterial({ gradientMap: getToonGradientMap() }), 1, INKED);
   const blocks = new Map<string, typeof place>();
   for (const p of place) {
     const key = `${p.kind} ${Math.floor(p.x / 300)} ${Math.floor((p.z - edgeZ(p.x)) / 300)}`;
@@ -506,7 +524,7 @@ function farTop(rand: () => number): THREE.Object3D[] {
   ground.name = 'Far_Top';
   // Woods on it, past the thicket round home and back from the edge.
   const cone = mergeGeometries([new THREE.ConeGeometry(1, 0.7, 7).translate(0, 0.45, 0), new THREE.ConeGeometry(0.7, 0.55, 7).translate(0, 0.85, 0)])!;
-  const material = hazed(new THREE.MeshToonMaterial({ gradientMap: getToonGradientMap() }));
+  const material = hazed(new THREE.MeshToonMaterial({ gradientMap: getToonGradientMap() }), 1, INKED);
   const blocks = new Map<string, THREE.Matrix4[]>();
   const tones: THREE.Color[] = [];
   for (let tries = 0, placed = 0; tries < 40000 && placed < 7000; tries++) {
