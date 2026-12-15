@@ -221,7 +221,9 @@ function ribbon(points: Array<[number, number]>, width: (i: number) => number, l
 
 /** The river, and the brook the falls make, which winds out across the valley to join it. */
 function waters(fallsX: number): THREE.Mesh[] {
-  const material = hazed(new THREE.MeshLambertMaterial({ color: 0x9fb2c0, emissive: 0x3c4c5c, side: THREE.DoubleSide }));
+  const material = hazed(new THREE.MeshLambertMaterial({ color: 0x7f97a8, emissive: 0x2a3a48, side: THREE.DoubleSide }));
+  // Reeds, alders and wet grass along both banks: a dark edge, without which a river from above is a road.
+  const banks = hazed(new THREE.MeshLambertMaterial({ color: 0x3e4a30, side: THREE.DoubleSide }));
   // The brook runs in the shade of the woods: darker, and with less of the sky in it.
   const shaded = hazed(new THREE.MeshLambertMaterial({ color: 0x587080, emissive: 0x141c22, side: THREE.DoubleSide }));
   const river: Array<[number, number]> = [];
@@ -237,10 +239,14 @@ function waters(fallsX: number): THREE.Mesh[] {
   }
   // (Laid on the land either side of it: the valley's points are tens of metres apart, and in its own bed it was under them.)
   const a = ribbon(river, () => 16, 1.2, material);
+  const aBank = ribbon(river, () => 25, 0.9, banks);
+  aBank.name = 'River_Banks';
   const b = ribbon(brook, (i) => 1.6 + i * 0.02, 0.9, shaded);
+  const bBank = ribbon(brook, (i) => 4.5 + i * 0.03, 0.75, banks);
+  bBank.name = 'Brook_Banks';
   a.name = 'River';
   b.name = 'Brook';
-  return [a, b];
+  return [aBank, bBank, a, b];
 }
 
 /** The village: houses with steep roofs round a green, a church tower, a mill, fields round about, and smoke. */
