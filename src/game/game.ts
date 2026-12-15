@@ -1331,6 +1331,8 @@ export function startGame(): void {
     brace += ((found ? 1 : 0) - brace) * (1 - Math.exp(-(found ? 7 : 5) * dt));
     if (brace > 0.01) reaches.push({ hand: braceHand, target: braceAt, weight: brace * 0.9, palm: bracePalm, follow: false });
   };
+  /** Whether the hero has stood at the edge and looked down yet, this visit. */
+  let sawValley = false;
   /** How much the hero is looking over the cliff's edge, 0..1. */
   let peer = 0;
   const _overEdge = new THREE.Vector3();
@@ -2287,6 +2289,11 @@ export function startGame(): void {
         lookTarget.lerp(_overEdge.set(body.x + facing.x * 5, body.y - 7, body.z + facing.y * 5), peer);
         crouch = Math.max(crouch, 0.14 * peer);
         leanForward = Math.max(leanForward, 0.1 * peer);
+      }
+      // The first time, a word on what is down there: the village can be seen, and not yet reached.
+      if (peer > 0.8 && !sawValley && screen === 'playing' && news.time <= 0) {
+        sawValley = true;
+        news = { text: 'Far below, roofs and smoke: a village. There is no way down from here. Not yet.', time: 7 };
       }
     }
   };
