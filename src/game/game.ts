@@ -1410,14 +1410,20 @@ export function startGame(): void {
    */
   const kneeAt = new THREE.Vector3();
   const kneeHands = { left: new THREE.Vector3(), right: new THREE.Vector3() };
+  /**
+   * Beside the knee, on its outside, hanging loose: an arm there comes down outside the thigh, never over it.
+   * (On the top of the knee, a deep squat's level thigh had the forearm 5 cm in it; on the ground ahead, the hand met the toes.)
+   */
+  const kneeSide = (hand: Hand, out: THREE.Vector3): boolean => {
+    if (!animator?.kneePoint(hand, kneeAt)) return false;
+    const away = (hand === 'left' ? 1 : -1) * 0.2;
+    out.set(kneeAt.x + Math.cos(heroYaw) * away, Math.max(body.y + 0.12, kneeAt.y - 0.02), kneeAt.z - Math.sin(heroYaw) * away);
+    return true;
+  };
   const restOnKnee = (busy: Hand, down: number) => {
     const free: Hand = busy === 'right' ? 'left' : 'right';
     const weight = THREE.MathUtils.smoothstep(down, 0.25, 0.7);
-    if (weight < 0.01 || !animator?.kneePoint(free, kneeAt)) return;
-    // Beside the knee, on its outside, hanging loose: the arm comes down outside the thigh, never over it.
-    // (On the top of the knee, a deep squat's level thigh had the forearm 5 cm in it; on the ground ahead, the hand met the toes.)
-    const out = (free === 'left' ? 1 : -1) * 0.2;
-    kneeHands[free].set(kneeAt.x + Math.cos(heroYaw) * out, Math.max(body.y + 0.12, kneeAt.y - 0.02), kneeAt.z - Math.sin(heroYaw) * out);
+    if (weight < 0.01 || !kneeSide(free, kneeHands[free])) return;
     reaches.push({ hand: free, target: kneeHands[free], weight: weight * 0.7, resting: true });
   };
 
