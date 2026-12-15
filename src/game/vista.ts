@@ -72,12 +72,15 @@ const FIELDS = /* glsl */ `
     vec2 p = vWorld.xz + vec2(13.0 * sin(vWorld.z * 0.01), 9.0 * sin(vWorld.x * 0.013));
     vec2 cell = floor(p / vec2(46.0, 38.0));
     vec2 f = fract(p / vec2(46.0, 38.0));
-    float pick = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
+    float pick = fract(sin(cell.x * 1.731 + cell.y * 2.377) * 437.585);
+    float orchard = step(0.8, fract(sin((cell.x + 31.0) * 1.731 + (cell.y - 17.0) * 2.377) * 437.585));
     vec3 crop = pick < 0.2 ? vec3(0.66, 0.6, 0.33) : pick < 0.4 ? vec3(0.55, 0.6, 0.32) : pick < 0.6 ? vec3(0.62, 0.55, 0.36) : pick < 0.8 ? vec3(0.48, 0.56, 0.3) : vec3(0.7, 0.64, 0.4);
     // Furrows along each field, turned one way or the other.
     float along = pick > 0.5 ? f.x : f.y;
     crop *= 0.93 + 0.07 * sin(along * 90.0);
     float hedge = 1.0 - smoothstep(0.0, 0.035, min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y)));
+    // An orchard is grass under its trees (the trees are cards: farWoods).
+    crop = mix(crop, vec3(0.42, 0.52, 0.3), orchard);
     crop = mix(crop, vec3(0.24, 0.3, 0.18), hedge * 0.8);
     diffuseColor.rgb = mix(diffuseColor.rgb, crop * crop * 1.2, vTilled);
   }
@@ -98,13 +101,43 @@ function wooded(x: number, z: number): number {
   const out = z - edgeZ(x);
   const river = Math.abs(z - riverZ(x));
   const village = Math.hypot(x - VILLAGE.x, z - VILLAGE.z);
-  let w = noise(x * 0.008 + 3, z * 0.008) * 0.9 + noise(x * 0.03, z * 0.03 + 5) * 0.35 - 0.55;
+  let w = noise(x * 0.008 + 3, z * 0.008) * 0.9 + noise(x * 0.03, z * 0.03 + 5) * 0.35 - 0.42;
   // The deep forest at the cliff's foot, east of home.
   w += 0.55 * Math.exp(-(((x + 20) / 260) ** 2)) * Math.exp(-(((out - 110) / 90) ** 2));
   // Kept back from the river's banks and the village's fields.
   w -= 0.6 * Math.exp(-((river / 30) ** 2)) + 0.9 * Math.exp(-((village / (VILLAGE.radius * 2.4)) ** 2));
   return w;
 }
+
+/**
+ * How much the land is farmed, 0..1: round the village, along the river near it, and in patches of farms
+ * out across the valley; never where the woods stand. (It was where the land was both near the village and
+ * near the river: everything else was bare grass, and from the cliff the valley read as an empty green.)
+ */
+function farmed(x: number, z: number, w = wooded(x, z)): number {
+  const out = z - edgeZ(x);
+  const near = Math.hypot(x - VILLAGE.x, z - VILLAGE.z) / (VILLAGE.radius * 8);
+  const byRiver = Math.exp(-(((z - riverZ(x)) / 220) ** 2)) * Math.max(0, 1 - Math.abs(x - VILLAGE.x) / 1600);
+  const farms = (noise(x * 0.004 + 7, z * 0.004 + 2) - 0.5) * 6 * Math.min(1, Math.max(0, (out - 200) / 150));
+  return Math.max(0, Math.min(1, Math.max((1 - near) * 2, byRiver * 1.6, farms)) - Math.max(0, w) * 4);
+}
+
+/** Which field a point is in, as the fields are drawn (FIELDS), and how far it is from that field's edge in metres. */
+function fieldAt(x: number, z: number): { cell: [number, number]; edge: number; pick: number; orchard: boolean } {
+  const px = x + 13 * Math.sin(z * 0.01);
+  const pz = z + 9 * Math.sin(x * 0.013);
+  const cx = Math.floor(px / 46);
+  const cz = Math.floor(pz / 38);
+  const fx = px / 46 - cx;
+  const fz = pz / 38 - cz;
+  const pick = fieldPick(cx, cz);
+  return { cell: [cx, cz], edge: Math.min(fx * 46, (1 - fx) * 46, fz * 38, (1 - fz) * 38), pick, orchard: fieldPick(cx + 31, cz - 17) > 0.8 };
+}
+/** The same in the shader and here: small arguments, so that the GPU's sine agrees with this one. */
+const fieldPick = (cx: number, cz: number) => {
+  const v = Math.sin(cx * 1.731 + cz * 2.377) * 437.585;
+  return v - Math.floor(v);
+};
 
 /** The valley floor, from the cliff's foot out to the far hills: finer near the cliff, coarse far off. */
 function valleyMesh(): THREE.Mesh {
@@ -133,9 +166,7 @@ function valleyMesh(): THREE.Mesh {
       // Fields in a patchwork near the village and along the river, grass elsewhere, woods where they stand.
           const w = wooded(x, z);
       // Farmed round the village and along the river, where there are no woods.
-      const near = Math.hypot(x - VILLAGE.x, z - VILLAGE.z) / (VILLAGE.radius * 4.5);
-      const byRiver = Math.exp(-(((z - riverZ(x)) / 120) ** 2)) * 0.6 * Math.max(0, 1 - Math.abs(x - VILLAGE.x) / 900);
-      tilled.push(Math.max(0, Math.min(1, (1 - near) * 2, byRiver * 2) - Math.max(0, w) * 4));
+      tilled.push(farmed(x, z, w));
       c.copy(GRASS[Math.floor(noise(x * 0.01, z * 0.01) * GRASS.length * 0.999)]);
       if (w > 0) c.lerp(WOOD, Math.min(1, w * 3));
       // Scree under the cliff, and rock on the far hills' tops.
@@ -186,10 +217,10 @@ function farWoods(rand: () => number): { meshes: THREE.InstancedMesh[]; trees: C
   const tones = [0x34472e, 0x3d5233, 0x2f3f2b, 0x48583a];
   const out: THREE.InstancedMesh[] = [];
   const place: Array<{ x: number; y: number; z: number; s: number; tone: number; kind: number }> = [];
-  for (let tries = 0; tries < 160000 && place.length < 14000; tries++) {
+  for (let tries = 0; tries < 400000 && place.length < 26000; tries++) {
     // Most of them near enough to read as trees; fewer far away, where the colour of the ground says woods.
-    const x = -1200 + rand() * 2600;
-    const out = Math.pow(rand(), 1.8) * 1300;
+    const x = -1600 + rand() * 3400;
+    const out = Math.pow(rand(), 1.8) * 2200;
     const z = edgeZ(x) + 8 + out;
     const w = wooded(x, z);
     if (w < 0.02 || rand() > Math.min(1, w * 4)) continue;
@@ -221,7 +252,30 @@ function farWoods(rand: () => number): { meshes: THREE.InstancedMesh[]; trees: C
   }
   // The same trees, for cards once the tree models have loaded: firs are pines, rounds oaks or birches.
   const own = luck(41);
-  const trees = place.map((p) => ({ x: p.x, y: p.y + 0.3, z: p.z, height: p.s * (p.kind === 0 ? 1.6 : 1.45), model: p.kind === 0 ? Math.floor(own() * 2) : 2 + Math.floor(own() * 3), tint: cardTint(own) }));
+  const trees: CardTree[] = place.map((p) => ({ x: p.x, y: p.y + 0.3, z: p.z, height: p.s * (p.kind === 0 ? 1.6 : 1.45), model: p.kind === 0 ? Math.floor(own() * 2) : 2 + Math.floor(own() * 3), tint: cardTint(own) }));
+  // Among the fields: trees along the hedges, and orchards in rows.
+  const leafy = (x: number, z: number, height: number) => trees.push({ x, y: valleyHeight(x, z) - 0.2, z, height, model: 2 + Math.floor(own() * 3), tint: cardTint(own) });
+  for (let k = 0; k < 220000; k++) {
+    const x = -1400 + own() * 3400;
+    const z = edgeZ(x) + 60 + own() * 1500;
+    const f = farmed(x, z);
+    if (f < 0.5) continue;
+    const field = fieldAt(x, z);
+    if (field.orchard) {
+      // On a grid 7 m apart, from the field's own corner.
+      const gx = Math.round(x / 7) * 7;
+      const gz = Math.round(z / 7) * 7;
+      if (Math.hypot(gx - x, gz - z) < 0.6 && fieldAt(gx, gz).edge > 4) leafy(gx, gz, 5 + own() * 1.5);
+    } else if (field.edge < 1.2 && own() < 0.08) leafy(x, z, 7 + own() * 6);
+  }
+  // Alders along the river's banks, with gaps, and not through the village.
+  for (let x = -2000; x < 2600; x += 6 + own() * 8) {
+    if (Math.abs(x - VILLAGE.x) < 120 || own() < 0.35) continue;
+    const side = own() < 0.5 ? -1 : 1;
+    const z = riverZ(x) + side * (13 + own() * 7);
+    if (z - edgeZ(x) < 40) continue;
+    leafy(x, z, 8 + own() * 6);
+  }
   return { meshes: out, trees };
 }
 
@@ -263,7 +317,7 @@ function ribbon(points: Array<[number, number]>, width: (i: number) => number, l
 
 /** The river, and the brook the falls make, which winds out across the valley to join it. */
 function waters(fallsX: number): THREE.Mesh[] {
-  const material = hazed(new THREE.MeshLambertMaterial({ color: 0x7f97a8, emissive: 0x2a3a48, side: THREE.DoubleSide }));
+  const material = hazed(new THREE.MeshLambertMaterial({ color: 0x6b8291, emissive: 0x1c2a34, side: THREE.DoubleSide }));
   // Reeds, alders and wet grass along both banks: a dark edge, without which a river from above is a road.
   const banks = hazed(new THREE.MeshLambertMaterial({ color: 0x3e4a30, side: THREE.DoubleSide }));
   // The brook runs in the shade of the woods: darker, and with less of the sky in it.
