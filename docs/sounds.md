@@ -12,6 +12,8 @@ The same code makes the sound in the game and in the lab. A new sound needs a li
 
 `src/game/foley.ts` builds the sounds of feet, swings, blows and water out of what they are: water is bubbles (short notes that rise, the small ones high and quiet), wood rings at several pitches that do not belong together, grass and grit are many small scrapes over a soft thud. Each has six versions, picked so that none comes twice running, each time a little higher or lower. `src/game/audio.ts` says when and how loud. A real recording can take the place of any of them there.
 
+The falls and the wind on the cliff are made the same way: the falls a deep roar under many low bubbles, the wind air rising and falling in gusts, both as loops whose swells fit them exactly so the seam is not heard.
+
 Creature cries, lifting, picking up and taking out tools are still made the old way, from a burst of noise and a sliding note.
 
 ## What was wrong on 14 December 2026

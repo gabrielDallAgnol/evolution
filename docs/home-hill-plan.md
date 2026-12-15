@@ -1,6 +1,6 @@
 # The home hill: plan
 
-Nothing here is built yet. The aim: the house stands on high ground by a cliff, with the village below and the tower far away. Written 14 December 2026.
+Steps 1 and 2 are built, and parts of 3 and 5: see [What is built](#what-is-built) at the end. The aim: the house stands on high ground by a cliff, with the village below and the tower far away. Written 14 December 2026.
 
 ![Map and views](home-hill-map.svg)
 
@@ -63,3 +63,38 @@ Each step ends with something to look at. Stop and change the plan after any of 
 
 - Is the cliff high enough, and does the village look far but reachable?
 - Does the player first see the house or the valley? Proposal: the house first; the valley when they turn round.
+
+## What is built
+
+15 December 2026. Look at it with `npm run play -- at=-140,15 look=2.6,0.12,6 shot=edge` (the village from beside the big tree), or from anywhere with `view=x,y,z,tx,ty,tz` (see [playing-from-a-command.md](playing-from-a-command.md)).
+
+| Part | Where | What it is |
+|---|---|---|
+| **The edge** | `src/game/hill.ts` | One function, `edgeZ(x)`: for each x, the z past which there is air. 20 m south of the house (24 m from the door), bending back north on both sides, so home is on a headland. A notch where the stream has worn it back. Everything that asks where the edge is asks here: `toEdge`, `onTop`, `inMeadow` |
+| **The top** | `level.ts` `landGeometry` | The ground sheet ends exactly at the lip: each column of points runs north to south and its last point is on the edge, so the lip is one clean line whatever the grid. The camera's floor (`Under_Top`) is strips that follow it |
+| **Not going over** | `level.ts` `groundAt` and `blocked` | Nobody comes nearer the lip than `EDGE_MARGIN` plus half their width: the hero stops with the toes at the lip (measured 0.66 m from the line, running straight at it from three places). Animals and birds take it as a wall; the animals' way-finding grid (`needs.ts`) keeps 1.2 m back |
+| **The meadow** | `hill.ts` `inMeadow` | Open ground from the yard to the edge, widening toward it, so the valley is seen from the door. No trees, bushes, stones or litter; grass and flowers |
+| **The face** | `src/game/cliff.ts` | 120 m of rock in bands that stand out or back, with ledges that catch moss, buttresses and gullies, water streaks and paler scars, a lip of turf and soil. Its top 14 m near home stops the camera |
+| **The falls** | `cliff.ts` `falls` | The stream (`land.ts` now ends at the lip) leaves at about 2.4 m/s and falls as a sheet that frays into streaks, with spray at the foot. A brook runs from there across the valley to the river |
+| **The big tree** | `cliff.ts` `BIG_TREE` | An oak 12.5 m tall at the east side of the meadow, 3 m back from the edge, with nothing else within 7 m. It cannot be cut. To be replaced by the drawn one ([creature-art.md](creature-art.md)) |
+| **The valley** | `src/game/vista.ts` | Rolling floor 120 m down, scree at the cliff's foot, the river about 300 m out, fields drawn per pixel round the village and along the river, 26 000 plain trees in woods that are thickest below the cliff east of home (the first stretch of the journey) |
+| **The village** | `vista.ts` `village` | About 40 houses on two lanes that cross at a green, a church with a spire, a windmill that turns, farms among the fields, and smoke from a third of the chimneys. 636 m from the edge in front of the house |
+| **The mountains** | `vista.ts` `mountains` | A ring 1.9 to 4.7 km out from west through north to east, snow over about 520 m above the valley, and a dip to the north-east for the pass the snow keeps shut. Open to the south |
+| **The tower** | `vista.ts` `tower` | A dark shape 430 m tall, 5 km to the south-east, mostly lost in the haze |
+| **The haze** | `vista.ts` `hazed` | What is far is not under the game's fog (which ends at 520 m) but under thinner air of its own, which follows the fog's colour and grows with it: the village is plain in fair weather and nearly gone in rain |
+| **The sound** | `audio.ts` `cliff`, `foley.ts` `falls` and `wind` | The falls carry: faint in the yard, filling the ears at the lip. Wind grows from a murmur in the woods (its top taken off by the trees) to gusts in the open at the edge, and more in rain. In the sound lab as `falls` and `wind` |
+
+The camera now sees 7 km. At the edge a frame took 8.7 ms at 1280 × 720 on the development Mac, about what the woods cost before.
+
+### What was tried, and why it changed
+
+- **The mountains first wrapped 150° each way and stood 1.4 km out.** They walled in the valley beside the village and took the open view away. Now 103° each way from north, tapering to nothing, from 1.9 km.
+- **Fields were first coloured at the valley mesh's points,** which are 6 to 80 m apart: they smeared into streaks. Now the shader draws them from the world position, with hedges and furrows.
+- **Haze at the same thickness for everything** hid the snow on the mountains: they take 0.42 of the valley's.
+
+### Still to do
+
+- Night: the village's lights (there is no night yet).
+- Step 4: a tree felled toward the edge can hang over it, and a log cut from the part over the air lands at the cliff's foot. Nothing put down by the hero goes over (the hero cannot stand near enough).
+- The track toward the journey down, and where it leaves the top.
+- The big tree as drawn, and the far trees in the game's drawn style rather than plain cones.

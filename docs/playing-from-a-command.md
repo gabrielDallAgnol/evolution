@@ -14,6 +14,7 @@ npm run play -- check=verify twice
 |---|---|
 | `at=x,z` | Puts the hero there |
 | `look=yaw,up,far` | Turns the camera: the way round and up in radians, and how far back |
+| `view=x,y,z,tx,ty,tz` | Puts the camera anywhere, looking at a point, for the shots that follow; `view=off` gives it back to the game. For seeing the cliff from the valley, the village close, and the like |
 | `wait=seconds` | Lets time go by |
 | `hold=KeyW:2` | Holds a key for that long; `KeyW+ShiftLeft:2` holds two |
 | `rain=0..1` | That much rain, at once |
@@ -26,7 +27,7 @@ npm run play -- check=verify twice
 
 Steps are done in the order given. It ends with an error when a check fails or the page reports one, errors included that nobody would see in the picture. A first word that begins with `?` is the game's own switches; left out, it is `?fair`.
 
-It serves the files itself and does not watch them, so another session saving a file does not disturb a run.
+It serves the files itself and does not watch them, so another session saving a file does not disturb a run. Two sessions can play at once if the second sets `PLAY_PORT` (say `PLAY_PORT=5191 npm run play -- ...`): without it the second stops with "Port 5190 is already in use".
 
 ## The same every time
 

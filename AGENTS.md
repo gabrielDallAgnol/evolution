@@ -98,7 +98,7 @@ does not happen again. The full guide is [docs/character-checks.md](docs/charact
 | **Creature lab** | http://localhost:5173/?creature=slime, `?creature=horned_rabbit`, `?creature=boar`, `?creature=fish`, `?creature=bird` | A creature alone in the game's light: every act and expression at a button, time that stops and steps, colour and see-through live. Scripted through `__CREATURE__`. See [docs/slime-model.md](docs/slime-model.md). |
 | **Joint inspector** | http://localhost:5173/?look=wrists | The same close views beside the real game, for something seen only at a place or a moment in play. |
 | **Body report** | end of `tools/blender/build_tier.py` | Numbers for a built body: one closed skin, triangle budget, skinning, wrist shape, ledges, joins. `--strict` fails the build on it. |
-| **Play from a command** | `npm run play -- at=-160,1.2 look=1.35,0.3,5 shot=pool` | Pictures, frame times and the hero's checks with no window and no server. `check=verify twice` proves a check comes out the same. See [docs/playing-from-a-command.md](docs/playing-from-a-command.md). |
+| **Play from a command** | `npm run play -- at=-160,1.2 look=1.35,0.3,5 shot=pool` | Pictures, frame times and the hero's checks with no window and no server. `check=verify twice` proves a check comes out the same; `view=x,y,z,tx,ty,tz` puts the camera anywhere (the cliff from the valley). Another session already playing? Set `PLAY_PORT=5191`. See [docs/playing-from-a-command.md](docs/playing-from-a-command.md). |
 | **Animation check** | http://localhost:5173/?verify | Plays the hero through everything (about 3.5 minutes) and reports meshes inside the body, joints past their range, hands that miss, jumps. |
 | **Movement check** | `npm run check:creatures` | How every creature moves, in a second: gravity, speed in the air, starts and stops, sliding or floating feet, frame rate; for what swims or flies, going sideways or gaining speed with no stroke. Run it after any change to a creature, and before calling a new one done. See [docs/creature-checks.md](docs/creature-checks.md). |
 | **Hero's movement** | http://localhost:5173/?moves | The same questions asked of the hero, on the skin of his soles: sliding feet, starts and stops, frame rate. About 10 seconds. See [docs/creature-checks.md](docs/creature-checks.md#the-hero). |
@@ -171,7 +171,7 @@ tools/image_to_3d.sh hero_clean 1234 384 "front back left right"
 - [docs/ground.md](docs/ground.md): the ground: how it is painted close up, what grows on it, and the small life over it.
 - [docs/food-and-water.md](docs/food-and-water.md): fruit bushes, and how animals and the hero eat and drink.
 - [docs/water.md](docs/water.md): the pool, the stream and the rain: how they are made, how deep the hero wades, and what swimming will need.
-- [docs/home-hill-plan.md](docs/home-hill-plan.md): the plan for the cliff and the journey to the village.
+- [docs/home-hill-plan.md](docs/home-hill-plan.md): the cliff, the falls and the view of the valley and village (built), and the plan for the journey down.
 - [docs/concept.md](docs/concept.md) and [docs/demo-plan.md](docs/demo-plan.md): what the game is and what comes first.
 
 ## Working in this folder
