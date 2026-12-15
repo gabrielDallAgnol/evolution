@@ -754,7 +754,11 @@ export async function startPoseLab(): Promise<void> {
       heldOffset.copy(end.offset);
       placeThings(end.held, end.offset);
       show();
-      return { ...out, byRule: Object.fromEntries(broke) };
+      // And of the hands, over every key at which they closed on the thing: fingers taking part and not on it,
+      // fingertips bent and turned away from it, thumbs not on it, and how deep a finger is in the thing and in what is beside it.
+      const g = gripFaults.get(name === 'put the log down' ? 'pick up the log' : name);
+      const hands = g ? `not reaching ${g.onAir}, turned away ${g.astray}, thumbs off ${g.thumbOff}, in the thing ${g.inThingCm.toFixed(1)} cm, in what is beside it ${g.inOtherCm.toFixed(1)} cm` : '';
+      return { ...out, byRule: Object.fromEntries(broke), hands };
     },
     /** Stand him at a time through an action, to look at it: `__POSE__.seek('pick up the log', 1.2)`. */
     seek: (name: string, t: number) => {
@@ -937,12 +941,13 @@ export async function startPoseLab(): Promise<void> {
     return { at: middle.clone().addScaledVector(out, radius + PALM_OFF), facing: out.clone().negate(), fingers: u.multiplyScalar(Math.cos(turn)).addScaledVector(v, Math.sin(turn)) };
   };
   /** A small thing taken in the fingertips: the fingers pointing at it from `from`'s side, the palm facing `turn` round. */
-  const pinch = (k: number, middle: THREE.Vector3, from: THREE.Vector3, turn: number): Grip => {
-    // The thing ends where this hand's thumb and first finger meet when they pinch (measured on the hand).
+  const pinch = (k: number, middle: THREE.Vector3, radius: number, from: THREE.Vector3, turn: number): Grip => {
+    // The thing's near side ends where this hand's thumb and first finger meet when they pinch (measured on the
+    // hand): the hand stands off by most of the thing's size, so that the fingertips come down on it and not past it.
     const g = cup(middle, 0, from, turn);
     const [fingers, facing] = [g.facing, g.fingers];
     const meet = rig.pinchIn[k];
-    const at = middle.clone().addScaledVector(fingers, -meet.x).addScaledVector(facing, -meet.y).addScaledVector(new THREE.Vector3().crossVectors(fingers, facing), -meet.z);
+    const at = middle.clone().addScaledVector(fingers, -meet.x - radius * 0.8).addScaledVector(facing, -meet.y).addScaledVector(new THREE.Vector3().crossVectors(fingers, facing), -meet.z);
     return { at, fingers, facing, tips: true };
   };
   const setAim = (p: Pose, k: number, g: Grip) => {
@@ -1025,13 +1030,24 @@ export async function startPoseLab(): Promise<void> {
     return Math.min(Math.max(d.x, d.y, d.z), 0) + new THREE.Vector3(Math.max(d.x, 0), Math.max(d.y, 0), Math.max(d.z, 0)).length();
   };
   const ground: Away = (at) => at.y;
+  /** What the closings of the hands in the action being worked out have come to: the faults a grip can have. */
+  const faults = { onAir: 0, astray: 0, thumbOff: 0, inThingCm: 0, inOtherCm: 0 };
+  const gripFaults = new Map<string, typeof faults>();
+  /** The thing last held and what was beside it: what may be between the hand and the small view of it. */
+  let seen: Away | null = null;
   /** Close the aimed hands on a thing, keeping out of the ground and whatever else is in the way; says how it went. */
   const grasp = (away: Away): string => {
     rig.solve(pose);
     const blocked: Away = (at) => Math.min(ground(at), inTheWay ? inTheWay(at) : Infinity);
+    seen = (at) => Math.min(away(at), inTheWay ? inTheWay(at) : Infinity);
     const said = [0, 1].filter((k) => pose.aim[k]).map((k) => {
       const got = rig.closeHand(pose, k, away, blocked, lastTaken[k]?.tips === true);
-      return `${k ? 'right' : 'left'} hand ${got.on} fingers on it${got.thumb ? ', the thumb across from them' : ', the thumb not on it'}${got.deepCm > 0.3 ? `, ${got.deepCm.toFixed(1)} cm into it` : ''}`;
+      faults.onAir += got.onAir;
+      faults.astray += got.astray;
+      faults.thumbOff += got.thumb ? 0 : 1;
+      faults.inThingCm = Math.max(faults.inThingCm, got.deepCm);
+      faults.inOtherCm = Math.max(faults.inOtherCm, got.inOtherCm);
+      return `${k ? 'right' : 'left'} hand ${got.on} fingers on it${got.thumb ? ', the thumb across from them' : ', the thumb not on it'}${got.onAir ? `, ${got.onAir} not reaching it` : ''}${got.astray ? `, ${got.astray} FINGERTIPS TURNED AWAY` : ''}${got.deepCm > 0.3 ? `, ${got.deepCm.toFixed(1)} cm into it` : ''}${got.inOtherCm > 0.3 ? `, ${got.inOtherCm.toFixed(1)} cm into what is beside it` : ''}`;
     });
     reading = rig.adopt(pose);
     show();
@@ -1105,6 +1121,7 @@ export async function startPoseLab(): Promise<void> {
   /** Work out an action's key poses, from standing. */
   const build = (name: string): Key[] => {
     const none = V(0, 0, 0);
+    Object.assign(faults, { onAir: 0, astray: 0, thumbOff: 0, inThingCm: 0, inOtherCm: 0 });
     api.seat(name === 'sit down' ? 0.28 : null);
     // Taking a log from the ground asks more of him than 70%: under that he reaches it and cannot bring his weight
     // back far enough to balance it (docs/pose-lab.md, eighth round).
@@ -1156,7 +1173,7 @@ export async function startPoseLab(): Promise<void> {
     } else if (name === 'pick a mushroom') {
       // One hand to a small thing on the ground: in the fingertips from above, or the palm laid on it. The log lies beside it.
       inTheWay = cylinder(LOG.at, V(1, 0, 0), LOG.across / 2, LOG.length);
-      const offered = [0, 1.57, 3.14, -1.57].flatMap((turn) => [pinch(0, MUSHROOM, V(0, 1, 0), turn), pinch(0, MUSHROOM, V(0, 1, -0.6), turn), pinch(0, MUSHROOM, V(0.4, 1, -0.4), turn), cup(MUSHROOM, 0.04, V(0, 1, 0), turn)]);
+      const offered = [0, 1.57, 3.14, -1.57].flatMap((turn) => [pinch(0, MUSHROOM, 0.04, V(0, 1, 0), turn), pinch(0, MUSHROOM, 0.04, V(0, 1, -0.6), turn), pinch(0, MUSHROOM, 0.04, V(0.4, 1, -0.4), turn), cup(MUSHROOM, 0.04, V(0, 1, 0), turn)]);
       reachTo(keys, 0, offered, 'reaches it', 1.0);
       fingersSaid = grasp(roundThing(MUSHROOM, 0.04));
       inHand.copy(inPalmFrame(0, MUSHROOM));
@@ -1168,7 +1185,7 @@ export async function startPoseLab(): Promise<void> {
       // The shelf it stands on is in the way of a hand from under it.
       inTheWay = boxThing(shelf.position, V(0.3, 0.015, 0.1));
       const from = [V(0, 0, -1), V(0, 0.6, -1), V(0, 1, -0.3), V(-1, 0.3, -0.5), V(-0.6, 0.8, -0.4)];
-      const offered = [0, 1.57, 3.14, -1.57].flatMap((turn) => from.flatMap((f) => [cup(APPLE, 0.04, f, turn), pinch(1, APPLE, f, turn)]));
+      const offered = [0, 1.57, 3.14, -1.57].flatMap((turn) => from.flatMap((f) => [cup(APPLE, 0.04, f, turn), pinch(1, APPLE, 0.04, f, turn)]));
       reachTo(keys, 1, offered, 'reaches it', 0.9);
       fingersSaid = grasp(roundThing(APPLE, 0.04));
       inHand.copy(inPalmFrame(1, APPLE));
@@ -1181,6 +1198,7 @@ export async function startPoseLab(): Promise<void> {
     }
     fingersSaid = '';
     inTheWay = null;
+    gripFaults.set(name, { ...faults });
     acts.set(name, keys);
     return keys;
   };
@@ -1258,8 +1276,18 @@ export async function startPoseLab(): Promise<void> {
     if (watched >= 0) {
       const palm = rig.palm(watched);
       const across = new THREE.Vector3().crossVectors(palm.fingers, palm.facing);
-      // (From behind the hand and to its thumb's side: from the palm's side the thing it holds is in the way.)
-      handEye.position.copy(palm.at).addScaledVector(palm.facing, -0.2).addScaledVector(across, watched ? 0.26 : -0.26).addScaledVector(palm.fingers, 0.1);
+      // From behind the hand and to one side of it (from the palm's side the thing it holds is in the way): the
+      // first of a few places from which nothing stands between the eye and the hand.
+      const side = watched ? 0.26 : -0.26;
+      const places = [
+        palm.facing.clone().multiplyScalar(-0.2).addScaledVector(across, side).addScaledVector(palm.fingers, 0.1),
+        palm.facing.clone().multiplyScalar(-0.2).addScaledVector(across, -side).addScaledVector(palm.fingers, 0.1),
+        palm.facing.clone().multiplyScalar(-0.3).addScaledVector(palm.fingers, 0.14),
+        palm.facing.clone().multiplyScalar(-0.12).addScaledVector(palm.fingers, -0.3).addScaledVector(across, side * 0.5),
+        new THREE.Vector3(0, 0.34, 0).addScaledVector(across, side * 0.4),
+      ];
+      const clear = (from: THREE.Vector3) => seen === null || [0.3, 0.5, 0.7, 0.85].every((t) => seen!(palm.at.clone().add(from.clone().multiplyScalar(1 - t))) > 0.005);
+      handEye.position.copy(palm.at).add(places.find(clear) ?? places[0]);
       handEye.lookAt(palm.at.clone().addScaledVector(palm.fingers, 0.03));
       const size = Math.round(Math.min(300, renderer.domElement.clientHeight * 0.42));
       const shownMarks = handles[0].dot.visible;

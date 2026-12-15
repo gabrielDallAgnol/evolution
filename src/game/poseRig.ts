@@ -840,15 +840,18 @@ export class PoseRig {
    * it and the other two curl in out of the way.
    *
    * Each finger curls joint by joint from its knuckle, each joint until the bone beyond it touches something or it
-   * has curled as far as it goes; a bone that lies in the thing before it has curled at all opens away from it
-   * first. A finger that never touches the thing is not left clenched on air: it goes back to how it lies at rest.
-   * The thumb is tried at each of several places round the palm, and the place kept is the one where it touches
-   * the thing furthest from the fingers that touch it: across the thing from them.
+   * has curled as far as it goes. **A fingertip ends straight or turned toward the thing, never away from it**:
+   * only a knuckle may open back, and only a little, to lift its finger off what it lies in; the two joints beyond
+   * never bend back. A finger that does not reach the thing is not left clenched on air, nor laid out past it: it
+   * takes the curl, up to half way, that brings its tip nearest the thing. The thumb is tried at several places
+   * round the palm and kept where it touches the thing furthest from the fingers that touch it, which is across
+   * the thing from them; a thumb that touches nowhere is kept where its tip is nearest.
    *
-   * Writes the curls into the pose; returns how many fingers ended on the thing, whether the thumb did, and how
-   * deep the deepest finger is in the thing.
+   * Writes the curls into the pose. Returns how many fingers ended on the thing and whether the thumb did, and
+   * the faults a grip can have: fingers that take part and are not on the thing (`onAir`), fingertips bent and
+   * turned away from the thing (`astray`), and how deep the deepest finger is in the thing and in what else is there.
    */
-  closeHand(p: Pose, k: number, away: (at: V3) => number, blocked: ((at: V3) => number) | null = null, tips = false, thick = 0.009): { on: number; thumb: boolean; deepCm: number } {
+  closeHand(p: Pose, k: number, away: (at: V3) => number, blocked: ((at: V3) => number) | null = null, tips = false, thick = 0.009): { on: number; thumb: boolean; onAir: number; astray: number; deepCm: number; inOtherCm: number } {
     const hand = this.bones.get(`${SIDES[k]}Hand`)!;
     const curled = new Array<number>(15).fill(0);
     this.curlFingers(k, curled, 0);
@@ -865,71 +868,142 @@ export class PoseRig {
       const [a, b] = beyond(f, j);
       return Math.min(to(a.clone().lerp(b, 0.5)), to(b));
     };
-    /** Curl one finger onto the thing. `round` is for the thumb. Leaves the bones as it ends. */
+    const set = (f: number, j: number, to: number, round = 0) => {
+      const joint = fingers[f][j];
+      joint.bone.quaternion.copy(joint.rest);
+      if (f === 0 && j === 0) joint.bone.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(this.thumbLine[k], round));
+      joint.bone.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(joint.axis, to));
+      joint.bone.updateMatrixWorld(true);
+    };
+    const pose = (f: number, angles: number[], round = 0) => angles.forEach((a, j) => set(f, j, a, round));
+    /** How a finger lies as it is: its tip, how near the thing that is, and how deep it is in the thing and in what else is there. */
+    const lies = (f: number) => {
+      const tip = beyond(f, 2)[1];
+      const inThing = Math.max(0, ...[0, 1, 2].map((j) => -nearest(f, j, away)));
+      const inOther = blocked ? Math.max(0, ...[0, 1, 2].map((j) => -nearest(f, j, blocked))) : 0;
+      return { tip, near: away(tip), inThing, inOther };
+    };
+    /**
+     * Curl one finger onto the thing. `round` is for the thumb. Leaves the bones as it ends.
+     *
+     * The knuckle is tried at every angle it has. At each, the two joints beyond curl forward from straight, each
+     * until the bone beyond it touches something; they never bend back. An angle at which any bone of the finger
+     * would lie in the thing is passed over: so a knuckle is never turned down so far that the bones beyond it,
+     * unable to bend back, run on into the thing. Of the angles left, the one kept puts the finger on the thing
+     * if any does, and its tip nearest the thing.
+     */
     const close = (f: number, most: number[], round = 0) => {
-      const angles = [0, 0, 0];
-      let touched = false;
-      let deep = 0;
-      for (let j = 0; j < 3; j++) {
-        const joint = fingers[f][j];
-        const set = (to: number) => {
-          joint.bone.quaternion.copy(joint.rest);
-          if (f === 0 && j === 0) joint.bone.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(this.thumbLine[k], round));
-          joint.bone.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(joint.axis, to));
-          joint.bone.updateMatrixWorld(true);
-        };
-        const stops = () => nearest(f, j, away) < thick || (blocked !== null && nearest(f, j, blocked) < thick);
-        let angle = 0;
-        set(0);
-        while (stops() && angle > -0.7) set((angle -= 0.06));
-        if (angle < 0 && nearest(f, j, away) < thick + 0.012) touched = true;
-        while (angle >= 0 && angle < most[j]) {
-          const next = Math.min(most[j], angle + 0.06);
-          set(next);
-          if (stops()) {
-            if (nearest(f, j, away) < thick) touched = true;
-            break;
+      let best: { angles: number[]; touched: boolean; score: number } | null = null;
+      for (let first = f === 0 ? -0.7 : -0.3; first <= most[0] + 1e-6; first += 0.06) {
+        const angles = [Math.min(first, most[0]), 0, 0];
+        set(f, 0, angles[0], round);
+        for (let j = 1; j < 3; j++) {
+          const stops = () => nearest(f, j, away) < thick || (blocked !== null && nearest(f, j, blocked) < thick);
+          let angle = 0;
+          set(f, j, 0);
+          while (!stops() && angle < most[j]) {
+            const next = Math.min(most[j], angle + 0.06);
+            set(f, j, next);
+            if (stops()) break;
+            angle = next;
           }
-          angle = next;
+          set(f, j, angle);
+          angles[j] = angle;
         }
-        set(angle);
-        angles[j] = angle;
-        deep = Math.max(deep, -nearest(f, j, away));
+        const got = lies(f);
+        if (got.inThing > 0.003 || got.inOther > 0.003) continue;
+        const touched = [0, 1, 2].some((j) => nearest(f, j, away) < thick + 0.004);
+        const score = (touched ? 0 : 1) + Math.max(0, got.near);
+        if (!best || score <= best.score) best = { angles, touched, score };
       }
-      return { angles, touched, deep, tip: beyond(f, 2)[1] };
+      // (Nowhere clear of things: opened as far back as it goes.)
+      const kept = best ?? { angles: [f === 0 ? -0.7 : -0.3, 0, 0], touched: false, score: 9 };
+      pose(f, kept.angles, round);
+      return { angles: kept.angles, touched: kept.touched, ...lies(f) };
+    };
+    /** A finger that does not reach the thing lies as `close` left it, its tip as near as it comes; far from the thing altogether, as a hand at rest. */
+    const toward = (f: number, round = 0) => {
+      const got = close(f, [0, 1, 2].map((j) => FINGERS_MOST[f * 3 + j] * 0.5), round);
+      if (got.near <= 0.07) return got;
+      const rest = [0, 1, 2].map((j) => FINGERS_AT_REST[f * 3 + j]);
+      pose(f, rest, round);
+      const lying = lies(f);
+      if (lying.inThing > 0.003 || lying.inOther > 0.003) {
+        pose(f, got.angles, round);
+        return got;
+      }
+      return { angles: rest, touched: false, ...lying };
     };
     const write = (f: number, angles: number[]) => angles.forEach((a, j) => (curled[f * 3 + j] = a));
-    const atRest = (f: number, reached: number[]) => reached.map((a, j) => Math.min(a, FINGERS_AT_REST[f * 3 + j]));
     let on = 0;
+    let onAir = 0;
+    let astray = 0;
     let deep = 0;
+    let inOther = 0;
     const touching: V3[] = [];
+    /** A fingertip bent and turned away from the thing. */
+    const turnedAway = (f: number, angles: number[]) => {
+      if (angles[1] < 0.15 && angles[2] < 0.15) return false;
+      const [from, tip] = beyond(f, 2);
+      const e = 0.004;
+      const slope = new THREE.Vector3(away(tip.clone().setX(tip.x + e)) - away(tip.clone().setX(tip.x - e)), away(tip.clone().setY(tip.y + e)) - away(tip.clone().setY(tip.y - e)), away(tip.clone().setZ(tip.z + e)) - away(tip.clone().setZ(tip.z - e)));
+      return slope.lengthSq() > 0 && tip.clone().sub(from).normalize().dot(slope.normalize()) > 0.35;
+    };
+    /** A fingertip left bent and turned away from the thing is laid straight from its knuckle, if that puts it in nothing. */
+    const straightened = <T extends { angles: number[]; touched: boolean }>(f: number, got: T, round = 0) => {
+      if (!turnedAway(f, got.angles)) return got;
+      const flat = [got.angles[0], 0, 0];
+      pose(f, flat, round);
+      const lying = lies(f);
+      if (lying.inThing > 0.003 || lying.inOther > 0.003) {
+        pose(f, got.angles, round);
+        return got;
+      }
+      return { ...got, angles: flat, ...lying };
+    };
     for (let f = 1; f < 5; f++) {
       const tucked = tips && f >= 3;
       const most = [0, 1, 2].map((j) => (tucked ? FINGERS_TUCKED : FINGERS_MOST)[f * 3 + j]);
       let got = close(f, most);
-      if (!got.touched && !tucked) got = close(f, atRest(f, got.angles));
-      else if (got.touched && !tucked) {
-        on++;
-        touching.push(got.tip);
+      if (!tucked) {
+        if (got.touched) {
+          on++;
+          touching.push(got.tip);
+        } else {
+          got = toward(f);
+          onAir++;
+        }
+        got = straightened(f, got);
+        if (turnedAway(f, got.angles)) astray++;
       }
       write(f, got.angles);
-      deep = Math.max(deep, got.deep);
+      deep = Math.max(deep, got.inThing);
+      inOther = Math.max(inOther, got.inOther);
     }
     // The thumb: round the palm to where it meets the thing across from the fingers.
     const most = [0, 1, 2].map((j) => FINGERS_MOST[j]);
-    const middle = touching.reduce((sum, t) => sum.addScaledVector(t, 1 / touching.length), new THREE.Vector3());
+    const middle = touching.reduce((sum, t) => sum.addScaledVector(t, 1 / Math.max(1, touching.length)), new THREE.Vector3());
     let best: { round: number; far: number } | null = null;
-    for (let round = 0; round <= THUMB_ROUND_MOST + 1e-6; round += THUMB_ROUND_MOST / 6) {
+    let closest = { round: THUMB_ROUND_AT_REST, near: Infinity };
+    // (From a little behind the palm, where a thumb lies beside a thing held under the palm, to well round in front of it.)
+    for (let round = -0.6; round <= THUMB_ROUND_MOST + 1e-6; round += (THUMB_ROUND_MOST + 0.6) / 9) {
       const got = close(0, most, round);
       const far = touching.length ? got.tip.distanceTo(middle) : -round;
-      if (got.touched && got.deep < 0.004 && (!best || far > best.far)) best = { round, far };
+      if (got.touched && got.inThing < 0.004 && got.inOther < 0.004 && (!best || far > best.far)) best = { round, far };
+      const reach = toward(0, round);
+      const clearOf = Math.max(reach.inThing, reach.inOther) < 0.003;
+      if (clearOf && reach.near < closest.near - 0.002) closest = { round, near: reach.near };
     }
-    const thumb = best ? close(0, most, best.round) : close(0, atRest(0, close(0, most, THUMB_ROUND_AT_REST).angles), THUMB_ROUND_AT_REST);
+    const thumbRound = best ? best.round : closest.round;
+    const thumb = straightened(0, best ? close(0, most, thumbRound) : toward(0, thumbRound), thumbRound);
+    if (!best) onAir++;
+    if (turnedAway(0, thumb.angles)) astray++;
     write(0, thumb.angles);
-    deep = Math.max(deep, thumb.deep);
+    deep = Math.max(deep, thumb.inThing);
+    inOther = Math.max(inOther, thumb.inOther);
     p.fingers[k] = curled;
-    p.thumbRound[k] = best ? best.round : THUMB_ROUND_AT_REST;
-    return { on: on + (best ? 1 : 0), thumb: best !== null, deepCm: Math.max(0, deep * 100) };
+    p.thumbRound[k] = thumbRound;
+    return { on: on + (best ? 1 : 0), thumb: best !== null, onAir, astray, deepCm: deep * 100, inOtherCm: inOther * 100 };
   }
 
   /** Where a palm is now: the middle of it, which way its fingers point and which way it faces. */

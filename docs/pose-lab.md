@@ -437,3 +437,50 @@ side the thing held is in the way, which was the first try.
 Still: on the mushroom the fingers reach past it to the ground beside it; a small thing would want the hand
 higher and the fingers more bent. And the idle hand's thumb, now a little round the palm at rest, is the limb the
 random test finds nearest the thigh (2.3 cm).
+
+## Twelfth round (15 December 2026): fingertips straight or toward the thing, and a check of the grip
+
+The owner, from four close views: fingertips bent *outward*, away from what the hand held. The rule asked for:
+**a fingertip ends straight, or turned toward the thing; never away from it.**
+
+**The cause was in how a finger closed.** Joint by joint from the knuckle, the knuckle turned down until its bone
+touched the thing. The bone beyond then ran on straight into the thing, and was got out again by bending its joint
+*back*: a fingertip pointing outward, by construction. With bending back simply forbidden, that bone stayed in the
+thing instead, 3.4 cm deep in the log.
+
+**Now** (`closeHand` in poseRig.ts) the knuckle is tried at every angle it has. At each, the two joints beyond
+curl forward from straight, each until its bone touches something; they never bend back. An angle at which any bone
+of the finger would lie in the thing is passed over. Of the angles left, the one kept puts the finger on the thing
+if any does, with its tip nearest the thing. So a knuckle is never turned down further than lets the rest of the
+finger land on the surface. Only a knuckle may open back, and only 0.3 rad (a thumb's 0.7), to lift a finger off
+what it lies in. A fingertip that would still end bent and turned away is laid straight from its knuckle.
+
+A finger that does not reach the thing takes the curl, up to half way, that brings its tip nearest it. The thumb
+may also stand a little *behind* the palm, where it lies beside a thing held under the palm.
+
+**A small thing sets how far off the hand stands** (`pinch` takes the thing's radius): by most of the thing's
+size, so that the fingertips come down on it and not past it to the ground.
+
+**The grip is checked** (`hands` in what `__POSE__.rehearse` returns, and in each key's note), over every key at
+which the hands closed:
+
+| Fault | What it is |
+|---|---|
+| not reaching | a finger that takes part and is not on the thing |
+| turned away | a fingertip bent and pointing away from the thing (the slope of the thing's shape at the tip) |
+| thumbs off | a thumb not on the thing |
+| in the thing | how deep the deepest finger bone is in it |
+| in what is beside it | the same for the shelf, the ground, the log beside the mushroom |
+
+| Action | Not reaching | Turned away | Thumbs off | In the thing |
+|---|---|---|---|---|
+| the log, before this round's change | 5 | 0 | 5 | 3.4 cm |
+| the log | 12 | 0 | 0 | 0.3 cm |
+| the apple | 0 | 0 | 0 | 0.1 cm |
+| the mushroom | 0 | 0 | 0 | 0.1 cm |
+
+The log's twelve are the fingers that lie straight under it while it is carried on the palms at his chest: he
+carries it on open hands, the thumbs on it. On the ground all five fingers and the thumb of each hand are on it.
+
+**The hand view** now takes the first of five places from which nothing stands between the eye and the hand (the
+thing held and what is beside it are known to it), so a log beside the mushroom no longer fills it.
