@@ -171,8 +171,13 @@ What it found on its first run (15 December 2026), none of it seen before:
 | Hanging the door | a foot in the old door leaning by the frame | 6 cm |
 | Putting a log on the workbench, working at the bench | a hand in the bench's top, and the steadying hand in the log being worked | 6 and 10 cm |
 
-The roots are the largest and the easiest: a blocker as wide as the roots, or a step that stops the
-feet short of them. The hands at the house want the reach to stop at the surface it goes to.
+The roots were the largest and the easiest. A tree's blocker now stops the body at 1.6 times the
+trunk's radius, where the roots are at ankle height (measured on the six models: 1.55 to 1.83), and
+keeps the trunk's own radius as `surface`, where a hand goes to brace. Walking into a tree went
+from 18.6 to 10.5 cm; the wrist braced against the bark is now 5 cm off it, where the palm (8 cm
+long) lies on the bark, not 1 cm, where it went into it. The roots' tips at the ground still reach
+further than that. Punching a tree (11 cm at its first frame) is where the check puts the hero,
+not where the hero could walk to. The hands at the house want the reach to stop at the surface it goes to.
 
 ## When something still looks wrong
 

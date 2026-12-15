@@ -1300,7 +1300,8 @@ export function startGame(): void {
         // The nearest point of its side: round things are round, the rest are boxes.
         if (b.round !== undefined) {
           const d = Math.hypot(body.x - cx, body.z - cz) || 1;
-          _surface.set(cx + ((body.x - cx) / d) * b.round, 0, cz + ((body.z - cz) / d) * b.round);
+          const r = b.surface ?? b.round;
+          _surface.set(cx + ((body.x - cx) / d) * r, 0, cz + ((body.z - cz) / d) * r);
         } else {
           _surface.set(THREE.MathUtils.clamp(body.x, b.x0, b.x1), 0, THREE.MathUtils.clamp(body.z, b.z0, b.z1));
         }

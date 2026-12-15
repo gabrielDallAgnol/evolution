@@ -36,6 +36,8 @@ export interface Blocker {
   y1: number;
   /** Round (a trunk, a stump, a boulder): this far from the middle of the box. A body slides off it instead of catching on a corner. */
   round?: number;
+  /** Where a hand meets it, when that is nearer the middle than where feet are stopped (a trunk above its roots). */
+  surface?: number;
 }
 
 /** Something the hero can walk up to and use. What happens depends on its kind and what is in hand. */
@@ -315,6 +317,7 @@ export function buildLevel({ trials = false } = {}): Level {
       seed = (seed * 16807) % 2147483647;
       return seed / 2147483647;
     };
+    const ROOT_SPREAD = 1.6;
     const TRUNK_RADIUS: Record<TreeKind, number> = { tree_oak_a: 0.34, tree_oak_b: 0.29, tree_pine_a: 0.27, tree_pine_b: 0.27, tree_birch_a: 0.2, tree_dead_a: 0.3 };
     /** Each kind grows in stands: slow waves across the land decide which one a spot favours. */
     const stand = (x: number, z: number) => Math.sin(x * 0.11 + 1.3) + Math.sin(z * 0.13 - 0.4) + Math.sin((x + z) * 0.07);
@@ -342,7 +345,10 @@ export function buildLevel({ trials = false } = {}): Level {
       // Kept out of the scene, where hundreds of hidden objects would cost time every frame. The trunk
       // still stops the camera; forest.ts adds the placeholder if the tree's model is missing.
       placeholder.updateMatrixWorld(true);
-      const blocker: Blocker = { x0: x - r, x1: x + r, z0: z - r, z1: z + r, y0: 0, y1: 2.6 * scale, round: r };
+      // Feet are stopped at the roots, which flare out to 1.6 times the trunk a hand's breadth above the ground
+      // (measured on the models: the animation check found feet 11 to 22 cm in them when stopped at the bark).
+      const roots = r * ROOT_SPREAD;
+      const blocker: Blocker = { x0: x - roots, x1: x + roots, z0: z - roots, z1: z + roots, y0: 0, y1: 2.6 * scale, round: roots, surface: r };
       blockers.push(blocker);
       trees.push({ kind, x, z, scale, yaw, radius: r, placeholder, blocker });
     };
