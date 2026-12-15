@@ -9,6 +9,13 @@ import { foley, RATE, versions, type FoleyName } from './foley';
 
 export type SurfaceKind = 'grass' | 'path' | 'stone' | 'wood';
 
+/**
+ * How loud a sound that goes on and on is just now, 0.55..1: it swells and settles over tens of seconds,
+ * each in its own time, so that nothing holds one level for long. (15 December 2026: the steady sounds were
+ * tiring to listen to.)
+ */
+const swell = (t: number, own: number): number => 0.55 + 0.45 * (0.5 + 0.5 * Math.sin(t * 0.21 + own * 1.7)) * (0.5 + 0.5 * Math.sin(t * 0.083 + own * 2.9));
+
 export class HeroAudio {
   private ctx: BaseAudioContext | null = null;
   /** Where every sound goes. */
@@ -156,7 +163,7 @@ export class HeroAudio {
 
   footstep(surface: SurfaceKind, speed01: number): void {
     const name = ({ grass: 'stepGrass', path: 'stepPath', wood: 'stepWood', stone: 'stepStone' } as const)[surface];
-    this.play(name, (surface === 'grass' ? 0.05 : 0.042) + (surface === 'grass' ? 0.04 : 0.035) * speed01);
+    this.play(name, (surface === 'grass' ? 0.038 : 0.032) + (surface === 'grass' ? 0.03 : 0.026) * speed01);
   }
 
   /** Feet digging in to stop. */
@@ -415,14 +422,15 @@ export class HeroAudio {
         src.start();
         return amp;
       };
-      this.around = { rain: loop(this.noiseBuf, 1300), patter: loop(this.clip('patter', 0)), stream: loop(this.clip('stream', 0)) };
+      // (The stream's top taken off as well: its bright drops, heard all the time, were the most tiring part.)
+      this.around = { rain: loop(this.noiseBuf, 1300), patter: loop(this.clip('patter', 0)), stream: loop(this.clip('stream', 0), 1600) };
     }
     const t = ctx.currentTime;
     const on = this.muted ? 0 : 1;
     const near = Math.min(1, Math.max(0, 1 - shore / 15)) ** 2;
-    this.around.rain.gain.setTargetAtTime(on * (inside ? 0.028 : 0.038) * rain, t, 0.3);
-    this.around.patter.gain.setTargetAtTime(on * (inside ? 0.012 : 0.06) * rain, t, 0.3);
-    this.around.stream.gain.setTargetAtTime(on * 0.045 * near, t, 0.3);
+    this.around.rain.gain.setTargetAtTime(on * (inside ? 0.02 : 0.027) * rain * swell(t, 1), t, 0.3);
+    this.around.patter.gain.setTargetAtTime(on * (inside ? 0.008 : 0.04) * rain * swell(t, 2), t, 0.3);
+    this.around.stream.gain.setTargetAtTime(on * 0.026 * near * swell(t, 3), t, 0.3);
   }
 
   /** The church bell in the village, 650 m off: faint, its top taken off by the distance. `near` 0..1. */
@@ -470,8 +478,8 @@ export class HeroAudio {
     const on = this.muted ? 0 : 1;
     // A big sound carries: heard faintly from the yard, and filling the ears at the lip.
     const near = Math.min(1, 12 / Math.max(12, falls)) ** 1.3;
-    this.high.falls.gain.setTargetAtTime(on * 0.07 * near, t, 0.4);
-    this.high.wind.gain.setTargetAtTime(on * (0.006 + 0.03 * open + 0.02 * rain), t, 0.8);
+    this.high.falls.gain.setTargetAtTime(on * 0.042 * near * swell(t, 4), t, 0.4);
+    this.high.wind.gain.setTargetAtTime(on * (0.003 + 0.018 * open + 0.012 * rain) * swell(t, 5) ** 2, t, 0.8);
     // Among the trees the wind is only heard high up in them: the top taken off.
     this.high.windTone.frequency.setTargetAtTime(500 + 2500 * open, t, 0.8);
   }

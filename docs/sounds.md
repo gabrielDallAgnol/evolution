@@ -40,3 +40,7 @@ The owner heard water steps and "running or hitting" as terrible. Measured:
 - **The stream was a run of sharp high peaks.** It was 620 plinks up to 2.1 kHz, all nearly as loud. Now it
   is a low rush that swells and settles (120 to 650 Hz), 380 bubbles under 1.1 kHz that swell in and are
   mostly quiet, and a few bright drops. Splashes in the shallows lost their bubbles up to 3.8 kHz the same way.
+- **Then the steady sounds were tiring.** The stream, falls, wind and rain were each held at one level all the
+  time. Now they are about half as loud (stream -52 dB, was -46; falls and wind -53) and each swells and settles
+  on its own over tens of seconds, between 0.55 and 1 of its level (`swell` in audio.ts). The stream's top is
+  taken off above 1.6 kHz. Steps are a quarter quieter (grass walk -42 dB).
