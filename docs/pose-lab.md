@@ -92,6 +92,9 @@ __POSE__.dots();                                // where each dot is on the page
 __POSE__.skin();                                // how deep each forearm, hand, shin and foot is in the real skin, now
 __POSE__.fuzz(110, 1);                          // the random test: 110 pulls, seed 1 (about 10 s; see below)
 __POSE__.put(found[0].pose);                    // show a pose the random test found
+__POSE__.play('pick up the log');               // an action, in time, on the page
+__POSE__.rehearse('pick up the log');           // the same frame by frame, not drawn: where a rule broke on the way
+__POSE__.seek('pick up the log', 1.2);          // stand him at a time through it, to look
 ```
 
 ## First findings (15 December 2026)
@@ -270,3 +273,47 @@ it was: a pull to 45° forward is lean 45°, curl 0°; sitting, lean 3°, curl 3
 
 Sitting on the ground, both hands pulled to his toes: the back rounds 47° to 49° and the fingertips come within
 0.11 m of the joint of the toes (the hands are on the boots) at a cap of 70%, the back at 69% and the hips at 70%.
+
+## Eighth round (15 December 2026): actions, and picking up a log
+
+The `do` buttons: **pick up the log**, **put the log down**, **pick a mushroom**, **take from the shelf**,
+**sit down**. Each is a few key poses that the solver works out from where the thing is: both hands are sent to
+the log's ends, the body follows, the weight comes into the hands and the body finds how to carry it, the hands
+go to the knees and then to the chest. No pose is written down and no clip is played. Between keys the pose is
+blended with the ease of a hand's own movement (slow, fast, slow). A long stage is solved at places on the way
+too, so that the way there keeps the rules and not only its end.
+
+`__POSE__.rehearse(name)` goes through one at 30 frames a second without drawing it and gives, for each key, the
+most stressed joint and how far the hands were left from where they were sent; and over all the frames, how many
+broke a rule, the most stress and when, and the deepest a limb was in the body's real skin.
+
+| Action | Frames breaking a rule | Most stress | Limb in the skin |
+|---|---|---|---|
+| pick up the log (17 kg), cap 80% | 0 of 95 | hip 75%, taking its weight | 0 cm |
+| put the log down | 0 of 95 | back 78% | 0 cm |
+| pick a mushroom, cap 70% | 0 of 65 | ankle 65%, on the way down | 0 cm |
+| take from the shelf | 0 of 59 | shoulder 30% | 0 cm |
+| sit down | 17 of 43, balance | hip 36% | 0 cm |
+
+Sitting down breaks balance for its last 0.6 s, and that is so of a person: the last of sitting down is a fall
+onto the seat.
+
+What picking up the log took, each found by a rehearsal and not by looking:
+
+- **The game's hold of a log on the ground is at the edge of this body.** `TWO_HAND_HOLD.wristOnGround` has the
+  wrists 16 cm up. With no cap at all his hands were 5 cm short of it with the back at 93% (his arm is 0.44 m,
+  as docs/clip-workshop.md found). He now takes it by its ends, the wrists 25 cm up and a little outside them,
+  the fingers down the end faces.
+- **The shoulder comes forward on a long reach**, up to 6 cm (`AXES.shoulderReach`), as a person's does.
+- **The straight blend between two good poses was not good**: standing to squatting passed through the knees
+  forward and the ankles at 91%. Hence the places solved on the way.
+- **The weight was refused, not carried.** Put into his hands under the rules, 17 kg stopped at 6 to 11 kg: more
+  tipped his centre of mass past his toes, and nothing asked the body to move back. Now the weight is put there
+  regardless and the search, which counts what is broken above everything, takes the hips back until he balances.
+- **70% is not enough for it.** At 70% he reaches the log and is left 0.9 cm out of balance with it; at 80% it is
+  clean. The button raises the cap to 80%.
+- He ended standing on his toes with the log at his chest, because nothing brought the heels down: standing on
+  the toes now costs a little.
+
+Not yet: he does not walk to a thing (it lies where his hands can come to it), the fingers do not close on it,
+and the log slides in his hands between the hold on the ground and the hold at the chest.

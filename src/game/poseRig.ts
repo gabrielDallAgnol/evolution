@@ -76,6 +76,8 @@ export const AXES = {
    * way the elbow goes behind the back.
    */
   shoulderTurn: [-35, -10, 25, 90],
+  /** The shoulder itself brought forward toward what the hand reaches for, in centimetres: the last of a long reach. */
+  shoulderReach: [0, 0, 2, 6],
   elbowBend: [0, 0, 110, 180 - BODY_LIMITS.foldDeg],
   wristBend: [0, 0, 15, BODY_LIMITS.wristDeg],
   /** The thigh forward of the pelvis. The hamstrings stop it at `hipForwardStraight` with the knee straight. */
@@ -333,6 +335,8 @@ export class PoseRig {
   private readonly miss = { hand: [0, 0], foot: [0, 0] };
   /** After the last solve: a foot on the ground with its leg laid out rests on its heel, toes up, and is not flat. */
   private readonly onHeel = [false, false];
+  /** After the last solve: how far each shoulder came forward to lengthen a reach, in metres. */
+  private readonly reached = [0, 0];
   private last: Pose;
   /**
    * Measuring for a search, a rule counts as broken a hair before its limit; measuring a pose that was taken, a hair
@@ -560,6 +564,16 @@ export class PoseRig {
     const chestTurn = chest.getWorldQuaternion(new THREE.Quaternion());
     for (let k = 0; k < 2; k++) {
       const target = hold?.[k] ?? (p.hang[k] ? this.hangsAt(k) : p.pinned ? p.handWorld[k] : chest.localToWorld(p.hand[k].clone()));
+      // A reach past the arm's length is met by the shoulder coming forward, up to 6 cm.
+      const arm = this.arms[k].a;
+      const from = new THREE.Vector3().setFromMatrixPosition(arm.matrixWorld);
+      const far = from.distanceTo(target) - (this.arms[k].l1 + this.arms[k].l2) * 0.985;
+      this.reached[k] = clamp(far, 0, AXES.shoulderReach[3] / 100);
+      if (this.reached[k] > 0) {
+        const moved = from.clone().add(target.clone().sub(from).normalize().multiplyScalar(this.reached[k]));
+        arm.position.add(arm.parent!.worldToLocal(moved).sub(arm.parent!.worldToLocal(from.clone())));
+        arm.updateMatrixWorld(true);
+      }
       this.miss.hand[k] = this.twoBone(this.arms[k], target, p.elbow[k].clone().applyQuaternion(chestTurn));
       // The hand, turned at the wrist to point where it is asked to.
       const forearm = this.arms[k].nowB;
@@ -814,13 +828,14 @@ export class PoseRig {
       const turnedArm = about(reach, byItself, this.arms[k].way) * OUT[k];
       add(`${side} shoulder`, shoulder, pull(shoulder, armLumps(k)), STRENGTH.shoulder, [
         ['elbow turned out', turnedArm, AXES.shoulderTurn],
+        ['reached forward (cm)', this.reached[k] * 100, AXES.shoulderReach],
         ['lifted', Math.acos(clamp(-d.y, -1, 1)) * DEG, AXES.shoulderLift, 180],
         ['back', back, AXES.shoulderBack, lerp(AXES.shoulderBack[3], RANGE.shoulderBackRaised, clamp(d.y, 0, 1))],
         ['across', across, AXES.shoulderAcross, lerp(RANGE.shoulderAcrossBehind, AXES.shoulderAcross[3], clamp(d.z / 0.3, 0, 1))],
       ]);
       // (The lift is scored against a range set past straight up, so that overhead is hard and not refused.)
       const lifted = joints[joints.length - 1];
-      lifted.used = Math.max(away(Math.acos(clamp(-d.y, -1, 1)) * DEG, AXES.shoulderLift), away(back, AXES.shoulderBack, lerp(AXES.shoulderBack[3], RANGE.shoulderBackRaised, clamp(d.y, 0, 1))), away(across, AXES.shoulderAcross, lerp(RANGE.shoulderAcrossBehind, AXES.shoulderAcross[3], clamp(d.z / 0.3, 0, 1))), away(turnedArm, AXES.shoulderTurn));
+      lifted.used = Math.max(away(Math.acos(clamp(-d.y, -1, 1)) * DEG, AXES.shoulderLift), away(back, AXES.shoulderBack, lerp(AXES.shoulderBack[3], RANGE.shoulderBackRaised, clamp(d.y, 0, 1))), away(across, AXES.shoulderAcross, lerp(RANGE.shoulderAcrossBehind, AXES.shoulderAcross[3], clamp(d.z / 0.3, 0, 1))), away(turnedArm, AXES.shoulderTurn), away(this.reached[k] * 100, AXES.shoulderReach));
       lifted.stress = Math.max(lifted.effort, lifted.used);
 
       add(`${side} elbow`, elbow, pull(elbow, [arm[k].fore, arm[k].hand, arm[k].load]), STRENGTH.elbow, [['bent', 180 - inner(shoulder, elbow, wrist), AXES.elbowBend]]);
