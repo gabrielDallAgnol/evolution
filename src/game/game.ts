@@ -592,6 +592,12 @@ export function startGame(): void {
   const SWITCH_MARGIN = 1.35;
   /** Closest the wrist comes to its own shoulder joint while travelling, in metres. */
   const SHOULDER_GAP = 0.28;
+  const _setOff = new THREE.Vector3();
+  const _lowAt = new THREE.Vector3();
+  /** A place to hang things lower than this, in the torso's space, is at the hip (see \`send\`). */
+  const LOW_HANG = 0.95;
+  /** Room kept round the hero's head by a hand carrying a tool to where it hangs, more than an empty hand needs. */
+  const TOOL_HEAD_ROOM = 0.12;
   const _shoulder = new THREE.Vector3();
   /** A tool that passes between the hands takes longer. */
   const HAND_OVER_SECONDS = 1.0;
@@ -833,7 +839,8 @@ export function startGame(): void {
       const d = Math.hypot(fruit.at.x - body.x, fruit.at.z - body.z);
       if (d - 0.8 < bestScore) return { kind: 'fruit', label: fruit.bush.kind === 'red' ? 'red berries' : 'blue berries', x: fruit.at.x, z: fruit.at.z, radius: 0, height: fruit.at.y - body.y, fruit };
     }
-    return best ?? (food ? waterAhead() : null);
+    // (Water is there to drink in the checks too, which have no food: it is the same act either way.)
+    return best ?? waterAhead();
   };
   /** The edge of the water, if the hero stands by it, or the water in front of one who stands in it. */
   const waterAhead = (): Usable | null => {
@@ -1258,10 +1265,13 @@ export function startGame(): void {
     return out.set(0, 0.035, 0.115).applyQuaternion(_headTurn).add(head.getWorldPosition(_mouthAt));
   };
   const _mouthAt = new THREE.Vector3();
+  const _ahead = new THREE.Vector3();
   const _mouth = new THREE.Vector3();
   const _handTo = new THREE.Vector3();
   const _palmTo = new THREE.Vector3();
   let sips = 0;
+  /** How far the cupped hand has come up to the mouth, 0..1: the head comes up to meet it. */
+  let drinkUp = 0;
   /** Plucked, and not yet eaten. */
   let inHand: Fruit | null = null;
   /** A fruit from the bush to the mouth. */
@@ -1298,14 +1308,17 @@ export function startGame(): void {
     const k = THREE.MathUtils.clamp(round, 0, 1);
     const up = going ? smoothstep(k, 0.36, 0.6) * (1 - smoothstep(k, 0.9, 1)) : 0;
     leanForward = (0.62 - 0.4 * up) * low;
+    drinkUp = up;
     const ahead = _dir.set(t.toward.x, 0, t.toward.y);
-    heroMouth(_mouth).addScaledVector(ahead, 0.05).y -= 0.075;
+    // (The wrist stops short of the mouth and below it: the cupped hand reaches on past the wrist, and further forward it was in the face.)
+    heroMouth(_mouth).addScaledVector(ahead, 0.14).y -= 0.11;
     // The hand goes in, and along a little as it fills.
     _handTo.copy(t.point).addScaledVector(ahead, -0.06 + 0.05 * smoothstep(k, 0.1, 0.35));
     _handTo.y = t.point.y + 0.045 - 0.045 * smoothstep(k, 0.02, 0.14) * (1 - smoothstep(k, 0.3, 0.4));
     _handTo.lerp(_mouth, up);
     _palmTo.set(0, 1, 0).lerp(new THREE.Vector3(-t.toward.x * 0.9, 0.7, -t.toward.y * 0.9), up).normalize();
-    reaches.push({ hand: t.hand, target: _handTo.clone(), weight: low * smoothstep(p, 0.02, 0.15) * (1 - smoothstep(p, 0.88, 0.97)), palm: _palmTo.clone() });
+    reaches.push({ hand: t.hand, target: _handTo.clone(), weight: low * smoothstep(p, 0.08, 0.22) * (1 - smoothstep(p, 0.88, 0.97)), palm: _palmTo.clone() });
+    restOnKnee(t.hand, crouch);
     const at = (n: number) => 0.1 + 0.39 * n;
     const marks = [at(0.12), at(0.4), at(0.66), 0.5 + 0.39 * 0.12, 0.5 + 0.39 * 0.4, 0.5 + 0.39 * 0.66];
     while (sips < marks.length && p > marks[sips]) {
@@ -1318,6 +1331,25 @@ export function startGame(): void {
       }
       breath = Math.max(0, breath - 0.25); // (it settles one's breath)
     }
+  };
+
+  /**
+   * Down on one's heels, the hand that is not doing anything goes beside its knee, as a person's does:
+   * it steadies the body, and keeps the arm off the thigh that comes up under it. A hand holding a tool
+   * does the same, which keeps the tool still (left to hang, it was pushed about by the legs: 10 cm
+   * jumps). Only as far as the hero is down.
+   */
+  const kneeAt = new THREE.Vector3();
+  const kneeHands = { left: new THREE.Vector3(), right: new THREE.Vector3() };
+  const restOnKnee = (busy: Hand, down: number) => {
+    const free: Hand = busy === 'right' ? 'left' : 'right';
+    const weight = THREE.MathUtils.smoothstep(down, 0.25, 0.7);
+    if (weight < 0.01 || !animator?.kneePoint(free, kneeAt)) return;
+    // Beside the knee, on its outside, hanging loose: the arm comes down outside the thigh, never over it.
+    // (On the top of the knee, a deep squat's level thigh had the forearm 5 cm in it; on the ground ahead, the hand met the toes.)
+    const out = (free === 'left' ? 1 : -1) * 0.2;
+    kneeHands[free].set(kneeAt.x + Math.cos(heroYaw) * out, Math.max(body.y + 0.12, kneeAt.y - 0.02), kneeAt.z - Math.sin(heroYaw) * out);
+    reaches.push({ hand: free, target: kneeHands[free], weight: weight * 0.7, resting: true });
   };
 
   const finishUse = (t: UseTask) => {
@@ -1452,6 +1484,7 @@ export function startGame(): void {
       if (t.usable.height > 1.25) palm.copy(forward);
       else palm.set(0, -1, 0);
       reaches.push({ hand: t.hand, target: reachTarget, weight: shape, palm });
+      restOnKnee(t.hand, crouch);
     }
     if (progress >= 1) finishUse(t);
     return true;
@@ -1661,6 +1694,8 @@ export function startGame(): void {
         const grip = id ? equipment.stowPoint(id, switchGrip.right) : null;
         const far = grip ? animator.worldToTorso(grip, switchLocal.right).distanceTo(sw.start.right) : 0;
         sw.seconds = handOver ? HAND_OVER_SECONDS : THREE.MathUtils.clamp(SWITCH_REACH_SECONDS + (far - 0.2) * 0.75, SWITCH_REACH_SECONDS, 1);
+        // What hangs at the hip hangs head down, and is held head up: it is turned right over on the way, which takes a moment more.
+        if (!handOver && grip && switchLocal.right.y < LOW_HANG) sw.seconds += 0.22;
       }
       sw.time += dt;
       const u = Math.min(1, sw.time / sw.seconds);
@@ -1674,7 +1709,8 @@ export function startGame(): void {
       const send = (hand: Hand, from: THREE.Vector3, to: THREE.Vector3, s: number, weight: number, grip?: THREE.Quaternion, gripWeight = 1, at?: THREE.Vector3, seat = 0) => {
         if (weight <= 0.001) return;
         const eased = THREE.MathUtils.smootherstep(s, 0, 1);
-        const point = clearOfBody(from, to, eased, hand === 'left' ? 1 : -1, switchPoint[hand], SWITCH_MARGIN);
+        // (A tool in the hand reaches past it: its head is given room round the hero's head too.)
+        const point = clearOfBody(from, to, eased, hand === 'left' ? 1 : -1, switchPoint[hand], SWITCH_MARGIN, hand === 'right' && equipment?.held ? TOOL_HEAD_ROOM : 0);
         // Keep the hand out from its own shoulder on the way: passing close to the joint folds
         // the arm right up and whips the elbow round. The ends are left where they are.
         const shoulder = animator!.shoulderPosition(hand, _dir);
@@ -1687,6 +1723,13 @@ export function startGame(): void {
             _dir.subVectors(point, _shoulder).multiplyScalar(wanted / gap).add(_shoulder);
             point.lerp(_dir, Math.sin(Math.PI * eased));
           }
+        }
+        // To or from a place at the hip, the hand goes out to the side and a little back of the thigh on
+        // the way, so that what is in it does not cross the front of the leg as the leg swings up.
+        if (Math.min(from.y, to.y) < LOW_HANG) {
+          const away = Math.sin(Math.PI * eased) * THREE.MathUtils.smoothstep(LOW_HANG - Math.min(from.y, to.y), 0, 0.1);
+          point.x += (hand === 'left' ? 1 : -1) * 0.1 * away;
+          point.z -= 0.06 * away;
         }
         // Handed over in the torso's own space: the animator places it on this frame's body.
         reaches.push({ hand, target: point, weight, space: 'torso', grip, gripWeight, at, seat });
@@ -1715,7 +1758,8 @@ export function startGame(): void {
         if (aimed) animator.worldToTorsoQuaternion(switchAim, switchAimLocal);
         // What the wrist cannot do, the fingers do: the handle turns in the hand over the last
         // of the way in, and back to how it is held for use over the first of the way out.
-        const slide = u < 0.5 ? THREE.MathUtils.smootherstep(part(0, 0.5), 0.35, 0.95) : 1 - THREE.MathUtils.smootherstep(part(0.5, 1), 0, 0.7);
+        const low = sw.seconds > 0 && id !== null && equipment.stowPoint(id, _lowAt) !== null && animator.worldToTorso(_lowAt, _lowAt).y < LOW_HANG;
+        const slide = u < 0.5 ? THREE.MathUtils.smootherstep(part(0, 0.5), low && sw.phase === 'stow' ? 0.15 : 0.35, 0.95) : 1 - THREE.MathUtils.smootherstep(part(0.5, 1), 0, 0.7);
         let behind = false;
         let shieldSigma = 0;
         if (aimed) {
@@ -1733,8 +1777,14 @@ export function startGame(): void {
           // place before the hand carries it past the head; but not begun at once, or the blade
           // is already pointing down across the body while the hand is still low, and its tip
           // is in the far thigh.)
-          if (u < 0.5) send('right', start.right, gripLocal, part(0, 0.5), ends, switchAimLocal, THREE.MathUtils.smootherstep(part(0, 0.5), 0.15, 0.8), switchAt, seat);
-          else send('right', gripLocal, rest.right, part(0.5, 1), ends, switchAimLocal, 1 - THREE.MathUtils.smootherstep(part(0.5, 1), 0.05, 0.8), switchAt, seat);
+          // (It sets off from where the swinging arm has the hand now, and only over the first of the way
+          // from where it was when the change began: from a place held still, a hand swinging at a run is
+          // stopped and sent off again in a few frames, which is a jolt.)
+          const setOff = _setOff.lerpVectors(rest.right, start.right, THREE.MathUtils.smootherstep(part(0, 0.5), 0, 0.45));
+          // A short tool going to the hip is turned over the whole way, not most of it: it has no long blade to swing into a thigh.
+          const [inFrom, inTo, outFrom, outTo] = gripLocal.y < LOW_HANG ? [0.02, 0.9, 0.05, 0.8] : [0.15, 0.8, 0.05, 0.8];
+          if (u < 0.5) send('right', setOff, gripLocal, part(0, 0.5), ends, switchAimLocal, THREE.MathUtils.smootherstep(part(0, 0.5), inFrom, inTo), switchAt, seat);
+          else send('right', gripLocal, rest.right, part(0.5, 1), ends, switchAimLocal, 1 - THREE.MathUtils.smootherstep(part(0.5, 1), outFrom, outTo), switchAt, seat);
         }
         equipment.slide(id, slide);
 
@@ -2210,6 +2260,9 @@ export function startGame(): void {
 
     // The hero looks at what they are using; otherwise where the camera is looking.
     if (task?.action === 'eat' && task.contactDone) lookTarget.set(body.x + facing.x * 4, body.y + 1.15, body.z + facing.y * 4);
+    // Drinking, the eyes are on the water while the hand fills, and the head comes up to the hand: a
+    // head left bowed to the water had the hand meet the forehead, which read as a hand to the brow.
+    else if (task?.action === 'drink' && task.phase === 'act') lookTarget.copy(task.point).lerp(_ahead.set(body.x + facing.x * 3, body.y + 0.9, body.z + facing.y * 3), drinkUp);
     else if (task) lookTarget.copy(task.point);
     else lookAround(dt, speed);
     // 0 upright .. 1 flat, through the fall, the lie and the get-up.

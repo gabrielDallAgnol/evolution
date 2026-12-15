@@ -14,6 +14,7 @@ npm run play -- check=verify twice
 |---|---|
 | `at=x,z` | Puts the hero there |
 | `look=yaw,up,far` | Turns the camera: the way round and up in radians, and how far back |
+| `sheet=prefix` | Puts every shot taken so far whose name begins with `prefix` into one picture, `prefix_sheet.jpg`, in order and labelled. In a `run=` file, `await sheet('prefix', columns, crop)`: for seeing a move whole |
 | `view=x,y,z,tx,ty,tz` | Puts the camera anywhere, looking at a point, for the shots that follow; `view=off` gives it back to the game. For seeing the cliff from the valley, the village close, and the like |
 | `wait=seconds` | Lets time go by |
 | `hold=KeyW:2` | Holds a key for that long; `KeyW+ShiftLeft:2` holds two |

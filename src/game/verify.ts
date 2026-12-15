@@ -800,6 +800,28 @@ export async function runVerification(game: VerifyTarget, onProgress: (text: str
     }
     await bring('Laying a log on the fire', 'fire', 0, [0.2, 0.7]);
   }
+  // (Last, so that the scenarios before them start as they always have.)
+  // Drinking from the pool, from its east bank: down on the heels, a hand cupped in the water to the mouth, the other beside its knee.
+  const drinkAt = async (name: string, tool: string | null) => {
+    if (tool && !equipment.carried.includes(tool)) return;
+    await hold(tool);
+    game.teleport(-160.6, 0, 2.2);
+    game.setCamera(Math.PI / 2, 0.2);
+    key('KeyW', true);
+    skip(30);
+    key('KeyW', false);
+    skip(20);
+    let began = false;
+    await scenario(name, 400, () => !game.task, (f) => {
+      if (f === 0) tap('KeyE');
+      if (f === 3) began = (game.task as { action?: string } | null)?.action === 'drink';
+    });
+    // (A drink that never began has nothing wrong in it: say so.)
+    if (!began) rows.find((r) => r.scenario === name)?.missed.push('did not begin to drink');
+    skip(20);
+  };
+  await drinkAt('Drinking from the pool', null);
+  await drinkAt('Drinking from the pool, axe in hand', 'axe');
 
   game.manual = false;
   return rows;

@@ -61,7 +61,9 @@ export function clearOfBody(
   s: number,
   side: number,
   out: THREE.Vector3,
-  margin = 1.55
+  margin = 1.55,
+  /** More room round the head, in metres: for a hand with a tool in it, whose head reaches past the hand. */
+  headRoom = 0
 ): THREE.Vector3 {
   out.lerpVectors(from, to, s);
   // Full strength through the middle, easing to nothing over the first and last fifth, so the
@@ -85,7 +87,7 @@ export function clearOfBody(
       out.z += (pz - out.z) * k;
     }
   }
-  const radius = HEAD.radius * margin * 0.92;
+  const radius = HEAD.radius * margin * 0.92 + headRoom;
   const fromHead = out.distanceTo(HEAD.centre);
   const wantedHead = softFloor(fromHead / radius) * radius;
   if (wantedHead > fromHead && fromHead > 1e-4) {

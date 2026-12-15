@@ -813,8 +813,11 @@ export class Equipment {
         const b = elbow.getWorldPosition(new THREE.Vector3());
         const c = wrist.getWorldPosition(new THREE.Vector3());
         const arm = a.distanceTo(b) + b.distanceTo(c) + 0.08; // plus the hand itself
-        // In use the arm hangs at the side, so measure from the shoulder joint.
-        return 1 - a.distanceTo(slot.grip) / arm;
+        // In use the arm hangs at the side: measure from where the hand is then, straight down from
+        // the shoulder. (Measured from the shoulder joint, the place behind the shoulder always won,
+        // and a hand axe was swung up past the head to hang there, with its blade through the head.)
+        const hanging = a.clone().add(new THREE.Vector3(0, -arm + 0.08, 0));
+        return 1 - hanging.distanceTo(slot.grip) / arm;
       };
       // Tools are used in the right hand, so a place the left hand takes from costs a hand-over.
       const worth = (slot: StowSlot) => ease(slot) - (slot.hand === 'left' ? HAND_OVER_COST : 0);

@@ -129,6 +129,21 @@ npm run check:assets
 
 `?verify&body=file` runs the animation check on the body in the hero's own file, to compare.
 
+## Watching a move from a command
+
+Something that goes wrong between two frames, or in one corner of a move, is easiest to find as a
+contact sheet: every few frames of it in one picture, from a fixed place. `npm run play` takes
+`view=x,y,z,tx,ty,tz` for the camera and `sheet=prefix` to put shots together; in a `run=` file,
+`window.view` can follow the hero and `await sheet('name', 5)` makes the picture. The files in
+`scripts/runs/` are worked examples: putting the axe away while running (`axe-stow-sheet.js`),
+drinking with the axe in the other hand (`drink-sheet.js`), and a frame-by-frame tracer that prints
+where a hand jumps or the tool flicks, and at what point of the change (`axe-trace.js`).
+
+The animation check names a scenario and the worst moment; the tracer names the frame; the sheet
+shows what it looks like. All three were needed on 15 December 2026: the check said "axe 7.6 cm
+inside the head", the sheet showed the axe being lifted over the head to hang behind the shoulder,
+and the cause was the rule that chose where it hangs.
+
 ## When something still looks wrong
 
 1. Find it in the lab, stop time on the frame, and say which joint, which view and which action.

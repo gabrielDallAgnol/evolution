@@ -24,6 +24,7 @@ const HELP = `npm run play -- ["?switches"] step step ...
   hold=KeyW:2         hold a key this many seconds (KeyW+ShiftLeft:2 for two keys)
   rain=0..1           this much rain, at once
   shot=name           save a picture as scratch/shots/name.jpg
+  sheet=prefix        put the shots so far whose names begin with prefix into one picture, prefix_sheet.jpg (in a run= file: await sheet(prefix, cols, crop))
   time=60             milliseconds a frame takes, the middle of nine goes of this many frames
   run=file.js         run a file in the page: g is the game, go(seconds), hold(keys, seconds), await shot(name)
   size=1280x720       the size of the picture (before the first step)
@@ -38,7 +39,7 @@ if (!words.length || words.includes('--help')) {
 const twice = words.includes('twice');
 const switches = words.find((w) => w.startsWith('?')) ?? '?fair';
 const steps = words.filter((w) => !w.startsWith('?') && w !== 'twice').map((w) => [w.slice(0, w.indexOf('=')), w.slice(w.indexOf('=') + 1)]);
-const KNOWN = ['at', 'look', 'view', 'wait', 'hold', 'rain', 'shot', 'time', 'run', 'size', 'check', 'sounds'];
+const KNOWN = ['at', 'look', 'view', 'sheet', 'wait', 'hold', 'rain', 'shot', 'time', 'run', 'size', 'check', 'sounds'];
 for (const [name] of steps) if (!KNOWN.includes(name)) throw new Error(`no step called "${name}"\n\n${HELP}`);
 const size = (steps.find(([name]) => name === 'size')?.[1] ?? '1280x720').split('x').map(Number);
 
@@ -125,7 +126,28 @@ const HANDS = `
       g.camera.updateMatrixWorld();
       g.renderer.render(g.scene, g.camera);
     }
-    window.shots[name] = g.renderer.domElement.toDataURL('image/jpeg', 0.9);
+    window.shots[name] = window.taken[name] = g.renderer.domElement.toDataURL('image/jpeg', 0.9);
+  };
+  window.taken = {};
+  // Every shot so far whose name begins with \`prefix\`, as one picture of cells in order, each cropped to its middle \`crop\`.
+  window.sheet = async (prefix, cols = 4, crop = 0.6) => {
+    const names = Object.keys(window.taken).filter((n) => n.startsWith(prefix)).sort();
+    if (!names.length) return;
+    const pictures = await Promise.all(names.map((n) => new Promise((done) => { const i = new Image(); i.onload = () => done(i); i.src = window.taken[n]; })));
+    const [w, h] = [pictures[0].width * crop, pictures[0].height * crop];
+    const cell = 420 / w;
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(w * cell * Math.min(cols, names.length));
+    canvas.height = Math.round(h * cell * Math.ceil(names.length / cols));
+    const c = canvas.getContext('2d');
+    pictures.forEach((p, k) => {
+      const [x, y] = [(k % cols) * w * cell, Math.floor(k / cols) * h * cell];
+      c.drawImage(p, (p.width - w) / 2, (p.height - h) / 2, w, h, x, y, w * cell, h * cell);
+      c.fillStyle = '#fff'; c.font = '600 15px sans-serif'; c.fillText(names[k].slice(prefix.length) || String(k), x + 6, y + 18);
+      c.strokeStyle = '#000'; c.strokeRect(x, y, w * cell, h * cell);
+    });
+    for (const n of names) delete window.shots[n], delete window.taken[n];
+    window.shots[prefix + '_sheet'] = canvas.toDataURL('image/jpeg', 0.88);
   };
   window.time = (frames) => {
     const gl = g.renderer.getContext(), px = new Uint8Array(4), all = [];
@@ -227,6 +249,7 @@ try {
         time: () => `return time(${numbers[0]});`,
         run: () => fs.readFileSync(value, 'utf8'),
         shot: () => `await shot(${JSON.stringify(value)});`,
+        sheet: () => `await sheet(${JSON.stringify(value)});`,
       }[name]()
     );
     const shots = await page.evaluate('const s = window.shots; window.shots = {}; return s;');

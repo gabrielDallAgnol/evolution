@@ -175,6 +175,12 @@ export interface ReachSpec {
    */
   follow?: boolean;
   /**
+   * A hand only resting somewhere (on a knee, on the ground beside it): the body does not go after it
+   * and it does not count as a second reach for placing the body, so it can come and go without the
+   * other arm moving. Default false.
+   */
+  resting?: boolean;
+  /**
    * The point of the hand that is to arrive on `target`, in the hand bone's own space: where
    * the palm holds a handle. Omit for the wrist.
    */
@@ -900,12 +906,12 @@ export class HeroAnimator {
       for (let round = 0; round < 2; round++) {
         for (const reach of f.reaches) {
           const rig = this.hands.get(reach.hand);
-          if (!rig || reach.weight <= 0.001) continue;
+          if (!rig || reach.weight <= 0.001 || reach.resting) continue;
           const target = reach.space === 'torso' ? this.torsoToWorld(reach.target, _target) : reach.target;
           // A place on the hero's own body moves with the chest, so only the shoulder goes after it.
           this.reachLack[reach.hand] = this.followReach(rig, target, reach.weight, f.yaw, reach.space !== 'torso' && reach.follow !== false, round === 0 ? 1 : 0.5);
         }
-        if (f.reaches.length < 2) break;
+        if (f.reaches.filter((r) => !r.resting).length < 2) break;
       }
     }
     for (const reach of f.reaches) this.reachWith(reach, f);
@@ -1387,6 +1393,12 @@ export class HeroAnimator {
     const most = 16 * Math.max(dt, 1e-3);
     this.forearmRoll[hand] = was + THREE.MathUtils.clamp(wanted - was, -most, most);
     rotateBoneWorld(mid, _q.setFromAxisAngle(axis, this.forearmRoll[hand] * weight));
+  }
+
+  /** Where a knee is now, in the world: the joint between thigh and shin. */
+  kneePoint(side: Hand, out: THREE.Vector3): THREE.Vector3 | null {
+    const leg = this.legs[side === 'left' ? 0 : 1];
+    return leg ? leg.limb.mid.getWorldPosition(out) : null;
   }
 
   /** Where an ankle is now, in the world. */
