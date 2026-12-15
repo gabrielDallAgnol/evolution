@@ -537,6 +537,49 @@ function farTop(rand: () => number): THREE.Object3D[] {
   return out;
 }
 
+/**
+ * Hawks circling over the valley, below the cliff's top: seen from above, they say how high home is.
+ * Each is two dark wings that beat now and then and glide between.
+ */
+function hawks(): { group: THREE.Group; update: (time: number) => void } {
+  const group = new THREE.Group();
+  group.name = 'Hawks';
+  const wing = new THREE.BufferGeometry();
+  // A body and two long wings, tips swept back: 1.3 m across.
+  wing.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0.35, 0.65, 0, -0.18, 0.12, 0, -0.05, 0, 0, 0.35, -0.12, 0, -0.05, -0.65, 0, -0.18, 0, 0, 0.35, 0.12, 0, -0.05, -0.12, 0, -0.05, 0, 0, -0.4, 0.12, 0, -0.05, -0.12, 0, -0.05], 3));
+  wing.computeVertexNormals();
+  const material = hazed(new THREE.MeshBasicMaterial({ color: 0x2b2622, side: THREE.DoubleSide }), 0.8);
+  const birds = [
+    { x: -120, z: 150, y: -45, r: 38, speed: 0.11, phase: 0 },
+    { x: -60, z: 220, y: -70, r: 55, speed: -0.08, phase: 2 },
+    { x: -210, z: 120, y: -30, r: 30, speed: 0.14, phase: 4 },
+  ].map((b) => {
+    const mesh = new THREE.Mesh(wing.clone(), material);
+    mesh.scale.setScalar(1.6);
+    group.add(mesh);
+    return { ...b, mesh, base: (wing.getAttribute('position').array as Float32Array).slice() };
+  });
+  return {
+    group,
+    update: (time) => {
+      for (const b of birds) {
+        const a = time * b.speed + b.phase;
+        b.mesh.position.set(b.x + Math.cos(a) * b.r, b.y + Math.sin(time * 0.2 + b.phase) * 4, b.z + Math.sin(a) * b.r);
+        // Facing along the circle, banked into it.
+        b.mesh.rotation.set(0, -a + (b.speed > 0 ? Math.PI : 0), Math.sign(b.speed) * 0.35, 'YXZ');
+        // A few beats, then a long glide.
+        const beat = (time * 0.35 + b.phase) % 1 < 0.25 ? Math.sin(time * 9 + b.phase) * 0.22 : 0.04;
+        const at = b.mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
+        for (let k = 0; k < at.count; k++) {
+          const x = b.base[k * 3];
+          at.setY(k, Math.abs(x) > 0.3 ? beat * Math.abs(x) * 2 : 0);
+        }
+        at.needsUpdate = true;
+      }
+    },
+  };
+}
+
 export interface Vista {
   group: THREE.Group;
   update(time: number): void;
@@ -549,7 +592,8 @@ export function createVista(scene: THREE.Scene, fallsX: number): Vista {
   group.name = 'Vista';
   const town = village(rand);
   const smoke = chimneySmoke(town.smoke);
-  group.add(valleyMesh(), ...farWoods(rand), ...waters(fallsX), town.group, smoke.mesh, mountains(), tower(), ...farTop(rand));
+  const flying = hawks();
+  group.add(valleyMesh(), ...farWoods(rand), ...waters(fallsX), town.group, smoke.mesh, mountains(), tower(), ...farTop(rand), flying.group);
   group.traverse((o) => {
     o.castShadow = false;
     o.receiveShadow = false;
@@ -560,6 +604,7 @@ export function createVista(scene: THREE.Scene, fallsX: number): Vista {
     group,
     update: (time) => {
       smoke.update(time);
+      flying.update(time);
       if (sails) {
         sails.rotation.z = time * 0.35;
         sails.updateMatrix();
