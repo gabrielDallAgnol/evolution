@@ -97,6 +97,6 @@ The camera now sees 7 km. All of the far view costs about 0.6 ms a frame at 1920
 ### Still to do
 
 - Night: the village's lights (there is no night yet).
-- Step 4: a tree felled toward the edge can hang over it, and a log cut from the part over the air lands at the cliff's foot. Nothing put down by the hero goes over (the hero cannot stand near enough).
+- Step 4, done in part: a tree struck so that it would fall over the edge comes down along it, turned as little as keeps its top and middle on the hill (`fell` in `woodcutting.ts`; `npm run play -- run=scripts/runs/fell-at-edge.js` fells the tree nearest the edge toward it and says where its top lies: 0.4 m short of the lip, where it would have gone out over the air). Nothing put down by the hero goes over (the hero cannot stand near enough). Not yet looked at: logs rolling, and stumps on the slope of the stream's notch.
 - The track toward the journey down, and where it leaves the top.
 - The big tree as drawn, and the far trees in the game's drawn style rather than plain cones.

@@ -4,6 +4,7 @@ import { loadStaticGlb } from './assets';
 import type { Forest } from './forest';
 import type { Blocker, Level, LogSpecies, TreeInstance, TreeKind } from './level';
 import { restHeight } from './land';
+import { onTop } from './hill';
 
 /**
  * Wood, from tree to log. Anything swung at it does damage; the right tool does far more.
@@ -320,6 +321,19 @@ export function createWoodcutting(level: Level, forest: Forest, effects: WoodEff
     level.group.attach(upper);
     const r = wood.radius * tree.scale;
     const dir = direction.clone().normalize();
+    // A tree near the cliff does not go over it: it comes down along the edge, turned as little as will
+    // keep its top on the hill (with its top over the air, its logs landed at the cliff's foot).
+    const reach = wood.length * tree.scale + 0.5;
+    const lands = (d: THREE.Vector2) => onTop(tree.x + d.x * reach, tree.z + d.y * reach, 0.5) && onTop(tree.x + d.x * reach * 0.5, tree.z + d.y * reach * 0.5, 0.5);
+    if (!lands(dir)) {
+      for (let k = 1; k <= 12; k++) {
+        const turned = [dir.clone().rotateAround(new THREE.Vector2(), k * 0.13), dir.clone().rotateAround(new THREE.Vector2(), -k * 0.13)].find(lands);
+        if (turned) {
+          dir.copy(turned);
+          break;
+        }
+      }
+    }
     falling.push({
       tree,
       upper,
