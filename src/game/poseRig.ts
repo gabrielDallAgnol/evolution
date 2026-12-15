@@ -80,6 +80,12 @@ export const AXES = {
   shoulderReach: [0, 0, 2, 6],
   elbowBend: [0, 0, 110, 180 - BODY_LIMITS.foldDeg],
   wristBend: [0, 0, 15, BODY_LIMITS.wristDeg],
+  /**
+   * The forearm rolled about its own line, from where it lies standing. Measured on the hero with the hand held
+   * out ahead: palm up is -117°, thumb up -33°, palm down +62°. It goes a little past palm up and a little past
+   * palm down; palm out (+158°) it does not do.
+   */
+  forearmRoll: [-135, -80, 25, 80],
   /** The thigh forward of the pelvis. The hamstrings stop it at `hipForwardStraight` with the knee straight. */
   hipForward: [-20, -5, 95, 125],
   hipOut: [-25, -4, 14, 45],
@@ -154,6 +160,15 @@ export interface Pose {
   heel: Pair<number>;
   /** Which way each hand points, from its forearm. */
   palm: Pair<V3>;
+  /**
+   * A hand aimed at a grip: its palm (the middle of it, on its skin) is put at `palmAt`, facing `palmN`, the
+   * fingers pointing along `palmF`, all in the world, and the arm and forearm do what that takes. A hand not
+   * aimed goes where its wrist is sent and its palm follows the forearm; these three are then where its palm is.
+   */
+  aim: Pair<boolean>;
+  palmAt: Pair<V3>;
+  palmF: Pair<V3>;
+  palmN: Pair<V3>;
   /** What is carried, in kilograms, and in which hands. */
   load: number;
   loadIn: 'both' | 'left' | 'right';
@@ -197,7 +212,7 @@ export const badness = (r: Reading) => r.broken.reduce((sum, b) => sum + b.exces
 
 export function clonePose(p: Pose): Pose {
   const two = (v: Pair<V3>): Pair<V3> => [v[0].clone(), v[1].clone()];
-  return { ...p, hips: p.hips.clone(), hand: two(p.hand), handWorld: two(p.handWorld), elbow: two(p.elbow), foot: two(p.foot), knee: two(p.knee), footTurn: [p.footTurn[0], p.footTurn[1]], heel: [p.heel[0], p.heel[1]], palm: two(p.palm), hang: [p.hang[0], p.hang[1]] };
+  return { ...p, hips: p.hips.clone(), hand: two(p.hand), handWorld: two(p.handWorld), elbow: two(p.elbow), foot: two(p.foot), knee: two(p.knee), footTurn: [p.footTurn[0], p.footTurn[1]], heel: [p.heel[0], p.heel[1]], palm: two(p.palm), aim: [p.aim[0], p.aim[1]], palmAt: two(p.palmAt), palmF: two(p.palmF), palmN: two(p.palmN), hang: [p.hang[0], p.hang[1]] };
 }
 
 export function lerpPose(a: Pose, b: Pose, t: number): Pose {
@@ -221,6 +236,11 @@ export function lerpPose(a: Pose, b: Pose, t: number): Pose {
     footTurn: [lerp(a.footTurn[0], b.footTurn[0], t), lerp(a.footTurn[1], b.footTurn[1], t)],
     heel: [lerp(a.heel[0], b.heel[0], t), lerp(a.heel[1], b.heel[1], t)],
     palm: [a.palm[0].clone().lerp(b.palm[0], t).normalize(), a.palm[1].clone().lerp(b.palm[1], t).normalize()],
+    // Between a hand that is aimed and one that is not, it is aimed: from where the one palm was to where the other is.
+    aim: [a.aim[0] || b.aim[0], a.aim[1] || b.aim[1]],
+    palmAt: two(a.palmAt, b.palmAt),
+    palmF: [a.palmF[0].clone().lerp(b.palmF[0], t).normalize(), a.palmF[1].clone().lerp(b.palmF[1], t).normalize()],
+    palmN: [a.palmN[0].clone().lerp(b.palmN[0], t).normalize(), a.palmN[1].clone().lerp(b.palmN[1], t).normalize()],
     load: lerp(a.load, b.load, t),
     loadIn: b.loadIn,
   };
@@ -258,6 +278,9 @@ interface LimbChain {
   /** After the last solve: the world turn of the second bone, and the way the joint between them points. */
   nowB: THREE.Quaternion;
   way: V3;
+  /** And the world turn of the first bone, and the line of the second. */
+  nowA: THREE.Quaternion;
+  axisB: V3;
 }
 
 const _m = new THREE.Matrix4();
@@ -329,6 +352,14 @@ export class PoseRig {
   readonly footWay: Pair<number>;
   private readonly palmRest: Pair<V3>;
   private readonly handRest: Pair<THREE.Quaternion>;
+  /**
+   * The palm, in the hand bone's own frame: the middle of it on its skin, the frame of fingers-and-facing, and that
+   * frame turned back (to make a hand's turn from where its palm is asked to face).
+   */
+  private readonly palmIn: Pair<{ at: V3; f: V3; n: V3; back: THREE.Quaternion }>;
+  /** After the last solve: how far each forearm is rolled and each wrist bent, in radians. */
+  private readonly rolled = [0, 0];
+  private readonly bent = [0, 0];
   /** Standing: each wrist from its shoulder. */
   private hangs: Pair<V3> = [new THREE.Vector3(), new THREE.Vector3()];
   /** How far each planted foot or held hand is from where it was put, after the last solve. */
@@ -439,6 +470,8 @@ export class PoseRig {
         fb: frame(u2, new THREE.Vector3().crossVectors(u2, pokes).normalize()),
         nowB: new THREE.Quaternion(),
         way: pokes.clone(),
+        nowA: new THREE.Quaternion(),
+        axisB: u2.clone(),
       };
     };
     // Standing, an elbow points behind him and a knee ahead: that is the way each folds.
@@ -472,6 +505,19 @@ export class PoseRig {
       return this.at(`${s}HandMiddle1`).sub(this.at(`${s}Hand`)).normalize().applyQuaternion(forearm.invert());
     }) as Pair<V3>;
     this.handRest = SIDES.map((s) => this.bones.get(`${s}Hand`)!.quaternion.clone()) as Pair<THREE.Quaternion>;
+    this.palmIn = SIDES.map((s, k) => {
+      const hand = this.bones.get(`${s}Hand`)!;
+      const turn = hand.getWorldQuaternion(new THREE.Quaternion()).invert();
+      const wrist = this.at(`${s}Hand`);
+      const f = this.at(`${s}HandMiddle1`).sub(wrist).normalize();
+      // The palm faces across the fingers and the line of the knuckles; of the two ways, the one toward the body
+      // and the ground, standing with the arms a little out.
+      const n = new THREE.Vector3().crossVectors(f, this.at(`${s}HandIndex1`).sub(this.at(`${s}HandPinky1`))).normalize();
+      if (n.dot(new THREE.Vector3(-OUT[k], -1, 0)) < 0) n.negate();
+      const middle = wrist.clone().lerp(this.at(`${s}HandMiddle1`), 0.8).addScaledVector(n, 0.02);
+      const [fIn, nIn] = [f.applyQuaternion(turn), n.applyQuaternion(turn)];
+      return { at: middle.sub(wrist).applyQuaternion(turn), f: fIn, n: nIn, back: frame(fIn, nIn).invert() };
+    }) as Pair<{ at: V3; f: V3; n: V3; back: THREE.Quaternion }>;
 
     this.standing = this.makeStanding();
     this.hangs = SIDES.map((s, k) => this.standing.handWorld[k].clone().sub(this.at(`${s}Arm`))) as Pair<V3>;
@@ -524,6 +570,10 @@ export class PoseRig {
       footTurn: [0, 0],
       heel: [0, 0],
       palm: [this.palmRest[0].clone(), this.palmRest[1].clone()],
+      aim: [false, false],
+      palmAt: [new THREE.Vector3(), new THREE.Vector3()],
+      palmF: [new THREE.Vector3(0, -1, 0), new THREE.Vector3(0, -1, 0)],
+      palmN: [new THREE.Vector3(-1, 0, 0), new THREE.Vector3(1, 0, 0)],
       load: 0,
       loadIn: 'both',
     };
@@ -563,7 +613,17 @@ export class PoseRig {
     const chest = this.bones.get('Spine2')!;
     const chestTurn = chest.getWorldQuaternion(new THREE.Quaternion());
     for (let k = 0; k < 2; k++) {
-      const target = hold?.[k] ?? (p.hang[k] ? this.hangsAt(k) : p.pinned ? p.handWorld[k] : chest.localToWorld(p.hand[k].clone()));
+      // An aimed hand: the turn its palm asks of it, and from that where its wrist has to be.
+      const aimed = p.aim[k] && !hold?.[k];
+      let handTurn: THREE.Quaternion | null = null;
+      if (aimed) {
+        const f = p.palmF[k].clone().normalize();
+        const n = p.palmN[k].clone().addScaledVector(f, -p.palmN[k].dot(f)).normalize();
+        handTurn = frame(f, n).multiply(this.palmIn[k].back);
+      }
+      const target = handTurn
+        ? p.palmAt[k].clone().sub(this.palmIn[k].at.clone().applyQuaternion(handTurn))
+        : (hold?.[k] ?? (p.hang[k] ? this.hangsAt(k) : p.pinned ? p.handWorld[k] : chest.localToWorld(p.hand[k].clone())));
       // A reach past the arm's length is met by the shoulder coming forward, up to 6 cm.
       const arm = this.arms[k].a;
       const from = new THREE.Vector3().setFromMatrixPosition(arm.matrixWorld);
@@ -575,11 +635,29 @@ export class PoseRig {
         arm.updateMatrixWorld(true);
       }
       this.miss.hand[k] = this.twoBone(this.arms[k], target, p.elbow[k].clone().applyQuaternion(chestTurn));
-      // The hand, turned at the wrist to point where it is asked to.
       const forearm = this.arms[k].nowB;
       const rest = forearm.clone().multiply(this.handRest[k]);
-      const bend = new THREE.Quaternion().setFromUnitVectors(this.palmRest[k].clone().applyQuaternion(forearm), p.palm[k].clone().normalize().applyQuaternion(forearm));
-      this.arms[k].c.quaternion.copy(forearm.clone().invert().multiply(bend).multiply(rest));
+      if (handTurn) {
+        // From where the hand lies on the forearm to where it is asked to be: a roll about the forearm's own line
+        // (the forearm takes half of it, as its two bones do) and a bend at the wrist.
+        const line = this.arms[k].axisB;
+        const turn = handTurn.clone().multiply(rest.clone().invert());
+        const along = turn.x * line.x + turn.y * line.y + turn.z * line.z;
+        const sign = turn.w < 0 ? -1 : 1;
+        const roll = 2 * Math.atan2(along * sign, turn.w * sign);
+        const rollOnly = new THREE.Quaternion().setFromAxisAngle(line, roll);
+        this.rolled[k] = roll;
+        this.bent[k] = 2 * Math.acos(Math.min(1, Math.abs(turn.clone().multiply(rollOnly.clone().invert()).w)));
+        const half = new THREE.Quaternion().setFromAxisAngle(line, roll / 2).multiply(forearm);
+        this.arms[k].b.quaternion.copy(this.arms[k].nowA.clone().invert().multiply(half));
+        this.arms[k].c.quaternion.copy(half.invert().multiply(handTurn));
+      } else {
+        // The hand, turned at the wrist to point where it is asked to.
+        const bend = new THREE.Quaternion().setFromUnitVectors(this.palmRest[k].clone().applyQuaternion(forearm), p.palm[k].clone().normalize().applyQuaternion(forearm));
+        this.arms[k].c.quaternion.copy(forearm.clone().invert().multiply(bend).multiply(rest));
+        this.rolled[k] = 0;
+        this.bent[k] = p.palm[k].angleTo(this.palmRest[k]);
+      }
       // A planted foot is flat, turned on the ground; a lifted one hangs from its shin as it does standing.
       this.onHeel[k] = false;
       if (!this.planted(p, k)) {
@@ -638,6 +716,8 @@ export class PoseRig {
     if (endTurn) c.quaternion.copy(wb.clone().invert().multiply(endTurn));
     limb.nowB.copy(wb);
     limb.way.copy(side);
+    limb.nowA.copy(wa);
+    limb.axisB.copy(u2);
     return Math.abs(want - d);
   }
 
@@ -648,7 +728,19 @@ export class PoseRig {
       const wrist = this.at(`${s}Hand`);
       p.handWorld[k].copy(wrist);
       p.hand[k].copy(chest.worldToLocal(wrist.clone()));
+      const palm = this.palm(k);
+      p.palmAt[k].copy(palm.at);
+      p.palmF[k].copy(palm.fingers);
+      p.palmN[k].copy(palm.facing);
     });
+  }
+
+  /** Where a palm is now: the middle of it, which way its fingers point and which way it faces. */
+  palm(k: number): { at: V3; fingers: V3; facing: V3 } {
+    const hand = this.bones.get(`${SIDES[k]}Hand`)!;
+    const turn = hand.getWorldQuaternion(new THREE.Quaternion());
+    const { at, f, n } = this.palmIn[k];
+    return { at: this.at(`${SIDES[k]}Hand`).add(at.clone().applyQuaternion(turn)), fingers: f.clone().applyQuaternion(turn), facing: n.clone().applyQuaternion(turn) };
   }
 
   /** What the pose the body is in costs it, and what it breaks. `p` is the pose that was solved. */
@@ -839,7 +931,10 @@ export class PoseRig {
       lifted.stress = Math.max(lifted.effort, lifted.used);
 
       add(`${side} elbow`, elbow, pull(elbow, [arm[k].fore, arm[k].hand, arm[k].load]), STRENGTH.elbow, [['bent', 180 - inner(shoulder, elbow, wrist), AXES.elbowBend]]);
-      add(`${side} wrist`, wrist, pull(wrist, [arm[k].hand, arm[k].load]), STRENGTH.wrist, [['bent', p.palm[k].angleTo(this.palmRest[k]) * DEG, AXES.wristBend]]);
+      add(`${side} wrist`, wrist, pull(wrist, [arm[k].hand, arm[k].load]), STRENGTH.wrist, [
+        ['bent', this.bent[k] * DEG, AXES.wristBend],
+        ['forearm rolled', this.rolled[k] * DEG * OUT[k], AXES.forearmRoll],
+      ]);
       if (p.pinned && !p.hang[k] && this.miss.hand[k] > 0.008 + hair / 2) broken.push({ rule: 'reach', text: `reach: the ${side} hand cannot stay where it is held (${(this.miss.hand[k] * 100).toFixed(0)} cm short)`, excess: 0.1 + this.miss.hand[k] / 0.05 });
 
       const [hip, knee, ankle] = [at(`${s}UpLeg`), at(`${s}Leg`), at(`${s}Foot`)];

@@ -92,6 +92,7 @@ __POSE__.dots();                                // where each dot is on the page
 __POSE__.skin();                                // how deep each forearm, hand, shin and foot is in the real skin, now
 __POSE__.fuzz(110, 1);                          // the random test: 110 pulls, seed 1 (about 10 s; see below)
 __POSE__.put(found[0].pose);                    // show a pose the random test found
+__POSE__.aim('left', [0.2, 1, 0.3], [0, 0, 1], [0, 1, 0]);  // a palm at a place, fingers ahead, facing up
 __POSE__.play('pick up the log');               // an action, in time, on the page
 __POSE__.rehearse('pick up the log');           // the same frame by frame, not drawn: where a rule broke on the way
 __POSE__.seek('pick up the log', 1.2);          // stand him at a time through it, to look
@@ -317,3 +318,56 @@ What picking up the log took, each found by a rehearsal and not by looking:
 
 Not yet: he does not walk to a thing (it lies where his hands can come to it), the fingers do not close on it,
 and the log slides in his hands between the hold on the ground and the hold at the chest.
+
+## Ninth round (15 December 2026): hands that make sense on a thing
+
+The owner: the hand's position made no sense, and whatever mends it must hold for the things still to come.
+
+**What was wrong.** Only the *wrist* was sent to a place. Which way the palm faced was whatever the elbow left it,
+the forearm could not roll, and so a hand ended beside a thing and not on it.
+
+**A palm that is aimed** (`poseRig.ts`). The palm is measured once on the hand: the middle of it on its skin, which
+way the fingers point, which way it faces (across the fingers and the line of the knuckles). A pose can aim a hand
+(`aim`, `palmAt`, `palmF`, `palmN`): the solver turns the hand to that, works back to where the wrist must be, and
+the arm goes there. What that asks of the forearm is split into a **roll about its own line** (new: the forearm
+bone takes half of it, as a forearm's two bones do) and a bend at the wrist, and both are scored like any joint.
+Measured on the hero, hand held out ahead: palm up is a roll of -117°, thumb up -33°, palm down +62°; the range is
+-135° to +80°, at ease from -80° to +25°.
+
+**Grips come from the thing's shape** (`poseLab.ts`, "Grips"). A thing does not say how a hand is held; a shape
+offers places a palm can go:
+
+| Shape | Offered | Made by |
+|---|---|---|
+| A cylinder: log, handle, jar | the palm on its side anywhere along and round it, the fingers wrapping either way | `wrap` |
+| A small round thing: mushroom, apple | the palm laid on it from any side, or the fingertips on it from any side | `cup`, `pinch` |
+| A flat end | the palm on it, fingers any way across | written out for the log's ends |
+
+**The one taken is the one that costs the arm least** (`choose`): each offered grip is tried in the pose he is in
+and scored on the shoulder, elbow and wrist's stress, how far short the hand falls, and whether the hand would be
+in the ground or the body. Then the body follows (`takeHold`), and the grip is chosen again from where that left
+him. A new thing needs its shape and where it is, and nothing about hands.
+
+What came out, with nothing said about hands in any action:
+
+| Action | The grip chosen | Frames breaking a rule |
+|---|---|---|
+| pick up the log, on the ground | palms on top of it near its ends, fingers over it (wrists bent 34° to 40°, rolled 43° to 49°) | 0 of 95 |
+| the log at the chest | under it, palms up (rolled about -80°) | |
+| put the log down | the same, backwards | 0 of 95 |
+| pick a mushroom | in the fingertips from above | 6 of 65: the other hand brushes the thigh by 0.3 cm on the way up (the real skin says 0) |
+| take from the shelf | the palm on the apple from the front (wrist bent 22°, rolled -14°) | 0 of 59 |
+
+Two things found on the way:
+
+- **He stayed squatting with the log at his chest.** Standing up was a long move, moving costs, and nothing in his
+  stress was bad enough to pay for it. Working out an action, a whole other way of standing (`WAYS`) is now free
+  of that cost and taken for a gain of a tenth; under a dragged dot it is still charged, or the body jumps about
+  (the drag replay went from 1.8 to 3.1 without that).
+- **Blending a hanging hand straight to an aimed one bent the wrist to 107% on the way.** A reach is therefore
+  solved at a place half way too, the hand already turned as it will take the thing.
+
+Not done (the fourth step of the plan): **the fingers do not close.** The palm is on the thing and the fingers
+lie straight. Also: the log's grip changes from over it to under it between the knees and the chest, and the
+hands slide round it as it does; nothing yet says "a weight wants a hand beneath it" except that the action
+offers only under-grips at the chest.
