@@ -313,6 +313,80 @@ export class HeroAudio {
     this.boarSnort(0.45);
   }
 
+  /** A fish at the surface: 0 a sip at it, 1 all of it coming down. */
+  fishSurface(weight: number, near: number): void {
+    if (near < 0.02) return;
+    if (weight < 0.2) {
+      const jitter = 0.9 + Math.random() * 0.2;
+      this.playTone({ type: 'sine', freqStart: 380 * jitter, freqEnd: 900 * jitter, duration: 0.07, gain: 0.035 * near, attack: 0.012 });
+    } else this.play('stepWater', 0.07 * weight * near, 1.2 - 0.25 * weight);
+  }
+
+  /** Small wings opened in a hurry: a flutter that dies away. */
+  birdWings(near: number): void {
+    if (near < 0.02) return;
+    const before = this.later;
+    for (let i = 0; i < 7; i++) {
+      this.later = before + i * (0.05 + 0.002 * i);
+      this.playNoise({ duration: 0.045, gain: 0.075 * near * (1 - i / 8), filterType: 'bandpass', freqStart: 1500 - 70 * i, freqEnd: 700, q: 0.8, attack: 0.012 });
+    }
+    this.later = before;
+  }
+
+  /** A song of a few short whistles. Each bird has its own, which it varies. */
+  birdSong(near: number, who = 0): void {
+    if (near < 0.02) return;
+    const before = this.later;
+    const own = 3100 + 260 * (who % 5);
+    // (Up or down, how high, how long: a tune to each bird.)
+    const tunes = [
+      [[1, 1.25, 0.1], [1.2, 1, 0.09], [1.35, 1.5, 0.07], [1.35, 1.5, 0.07], [1.1, 0.85, 0.2]],
+      [[1.3, 1.3, 0.14], [1.05, 1.1, 0.14], [1.3, 0.95, 0.24]],
+      [[0.95, 1.2, 0.06], [0.95, 1.2, 0.06], [0.95, 1.2, 0.06], [1.4, 1.05, 0.22], [1.2, 1.3, 0.1]],
+    ][who % 3];
+    let at = 0;
+    for (const [from, to, long] of tunes) {
+      const lilt = 0.98 + Math.random() * 0.04;
+      this.later = before + at;
+      this.playTone({ type: 'sine', freqStart: own * from * lilt, freqEnd: own * to * lilt, duration: long, gain: 0.026 * near ** 1.5, attack: 0.015 });
+      this.playTone({ type: 'sine', freqStart: own * from * lilt * 2, freqEnd: own * to * lilt * 2, duration: long * 0.7, gain: 0.004 * near ** 1.5, attack: 0.015 });
+      at += long + 0.05 + Math.random() * 0.05;
+    }
+    this.later = before;
+  }
+
+  /** A tongue in the water: `size` 0 a bird's, 1 a boar's. */
+  lap(near: number, size = 0.4): void {
+    if (near < 0.02) return;
+    const jitter = 0.88 + Math.random() * 0.24;
+    this.playTone({ type: 'sine', freqStart: (620 - 330 * size) * jitter, freqEnd: (980 - 420 * size) * jitter, duration: 0.05 + 0.03 * size, gain: (0.03 + 0.03 * size) * near, attack: 0.01 });
+    this.playNoise({ duration: 0.05, gain: 0.03 * near, filterType: 'bandpass', freqStart: 1500 * jitter, freqEnd: 700, q: 1.6 });
+  }
+
+  /** A fruit bitten off and chewed: a small crisp pull at the leaves, and two or three wet bites. */
+  munch(near: number, size = 0.4): void {
+    if (near < 0.02) return;
+    const before = this.later;
+    this.playNoise({ duration: 0.09, gain: 0.07 * near, filterType: 'highpass', freqStart: 2600, q: 0.6, attack: 0.02 });
+    for (let i = 0; i < 3; i++) {
+      this.later = before + 0.24 + i * 0.21 + Math.random() * 0.03;
+      const jitter = 0.85 + Math.random() * 0.3;
+      this.playNoise({ duration: 0.055, gain: (0.05 + 0.05 * size) * near * (1 - 0.2 * i), filterType: 'bandpass', freqStart: (1500 - 700 * size) * jitter, freqEnd: 420, q: 1.5, attack: 0.008 });
+    }
+    this.later = before;
+  }
+
+  /** A swallow. */
+  gulp(near: number): void {
+    if (near < 0.02) return;
+    const jitter = 0.92 + Math.random() * 0.16;
+    this.playTone({ type: 'sine', freqStart: 210 * jitter, freqEnd: 120, duration: 0.08, gain: 0.08 * near, attack: 0.015 });
+    const before = this.later;
+    this.later = before + 0.075;
+    this.playTone({ type: 'sine', freqStart: 150 * jitter, freqEnd: 290 * jitter, duration: 0.07, gain: 0.06 * near, attack: 0.01 });
+    this.later = before;
+  }
+
   /** A foot going through water: `weight` 0..1, `deep` in metres. */
   splash(weight: number, deep: number): void {
     if (deep <= 0.02) this.play('squelch', 0.2 * weight);

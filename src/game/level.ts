@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { Fruit } from './food';
 import { depthAt, landHeight, onWaterPath, POOL, shoreAt, WET_LAND } from './land';
 
 /**
@@ -37,7 +38,7 @@ export interface Blocker {
 
 /** Something the hero can walk up to and use. What happens depends on its kind and what is in hand. */
 export interface Usable {
-  kind: 'item' | 'notice' | 'carry' | 'work';
+  kind: 'item' | 'notice' | 'carry' | 'work' | 'fruit' | 'water';
   label: string;
   x: number;
   z: number;
@@ -52,6 +53,8 @@ export interface Usable {
   species?: LogSpecies;
   /** What it is to a builder: a log unless it says otherwise. */
   material?: Material;
+  /** For fruit on a bush: which. */
+  fruit?: Fruit;
   /** Picked up, it is this tool (an id in PLACEHOLDER_TOOLS). */
   tool?: string;
 }

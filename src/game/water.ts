@@ -1,3 +1,4 @@
+import { groundTiles, TILE } from './groundCover';
 import * as THREE from 'three';
 import { WATER_LIGHT_PARS, waterUniforms } from '../engine3d/waterLight';
 import { createToonMaterial } from '../engine3d/toonMaterial';
@@ -25,6 +26,8 @@ export interface Water {
   onMirror: (on: boolean) => void;
   /** How strong each part is, 0..1 (more is allowed). */
   parts: Record<'mirror' | 'waves' | 'rings' | 'caustics' | 'glitter' | 'foam', { value: number }>;
+  /** What swims: each is seen through as much water as lies over it, and not through all there is down to the bed. */
+  swimmers: THREE.Object3D[];
   /** What the last frame did, for checks. */
   seen: { mirror: boolean; simulated: boolean };
 }
@@ -116,16 +119,26 @@ uniform float uMirrorOn;
 // The ground, wet and dry, and the bed
 // ---------------------------------------------------------------------------------------------
 
-/** Make a ground material show the bed, the wet, and the puddles that rain leaves. */
-export function wetGround(mat: THREE.MeshStandardMaterial): void {
+let tiles: ReturnType<typeof groundTiles> | null = null;
+
+/** Make a ground material show how it is painted close up (not for the one that lies under another), the bed, the wet, and the puddles that rain leaves. */
+export function wetGround(mat: THREE.MeshStandardMaterial, painted = true): void {
+  tiles ??= groundTiles();
+  const { turf, earth, mould } = tiles;
   mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, waterUniforms, sheetUniforms);
+    Object.assign(shader.uniforms, waterUniforms, sheetUniforms, { uTurf: { value: turf }, uEarth: { value: earth }, uMould: { value: mould } });
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
         `#include <common>
         ${WATER_LIGHT_PARS}${SKY_PARS}${RIPPLE_PARS}${MIRROR_PARS}
         uniform float uPuddles;
+        uniform sampler2D uTurf, uEarth, uMould;
+        /** A painted tile, laid twice at an angle and mixed in patches, so that its repeating is not seen. */
+        vec3 laid(sampler2D tile, vec2 p, float patchy) {
+          vec2 q = p / ${TILE.toFixed(2)};
+          return mix(texture2D(tile, q).rgb, texture2D(tile, mat2(0.799, 0.602, -0.602, 0.799) * q * 0.83 + 0.37).rgb, patchy);
+        }
         /** How open it is round about: drops come down aslant and scatter, so a beam overhead leaves no line on the ground. */
         float openRound(vec3 at) {
           if (!mapped(at.xz)) return 1.0;
@@ -163,6 +176,20 @@ export function wetGround(mat: THREE.MeshStandardMaterial): void {
         vec3 at = cameraPosition - toWorld * vViewPosition;
         vec4 lie = landAt(at.xz);
         float puddle = 0.0;
+        ${painted ? '' : '#if 0'}
+        {
+          // Close up: turf where the sheet is green, earth where it is brown, leaf mould where the trees keep it dark.
+          vec3 sheet = diffuseColor.rgb;
+          float sum = max(sheet.r + sheet.g + sheet.b, 0.001);
+          float frayed = skyNoise(at.xz * 1.9) - 0.5 + 0.6 * (skyNoise(at.xz * 6.1 + 4.0) - 0.5);
+          float earthy = smoothstep(-0.045, 0.045, (sheet.r - sheet.g) / sum + 0.1 * frayed);
+          float shaded = smoothstep(0.17, 0.09, sum / 3.0 * (1.0 + 0.5 * frayed) + 0.055);
+          float patchy = smoothstep(0.42, 0.58, skyNoise(at.xz * 0.7 + 9.0));
+          vec3 near = mix(laid(uTurf, at.xz, patchy), texture2D(uEarth, at.xz / ${TILE.toFixed(2)}).rgb, earthy);
+          near = mix(near, texture2D(uMould, at.zx / ${(TILE * 0.9).toFixed(2)}).rgb, shaded);
+          diffuseColor.rgb *= mix(vec3(1.0), near * 4.6, 0.85);
+        }
+        ${painted ? '' : '#endif'}
         if (lie.r < 1.2) {
           // Down the bank the moss gives way to stones and silt.
           float edge = lie.r + 0.5 * (skyNoise(at.xz * 2.3) - 0.5);
@@ -226,7 +253,7 @@ export function wetGround(mat: THREE.MeshStandardMaterial): void {
         #include <opaque_fragment>`
       );
   };
-  mat.customProgramCacheKey = () => 'wet-ground';
+  mat.customProgramCacheKey = () => `wet-ground:${painted}`;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -404,6 +431,7 @@ const surfaceFragment = /* glsl */ `
 varying vec3 vAt;
 uniform mat4 uView;
 uniform sampler2D uBehind;
+uniform sampler2D uSwims;
 uniform vec2 uScreen;
 uniform sampler2D uRings;
 uniform vec2 uRingsAt;
@@ -466,7 +494,10 @@ void main() {
   float lens = clamp((hr + hl + hu + hd - 4.0 * h0) / (e.x * e.x) * -0.05, -0.5, 1.6) * near;
   bed *= 1.0 + (vec3(1.0, 0.96, 0.8) * net * 1.7 + lens * 1.5 - 0.16) * focus * (0.12 + 0.88 * sun) * uCaustics;
   // Water takes the red first, and gives back a little green of its own.
-  float through = depth * (1.0 + 0.9 / max(-down.y, 0.35));
+  // (A fish is seen through the water over it, and that thinned: it is there to be noticed.)
+  vec4 swims = texture2D(uSwims, clamp(under, 0.001, 0.999));
+  float over = mix(depth, clamp(swims.r / max(swims.g, 0.01), 0.0, depth) * 0.28, swims.g);
+  float through = over * (1.0 + 0.9 / max(-down.y, 0.35));
   vec3 left = exp(-through * vec3(1.7, 0.5, 0.75));
   vec3 own = vec3(0.028, 0.105, 0.088) * (0.55 + 0.6 * sun) * (1.0 - 0.25 * uOvercast);
   vec3 color = bed * left + own * (1.0 - exp(-through * 1.15));
@@ -506,6 +537,26 @@ void main() {
   #include <fog_fragment>
 }`;
 
+/** Marks of `swimmers` on this layer, so that they can be drawn by themselves. */
+const SWIMS = 3;
+/** Draws how far under the surface a thing is. */
+const sunkMaterial = () =>
+  new THREE.ShaderMaterial({
+    name: 'Sunk',
+    vertexShader: `#include <common>
+#include <skinning_pars_vertex>
+varying float vDeep;
+void main() {
+  #include <skinbase_vertex>
+  #include <begin_vertex>
+  #include <skinning_vertex>
+  vec4 at = modelMatrix * vec4(transformed, 1.0);
+  vDeep = ${WATER_Y.toFixed(3)} - at.y;
+  gl_Position = projectionMatrix * viewMatrix * at;
+}`,
+    fragmentShader: 'varying float vDeep; void main() { gl_FragColor = vec4(max(vDeep, 0.0), 1.0, 0.0, 1.0); }',
+  });
+
 export function createWater(level: { group: THREE.Group }): Water {
   const group = new THREE.Group();
   group.name = 'Water';
@@ -522,6 +573,9 @@ export function createWater(level: { group: THREE.Group }): Water {
   const behind = { value: new THREE.FramebufferTexture(16, 16) };
   const screen = new THREE.Vector2(16, 16);
   const view = new THREE.Matrix4();
+  const sunk = new THREE.WebGLRenderTarget(16, 16, { type: THREE.HalfFloatType });
+  const sinking = sunkMaterial();
+  let anySunk = true;
 
   const material = new THREE.ShaderMaterial({
     name: 'Water',
@@ -531,6 +585,7 @@ export function createWater(level: { group: THREE.Group }): Water {
       ...sheetUniforms,
       uView: { value: view },
       uBehind: behind,
+      uSwims: { value: sunk.texture },
       uScreen: { value: screen },
       uRings: rings.map,
       uRingsAt: { value: rings.middle },
@@ -587,10 +642,38 @@ export function createWater(level: { group: THREE.Group }): Water {
   const focusAt = new THREE.Vector2();
   let pending = 0;
   let clock = 0;
-  let nextRise = 3;
+
+  /** How deep what swims is, for each point of the picture. */
+  const drawSunk = (renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera) => {
+    frustum.setFromProjectionMatrix(_turn.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    const near = water.swimmers.filter((o) => o.visible && o.position.distanceTo(camera.position) < 36 && frustum.containsPoint(o.position));
+    if (!near.length && !anySunk) return;
+    anySunk = near.length > 0;
+    renderer.getDrawingBufferSize(_size);
+    const [w, h] = [Math.max(16, _size.x >> 1), Math.max(16, _size.y >> 1)];
+    if (sunk.width !== w || sunk.height !== h) sunk.setSize(w, h);
+    for (const o of near) if (!o.userData.swims) (o.userData.swims = true), o.traverse((m) => m.layers.enable(SWIMS));
+    const [before, alpha, auto, mask] = [renderer.getRenderTarget(), renderer.getClearAlpha(), renderer.shadowMap.autoUpdate, camera.layers.mask];
+    const { background, overrideMaterial } = scene;
+    const color = renderer.getClearColor(new THREE.Color());
+    // (A picture that holds numbers is cleared to nothing, said outright.)
+    renderer.setClearColor(0x000000, 0);
+    renderer.shadowMap.autoUpdate = false;
+    scene.background = null;
+    scene.overrideMaterial = sinking;
+    camera.layers.set(SWIMS);
+    renderer.setRenderTarget(sunk);
+    renderer.render(scene, camera);
+    renderer.setRenderTarget(before);
+    camera.layers.mask = mask;
+    Object.assign(scene, { background, overrideMaterial });
+    renderer.shadowMap.autoUpdate = auto;
+    renderer.setClearColor(color, alpha);
+  };
 
   const water: Water = {
     parts,
+    swimmers: [],
     hideInMirror: [surface],
     onMirror: () => {},
     seen: { mirror: false, simulated: false },
@@ -603,13 +686,6 @@ export function createWater(level: { group: THREE.Group }): Water {
       pending += dt;
       focusAt.set(focus.x, focus.z);
       afloat(clock, dt);
-      // Something comes up to the surface now and then, and is gone.
-      if (clock > nextRise) {
-        nextRise = clock + 2.5 + Math.random() * 5;
-        const [a, r] = [Math.random() * 6.3, Math.sqrt(Math.random()) * 0.75];
-        const [x, z] = [POOL.x + Math.cos(a) * POOL.rx * r, POOL.z + Math.sin(a) * POOL.rz * r];
-        water.disturb(x, z, 0.12, 0.028);
-      }
     },
     reflect: (renderer, scene, camera) => {
       camera.updateMatrixWorld();
@@ -619,6 +695,7 @@ export function createWater(level: { group: THREE.Group }): Water {
       if (water.seen.simulated) rings.step(renderer, pending, focusAt.x, focusAt.y);
       else rings.rest();
       pending = 0;
+      drawSunk(renderer, scene, camera);
 
       // ----- Is there anything to mirror in? -----
       frustum.setFromProjectionMatrix(_turn.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));

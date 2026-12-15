@@ -5,6 +5,7 @@ import { attachInkOutline, createToonMaterial } from '../engine3d/toonMaterial';
 import { fetchAsset } from './assets';
 import { giveWay, meet, placesOf, roomAt, turnTo, type Contact, type Herd } from './herd';
 import { blocked, moveBody, type Body, type Level } from './level';
+import { follow, MouthTo, Needs, slopeUnder, type Wants } from './needs';
 
 /**
  * The horned rabbit, moved by code on a small skeleton (tools/blender/build_rabbit.py).
@@ -20,8 +21,8 @@ import { blocked, moveBody, type Body, type Level } from './level';
  * built; nothing uses it in play.
  */
 
-export type RabbitAct = 'idle' | 'graze' | 'alert' | 'hop' | 'run' | 'notice' | 'happy' | 'charge' | 'hurt' | 'sleep' | 'wake';
-export const RABBIT_ACTS: RabbitAct[] = ['idle', 'graze', 'alert', 'hop', 'run', 'notice', 'happy', 'charge', 'hurt', 'sleep', 'wake'];
+export type RabbitAct = 'idle' | 'graze' | 'alert' | 'hop' | 'run' | 'notice' | 'happy' | 'charge' | 'hurt' | 'sleep' | 'wake' | 'drink' | 'eat';
+export const RABBIT_ACTS: RabbitAct[] = ['idle', 'graze', 'alert', 'hop', 'run', 'notice', 'happy', 'charge', 'hurt', 'sleep', 'wake', 'drink', 'eat'];
 
 type Key = 'blink' | 'wide' | 'happy' | 'angry';
 const FACES = {
@@ -34,7 +35,7 @@ const FACES = {
 export type RabbitFace = keyof typeof FACES;
 export const RABBIT_FACES = Object.keys(FACES) as RabbitFace[];
 
-const SECONDS: Record<RabbitAct, number> = { idle: Infinity, graze: 3.2, alert: 3, hop: Infinity, run: Infinity, notice: 1.1, happy: 1.05, charge: Infinity, hurt: 0.7, sleep: Infinity, wake: 1.3 };
+const SECONDS: Record<RabbitAct, number> = { idle: Infinity, graze: 3.2, alert: 3, hop: Infinity, run: Infinity, notice: 1.1, happy: 1.05, charge: Infinity, hurt: 0.7, sleep: Infinity, wake: 1.3, drink: 5.5, eat: 2.6 };
 
 /** A jump on the spot: off the ground between these moments, as high as gravity makes that. */
 const JUMPS: Partial<Record<RabbitAct, { up: number; down: number }>> = { notice: { up: 0.03, down: 0.22 }, happy: { up: 0.17, down: 0.68 } };
@@ -125,6 +126,9 @@ export interface RabbitEvents {
   land?: (rabbit: Rabbit, weight: number) => void;
   /** A hind foot stamped, to warn the others. */
   thump?: (rabbit: Rabbit) => void;
+  /** Its tongue in the water, here; or its teeth on a fruit. */
+  lap?: (rabbit: Rabbit, at: THREE.Vector3) => void;
+  bite?: (rabbit: Rabbit) => void;
 }
 
 interface Joint {
@@ -157,6 +161,10 @@ export class Rabbit {
   forcedFace: RabbitFace | null = null;
   air = 0;
   nextBlink = 1 + Math.random() * 3;
+  /** The height its mouth goes to when it drinks or eats; null for the ground. */
+  meal: number | null = null;
+  private readonly mouthTo = new MouthTo();
+  private lapped = 0;
 
   private readonly root: THREE.Object3D;
   private readonly joints = new Map<string, Joint>();
@@ -254,6 +262,7 @@ export class Rabbit {
   play(act: RabbitAct, reach = 1): void {
     this.act = act;
     this.time = 0;
+    this.lapped = 0;
     this.thumped = false;
     this.bounds = 0;
     if (act === 'hop') this.spring(SPEED.hop * reach);
@@ -454,6 +463,32 @@ export class Rabbit {
       p.head = lerp(p.head, -0.3, down) + 0.06 * Math.sin(t * 19) * down;
       p.headYaw = 0.22 * Math.sin(t * 1.7) * down;
       p.ears = 0.12 * down;
+    } else if (this.act === 'drink' || this.act === 'eat') {
+      // Down, or up, to what it wants; then lapping, or chewing with the head up again.
+      const drinking = this.act === 'drink';
+      const at = during(t, 0, 0.5, drinking ? 4.9 : 1.1, drinking ? 5.4 : 1.5);
+      const high = this.mouth();
+      const want = this.meal ?? this.body.y + 0.02;
+      const k = this.mouthTo.aim(dt, high.y, at > 0.15 ? want : null);
+      const lapping = drinking && Math.abs(high.y - want) < 0.03;
+      // (Down on its elbows with its nose out in front, and not curled up over it.)
+      p.rise -= 0.02 * Math.max(0, k);
+      p.pitch = 0.4 * Math.max(0, k);
+      p.chest += 0.34 * k;
+      p.neck = lerp(p.neck, 0.5 * k, Math.min(1, at * 3));
+      p.head = lerp(p.head, -0.62 * k, Math.min(1, at * 3));
+      p.headYaw *= 1 - at;
+      p.ears = 0.15 * at;
+      if (lapping) p.head += 0.05 * Math.sin(t * 24);
+      if (!drinking && t > 1.15) p.head += 0.05 * Math.sin(t * 27);
+      if (lapping && t - this.lapped > 0.42) {
+        this.lapped = t;
+        this.events.lap?.(this, high);
+      }
+      if (!drinking && !this.lapped && t > 0.75) {
+        this.lapped = t;
+        this.events.bite?.(this);
+      }
     } else if (this.act === 'alert') {
       // Up on its haunches, paws to its chest, and a look to each side.
       const sat = during(t, 0, 0.35, 2.6, 3);
@@ -788,7 +823,14 @@ export class Rabbit {
   private place(): void {
     const { x, y, z } = this.body;
     this.object.position.set(x, y + this.air, z);
-    this.object.rotation.set(0, this.yaw, 0);
+    this.object.rotation.set(slopeUnder(x, z, this.yaw, 0.14), this.yaw, 0, 'YXZ');
+  }
+
+  /** Where its mouth is, as drawn. */
+  mouth(): THREE.Vector3 {
+    this.object.updateMatrixWorld(true);
+    const head = this.joints.get('head')!;
+    return head.bone.localToWorld(MOUTH.clone().sub(head.at).applyQuaternion(head.turn.clone().invert()));
   }
 
   /** Read back from the bones as they are drawn, and not from where the legs were sent. */
@@ -816,6 +858,7 @@ const restOf = (name: string) => (name.startsWith('front') ? PAW : TOE)(name.end
 /** Where the paws touch the ground at rest: the ends of the last bones in build_rabbit.py, at the model's size. */
 const UNIT = 0.56 / 1.966;
 const PAW = (s: 'l' | 'r') => new THREE.Vector3((s === 'l' ? 0.17 : -0.17) * UNIT, 0.0425 * UNIT, 0.48 * UNIT);
+const MOUTH = new THREE.Vector3(0, 1.03 * UNIT, 0.9 * UNIT);
 const TOE = (s: 'l' | 'r') => new THREE.Vector3((s === 'l' ? 0.33 : -0.33) * UNIT, 0.0425 * UNIT, -0.16 * UNIT);
 
 // ---------------------------------------------------------------------------------------------
@@ -844,9 +887,10 @@ interface Mind {
   swerve: number;
   goal: THREE.Vector2 | null;
   hops: number;
+  needs: Needs | null;
 }
 
-export function createRabbits(level: Level, middle: { x: number; z: number }, events: RabbitEvents): Herd<Rabbit> {
+export function createRabbits(level: Level, middle: { x: number; z: number }, events: RabbitEvents, wants?: Wants): Herd<Rabbit> {
   const minds: Mind[] = [];
   const list: Rabbit[] = [];
   const inSight: Herd['inSight'] = [];
@@ -859,7 +903,7 @@ export function createRabbits(level: Level, middle: { x: number; z: number }, ev
       if (home.asleep) rabbit.play('sleep');
       level.group.add(rabbit.object);
       list.push(rabbit);
-      minds.push({ rabbit, home: new THREE.Vector2(at.x, at.z), wait: 1 + Math.random() * 2, aware: false, fleeing: false, swerve: 1, goal: null, hops: 0 });
+      minds.push({ rabbit, home: new THREE.Vector2(at.x, at.z), wait: 1 + Math.random() * 2, aware: false, fleeing: false, swerve: 1, goal: null, hops: 0, needs: wants ? new Needs(wants, { reach: 0.27 * home.scale, stoops: 0.22 * home.scale, radius: 0.2, low: 0.1, high: 0.46 }) : null });
     }
   })();
 
@@ -875,6 +919,7 @@ export function createRabbits(level: Level, middle: { x: number; z: number }, ev
     const distance = Math.hypot(dx, dz);
     const speed = Math.hypot(hero.vx, hero.vz);
     m.wait -= dt;
+    m.needs?.tick(dt, r.body);
     const near = distance < (speed > 3 ? BOLT.running : speed > 0.3 ? BOLT.walking : 1.8);
 
     if (r.act === 'sleep') {
@@ -895,6 +940,7 @@ export function createRabbits(level: Level, middle: { x: number; z: number }, ev
     // (A start comes first, but a short one when there is no time for it.)
     if (near && (r.act !== 'notice' || r.time > 0.3)) m.fleeing = m.aware = true;
     if (m.fleeing) {
+      m.needs?.cancel();
       // Away, swerving, by the clearest way nearest to straight.
       m.swerve = -m.swerve;
       const away = Math.atan2(-dx, -dz) + m.swerve * 0.35;
@@ -922,7 +968,28 @@ export function createRabbits(level: Level, middle: { x: number; z: number }, ev
     r.mood = 'calm';
     // (One eye on the hero is enough: it turns its head, and not itself.)
     r.gaze = m.aware && r.act !== 'graze' ? new THREE.Vector3(hero.x, hero.y + 1.2, hero.z) : null;
+    if (r.act === 'drink' || r.act === 'eat') {
+      r.gaze = null;
+      if (r.time + dt >= SECONDS[r.act] && m.needs) m.needs.over();
+      return;
+    }
     if (r.busy) return;
+    const errand = m.aware ? (m.needs?.cancel(), null) : m.needs?.think(r.body, hero, NOTICE + 1);
+    if (errand) {
+      m.goal = null;
+      const to = follow(errand, r.body);
+      if (to.last && to.left < 0.06) {
+        // There: round to it, a small hop at a time, and down.
+        r.heading = errand.face;
+        if (Math.abs(turnTo(r.yaw, r.heading)) > 0.12 || r.pace > 0.05) return;
+        r.meal = errand.target.y;
+        r.play(errand.kind);
+        return;
+      }
+      r.heading = Math.atan2(to.x - r.body.x, to.z - r.body.z);
+      if (Math.abs(turnTo(r.yaw, r.heading)) < 0.6) r.play('hop', clamp(to.left / 0.62, 0.12, 1.15));
+      return;
+    }
 
     if (m.goal) {
       const left = Math.hypot(m.goal.x - r.body.x, m.goal.y - r.body.z);
@@ -959,6 +1026,7 @@ export function createRabbits(level: Level, middle: { x: number; z: number }, ev
   return {
     list,
     inSight,
+    needsOf: (one) => minds.find((m) => (m.rabbit as unknown) === one)?.needs ?? null,
     update: (dt, hero) => {
       if (dt <= 0) return;
       for (const m of minds) {
@@ -975,6 +1043,7 @@ export function createRabbits(level: Level, middle: { x: number; z: number }, ev
     strike: (r, direction, strength) => {
       r.struck(direction.x, direction.y, strength);
       const m = minds.find((one) => one.rabbit === r)!;
+      m.needs?.cancel();
       m.aware = m.fleeing = true;
       m.goal = null;
     },

@@ -1,5 +1,6 @@
 import type * as THREE from 'three';
 import { blocked, type Body, type Level } from './level';
+import type { Needs } from './needs';
 
 /** What every small creature has in common, for the game and for the creature lab. */
 export interface Critter {
@@ -16,6 +17,12 @@ export interface Critter {
   update(dt: number, level: Level): void;
   /** Where its feet (or its base) really are in the world, as drawn, and which of them are holding the ground. */
   contacts(): Contact[];
+  /** Off the ground or out of the water, with nothing but gravity acting on it. Left out: whenever no foot is down. */
+  falling?(): boolean;
+  /** For what swims or flies: the end of what it pushes with, as drawn, seen from its body. Without a stroke of it there is no new speed. */
+  pushes?(): THREE.Vector3;
+  /** For what swims: it means to leave the water. */
+  leaving?(): boolean;
 }
 
 export interface Contact {
@@ -35,6 +42,8 @@ export interface Herd<T extends Critter = Critter> {
   /** The nearest one a swing from here would meet. */
   find: (x: number, z: number, facing: THREE.Vector2, reach: number) => T | null;
   strike: (one: T, direction: THREE.Vector2, strength: number) => void;
+  /** The thirst and hunger of one of these, if it has any. */
+  needsOf?: (one: Critter) => Needs | null;
 }
 
 /** The shortest turn from one heading to another, in radians. */

@@ -36,6 +36,10 @@ Proposed: the child wears a yellow raincoat, and a small yellow figure in a book
 | **Slime** | The first monster | `blob` |
 | **Horned rabbit** | Food; proposed: it charges when cornered | `hopper` |
 | **Boar or wolf** | The first truly aggressive animal. Proposed: the boar first, the wolf later as a night pack | `walker4`, not tested yet |
+| **Trout** | In the pool. Catching them is still open | Swims |
+| **Songbird** | Life and song about the yard; frightened off by the hero | Hops and flies |
+
+The land animals go to the pool and the stream to drink, and to the fruit bushes to eat: [food-and-water.md](food-and-water.md).
 
 Fire keeps monsters away from a camp. Moths, the stump creature and the tall night walker were proposed and turned down.
 

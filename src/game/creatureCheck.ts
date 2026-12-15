@@ -19,6 +19,9 @@ export const LIMITS: Record<CheckName, { most: number; unit: string; what: strin
   slide: { most: 1.5, unit: 'cm', what: 'furthest a foot slides while it holds the ground' },
   ground: { most: 1.5, unit: 'cm', what: 'furthest a foot that is down is from the ground, or any foot under it' },
   rate: { most: 8, unit: '%', what: 'difference in distance gone at 30, 60 and 144 frames a second' },
+  aside: { most: 15, unit: 'degrees', what: 'furthest it swims or flies from the way it faces' },
+  unpushed: { most: 1, unit: 'W/kg', what: 'speed or height gained in water or air with no stroke of tail or wings' },
+  strays: { most: 1, unit: 'cm', what: 'furthest a bone is above the water or under its bed, when it is not leaping' },
 };
 
 export interface Row {
@@ -108,7 +111,10 @@ function steadied<T>(run: () => T): T {
   }
 }
 
-function play(one: Subject, scenario: Scenario, fps: number): { found: Partial<Record<CheckName, number>>; gone: number } {
+/** A tail or a wing that has gone less than this, against the body, in this many seconds is doing nothing. */
+const STROKE = { far: 0.006, over: 0.12 };
+
+function play(one: Subject, scenario: Scenario, fps: number, tank?: number): { found: Partial<Record<CheckName, number>>; gone: number } {
   const dt = 1 / fps;
   one.play('idle');
   one.placeAt(FOREST.x, FOREST.z - 20, 0);
@@ -116,7 +122,16 @@ function play(one: Subject, scenario: Scenario, fps: number): { found: Partial<R
   for (let i = 0; i < fps; i++) one.update(dt, open);
   const start = new THREE.Vector2(one.body.x, one.body.z);
 
-  const found = { air: 0, start: 0, slide: 0, ground: 0 };
+  const found: Partial<Record<CheckName, number>> & { air: number; start: number; slide: number; ground: number } = { air: 0, start: 0, slide: 0, ground: 0 };
+  if (one.pushes) Object.assign(found, { aside: 0, unpushed: 0 });
+  if (tank !== undefined) found.strays = 0;
+  /** For what swims or flies: how far the tail or wing has gone lately, and the energy a kilogram of it has. */
+  const strokes: number[] = [];
+  const energies: number[] = [];
+  let tip = one.pushes?.();
+  const bones: THREE.Object3D[] = [];
+  if (tank !== undefined) one.object.traverse((o) => void ((o as THREE.Bone).isBone && bones.push(o)));
+  const _at = new THREE.Vector3();
   const falls: number[] = [];
   /** Where each foot came down. */
   const held = new Map<string, THREE.Vector3>();
@@ -132,7 +147,7 @@ function play(one: Subject, scenario: Scenario, fps: number): { found: Partial<R
     gone += speed * dt;
     const height = one.object.position.y;
     const rise = (height - before.height) / dt;
-    const flown = feet.every((f) => !f.down) && height > 0 ? before.flown + 1 : 0;
+    const flown = (one.falling ? one.falling() : feet.every((f) => !f.down) && height > 0) ? before.flown + 1 : 0;
     if (![speed, height, ...feet.flatMap((f) => f.at.toArray())].every(Number.isFinite)) throw new Error(`not a number at ${(frame * dt).toFixed(2)} s`);
     if (!scenario.pushed) {
       // (Not the frame it left the ground in, which is part push, nor the change from that one to the next.)
@@ -146,6 +161,32 @@ function play(one: Subject, scenario: Scenario, fps: number): { found: Partial<R
       if (!foot.down) held.delete(foot.name);
       else if (!spot) held.set(foot.name, foot.at.clone());
       else if (!scenario.pushed) found.slide = Math.max(found.slide, Math.hypot(foot.at.x - spot.x, foot.at.z - spot.z) * 100);
+    }
+    if (one.pushes && tip) {
+      const now = one.pushes();
+      strokes.push(now.distanceTo(tip));
+      tip = now;
+      // (In water it weighs next to nothing, so height costs it nothing.)
+      const all = Math.hypot(speed, rise);
+      energies.push(all ** 2 / 2 + (tank === undefined ? GRAVITY * height : 0));
+      const n = Math.round(STROKE.over * fps);
+      const carried = flown > 0 || feet.some((f) => f.down);
+      if (carried) strokes.length = energies.length = 0;
+      else if (energies.length > 2 * n) {
+        const stroked = strokes.slice(-2 * n).reduce((sum, d) => sum + d, 0);
+        if (stroked < STROKE.far && !scenario.pushed) found.unpushed = Math.max(found.unpushed!, (energies[energies.length - 1] - energies[energies.length - 1 - n]) / STROKE.over);
+        if (speed > 0.5) {
+          const way = Math.atan2(one.body.x - before.x, one.body.z - before.z);
+          found.aside = Math.max(found.aside!, Math.abs(Math.atan2(Math.sin(way - one.yaw), Math.cos(way - one.yaw))) * (180 / Math.PI));
+        }
+      }
+    }
+    if (tank !== undefined && !one.leaving?.() && !flown && before.flown === 0) {
+      one.object.updateMatrixWorld(true);
+      for (const bone of bones) {
+        const y = bone.getWorldPosition(_at).y;
+        found.strays = Math.max(found.strays!, (y - tank) * 100, -y * 100);
+      }
     }
     before = { x: one.body.x, z: one.body.z, speed, height, rise, flown };
   }
@@ -172,7 +213,7 @@ export async function checkCreature(name: string, kind: Kind): Promise<Row[]> {
   return scenarios(kind).map((scenario) => {
     const row: Row = { creature: name, scenario: scenario.name, found: {} };
     try {
-      const runs = [30, 60, 144].map((fps) => steadied(() => play(one, scenario, fps)));
+      const runs = [30, 60, 144].map((fps) => steadied(() => play(one, scenario, fps, kind.tank)));
       row.found = runs[1].found;
       const far = runs.map((r) => r.gone);
       if (Math.min(...far) > 0.3) row.found.rate = ((Math.max(...far) - Math.min(...far)) / far[1]) * 100;
@@ -199,10 +240,10 @@ export function judge(rows: Row[], allowed: Kind['allowed']): Finding[] {
  * it leaves it, and down at twice gravity. The check is tried on it every time: if this one passes,
  * the check is broken.
  */
-function dragged(): Subject {
+function dragged(towed = false): Subject {
   const object = new THREE.Group();
   const body = { x: 0, y: 0, z: 0, vx: 0, vz: 0, radius: 0.2, height: 0.5 };
-  const one = {
+  const one: Record<string, any> = {
     object, body, yaw: 0, heading: 0, air: 0, act: 'idle', time: 0, forcedFace: null,
     get busy() { return one.act !== 'idle'; },
     placeAt(x: number, z: number) { Object.assign(body, { x, z }); one.air = 0; object.position.set(x, 0, z); },
@@ -219,17 +260,23 @@ function dragged(): Subject {
       // A foot that is said to be down, under a body that goes on regardless.
       if (one.act === 'run' && one.time > 0.36) one.play('idle');
       if (one.act === 'skate') body.z += 0.4 * dt;
+      // In the water or the air: along sideways, faster and higher, with nothing beating.
+      if (one.act === 'tow') [body.x, one.air] = [body.x + Math.min(2, one.time * 2) * dt, Math.min(0.4, one.time * 0.3)];
       object.position.set(body.x, one.air, body.z);
     },
-    contacts: () => [{ name: 'foot', at: object.position.clone(), down: one.air <= 0 }],
+    contacts: () => (towed ? [] : [{ name: 'foot', at: object.position.clone(), down: one.air <= 0 }]),
+    ...(towed ? { falling: () => false, pushes: () => new THREE.Vector3() } : {}),
   };
+  if (towed) object.add(new THREE.Bone());
   return one as unknown as Subject;
 }
 
 export async function selfTest(): Promise<string[]> {
   const kind: Kind = { make: async () => dragged(), acts: ['run', 'skate'], faces: [], middle: 0, half: 0, face: { ahead: 0, up: 0, half: 0 }, travels: { run: 5 } };
   const caught = new Set(judge(await checkCreature('a dragged block', kind), undefined).map((f) => f.check));
-  return (['gravity', 'start', 'slide'] as const).filter((c) => !caught.has(c));
+  const towed: Kind = { ...kind, make: async () => dragged(true), acts: ['tow'], travels: {}, tank: 0.2 };
+  for (const f of judge(await checkCreature('a towed block', towed), undefined)) caught.add(f.check);
+  return (['gravity', 'start', 'slide', 'aside', 'unpushed', 'strays'] as const).filter((c) => !caught.has(c));
 }
 
 export async function checkAll(only: string[] = []): Promise<Array<{ name: string; rows: Row[]; findings: Finding[] }>> {

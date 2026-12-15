@@ -18,7 +18,7 @@ import type { Hand, LocomotionSet } from './heroAnimator';
  */
 
 export type StanceId = 'relaxed' | 'combat' | 'carrying' | 'hurt' | 'down';
-export type ActionId = 'reach' | 'inspect' | 'lift' | 'drop' | 'place' | 'climb' | 'work';
+export type ActionId = 'reach' | 'inspect' | 'lift' | 'drop' | 'place' | 'climb' | 'work' | 'eat' | 'drink';
 
 /** A clip to look for, then what to settle for if it is missing. */
 export type ClipChain = string[];
@@ -138,6 +138,10 @@ export interface ActionDef {
 export const ACTIONS: Record<ActionId, ActionDef> = {
   // Hand to a point: touch, pick up, put down. Height decides how far the hero crouches.
   reach: { standOff: 0.24, seconds: 1.25, contact: 0.5, clip: ['reach'] },
+  // A fruit off a bush and up to the mouth, chewed and swallowed.
+  eat: { standOff: 0.24, seconds: 3.2, contact: 0.2, clip: [] },
+  // Down at the water's edge: two handfuls, scooped up and drunk.
+  drink: { standOff: 0.36, seconds: 4.8, contact: 0.2, clip: [] },
   // Both hands under something heavy and up into the arms.
   lift: { standOff: 0.3, seconds: 1.5, contact: 0.5, clip: ['lift'] },
   // Set down what is being carried, just in front.

@@ -5,6 +5,7 @@ import { attachInkOutline, createToonMaterial } from '../engine3d/toonMaterial';
 import { fetchAsset } from './assets';
 import { giveWay, meet, placesOf, roomAt, turnTo, type Contact, type Herd } from './herd';
 import { blocked, moveBody, type Body, type Level } from './level';
+import { follow, MouthTo, Needs, slopeUnder, type Wants } from './needs';
 import { Walker, type Gait } from './walker';
 
 /**
@@ -18,8 +19,8 @@ import { Walker, type Gait } from './walker';
  * of the tusks, is ready for when fighting is built; nothing uses it in play.
  */
 
-export type BoarAct = 'idle' | 'root' | 'look' | 'walk' | 'trot' | 'snort' | 'charge' | 'gore' | 'hurt' | 'sleep' | 'wake';
-export const BOAR_ACTS: BoarAct[] = ['idle', 'root', 'look', 'walk', 'trot', 'snort', 'charge', 'gore', 'hurt', 'sleep', 'wake'];
+export type BoarAct = 'idle' | 'root' | 'look' | 'walk' | 'trot' | 'snort' | 'charge' | 'gore' | 'hurt' | 'sleep' | 'wake' | 'drink' | 'eat';
+export const BOAR_ACTS: BoarAct[] = ['idle', 'root', 'look', 'walk', 'trot', 'snort', 'charge', 'gore', 'hurt', 'sleep', 'wake', 'drink', 'eat'];
 
 type Key = 'blink' | 'wide' | 'happy' | 'angry' | 'look_side' | 'look_up';
 const FACES = {
@@ -32,7 +33,7 @@ const FACES = {
 export type BoarFace = keyof typeof FACES;
 export const BOAR_FACES = Object.keys(FACES) as BoarFace[];
 
-const SECONDS: Record<BoarAct, number> = { idle: Infinity, root: 4, look: 2.8, walk: 2.6, trot: 2.4, snort: 1.9, charge: Infinity, gore: 0.95, hurt: 0.7, sleep: Infinity, wake: 1.6 };
+const SECONDS: Record<BoarAct, number> = { idle: Infinity, root: 4, look: 2.8, walk: 2.6, trot: 2.4, snort: 1.9, charge: Infinity, gore: 0.95, hurt: 0.7, sleep: Infinity, wake: 1.6, drink: 7, eat: 2.8 };
 
 /** Metres a second, and how hard it can gather speed and stop. */
 const SPEED = { walk: 1, trot: 2.4, charge: 5 };
@@ -52,6 +53,8 @@ const GAITS = {
 /** Where the hooves stand, as built: the ends of the last bones in build_boar.py, at the model's size. */
 const UNIT = 0.92 / 1.36;
 const HOOVES = { front: new THREE.Vector3(0.18 * UNIT, 0.006, 0.45 * UNIT), hind: new THREE.Vector3(0.18 * UNIT, 0.006, -0.455 * UNIT) };
+
+const MOUTH = new THREE.Vector3(0, 0.57 * UNIT, 1.25 * UNIT);
 
 interface Pose {
   rise: number;
@@ -83,6 +86,8 @@ export interface BoarEvents {
   snort?: (boar: Boar) => void;
   /** Pulling up hard: hooves dug in. */
   skid?: (boar: Boar) => void;
+  lap?: (boar: Boar, at: THREE.Vector3) => void;
+  bite?: (boar: Boar) => void;
 }
 
 let model: Promise<THREE.Group | null> | null = null;
@@ -108,6 +113,10 @@ export class Boar {
   pace = 0;
   /** In a charge: stop now. */
   halt = false;
+  /** The height its mouth goes to when it drinks or eats; null for the ground. */
+  meal: number | null = null;
+  private readonly mouthTo = new MouthTo();
+  private lapped = 0;
 
   private readonly walker: Walker;
   private readonly eyes: THREE.Mesh;
@@ -193,7 +202,7 @@ export class Boar {
   play(act: BoarAct): void {
     this.act = act;
     this.time = 0;
-    this.snorted = 0;
+    this.snorted = this.lapped = 0;
     this.halt = this.skidded = false;
   }
 
@@ -239,6 +248,32 @@ export class Boar {
       p.headRoll = 0.12 * Math.sin(t * 4.6) * down;
       p.tail = 0.25 * down;
       p.lash = 1.1;
+    } else if (this.act === 'drink' || this.act === 'eat') {
+      const drinking = this.act === 'drink';
+      const at = during(t, 0, 0.7, drinking ? 6.2 : 1.3, drinking ? 6.9 : 1.9);
+      const high = this.mouth();
+      const want = this.meal ?? this.body.y + 0.03;
+      const k = this.mouthTo.aim(dt, high.y, at > 0.1 ? want : null);
+      const lapping = drinking && Math.abs(high.y - want) < 0.05;
+      p.rise -= 0.06 * Math.max(0, k);
+      p.pitch = 0.17 * Math.max(0, k);
+      p.chest += 0.2 * k;
+      p.neck = lerp(p.neck, 0.62 * k, Math.min(1, at * 3));
+      p.head = lerp(p.head, 0.16 * k, Math.min(1, at * 3));
+      p.headYaw *= 1 - at;
+      p.tail = 0.3;
+      p.lash = 0.7;
+      p.ears = 0.25 * at;
+      if (lapping) p.head += 0.035 * Math.sin(t * 15);
+      if (!drinking && t > 1.35) p.head += 0.07 * Math.sin(t * 17);
+      if (lapping && t - this.lapped > 0.5) {
+        this.lapped = t;
+        this.events.lap?.(this, high);
+      }
+      if (!drinking && !this.lapped && t > 1) {
+        this.lapped = t;
+        this.events.bite?.(this);
+      }
     } else if (this.act === 'look') {
       face = 'alert';
       const lift = during(t, 0, 0.25, 2.4, 2.8);
@@ -531,7 +566,13 @@ export class Boar {
 
   private place(): void {
     this.object.position.set(this.body.x, this.body.y, this.body.z);
-    this.object.rotation.set(0, this.yaw, 0);
+    this.object.rotation.set(slopeUnder(this.body.x, this.body.z, this.yaw, 0.32), this.yaw, 0, 'YXZ');
+  }
+
+  /** Where its mouth is, as drawn. */
+  mouth(): THREE.Vector3 {
+    this.object.updateMatrixWorld(true);
+    return this.walker.carried('head', MOUTH);
   }
 
   contacts(): Contact[] {
@@ -571,9 +612,10 @@ interface Mind {
   /** Seconds before it will charge again. */
   spent: number;
   goal: THREE.Vector2 | null;
+  needs: Needs | null;
 }
 
-export function createBoars(level: Level, middle: { x: number; z: number }, events: BoarEvents): Herd<Boar> {
+export function createBoars(level: Level, middle: { x: number; z: number }, events: BoarEvents, wants?: Wants): Herd<Boar> {
   const minds: Mind[] = [];
   const list: Boar[] = [];
   const inSight: Herd['inSight'] = [];
@@ -586,7 +628,7 @@ export function createBoars(level: Level, middle: { x: number; z: number }, even
       if (home.asleep) boar.play('sleep');
       level.group.add(boar.object);
       list.push(boar);
-      minds.push({ boar, home: new THREE.Vector2(at.x, at.z), wait: 1.5, aware: false, put: 0, warned: false, spent: 0, goal: null });
+      minds.push({ boar, home: new THREE.Vector2(at.x, at.z), wait: 1.5, aware: false, put: 0, warned: false, spent: 0, goal: null, needs: wants ? new Needs(wants, { reach: 0.7 * home.scale, stoops: 0.49 * home.scale, radius: 0.4, low: 0.15, high: 0.75 }) : null });
     }
   })();
 
@@ -602,6 +644,7 @@ export function createBoars(level: Level, middle: { x: number; z: number }, even
     const toward = Math.atan2(dx, dz);
     m.wait -= dt;
     m.spent = Math.max(0, m.spent - dt);
+    m.needs?.tick(dt, b.body);
     if (b.act === 'sleep') {
       if (distance < 5) b.play('wake');
       return;
@@ -630,6 +673,7 @@ export function createBoars(level: Level, middle: { x: number; z: number }, even
       return;
     }
     if (near) {
+      m.needs?.cancel();
       m.goal = null;
       b.heading = toward;
       if (b.act === 'walk' || b.act === 'trot' || b.act === 'root') b.play('idle');
@@ -654,6 +698,34 @@ export function createBoars(level: Level, middle: { x: number; z: number }, even
       return;
     }
     if (m.warned && distance > WARNS + 1.5) m.warned = false;
+    if (b.act === 'drink' || b.act === 'eat') {
+      b.gaze = null;
+      if (b.time + dt >= SECONDS[b.act]) m.needs?.over();
+      return;
+    }
+    const errand = !b.busy || b.act === 'walk' ? m.needs?.think(b.body, hero, SEES) : null;
+    if (errand) {
+      m.goal = null;
+      const to = follow(errand, b.body);
+      const off = Math.abs(turnTo(b.yaw, Math.atan2(to.x - b.body.x, to.z - b.body.z)));
+      if (to.last && (to.left < 0.1 || (to.left < 0.3 && off > 1.2))) {
+        b.heading = errand.face;
+        if (b.act === 'walk') b.play('idle');
+        if (b.pace > 0.03 || Math.abs(turnTo(b.yaw, b.heading)) > 0.06) return;
+        b.meal = errand.target.y;
+        b.play(errand.kind);
+        return;
+      }
+      b.heading = Math.atan2(to.x - b.body.x, to.z - b.body.z);
+      if (b.halt) {
+        // Something is in the way after all.
+        b.halt = false;
+        m.needs!.cancel();
+      } else if (b.act !== 'walk' && off < 0.5) b.play('walk');
+      // (On without stopping, and slower over the last of it, so that it comes to rest there.)
+      else if (b.act === 'walk') b.time = !to.last || to.left > 0.2 ? Math.min(b.time, 1) : SECONDS.walk - 0.45;
+      return;
+    }
     if (b.busy && !(b.act === 'walk' && m.goal)) return;
 
     if (m.goal) {
@@ -685,6 +757,7 @@ export function createBoars(level: Level, middle: { x: number; z: number }, even
   return {
     list,
     inSight,
+    needsOf: (one) => minds.find((m) => (m.boar as unknown) === one)?.needs ?? null,
     update: (dt, hero) => {
       if (dt <= 0) return;
       for (const m of minds) {
@@ -701,6 +774,7 @@ export function createBoars(level: Level, middle: { x: number; z: number }, even
     strike: (b, direction, strength) => {
       b.struck(direction.x, direction.y, strength);
       const m = minds.find((one) => one.boar === b)!;
+      m.needs?.cancel();
       m.aware = m.warned = true;
       m.put = PATIENCE; // it has been warned enough
       m.spent = Math.min(m.spent, 1.2);

@@ -1,5 +1,5 @@
 /**
- * The creature lab: `?creature=slime`, `?creature=horned_rabbit`, `?creature=boar`.
+ * The creature lab: `?creature=slime`, `horned_rabbit`, `boar`, `fish` (in a tank) or `bird`.
  *
  * One creature alone on a plain floor, in the game's own light, played by the game's own code:
  * every act and every expression at the press of a button, with time that stops, steps and slows,
@@ -57,6 +57,12 @@ export async function startCreatureLab(name: string): Promise<void> {
     trees: [],
     placeName: () => '',
   };
+  if (kind.tank !== undefined) {
+    const top = new THREE.Mesh(new THREE.PlaneGeometry(90, 90), new THREE.MeshBasicMaterial({ color: 0x9fd0d8, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false }));
+    top.rotation.x = -Math.PI / 2;
+    top.position.set(FOREST.x, kind.tank, FOREST.z);
+    scene.add(top);
+  }
   slime.placeAt(FOREST.x, FOREST.z);
 
   // ----- Views -----
@@ -69,7 +75,8 @@ export async function startCreatureLab(name: string): Promise<void> {
   const draw = () => {
     const [w, h] = [window.innerWidth, window.innerHeight];
     const [side, tall] = [Math.round(w * 0.28), Math.round(h / 3)];
-    const [half, middle, ahead] = close ? [kind.face.half, kind.face.up, kind.face.ahead] : [kind.half, kind.middle, 0];
+    const [half, above, ahead] = close ? [kind.face.half, kind.face.up, kind.face.ahead] : [kind.half, kind.middle, 0];
+    const middle = above + slime.body.y; // (what swims or flies is followed up and down)
     focus.set(slime.body.x + Math.sin(slime.yaw) * ahead, middle, slime.body.z + Math.cos(slime.yaw) * ahead);
     sun.target.position.copy(focus);
     sun.position.copy(focus).add(SUN_OFFSET);
@@ -81,7 +88,7 @@ export async function startCreatureLab(name: string): Promise<void> {
     };
     big.aspect = (w - side) / h;
     big.updateProjectionMatrix();
-    big.position.set(focus.x + Math.sin(turn) * 5.8 * half, close ? middle + half * 0.9 : 0.35 + half * 1.3, focus.z + Math.cos(turn) * 5.8 * half);
+    big.position.set(focus.x + Math.sin(turn) * 5.8 * half, close ? middle + half * 0.9 : Math.min(0.35, half) + half * 1.3 + slime.body.y, focus.z + Math.cos(turn) * 5.8 * half);
     big.lookAt(focus);
     view(big, 0, 0, w - side, h);
     small.forEach(({ turn: at, eye }, i) => {

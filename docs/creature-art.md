@@ -1,6 +1,6 @@
 # Drawing creatures and land pieces
 
-Prompts for Gemini (Nano Banana). Each block is complete: copy the whole block and change nothing. **The slime is drawn and modelled already**, with the prompt below. See [slime-model.md](slime-model.md). So are the [horned rabbit](horned-rabbit-model.md) and the [boar](boar-model.md). The other prompts have not been tried yet.
+Prompts for Gemini (Nano Banana). Each block is complete: copy the whole block and change nothing. **The slime is drawn and modelled already**, with the prompt below. See [slime-model.md](slime-model.md). So are the [horned rabbit](horned-rabbit-model.md), the [boar](boar-model.md), the [fish](fish-model.md) and the [songbird](bird-model.md), whose prompt is not kept here. The other prompts have not been tried yet.
 
 | Prompt | Attach this picture | What the drawing becomes |
 |---|---|---|
@@ -182,6 +182,8 @@ Return one finished image.
 ```
 
 ### Fish
+
+As it was drawn: `public/assets/reference/fish/`. Built: [fish-model.md](fish-model.md).
 
 For the pool west of the house ([water.md](water.md)). It is seen mostly from above through green water, which is why its back is warm and its fins are bright.
 

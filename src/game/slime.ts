@@ -3,6 +3,7 @@ import { createGlbLoader, setFillLight } from '../engine3d/glbLoader';
 import { attachInkOutline, createToonMaterial } from '../engine3d/toonMaterial';
 import { fetchAsset } from './assets';
 import { giveWay, meet, placesOf, turnTo, type Contact, type Herd } from './herd';
+import { follow, Needs, type Wants } from './needs';
 import { blocked, moveBody, type Body, type Level } from './level';
 
 /**
@@ -18,8 +19,8 @@ import { blocked, moveBody, type Body, type Level } from './level';
  * They do no harm yet: `lunge` is ready for when fighting is built, and nothing uses it in play.
  */
 
-export type SlimeAct = 'idle' | 'look' | 'hop' | 'notice' | 'happy' | 'lunge' | 'hurt' | 'sleep' | 'wake';
-export const SLIME_ACTS: SlimeAct[] = ['idle', 'look', 'hop', 'notice', 'happy', 'lunge', 'hurt', 'sleep', 'wake'];
+export type SlimeAct = 'idle' | 'look' | 'hop' | 'notice' | 'happy' | 'lunge' | 'hurt' | 'sleep' | 'wake' | 'drink' | 'eat';
+export const SLIME_ACTS: SlimeAct[] = ['idle', 'look', 'hop', 'notice', 'happy', 'lunge', 'hurt', 'sleep', 'wake', 'drink', 'eat'];
 
 /** The shape keys in the model. */
 type Key = 'blink' | 'wide' | 'happy' | 'hurt' | 'angry' | 'open' | 'grin' | 'frown' | 'small' | 'look_side' | 'look_up';
@@ -34,6 +35,8 @@ export const SLIME_FACES = {
   hurt: { hurt: 1, frown: 1 },
   worried: { wide: 0.5, frown: 1 },
   asleep: { blink: 1, small: 1 },
+  sipping: { small: 1, blink: 0.55 },
+  gulping: { open: 1, wide: 0.3 },
 } satisfies Record<string, Partial<Record<Key, number>>>;
 export type SlimeFace = keyof typeof SLIME_FACES;
 
@@ -41,7 +44,7 @@ export type SlimeFace = keyof typeof SLIME_FACES;
 const STRONG: Partial<Record<Key, number>> = { happy: 0.35, hurt: 0.35, angry: 0.35, open: 0.6 };
 
 /** How long each act lasts, in seconds. `sleep` goes on until it is woken. */
-const SECONDS: Record<SlimeAct, number> = { idle: Infinity, look: 2.6, hop: 0.96, notice: 0.95, happy: 1.5, lunge: 1.5, hurt: 0.85, sleep: Infinity, wake: 1.2 };
+const SECONDS: Record<SlimeAct, number> = { idle: Infinity, look: 2.6, hop: 0.96, notice: 0.95, happy: 1.5, lunge: 1.5, hurt: 0.85, sleep: Infinity, wake: 1.2, drink: 5, eat: 1.9 };
 
 /** A leap: off the ground between these moments of the act, to this height and this far. */
 const LEAPS: Partial<Record<SlimeAct, { up: number; down: number; height: number; length: number }>> = {
@@ -65,6 +68,8 @@ export interface SlimeEvents {
   /** It comes down; `weight` is 0..1. */
   land?: (slime: Slime, weight: number) => void;
   leap?: (slime: Slime) => void;
+  lap?: (slime: Slime, at: THREE.Vector3) => void;
+  bite?: (slime: Slime) => void;
 }
 
 let model: Promise<THREE.Group | null> | null = null;
@@ -90,6 +95,9 @@ export class Slime {
   forcedFace: SlimeFace | null = null;
   /** Height of the base off the ground. */
   air = 0;
+  /** How much it has drunk: it is that much bigger, and it goes down again by itself. */
+  full = 0;
+  private lapped = 0;
 
   private readonly flesh = new THREE.Group();
   private readonly skin: THREE.Mesh;
@@ -168,7 +176,7 @@ export class Slime {
   /** `reach` stretches or shortens a leap: 1 is its own length. */
   play(act: SlimeAct, reach = 1): void {
     this.act = act;
-    this.time = 0;
+    this.time = this.lapped = 0;
     this.reach = reach;
   }
 
@@ -232,6 +240,26 @@ export class Slime {
       look = 'asleep';
       tall = lerp(1, 0.8, over(t, 0, 1.2)) + 0.035 * Math.sin(this.clock * 1.25);
       eyeSide = eyeUp = 0;
+    } else if (this.act === 'drink') {
+      // Over the edge with its front in the water, drawing it in: it swells as it does.
+      const on = over(t, 0, 0.5) * (1 - over(t, 4.2, 4.7));
+      ahead = 0.42 * on;
+      tall = 1 - 0.13 * on + 0.06 * Math.sin(t * 7.5) * on;
+      look = t < 4.3 ? 'sipping' : 'happy';
+      if (on > 0.9) this.full = Math.min(1, this.full + dt * 0.3);
+      if (on > 0.9 && t - this.lapped > 0.6) {
+        this.lapped = t;
+        this.events.lap?.(this, this.mouth());
+      }
+    } else if (this.act === 'eat') {
+      // Back, wide open, over it; and then a swallow goes down.
+      ahead = t < 0.4 ? -0.16 * over(t, 0, 0.3) : 0.46 * over(t, 0.4, 0.62) * (1 - over(t, 0.85, 1.1));
+      look = t < 0.8 ? 'gulping' : 'happy';
+      if (t > 0.85) tall += 0.14 * Math.sin((t - 0.85) * 15) * Math.exp(-(t - 0.85) * 3.2);
+      if (!this.lapped && t > 0.62) {
+        this.lapped = t;
+        this.events.bite?.(this);
+      }
     } else if (this.act === 'wake') {
       look = t < 0.35 ? 'asleep' : t < 0.95 ? 'surprised' : 'curious';
       tall = t < 0.35 ? 0.85 : 1 + 0.2 * (1 - over(t, 0.6, 1));
@@ -295,6 +323,7 @@ export class Slime {
     this.ahead.at = clamp(this.ahead.at, -0.5, 0.5);
     this.aside.at = clamp(this.aside.at, -0.5, 0.5);
 
+    if (this.act !== 'drink') this.full = Math.max(0, this.full - dt / 45);
     this.express(dt, this.forcedFace ?? look, eyeSide, eyeUp);
     this.pose();
   }
@@ -348,11 +377,18 @@ export class Slime {
     const { x, y, z } = this.body;
     this.object.position.set(x, y + this.air, z);
     this.object.rotation.y = this.yaw;
-    const h = this.tall.at * this.scale;
-    const w = this.scale / Math.sqrt(this.tall.at);
+    const big = this.scale * (1 + 0.13 * this.full);
+    const h = this.tall.at * big;
+    const w = big / Math.sqrt(this.tall.at);
     // Scaled, and sheared so the base stays where it is and the top leans.
     this.flesh.matrix.set(w, this.aside.at * h, 0, 0, 0, h, 0, 0, 0, this.ahead.at * h, w, 0, 0, 0, 0, 1);
     this.flesh.matrixWorldNeedsUpdate = true;
+  }
+
+  /** Where its mouth is, as drawn. */
+  mouth(): THREE.Vector3 {
+    this.object.updateMatrixWorld(true);
+    return this.flesh.localToWorld(new THREE.Vector3(0, 0.13, 0.25));
   }
 
   contacts(): Contact[] {
@@ -398,9 +434,10 @@ interface Mind {
   trust: number;
   goal: THREE.Vector2 | null;
   hops: number;
+  needs: Needs | null;
 }
 
-export function createSlimes(level: Level, middle: { x: number; z: number }, events: SlimeEvents): Herd<Slime> {
+export function createSlimes(level: Level, middle: { x: number; z: number }, events: SlimeEvents, wants?: Wants): Herd<Slime> {
   const minds: Mind[] = [];
   const list: Slime[] = [];
   void (async () => {
@@ -416,7 +453,7 @@ export function createSlimes(level: Level, middle: { x: number; z: number }, eve
       if (home.asleep) slime.play('sleep');
       level.group.add(slime.object);
       list.push(slime);
-      minds.push({ slime, home: at, wait: 1 + Math.random() * 2, aware: false, wary: 0, trust: 0, goal: null, hops: 0 });
+      minds.push({ slime, home: at, wait: 1 + Math.random() * 2, aware: false, wary: 0, trust: 0, goal: null, hops: 0, needs: wants ? new Needs(wants, { reach: 0.3 * home.scale, radius: 0.27, low: 0.1, high: 0.3 }) : null });
     }
   })();
 
@@ -437,6 +474,7 @@ export function createSlimes(level: Level, middle: { x: number; z: number }, eve
     const toward = Math.atan2(dx, dz);
     m.wary = Math.max(0, m.wary - dt);
     m.wait -= dt;
+    m.needs?.tick(dt, slime.body);
 
     if (slime.act === 'sleep') {
       // Footsteps wake it: a run from further off than a walk.
@@ -464,9 +502,14 @@ export function createSlimes(level: Level, middle: { x: number; z: number }, eve
     }
     slime.mood = m.wary > 0 ? 'worried' : m.aware ? 'curious' : 'calm';
     slime.gaze = m.aware ? eyesOn.set(hero.x, hero.y + 1.4, hero.z).clone() : null;
+    if (slime.act === 'drink' || slime.act === 'eat') {
+      if (slime.time + dt >= SECONDS[slime.act]) m.needs?.over();
+      return;
+    }
     if (slime.busy) return;
 
     if (m.aware) {
+      m.needs?.cancel();
       slime.heading = toward;
       m.trust = distance < FAR + 0.6 && speed < 2.2 && m.wary <= 0 ? m.trust + dt : 0;
       const rushed = speed > 3 && distance < 2.6 && dx * hero.vx + dz * hero.vz < 0;
@@ -479,6 +522,17 @@ export function createSlimes(level: Level, middle: { x: number; z: number }, eve
         hopToward(m, hero.x, hero.z, clamp((distance - NEAR) / 1.2, 0.4, 1.25));
         if (slime.act === 'hop') m.wait = 1 + Math.random() * 0.5;
       }
+      return;
+    }
+
+    const errand = m.needs?.think(slime.body, hero, NOTICE + 1);
+    if (errand) {
+      m.goal = null;
+      const to = follow(errand, slime.body);
+      if (to.last && to.left < 0.08) {
+        slime.heading = errand.face;
+        if (Math.abs(turnTo(slime.yaw, slime.heading)) < 0.1) slime.play(errand.kind);
+      } else hopToward(m, to.x, to.z, clamp(to.left / (0.62 * slime.scale), 0.1, 1.2));
       return;
     }
 
@@ -515,6 +569,7 @@ export function createSlimes(level: Level, middle: { x: number; z: number }, eve
   return {
     list,
     inSight,
+    needsOf: (one) => minds.find((m) => (m.slime as unknown) === one)?.needs ?? null,
     update: (dt, hero) => {
       if (dt <= 0) return;
       for (const m of minds) {
@@ -532,6 +587,7 @@ export function createSlimes(level: Level, middle: { x: number; z: number }, eve
     strike: (slime, direction, strength) => {
       slime.struck(direction.x, direction.y, strength);
       const m = minds.find((one) => one.slime === slime)!;
+      m.needs?.cancel();
       m.aware = true;
       m.wary = 7;
       m.goal = null;

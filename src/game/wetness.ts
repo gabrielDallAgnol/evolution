@@ -23,6 +23,10 @@ export interface Stuff {
 export const STUFF = {
   cloth: { soaks: 28, dries: 130, darker: 0.5, shine: 0.16, drips: true },
   fur: { soaks: 40, dries: 90, darker: 0.34, shine: 0.22, drips: true },
+  /** Rain runs off a bird, and it shakes off the rest. */
+  feather: { soaks: 90, dries: 45, darker: 0.2, shine: 0.16, drips: false },
+  /** Always wet. */
+  scales: { soaks: 1, dries: 600, darker: 0, shine: 0.3, drips: false },
   /** A slime is water already: it only shines. */
   jelly: { soaks: 4, dries: 20, darker: 0, shine: 0.3, drips: false },
 } satisfies Record<string, Stuff>;

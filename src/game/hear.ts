@@ -19,7 +19,7 @@ export function named(audio: HeroAudio, host: HTMLElement): HeroAudio {
       if (typeof key !== 'string' || silent.has(key)) return value.bind(target);
       return (...args: unknown[]) => {
         // (Too far off to be heard.)
-        if (/^(slime|rabbit|boar)/.test(key) && typeof args[0] === 'number' && args[0] < 0.02) return (value as (...a: unknown[]) => unknown).apply(target, args);
+        if (/^(slime|rabbit|boar|bird|lap|munch)/.test(key) && typeof args[0] === 'number' && args[0] < 0.02) return (value as (...a: unknown[]) => unknown).apply(target, args);
         const line = document.createElement('div');
         line.textContent = `${((performance.now() - start) / 1000).toFixed(1)}s  ${key}(${args.map(show).join(', ')})`;
         list.prepend(line);

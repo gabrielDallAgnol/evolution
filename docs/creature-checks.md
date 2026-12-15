@@ -16,6 +16,11 @@ It plays every creature through every act on open ground with the game's own cod
 | `slide` | Furthest a foot slides while it holds the ground | 1.5 cm |
 | `ground` | Furthest a foot that is down is from the ground, or any foot is under it | 1.5 cm |
 | `rate` | Difference in distance gone at 30, 60 and 144 frames a second | 8 % |
+| `aside` | Swimming or flying: furthest it goes from the way it faces | 15° |
+| `unpushed` | In water or air: speed or height gained while the tail or the wings do nothing | 1 W/kg |
+| `strays` | In water: furthest a bone is above the surface or under the bed, when it is not leaping | 1 cm |
+
+The last three are for the fish and the bird, and were set on those two alone.
 
 `!` is wrong. `~` is past the limit and allowed, with the reason printed. The limits were set on two creatures: if a new one fails, look at it in the creature lab before deciding whether the creature or the limit is wrong.
 
@@ -25,11 +30,12 @@ It plays every creature through every act on open ground with the game's own cod
 
 1. List it in `CREATURES` in `src/game/creatures.ts`. The lab and this check both read that list.
 2. Give it `contacts()`: where its feet really are, read back from its **bones**, and which are holding the ground. Not where the code sent them: that is the mistake below.
-3. If it is meant to break a limit, say so in `allowed`, with how far and why.
+3. If it swims or flies, give it `pushes()` (the end of its tail or wing, as drawn) and `falling()` (nothing holds it up). In water, set `tank` as well; the lab then shows it in one.
+4. If it is meant to break a limit, say so in `allowed`, with how far and why.
 
 ## What it was made for
 
-The rabbit's first run looked right in every still and was wrong in motion: it moved only while in the air. The owner saw it; the pictures did not show it. Every run of the check first tries itself on a block that moves that way, and says so if the block passes.
+The rabbit's first run looked right in every still and was wrong in motion: it moved only while in the air. The owner saw it; the pictures did not show it. Every run of the check first tries itself on a block that moves that way, and on one towed sideways through water, and says so if either passes.
 
 On its first use it found, on a rabbit already called finished:
 

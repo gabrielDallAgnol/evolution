@@ -2,6 +2,9 @@ import * as THREE from 'three';
 import { attachInkOutline, createToonMaterial } from '../engine3d/toonMaterial';
 import { loadStaticGlb } from './assets';
 import { farModel, farModelsReady } from './farModel';
+import { Foliage, v } from './foliage';
+import type { BushPlace } from './food';
+import { plantGround } from './groundCover';
 import { landHeight, onWaterPath, POOL, shoreAt, streamLine } from './land';
 import { FOREST, HOME_X, HOUSE, landGeometry, TRACK, type Level, type TreeInstance, type TreeKind } from './level';
 
@@ -23,6 +26,8 @@ export interface Forest {
   clearFor: (small: Array<{ x: number; z: number; radius: number }>) => void;
   /** Old fallen trunks lying about: woodcutting.ts puts them down, since they can be split. */
   fallen: Array<{ species: 'oak' | 'birch'; x: number; z: number; yaw: number; length: number; radius: number }>;
+  /** Bushes that bear fruit, which food.ts hangs on them. */
+  fruitBushes: BushPlace[];
   /** What the water does not mirror: grass, leaf litter, ink and the ground, which cost much and would hardly be missed. */
   plain: THREE.Object3D[];
   /** The mirror is being drawn: nothing is dissolved in front of the hero there. */
@@ -159,7 +164,7 @@ interface Part {
   receiveShadow?: boolean;
 }
 
-interface Item {
+export interface Item {
   x: number;
   z: number;
   matrix: THREE.Matrix4;
@@ -283,31 +288,6 @@ function partsOf(model: THREE.Object3D): Part[] {
 // ---------------------------------------------------------------------------------------------
 // Undergrowth models
 // ---------------------------------------------------------------------------------------------
-
-/** Collects triangles with a colour per corner. Leaves are drawn from both sides and lit from above. */
-class Foliage {
-  private pos: number[] = [];
-  private col: number[] = [];
-
-  tri(a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, ca: THREE.Color, cb = ca, cc = ca): void {
-    for (const [v, k] of [[a, ca], [b, cb], [c, cc], [a, ca], [c, cc], [b, cb]] as Array<[THREE.Vector3, THREE.Color]>) {
-      this.pos.push(v.x, v.y, v.z);
-      this.col.push(k.r, k.g, k.b);
-    }
-  }
-
-  build(): THREE.BufferGeometry {
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
-    geo.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
-    const up = new Float32Array(this.pos.length);
-    for (let i = 1; i < up.length; i += 3) up[i] = 1;
-    geo.setAttribute('normal', new THREE.BufferAttribute(up, 3));
-    return geo;
-  }
-}
-
-const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
 function grassGeometry(rand: () => number): THREE.BufferGeometry {
   const f = new Foliage();
@@ -689,6 +669,9 @@ export function createForest(level: Level): Forest {
   }
   soft(fernGeometry(rand), 0.1, 36, [...yard(16), ...byWalls(34, 0.12)].map(([x, z]) => item(x, z, rand() * 6.3, 0.6 + rand() * 0.5, tinted(greens))));
 
+  // ----- What fills the ground between all that (with luck of its own, so the rest of the woods grow as they did) -----
+  plantGround({ level, soft: (geometry, sway, range, items) => soft(geometry, sway, range, items), item, trodden, clearing });
+
   // ----- Bushes and boulders -----
   const solidOptions: BatchOptions = { detail: 24, castShadow: true, ink };
   /** `sway` is for the leaves; trunks, branches and stones stand still. */
@@ -708,6 +691,23 @@ export function createForest(level: Level): Forest {
   /** Bushes between the trees, and a thicket around the outside, so that no bare horizon shows between the trunks. */
   const bushes = spots(380, (x, z) => !open(x, z, 1.3), 0.8).filter(([x, z]) => !onWaterPath(x, z)).map(([x, z]) => item(x, z, rand() * 6.3, 0.75 + rand() * 0.75, tinted(greens, 0.08)));
   for (const [x, z, s] of [[-2.9, -2.3, 0.75], [-0.4, -2.35, 0.6], [2.7, -2.5, 0.85], [-5.1, 2.4, 0.7], [4.4, -3.6, 0.8], [-2.95, 2.25, 0.45]]) bushes.push(item(HOUSE.x + x, HOUSE.z + z, rand() * 6.3, s, tinted(greens, 0.08)));
+  // Those that bear fruit: round the yard, on the way to the pool, along the track and in the woods.
+  // (Each near the place named, where there is room; with luck of its own.)
+  const fruitBushes: BushPlace[] = [];
+  {
+    let own = 771;
+    const luck = () => (own = (own * 16807) % 2147483647) / 2147483647;
+    for (const [x, z] of [[-157.5, 5.5], [-141.5, 9.5], [-139, -9], [-158.5, -10], [-163, 9.5], [-162.5, -7], [-131, 4.5], [-122, -6.5], [-114, 3.5], [-147, 22], [-131, 17], [-146, -25], [-168, 17]]) {
+      for (let i = 0; i < 120; i++) {
+        const [a, r] = [i * 2.4, 0.28 * Math.sqrt(i)];
+        const [px, pz] = [x + Math.cos(a) * r, z + Math.sin(a) * r];
+        if (shoreAt(px, pz) < 1.5 || onWaterPath(px, pz) || Math.abs(pz - TRACK.z) < 1.7 && px > HOME_X || level.trees.some((t) => Math.hypot(t.x - px, t.z - pz) < t.radius + 1.15)) continue;
+        fruitBushes.push({ x: px, z: pz, scale: 0.82 + luck() * 0.3, yaw: luck() * 6.3, kind: fruitBushes.length % 5 < 3 ? 'red' : 'blue' });
+        break;
+      }
+    }
+  }
+  const besideFruit = (one: Item) => fruitBushes.some((b) => Math.hypot(b.x - one.x, b.z - one.z) < 1.5);
   const thicket: Item[] = [];
   for (let i = 0; i < 420; i++) {
     const a = (i / 420) * Math.PI * 2;
@@ -795,10 +795,11 @@ export function createForest(level: Level): Forest {
     radius: 0.2 + rand() * 0.12,
   }));
 
+  const fruitItems = (kind: BushPlace['kind']) => fruitBushes.filter((b) => b.kind === kind).map((b) => item(b.x, b.z, b.yaw, b.scale, new THREE.Color(kind === 'red' ? 0xe2f0c8 : 0xc9e2d2)));
   const ready = Promise.all([
     ...TREE_KINDS.map(loadTrees),
-    scatterModel('land/bush_a.glb', 0.01, [...thicket, ...bushes.filter((_, i) => i % 3 !== 0)], true),
-    scatterModel('land/bush_b.glb', 0.01, bushes.filter((_, i) => i % 3 === 0), true),
+    scatterModel('land/bush_a.glb', 0.01, [...thicket, ...bushes.filter((b, i) => i % 3 !== 0 && !besideFruit(b)), ...fruitItems('red')], true),
+    scatterModel('land/bush_b.glb', 0.01, [...bushes.filter((b, i) => i % 3 === 0 && !besideFruit(b)), ...fruitItems('blue')], true),
     scatterModel('land/tree_sapling.glb', 0.02, saplings),
     scatterModel('land/stump_oak.glb', 0, stumps(9)),
     scatterModel('land/stump_pine.glb', 0, stumps(7)),
@@ -858,6 +859,7 @@ export function createForest(level: Level): Forest {
     update,
     ready,
     fallen,
+    fruitBushes,
     clearFor,
     plain: [undergrowth, ink, floor, ...(ground ? [ground] : [])],
     mirrored: (on) => {

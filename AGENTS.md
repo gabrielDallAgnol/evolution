@@ -95,14 +95,15 @@ does not happen again. The full guide is [docs/character-checks.md](docs/charact
 | Tool | Where | Use it for |
 |---|---|---|
 | **Character lab** | http://localhost:5173/?lab | The hero alone on a bare stage. Stop time, step frames, slow motion; make it walk, run, roll, strike, carry; four-sided close views of any joint, with its angles. |
-| **Creature lab** | http://localhost:5173/?creature=slime, `?creature=horned_rabbit`, `?creature=boar` | A creature alone in the game's light: every act and expression at a button, time that stops and steps, colour and see-through live. Scripted through `__CREATURE__`. See [docs/slime-model.md](docs/slime-model.md). |
+| **Creature lab** | http://localhost:5173/?creature=slime, `?creature=horned_rabbit`, `?creature=boar`, `?creature=fish`, `?creature=bird` | A creature alone in the game's light: every act and expression at a button, time that stops and steps, colour and see-through live. Scripted through `__CREATURE__`. See [docs/slime-model.md](docs/slime-model.md). |
 | **Joint inspector** | http://localhost:5173/?look=wrists | The same close views beside the real game, for something seen only at a place or a moment in play. |
 | **Body report** | end of `tools/blender/build_tier.py` | Numbers for a built body: one closed skin, triangle budget, skinning, wrist shape, ledges, joins. `--strict` fails the build on it. |
 | **Play from a command** | `npm run play -- at=-160,1.2 look=1.35,0.3,5 shot=pool` | Pictures, frame times and the hero's checks with no window and no server. `check=verify twice` proves a check comes out the same. See [docs/playing-from-a-command.md](docs/playing-from-a-command.md). |
 | **Animation check** | http://localhost:5173/?verify | Plays the hero through everything (about 3.5 minutes) and reports meshes inside the body, joints past their range, hands that miss, jumps. |
-| **Movement check** | `npm run check:creatures` | How every creature moves, in a second: gravity, speed in the air, starts and stops, sliding or floating feet, frame rate. Run it after any change to a creature, and before calling a new one done. See [docs/creature-checks.md](docs/creature-checks.md). |
+| **Movement check** | `npm run check:creatures` | How every creature moves, in a second: gravity, speed in the air, starts and stops, sliding or floating feet, frame rate; for what swims or flies, going sideways or gaining speed with no stroke. Run it after any change to a creature, and before calling a new one done. See [docs/creature-checks.md](docs/creature-checks.md). |
 | **Hero's movement** | http://localhost:5173/?moves | The same questions asked of the hero, on the skin of his soles: sliding feet, starts and stops, frame rate. About 10 seconds. See [docs/creature-checks.md](docs/creature-checks.md#the-hero). |
 | **Water and weather** | http://localhost:5173/?water, `?water&rain` | Starts at the pool, fair or in rain. Each part of the water can be turned off from the console. See [docs/water.md](docs/water.md). |
+| **Animal build report** | end of `tools/blender/build_<animal>.py` | One closed skin, triangles, feet on the ground, and **no paint shared** between two places on the body, which shows as patches of one part on another. A failure stops the build and says where. |
 | **Sound lab** | http://localhost:5173/?sounds, `?hear`, `npm run play -- sounds=all` | Every sound at a button with its picture and numbers; the name of each sound as you play; and a check from a command that also saves recordings. An agent cannot hear: send the owner the recordings. See [docs/sounds.md](docs/sounds.md). |
 | **Asset check** | `npm run check:assets` | Triangle and texture budgets, clips, sockets, bones. |
 | **Turnaround check** | `python3 tools/check_turnaround_sheet.py <sheet> --strict` | Checks a 2×2 creature model sheet for `#FFFFFF` margins, height/width parity, front/back symmetry and mirrored opposite side views; `--slice` outputs centered `front/back/left/right` PNGs for `image_to_3d.sh`. |
@@ -165,7 +166,11 @@ tools/image_to_3d.sh hero_clean 1234 384 "front back left right"
 - [docs/slime-model.md](docs/slime-model.md): the slime: its model, how it moves, and what to look for in the next creature.
 - [docs/horned-rabbit-model.md](docs/horned-rabbit-model.md): the horned rabbit: the first creature with legs and bones, and how to build the next one.
 - [docs/boar-model.md](docs/boar-model.md): the boar: how animals that walk are built and moved, for the wolf and whatever comes next.
-- [docs/water.md](docs/water.md): the pool, the stream and the rain: how they are made, how deep the hero wades, and what fish or swimming will need.
+- [docs/fish-model.md](docs/fish-model.md): the trout: an animal that swims, and how things are seen through the water.
+- [docs/bird-model.md](docs/bird-model.md): the songbird: wings that beat and fold, and where it perches.
+- [docs/ground.md](docs/ground.md): the ground: how it is painted close up, what grows on it, and the small life over it.
+- [docs/food-and-water.md](docs/food-and-water.md): fruit bushes, and how animals and the hero eat and drink.
+- [docs/water.md](docs/water.md): the pool, the stream and the rain: how they are made, how deep the hero wades, and what swimming will need.
 - [docs/home-hill-plan.md](docs/home-hill-plan.md): the plan for the cliff and the journey to the village.
 - [docs/concept.md](docs/concept.md) and [docs/demo-plan.md](docs/demo-plan.md): what the game is and what comes first.
 

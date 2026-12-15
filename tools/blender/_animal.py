@@ -1,5 +1,6 @@
 """
-Build a four-legged animal from its generated shape and its four drawings: what all of them share.
+Build an animal from its generated shape and its four drawings: what all of them share. (Made for
+four legs; a fish or a bird says `grounded=False`, and then nothing is asked of its feet.)
 build_rabbit.py is the example: each animal has its own small file that says where its joints and
 eyes are and what is special about it, and calls `build`.
 
@@ -55,6 +56,11 @@ class Animal:
     detail: Callable = None       # (points) -> 0..1, where more of the triangles should go
     eyes: Callable = None         # (body, animal) -> the eyes' object, in place of the flat ones made here
     extras: Callable = None       # (body, animal) -> [(object, bones)], more meshes, with the weights on them
+    grounded: bool = True         # stands on four feet, with the pivot on the ground under it
+    level: float = 0.0            # not grounded: the height of the pivot, at the generator's scale
+    prepare: Callable = None      # (body) -> None, mends the raw shape before anything else is done to it
+    apart: Callable = None        # (points) -> 0..1, thin parts laid over the body, which need a place of their own in the texture
+    morphs: Callable = None       # (points, normals) -> {name: points}, shapes the body can take
     shape: str = field(init=False)
     art: str = field(init=False)
     out: str = field(init=False)
@@ -132,6 +138,8 @@ def build_body():
         return len(loose)
 
     crumbs = keep_largest()
+    if A.prepare:
+        A.prepare(o)
     modify(o, 'REMESH', mode='VOXEL', voxel_size=A.voxel)
     keep_largest()
     # Smoothed hard where fur was modelled, and hardly at all where the animal says it must keep its shape.
@@ -235,6 +243,24 @@ def paint(o):
     bpy.ops.object.mode_set(mode='OBJECT')
     me = o.data
     co = coords(o)
+    if A.apart:
+        # A thin part lying over the body faces the same way as what is behind it, and the two are laid
+        # out on top of each other. So it is laid out by itself, and then all of it is packed together.
+        far = A.apart(co) > 0.5
+        own = np.array([far[list(p.vertices)].mean() > 0.5 for p in me.polygons])
+        bpy.ops.object.mode_set(mode='EDIT')
+        bpy.context.tool_settings.mesh_select_mode = (False, False, True)
+        for which in (own, ~own):
+            bpy.ops.mesh.select_all(action='DESELECT')
+            bpy.ops.object.mode_set(mode='OBJECT')
+            me.polygons.foreach_set('select', which)
+            bpy.ops.object.mode_set(mode='EDIT')
+            bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=0.004)
+        bpy.ops.mesh.select_all(action='SELECT')
+        bpy.ops.uv.select_all(action='SELECT')
+        bpy.ops.uv.pack_islands(margin=0.004)
+        bpy.ops.object.mode_set(mode='OBJECT')
+        me = o.data
     normals = np.array([v.normal[:] for v in me.vertices])
     tree = BVHTree.FromPolygons([Vector(c) for c in co], [tuple(p.vertices) for p in me.polygons])
     lo, hi = co.min(0), co.max(0)
@@ -293,7 +319,9 @@ def paint(o):
     me.uv_layers.active.data.foreach_get('uv', uv)
     uv = uv.reshape(-1, 2) * ATLAS
     at, where, how = [], [], []
-    for t in me.loop_triangles:
+    owner = np.full((ATLAS, ATLAS), -1)
+    shared = []
+    for number, t in enumerate(me.loop_triangles):
         a, b, c = (uv[l] for l in t.loops)
         d = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1])
         if abs(d) < 1e-9:
@@ -307,6 +335,11 @@ def paint(o):
         ok = bary.min(-1) > -0.02
         if not ok.any():
             continue
+        # Well inside two triangles at once: two places on the body with one place in the texture.
+        deep = bary.min(-1) > 0.02
+        there = owner[gy[deep], gx[deep]]
+        shared += [(x, y, number, int(other)) for x, y, other in zip(gx[deep], gy[deep], there) if other >= 0]
+        owner[gy[deep], gx[deep]] = number
         at.append(np.stack([gy[ok], gx[ok]], -1))
         where.append(np.clip(bary[ok], 0, 1))
         how.append(np.tile(t.vertices[:], (int(ok.sum()), 1)))
@@ -326,6 +359,16 @@ def paint(o):
     atlas = spread(atlas, filled, 12)
     atlas[~filled & (atlas.sum(2) == 0)] = vcol.mean(0)
     log(f'paint: {100 * sure.mean():.0f}% of the surface straight from the drawings, the rest from the colour round it')
+
+    # How much of the texture two places share, and where on the body the worst of it is.
+    tris = np.array([t.vertices[:] for t in me.loop_triangles])
+    middles = co[tris].mean(1)
+    over = 100 * len({(x, y) for x, y, _, _ in shared}) / max(1, (owner >= 0).sum())
+    spots = {}
+    for _, _, a, b in shared:
+        key = tuple(tuple(round(float(v) * 5) / 5 for v in middles[k]) for k in (a, b))
+        spots[key] = spots.get(key, 0) + 1
+    LAPS.update(share=over, worst=sorted(spots.items(), key=lambda s: -s[1])[:3])
 
     im = bpy.data.images.new(A.name, ATLAS, ATLAS)
     im.pixels.foreach_set(np.dstack([atlas, np.ones((ATLAS, ATLAS))]).astype(np.float32).ravel())
@@ -506,12 +549,14 @@ def report(body):
     bm = bmesh.new()
     bm.from_mesh(body.data)
     checks = [('one closed skin', len(pieces(bm)) == 1 and all(len(e.link_faces) == 2 for e in bm.edges)),
-              ('triangles', tri_count(body) <= A.triangles * 1.05),
-              ('four feet on the ground', None)]
-    co = coords(body)
-    low = co[:, 2].min()
-    feet = [co[(np.sign(co[:, 0]) == s) & on][:, 2].min() - low for s in (1, -1) for on in (co[:, 1] < A.waist[0], co[:, 1] > A.waist[1])]
-    checks[2] = (f'four feet on the ground (within {max(feet) / SCALE_BACK * 1000:.1f} mm)', max(feet) / SCALE_BACK < 0.008)
+              ('triangles', tri_count(body) <= A.triangles * 1.05)]
+    where = '; '.join(f'{a} and {b}, {n} texels' for (a, b), n in LAPS['worst'])
+    checks.append((f"no paint shared: {LAPS['share']:.2f}% of the texture, at most {LAPS_MOST}%" + (f'. Between (across, along, up) {where}. Give the thinner part a place of its own with `apart`' if LAPS['share'] > LAPS_MOST else ''), LAPS['share'] <= LAPS_MOST))
+    if A.grounded:
+        co = coords(body)
+        low = co[:, 2].min()
+        feet = [co[(np.sign(co[:, 0]) == s) & on][:, 2].min() - low for s in (1, -1) for on in (co[:, 1] < A.waist[0], co[:, 1] > A.waist[1])]
+        checks.append((f'four feet on the ground (within {max(feet) / SCALE_BACK * 1000:.1f} mm)', max(feet) / SCALE_BACK < 0.008))
     bm.free()
     for what, ok in checks:
         log(f'{"ok  " if ok else "FAIL"} {what}')
@@ -519,6 +564,10 @@ def report(body):
 
 
 SCALE_BACK = 1.0
+# The paint of one place landing on another: the share of the texture in percent, and between which places. Filled in by `paint`.
+LAPS = {'share': 0.0, 'worst': []}
+# More than this and patches of one part show on another (found on the fish: its belly on its side fin).
+LAPS_MOST = 0.2
 
 
 def build(animal):
@@ -536,6 +585,13 @@ def build(animal):
     eyes = A.eyes(body, A) if A.eyes else build_eyes(body)
     extras = A.extras(body, A) if A.extras else []
     rig = build_bones(body, eyes)
+    if A.morphs:
+        normals = np.array([v.normal[:] for v in body.data.vertices])
+        body.shape_key_add(name='Basis')
+        for name, points in A.morphs(co, normals).items():
+            key = body.shape_key_add(name=name)
+            key.value = 0
+            key.data.foreach_set('co', np.asarray(points, np.float32).ravel())
     for o, weights in extras:
         for bone, some in weights.items():
             group = o.vertex_groups.new(name=bone)
@@ -546,7 +602,7 @@ def build(animal):
     good = report(body)
     # To size, standing on the ground, with the middle of its feet over the pivot.
     s = 1 / SCALE_BACK
-    to = Matrix.Scale(s, 4) @ Matrix.Translation((0, -A.middle, -co[:, 2].min()))
+    to = Matrix.Scale(s, 4) @ Matrix.Translation((0, -A.middle, -(co[:, 2].min() if A.grounded else A.level)))
     rig.matrix_world = to
     activate(rig)
     for o in (body, eyes, *(o for o, _ in extras)):
@@ -556,7 +612,7 @@ def build(animal):
     bpy.ops.object.select_all(action='SELECT')
     ensure_dir(os.path.dirname(A.out))
     bpy.ops.export_scene.gltf(filepath=A.out, export_format='GLB', use_selection=True, export_yup=True, export_animations=False,
-                              export_morph=True, export_morph_normal=False, export_skins=True, export_image_format='JPEG', export_jpeg_quality=90)
+                              export_morph=True, export_morph_normal=bool(A.morphs), export_skins=True, export_image_format='JPEG', export_jpeg_quality=90)
     d = body.dimensions
     log(f'{A.name}: {d.x:.3f} wide, {d.y:.3f} long, {d.z:.3f} high, body {tri_count(body)} + eyes {tri_count(eyes)} triangles; {os.path.getsize(A.out) // 1024} KB')
     if not good:

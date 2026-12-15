@@ -30,7 +30,8 @@ The stream runs north to south, so that it can fall over the cliff of [home-hill
 
 - The hero wades to 0.62 m (`wades` on his body), slower the deeper, and goes along the edge of anything deeper. Swimming begins by changing that.
 - A body without `wades` keeps 0.45 m off the waterline. That is every creature today.
-- Anything can make rings: `water.disturb(x, z, radius, push)`. Fish should use it.
+- Anything can make rings: `water.disturb(x, z, radius, push)`. The fish do.
+- What swims goes in `water.swimmers`, or it is coloured as if it lay on the bed. See [fish-model.md](fish-model.md).
 - Small things put down in the water, and short logs, float (`restHeight`). A felled trunk lies level across it.
 
 ## What was learnt

@@ -33,7 +33,7 @@ import {
 import { buildLevel, groundHeight, moveBody, blocked, HOUSE, TRACK, type Body, type Usable } from './level';
 import { addDaylight, setPicture, SHADOW_HALF, SUN_OFFSET } from './daylight';
 import { createForest } from './forest';
-import { depthAt, restHeight, WATER_Y } from './land';
+import { depthAt, restHeight, shoreAt, WATER_Y } from './land';
 import { createWater, wetGround } from './water';
 import { createWeather } from './weather';
 import { RainMap } from './rainMap';
@@ -41,9 +41,14 @@ import { markSkin, STUFF, Wetness, type Stuff } from './wetness';
 import { Chop, CHOP_SECONDS, CONTACT, CUT_EDGE, FREE, STRIKE } from './chop';
 import { createHouse, forgetHouse, LADDER, type Site } from './house';
 import type { Critter, Herd } from './herd';
+import { createBirds } from './bird';
 import { createBoars } from './boar';
+import { createFish } from './fish';
+import { createFood, type Fruit } from './food';
+import { createWants } from './needs';
 import { createRabbits } from './rabbit';
 import { createSlimes } from './slime';
+import { createSmallLife } from './smallLife';
 import { createWoodcutting, makeLog, type WoodHit } from './woodcutting';
 
 type Screen = 'title' | 'playing' | 'paused';
@@ -190,7 +195,7 @@ export function startGame(): void {
 
   // ----- Water and weather (see docs/water.md) -----
   const water = createWater(level);
-  for (const name of ['Ground', 'Forest_Floor']) wetGround((level.group.getObjectByName(name) as THREE.Mesh).material as THREE.MeshStandardMaterial);
+  for (const name of ['Ground', 'Forest_Floor']) wetGround((level.group.getObjectByName(name) as THREE.Mesh).material as THREE.MeshStandardMaterial, name === 'Forest_Floor');
   const modes = new URLSearchParams(location.search);
   const weather = createWeather(
     scene,
@@ -274,6 +279,24 @@ export function startGame(): void {
   });
   // The checks of the hero run without them: they would be in the way, and they do as they please.
   const alone = ['verify', 'moves', 'lab', 'look'].some((mode) => query.has(mode));
+  // ----- Food and water, for animals and the hero (see docs/food-and-water.md) -----
+  const food = alone ? null : createFood(level, forest.fruitBushes);
+  const wants = food ? createWants(level, food) : undefined;
+  /** An animal's mouth at the water, or on a fruit. `size`: 0 a bird .. 1 a boar. */
+  const mouths = (size: number) => {
+    return {
+      lap: (one: Critter, at: THREE.Vector3) => {
+        if (shoreAt(at.x, at.z) < 0.1) water.disturb(at.x, at.z, 0.07 + 0.07 * size, 0.016 + 0.03 * size);
+        audio.lap(nearness(one), size);
+      },
+      bite: (one: Critter & { mouth(): THREE.Vector3 }) => {
+        const taken = herds.flatMap(({ herd }) => [herd.needsOf?.(one)]).find((n) => n)?.bite(() => one.mouth());
+        if (!taken) return;
+        audio.munch(nearness(one), size);
+        if (nearness(one) > 0.1) particles.spawnBits(taken.at, 2, [0x6f8f42, 0x8aa050], 'leaf', 0.06);
+      },
+    };
+  };
   const slimes = alone
     ? null
     : createSlimes(level, HOUSE, {
@@ -282,7 +305,8 @@ export function startGame(): void {
           audio.slimeLand(weight * nearness(slime));
           if (nearness(slime) > 0.2) particles.spawnDust(slime.body.x, 0, slime.body.z, 2, 0.5 + 0.4 * weight, 0x8d8a62);
         },
-      });
+        ...mouths(0.5),
+      }, wants);
   const rabbits = alone
     ? null
     : createRabbits(level, HOUSE, {
@@ -291,7 +315,8 @@ export function startGame(): void {
           if (nearness(rabbit) > 0.2 && weight > 0.45) particles.spawnDust(rabbit.body.x, 0, rabbit.body.z, 2, 0.6, 0x8d8a62);
         },
         thump: (rabbit) => audio.rabbitThump(nearness(rabbit)),
-      });
+        ...mouths(0.3),
+      }, wants);
   const boars = alone
     ? null
     : createBoars(level, HOUSE, {
@@ -305,12 +330,36 @@ export function startGame(): void {
           particles.spawnDust(boar.body.x + Math.sin(boar.yaw) * 0.4, 0, boar.body.z + Math.cos(boar.yaw) * 0.4, 9, 1.4, 0x8d8a62);
           if (nearness(boar) > 0.5) triggerShake(0.06);
         },
+        ...mouths(1),
+      }, wants);
+  const fish = alone
+    ? null
+    : createFish(level, {
+        surface: (one, weight) => {
+          // Where its nose is: a sip in one spot, or all of it coming down.
+          const [x, z] = [one.body.x + Math.sin(one.yaw) * 0.1, one.body.z + Math.cos(one.yaw) * 0.1];
+          water.disturb(x, z, 0.08 + 0.1 * weight, 0.03 + 0.09 * weight);
+          if (weight > 0.3) particles.spawnSpray(x, WATER_Y, z, Math.round(14 * weight), 0.7 + 0.6 * weight);
+          audio.fishSurface(weight, nearness(one));
+        },
       });
+  const birds = alone
+    ? null
+    : createBirds(level, HOUSE, {
+        // (A song carries: it is heard from far further than a step is.)
+        sing: (bird) => audio.birdSong(THREE.MathUtils.clamp(1 - Math.hypot(bird.body.x - body.x, bird.body.z - body.z) / 32, 0, 1), birds!.list.indexOf(bird)),
+        flush: (bird) => audio.birdWings(nearness(bird)),
+        raining: () => weather.rain > 0.15,
+        ...mouths(0),
+      }, wants);
+  const smallLife = alone ? null : createSmallLife(level);
   /** Every kind of creature about, and how each takes a blow. */
   const herds: Array<{ herd: Herd; cry: () => void; stuff: Stuff }> = [];
   if (slimes) herds.push({ herd: slimes as unknown as Herd, cry: () => audio.slimeHurt(), stuff: STUFF.jelly });
   if (rabbits) herds.push({ herd: rabbits as unknown as Herd, cry: () => audio.rabbitHurt(), stuff: STUFF.fur });
   if (boars) herds.push({ herd: boars as unknown as Herd, cry: () => audio.boarHurt(), stuff: STUFF.fur });
+  if (fish) herds.push({ herd: fish as unknown as Herd, cry: () => audio.fishSurface(0.5, 1), stuff: STUFF.scales });
+  if (birds) herds.push({ herd: birds as unknown as Herd, cry: () => audio.birdWings(1), stuff: STUFF.feather });
   /** How well the hero hears a creature, 0..1. */
   const nearness = (one: Critter) => THREE.MathUtils.clamp(1 - Math.hypot(one.body.x - body.x, one.body.z - body.z) / 12, 0, 1) ** 1.5;
   const controller = new HeroController3D(hero, slashRibbon, particles);
@@ -743,15 +792,17 @@ export function startGame(): void {
   let task: UseTask | null = null;
 
   const actionFor = (usable: Usable): ActionId =>
-    usable.kind === 'notice' ? 'inspect' : usable.kind === 'carry' ? 'lift' : usable.kind === 'work' ? 'work' : 'reach';
+    usable.kind === 'fruit' ? 'eat' : usable.kind === 'water' ? 'drink' : usable.kind === 'notice' ? 'inspect' : usable.kind === 'carry' ? 'lift' : usable.kind === 'work' ? 'work' : 'reach';
   const promptFor = (usable: Usable) => {
     if (usable.kind === 'notice') return 'Inspect';
+    if (usable.kind === 'fruit') return `Eat ${usable.label}`;
+    if (usable.kind === 'water') return 'Drink';
     if (usable.kind === 'carry') return `Lift ${usable.label}`;
     if (usable.kind === 'work') return equipment?.carried.includes('axe') ? usable.label : null;
     return usable.tool ? `Take ${usable.label}` : `Pick up ${usable.label}`;
   };
 
-  const nearestUsable = () => {
+  const nearestUsable = (): Usable | null => {
     let best: Usable | null = null;
     let bestScore = Infinity;
     for (const usable of level.usables) {
@@ -768,7 +819,29 @@ export function startGame(): void {
         best = usable;
       }
     }
-    return best;
+    // Fruit within reach, and then the water at one's feet.
+    const fruit = food?.nearest(body.x + facing.x * 0.35, body.z + facing.y * 0.35, 1.15, 0.2, 1.35) ?? null;
+    if (fruit) {
+      const d = Math.hypot(fruit.at.x - body.x, fruit.at.z - body.z);
+      if (d - 0.8 < bestScore) return { kind: 'fruit', label: fruit.bush.kind === 'red' ? 'red berries' : 'blue berries', x: fruit.at.x, z: fruit.at.z, radius: 0, height: fruit.at.y - body.y, fruit };
+    }
+    return best ?? (food ? waterAhead() : null);
+  };
+  /** The edge of the water, if the hero stands by it, or the water in front of one who stands in it. */
+  const waterAhead = (): Usable | null => {
+    const shore = shoreAt(body.x, body.z);
+    if (shore > 1 || depthAt(body.x, body.z) > 0.5) return null;
+    let [tx, tz] = [facing.x, facing.y];
+    let far = 0.4;
+    if (shore > -0.12) {
+      const [gx, gz] = [shoreAt(body.x + 0.15, body.z) - shoreAt(body.x - 0.15, body.z), shoreAt(body.x, body.z + 0.15) - shoreAt(body.x, body.z - 0.15)];
+      const g = Math.hypot(gx, gz);
+      if (g < 1e-4) return null;
+      [tx, tz] = [-gx / g, -gz / g];
+      if (tx * facing.x + tz * facing.y < 0.2) return null; // (with one's back to it, it is not offered)
+      far = shore + 0.2;
+    }
+    return { kind: 'water', label: 'water', x: body.x + tx * far, z: body.z + tz * far, radius: 0, height: WATER_Y - body.y };
   };
 
   /** A lift waiting for the hands to be free. */
@@ -793,7 +866,8 @@ export function startGame(): void {
     // Reaching stands at the distance that suits the height; other actions use their own.
     // Something on the ground is picked up from right beside the foot.
     const low = action === 'reach' ? postureForHeight(usable.height).crouch : 0;
-    const standOff = action === 'reach' ? THREE.MathUtils.lerp(reachStandOff(usable.height), LOW_REACH_AHEAD, low) : def.standOff;
+    if (usable.fruit) usable.fruit.wanted = 4; // (nobody else comes for this one now)
+    const standOff = action === 'eat' ? reachStandOff(usable.height) : action === 'reach' ? THREE.MathUtils.lerp(reachStandOff(usable.height), LOW_REACH_AHEAD, low) : def.standOff;
     const toward = new THREE.Vector2(usable.x - body.x, usable.z - body.z);
     if (toward.lengthSq() < 1e-6) toward.copy(facing);
     toward.normalize();
@@ -1123,6 +1197,15 @@ export function startGame(): void {
       t.usable.taken = true;
       carried = t.usable;
       audio.liftOrDrop(true);
+    } else if (t.action === 'eat') {
+      const fruit = t.usable.fruit;
+      const hand = animator?.handBone(t.hand);
+      if (fruit && food && hand && fruit.ripe >= 1 && !fruit.with) {
+        inHand = fruit;
+        // Between finger and thumb, just past the wrist.
+        food.pluck(fruit, () => hand.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.09, 0).applyQuaternion(hand.getWorldQuaternion(new THREE.Quaternion()))));
+        particles.spawnBits(fruit.at, 3, [0x6f8f42, 0x8aa050], 'leaf', 0.08);
+      }
     } else if (t.action === 'work') {
       news = { text: house.made(), time: 5 };
       particles.spawnBits(t.point, 16, [0xd9b37c, 0xb98d55, 0x6b4c33], 'chip', 0.5);
@@ -1158,6 +1241,77 @@ export function startGame(): void {
       audio.pickup();
     }
   };
+  /** The hero's mouth, as last drawn. */
+  const _headTurn = new THREE.Quaternion();
+  const heroMouth = (out: THREE.Vector3): THREE.Vector3 => {
+    const head = animator?.bone('Head');
+    if (!head) return out.set(body.x, body.y + 1.2, body.z);
+    head.getWorldQuaternion(_headTurn);
+    return out.set(0, 0.035, 0.115).applyQuaternion(_headTurn).add(head.getWorldPosition(_mouthAt));
+  };
+  const _mouthAt = new THREE.Vector3();
+  const _mouth = new THREE.Vector3();
+  const _handTo = new THREE.Vector3();
+  const _palmTo = new THREE.Vector3();
+  let sips = 0;
+  /** Plucked, and not yet eaten. */
+  let inHand: Fruit | null = null;
+  /** A fruit from the bush to the mouth. */
+  const eat = (t: UseTask, p: number) => {
+    const { smoothstep } = THREE.MathUtils;
+    const ahead = _dir.set(t.toward.x, 0, t.toward.y);
+    const out = smoothstep(p, 0, ACTIONS.eat.contact - 0.03);
+    const up = smoothstep(p, ACTIONS.eat.contact + 0.03, 0.38);
+    const down = smoothstep(p, 0.62, 0.8);
+    heroMouth(_mouth).addScaledVector(ahead, 0.055).y -= 0.07;
+    _handTo.copy(t.point).addScaledVector(ahead, -REACH_WRIST_BACK).lerp(_mouth, up);
+    _palmTo.copy(ahead).lerp(new THREE.Vector3(-t.toward.x, 0.35, -t.toward.y), up).normalize();
+    reaches.push({ hand: t.hand, target: _handTo.clone(), weight: out * (1 - down), palm: _palmTo.clone() });
+    const fruit = t.usable.fruit;
+    if (fruit?.with && p > 0.58) {
+      food!.swallow(fruit);
+      audio.munch(1, 0.5);
+    }
+    if (p > 0.86 && sips === 0) {
+      sips = 1;
+      audio.gulp(0.7);
+    }
+    const bend = postureForHeight(t.usable.height);
+    crouch = bend.crouch * out * (1 - up);
+    leanForward = bend.lean * out * (1 - up);
+  };
+  /** Down on one's heels at the edge, and up to the mouth with a cupped hand, twice. */
+  const drink = (t: UseTask, p: number) => {
+    const { smoothstep } = THREE.MathUtils;
+    const low = smoothstep(p, 0, 0.14) * (1 - smoothstep(p, 0.88, 1));
+    crouch = 0.95 * low;
+    const round = p < 0.5 ? (p - 0.1) / 0.39 : (p - 0.5) / 0.39;
+    const going = p > 0.1 && p < 0.89;
+    const k = THREE.MathUtils.clamp(round, 0, 1);
+    const up = going ? smoothstep(k, 0.36, 0.6) * (1 - smoothstep(k, 0.9, 1)) : 0;
+    leanForward = (0.62 - 0.4 * up) * low;
+    const ahead = _dir.set(t.toward.x, 0, t.toward.y);
+    heroMouth(_mouth).addScaledVector(ahead, 0.05).y -= 0.075;
+    // The hand goes in, and along a little as it fills.
+    _handTo.copy(t.point).addScaledVector(ahead, -0.06 + 0.05 * smoothstep(k, 0.1, 0.35));
+    _handTo.y = t.point.y + 0.045 - 0.045 * smoothstep(k, 0.02, 0.14) * (1 - smoothstep(k, 0.3, 0.4));
+    _handTo.lerp(_mouth, up);
+    _palmTo.set(0, 1, 0).lerp(new THREE.Vector3(-t.toward.x * 0.9, 0.7, -t.toward.y * 0.9), up).normalize();
+    reaches.push({ hand: t.hand, target: _handTo.clone(), weight: low * smoothstep(p, 0.02, 0.15) * (1 - smoothstep(p, 0.88, 0.97)), palm: _palmTo.clone() });
+    const at = (n: number) => 0.1 + 0.39 * n;
+    const marks = [at(0.12), at(0.4), at(0.66), 0.5 + 0.39 * 0.12, 0.5 + 0.39 * 0.4, 0.5 + 0.39 * 0.66];
+    while (sips < marks.length && p > marks[sips]) {
+      const what = sips++ % 3;
+      if (what === 2) audio.gulp(1);
+      else {
+        water.disturb(t.point.x, t.point.z, 0.12, what ? -0.03 : 0.04);
+        audio.splash(what ? 0.5 : 0.35, 0.1);
+        if (what) spray(t.point.x, t.point.z, 4, 0.35);
+      }
+      breath = Math.max(0, breath - 0.25); // (it settles one's breath)
+    }
+  };
+
   const finishUse = (t: UseTask) => {
     if (t.usable.kind === 'item' && t.usable.taken) {
       t.usable.object?.removeFromParent(); // into the bag
@@ -1239,6 +1393,7 @@ export function startGame(): void {
       if (Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) < 0.14 || t.time > 0.65) {
         t.phase = 'act';
         t.time = 0;
+        sips = 0;
         if (t.clip) {
           animator?.perform(t.clip);
           t.seconds = Infinity; // the clip decides when it is over
@@ -1264,6 +1419,11 @@ export function startGame(): void {
       // Lifting: the hands go under it before it leaves the ground. Putting down: they let go after.
       if (t.action === 'lift' && !t.contactDone) holdWithBothHands(t.usable.object, THREE.MathUtils.smoothstep(progress / def.contact, 0.2, 1));
       if (t.action === 'drop' && t.contactDone) holdWithBothHands(t.usable.object, 1 - THREE.MathUtils.smoothstep((progress - def.contact) / (1 - def.contact), 0, 0.6));
+    }
+    if (t.action === 'eat' || t.action === 'drink') {
+      (t.action === 'eat' ? eat : drink)(t, progress);
+      if (progress >= 1) finishUse(t);
+      return true;
     }
     if (t.action === 'place') raiseIntoPlace(t, progress);
     if (t.action === 'climb') {
@@ -1350,6 +1510,11 @@ export function startGame(): void {
       return;
     }
     reaches.length = 0;
+    // (Broken off half way, it is gone all the same.)
+    if (inHand && task?.usable.fruit !== inHand) {
+      if (inHand.with) food?.swallow(inHand);
+      inHand = null;
+    }
     crouch = 0;
     leanForward = 0;
     twist = 0;
@@ -1872,7 +2037,7 @@ export function startGame(): void {
   const shapeHands = (twoHanded: boolean) => {
     if (!animator?.hasFingers) return;
     const reaching = (hand: Hand) => reaches.some((r) => r.hand === hand && r.weight > 0.25);
-    const picked = task?.action === 'reach' && task.contactDone;
+    const picked = (task?.action === 'reach' || task?.action === 'eat') && task.contactDone;
     const held = equipment?.held ?? null;
     let right: HandPoseName = held ? 'grip' : 'relaxed';
     let left: HandPoseName = controller.equipment.shield ? 'fist' : twoHanded ? 'grip' : 'relaxed';
@@ -1890,6 +2055,10 @@ export function startGame(): void {
     } else {
       if (reaching('right') && !held) right = picked && task?.hand === 'right' ? 'pinch' : 'open';
       if (reaching('left') && !controller.equipment.shield && !twoHanded) left = picked && task?.hand === 'left' ? 'pinch' : 'open';
+    }
+    if (task?.action === 'drink' && task.phase === 'act') {
+      if (task.hand === 'right') right = 'cradle';
+      else left = 'cradle';
     }
     animator.setHandPose('right', right, equipment?.gripScale(held) ?? 1);
     animator.setHandPose('left', left, twoHanded ? equipment?.gripScale(held) ?? 1 : 1);
@@ -1956,7 +2125,8 @@ export function startGame(): void {
     lookTarget.copy(camFocus).addScaledVector(camDir, -9);
     stood = speed < 0.2 && controller.state === 'idle' && !carried && !toolSwitch ? stood + dt : 0;
     if (stood === 0) glance = { until: 0, next: 4, yaw: 0, pitch: 0 };
-    const thing = speed < 2.5 && !carried ? nearestUsable() : null;
+    const near = speed < 2.5 && !carried ? nearestUsable() : null;
+    const thing = near?.kind === 'water' ? null : near; // (it is not stared at all along the bank)
     if (thing && Math.hypot(thing.x - body.x, thing.z - body.z) > 0.3) {
       lookTarget.set(thing.x, body.y + thing.height, thing.z);
     } else if (stood > glance.next) {
@@ -2031,7 +2201,8 @@ export function startGame(): void {
     shapeHands(twoHanded);
 
     // The hero looks at what they are using; otherwise where the camera is looking.
-    if (task) lookTarget.copy(task.point);
+    if (task?.action === 'eat' && task.contactDone) lookTarget.set(body.x + facing.x * 4, body.y + 1.15, body.z + facing.y * 4);
+    else if (task) lookTarget.copy(task.point);
     else lookAround(dt, speed);
     // 0 upright .. 1 flat, through the fall, the lie and the get-up.
     const fall =
@@ -2242,6 +2413,8 @@ export function startGame(): void {
       if (controller.hitstopTimer <= 0) {
         wood.update(dt);
         for (const { herd } of herds) herd.update(dt, body);
+        food?.update(dt);
+        if (fish && water.swimmers.length < fish.list.length) water.swimmers = fish.list.map((f) => f.object);
         if (herds.length) forest.clearFor(herds.flatMap(({ herd }) => herd.inSight));
       }
       syncGlb(dt);
@@ -2250,6 +2423,7 @@ export function startGame(): void {
       forest.update(dt, camera, camFocus, body, renderer);
       if (controller.hitstopTimer <= 0) stirWater(dt);
       weather.update(dt, camera, camFocus);
+      smallLife?.update(dt, body, weather.rain);
       water.update(dt, camFocus);
       // Who is in the rain, and how wet they are.
       const rains = weather.rain > 0.01;
@@ -2314,6 +2488,12 @@ export function startGame(): void {
     slimes,
     rabbits,
     boars,
+    fish,
+    birds,
+    food,
+    wants,
+    smallLife,
+    forest,
     get chop() {
       return chop;
     },

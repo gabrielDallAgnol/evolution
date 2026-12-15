@@ -47,6 +47,13 @@ export const SOUNDS: Sound[] = [
   { name: 'rabbit land', when: 'a rabbit landing', play: (a) => a.rabbitLand(0.8), every: 0.35 },
   { name: 'boar step', when: 'the boar walking', play: (a) => a.boarStep(0.8), every: 0.25 },
   { name: 'boar snort', when: 'the boar snorting', play: (a) => a.boarSnort(1), every: 1 },
+  { name: 'fish sip', when: 'a fish sipping at the surface', play: (a) => a.fishSurface(0, 1), every: 0.6 },
+  { name: 'fish splash', when: 'a fish coming down from a leap', play: (a) => a.fishSurface(1, 1), every: 1 },
+  { name: 'bird wings', when: 'a bird taking off', play: (a) => a.birdWings(1), every: 0.9 },
+  { name: 'bird song', when: 'a bird singing on a branch', play: (a, i) => a.birdSong(1, i), every: 1.6 },
+  { name: 'lap', when: 'an animal drinking', play: (a, i) => a.lap(1, [0, 0.4, 1][i % 3]), every: 0.45 },
+  { name: 'munch', when: 'a fruit being eaten', play: (a) => a.munch(1, 0.5), every: 1.1 },
+  { name: 'gulp', when: 'the hero swallowing', play: (a) => a.gulp(1), every: 0.6 },
   { name: 'rain', when: 'rain, heard in the open', play: (a, i) => i === 0 && a.weather(1, 99), every: 1 },
   { name: 'stream', when: 'standing at the water', play: (a, i) => i === 0 && a.weather(0, 0), every: 1 },
 ];

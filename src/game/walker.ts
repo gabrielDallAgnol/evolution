@@ -248,6 +248,12 @@ export class Walker {
   }
 
   /** Where a hoof really is in the world, read back from its bone. */
+  /** A point that rests at `rest` in the model's space, carried by this bone, in the world as drawn. */
+  carried(name: string, rest: THREE.Vector3): THREE.Vector3 {
+    const j = this.joint(name);
+    return j.bone.localToWorld(rest.clone().sub(j.at).applyQuaternion(j.turn.clone().invert()));
+  }
+
   hoofAt(leg: Leg): THREE.Vector3 {
     return leg.last.bone.localToWorld(leg.rest.clone().sub(leg.last.at).applyQuaternion(leg.last.turn.clone().invert()));
   }
