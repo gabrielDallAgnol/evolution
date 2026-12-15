@@ -10,7 +10,8 @@
  *  - **reach**: a planted foot, or a hand held in place, still where it was put;
  *  - **inside**: no hand, elbow, knee or foot inside the trunk, the head or a leg, or under the ground;
  *  - **balance**: the centre of mass, with what is carried, over what stands on the ground;
- *  - **strength**: no joint asked for more turning force than it has (STRENGTH).
+ *  - **strength**: no joint asked for more turning force than it has (STRENGTH);
+ *  - **stress**: no joint under more stress than `cap` allows, when that is set under 1.
  *
  * Stress, joint by joint, is the larger of two shares: the turning force gravity asks of it over its strength, and
  * how far it is from where that joint is at ease in a person standing or working (AXES), toward the end of its
@@ -119,6 +120,8 @@ export interface Pose {
   handWorld: Pair<V3>;
   /** Which of the two the hands keep to. */
   pinned: boolean;
+  /** A hand nobody has placed hangs from its shoulder by its own weight, however the trunk leans. */
+  hang: Pair<boolean>;
   /** Which way each elbow points, from the chest. */
   elbow: Pair<V3>;
   /** Each ankle, and which way each knee points. */
@@ -148,7 +151,7 @@ export interface JointReading {
 }
 
 export interface Broken {
-  rule: 'range' | 'fold' | 'reach' | 'inside' | 'ground' | 'balance' | 'strength';
+  rule: 'range' | 'fold' | 'reach' | 'inside' | 'ground' | 'balance' | 'strength' | 'stress';
   text: string;
   /** How far past, as a share: what a search has to bring to nothing. */
   excess: number;
@@ -171,7 +174,7 @@ export const badness = (r: Reading) => r.broken.reduce((sum, b) => sum + b.exces
 
 export function clonePose(p: Pose): Pose {
   const two = (v: Pair<V3>): Pair<V3> => [v[0].clone(), v[1].clone()];
-  return { ...p, hips: p.hips.clone(), hand: two(p.hand), handWorld: two(p.handWorld), elbow: two(p.elbow), foot: two(p.foot), knee: two(p.knee), footTurn: [p.footTurn[0], p.footTurn[1]], palm: two(p.palm) };
+  return { ...p, hips: p.hips.clone(), hand: two(p.hand), handWorld: two(p.handWorld), elbow: two(p.elbow), foot: two(p.foot), knee: two(p.knee), footTurn: [p.footTurn[0], p.footTurn[1]], palm: two(p.palm), hang: [p.hang[0], p.hang[1]] };
 }
 
 export function lerpPose(a: Pose, b: Pose, t: number): Pose {
@@ -187,6 +190,7 @@ export function lerpPose(a: Pose, b: Pose, t: number): Pose {
     hand: two(a.hand, b.hand),
     handWorld: two(a.handWorld, b.handWorld),
     pinned: b.pinned,
+    hang: [b.hang[0], b.hang[1]],
     elbow: two(a.elbow, b.elbow),
     foot: two(a.foot, b.foot),
     knee: two(a.knee, b.knee),
@@ -289,6 +293,8 @@ export class PoseRig {
   readonly footWay: Pair<number>;
   private readonly palmRest: Pair<V3>;
   private readonly handRest: Pair<THREE.Quaternion>;
+  /** Standing: each wrist from its shoulder. */
+  private hangs: Pair<V3> = [new THREE.Vector3(), new THREE.Vector3()];
   /** How far each planted foot or held hand is from where it was put, after the last solve. */
   private readonly miss = { hand: [0, 0], foot: [0, 0] };
   private last: Pose;
@@ -297,6 +303,8 @@ export class PoseRig {
    * after. So a pose the search stopped at is never read back as broken by the last digit of a number.
    */
   private hair = 0.002;
+  /** The most stress any joint may be under, as a rule of its own: 1 leaves it to the ranges and strengths. */
+  cap = 1;
   readonly standing: Pose;
 
   constructor(readonly root: THREE.Object3D) {
@@ -424,6 +432,7 @@ export class PoseRig {
     this.handRest = SIDES.map((s) => this.bones.get(`${s}Hand`)!.quaternion.clone()) as Pair<THREE.Quaternion>;
 
     this.standing = this.makeStanding();
+    this.hangs = SIDES.map((s, k) => this.standing.handWorld[k].clone().sub(this.at(`${s}Arm`))) as Pair<V3>;
     this.last = clonePose(this.standing);
     this.solve(this.standing);
     this.settle(this.standing);
@@ -465,6 +474,7 @@ export class PoseRig {
       hand: hand.map((h) => chest.worldToLocal(h.clone())) as Pair<V3>,
       handWorld: hand,
       pinned: false,
+      hang: [true, true],
       elbow: [new THREE.Vector3(0.5, -0.6, -1), new THREE.Vector3(-0.5, -0.6, -1)],
       foot: SIDES.map((s) => this.at(`${s}Foot`)) as Pair<V3>,
       knee: this.footWay.map((a) => new THREE.Vector3(Math.sin(a), 0, Math.cos(a))) as Pair<V3>,
@@ -486,7 +496,7 @@ export class PoseRig {
   }
 
   /** Put the bones where this pose asks. */
-  solve(p: Pose): void {
+  solve(p: Pose, hold?: Pair<V3 | null>): void {
     for (const { bone, p: at, q } of this.bind) {
       bone.position.copy(at);
       bone.quaternion.copy(q);
@@ -507,7 +517,7 @@ export class PoseRig {
     const chest = this.bones.get('Spine2')!;
     const chestTurn = chest.getWorldQuaternion(new THREE.Quaternion());
     for (let k = 0; k < 2; k++) {
-      const target = p.pinned ? p.handWorld[k] : chest.localToWorld(p.hand[k].clone());
+      const target = hold?.[k] ?? (p.hang[k] ? this.at(`${SIDES[k]}Arm`).add(this.hangs[k]) : p.pinned ? p.handWorld[k] : chest.localToWorld(p.hand[k].clone()));
       this.miss.hand[k] = this.twoBone(this.arms[k], target, p.elbow[k].clone().applyQuaternion(chestTurn));
       // The hand, turned at the wrist to point where it is asked to.
       const forearm = this.arms[k].nowB;
@@ -642,6 +652,7 @@ export class PoseRig {
     else if (press[1]) share[1] = 1;
 
     // ----- Joint by joint -----
+    const capped: JointReading[] = [];
     /** One way a joint turns: its name, where it is, and the most it goes now (when that depends on another joint). */
     type Turn = [string, number, Axis, number?];
     const add = (name: string, where: V3, torque: number, strength: number, turns: Turn[]) => {
@@ -652,6 +663,7 @@ export class PoseRig {
       const note = each.map((t) => `${t.label} ${t.value.toFixed(0)}° (most ${t.most.toFixed(0)}°)`).join(', ');
       const effort = torque / strength;
       joints.push({ name, at: where, torque, effort, used, stress: Math.max(effort, used), note });
+      capped.push(joints[joints.length - 1]);
       if (effort > 1 + hair) broken.push({ rule: 'strength', text: `strength: the ${name} is asked for ${torque.toFixed(0)} N·m and has ${strength}`, excess: effort - 1 + 0.05 });
       for (const t of each) if (t.used > 1 + hair) broken.push({ rule: 'range', text: `range: the ${name} is past its range: ${t.label} ${t.value.toFixed(0)}°, most ${t.most.toFixed(0)}°`, excess: t.used - 1 + 0.05 });
     };
@@ -699,7 +711,7 @@ export class PoseRig {
 
       add(`${side} elbow`, elbow, pull(elbow, [arm[k].fore, arm[k].hand, arm[k].load]), STRENGTH.elbow, [['bent', 180 - inner(shoulder, elbow, wrist), AXES.elbowBend]]);
       add(`${side} wrist`, wrist, pull(wrist, [arm[k].hand, arm[k].load]), STRENGTH.wrist, [['bent', p.palm[k].angleTo(this.palmRest[k]) * DEG, AXES.wristBend]]);
-      if (p.pinned && this.miss.hand[k] > 0.008 + hair / 2) broken.push({ rule: 'reach', text: `reach: the ${side} hand cannot stay where it is held (${(this.miss.hand[k] * 100).toFixed(0)} cm short)`, excess: 0.1 + this.miss.hand[k] / 0.05 });
+      if (p.pinned && !p.hang[k] && this.miss.hand[k] > 0.008 + hair / 2) broken.push({ rule: 'reach', text: `reach: the ${side} hand cannot stay where it is held (${(this.miss.hand[k] * 100).toFixed(0)} cm short)`, excess: 0.1 + this.miss.hand[k] / 0.05 });
 
       const [hip, knee, ankle] = [at(`${s}UpLeg`), at(`${s}Leg`), at(`${s}Foot`)];
       const bent = 180 - inner(hip, knee, ankle);
@@ -728,6 +740,9 @@ export class PoseRig {
       add(`${side} ankle`, ankle, planted ? force * lever(ankle) : pull(ankle, [leg[k].foot]), STRENGTH.ankle, [['shin over the foot', this.ankleRest[k] - this.shinToFoot(s), AXES.ankleUp]]);
       if (this.miss.foot[k] > 0.008 + hair / 2) broken.push({ rule: 'reach', text: `reach: the ${side} leg is at full stretch, its foot ${(this.miss.foot[k] * 100).toFixed(0)} cm from where it stands`, excess: 0.1 + this.miss.foot[k] / 0.05 });
     });
+
+    // No joint under more stress than is allowed (read here, after the shoulders' lift is scored).
+    if (this.cap < 1) for (const j of capped) if (j.stress > this.cap + hair) broken.push({ rule: 'stress', text: `stress: the ${j.name} would be at ${(j.stress * 100).toFixed(0)}%, over the ${(this.cap * 100).toFixed(0)}% allowed`, excess: j.stress - this.cap + 0.02 });
 
     // ----- A limb inside the body, or under the ground -----
     const local = new THREE.Vector3();
@@ -760,7 +775,8 @@ export class PoseRig {
       test(`${side} thumb`, at(`${s}HandThumb3`), 0.02, none);
       // The forearm along its length, and not only at its ends.
       for (const along of [0.25, 0.5, 0.75]) test(`${side} forearm`, mid(at(`${s}ForeArm`), at(`${s}Hand`), along), 0.035, none);
-      test(`${side} elbow`, at(`${s}ForeArm`), 0.025, /UpLeg|Leg|Foot/);
+      // (The elbow hangs against the side of the body by nature: only its middle is kept out.)
+      test(`${side} elbow`, at(`${s}ForeArm`), 0, /UpLeg|Leg|Foot/);
       const notOwn = new RegExp(`^(${s}UpLeg|${s}Leg|${s}Foot|Hips|Spine)$`);
       test(`${side} ankle`, at(`${s}Foot`), 0.035, notOwn);
       test(`${side} toes`, at(`${s}ToeBase`), 0.03, notOwn);
@@ -782,35 +798,48 @@ export class PoseRig {
    * that already breaks a rule, a move is taken only if it breaks less.
    */
   tryMove(from: Pose, to: Pose, enforce: boolean): { pose: Pose; reading: Reading; stopped: Broken[] } {
-    const read = (p: Pose) => {
-      this.solve(p);
-      this.hair = -0.002;
-      const reading = this.measure(p);
-      this.hair = 0.002;
-      return reading;
-    };
-    const take = (p: Pose, stopped: Broken[]) => {
-      this.solve(p);
-      const reading = this.measure(p);
-      this.settle(p);
-      this.last = clonePose(p);
-      return { pose: p, reading, stopped };
-    };
-    const wanted = read(to);
-    if (!enforce || wanted.broken.length === 0) return take(to, []);
-    this.solve(from);
-    const before = badness(this.measure(from));
-    if (before > 0) return badness(wanted) < before ? take(to, []) : take(from, wanted.broken);
+    const take = (p: Pose, stopped: Broken[]) => ({ pose: p, reading: this.adopt(p), stopped });
+    if (!enforce) return take(to, []);
+    // What the pose he is in already breaks, if anything, is what a move may not add to. (It used to be that from
+    // a pose breaking a rule only a move that broke less was taken: one joint a hair past its range, and every
+    // other dot was refused.)
+    const base = badness(this.read(from)) + 1e-6;
+    const wanted = this.read(to);
+    if (badness(wanted) <= base) return take(to, []);
+    const had = new Set(this.read(from).broken.map((b) => b.text));
     let lo = 0;
     let hi = 1;
     let stopped = wanted.broken;
     for (let i = 0; i < 7; i++) {
       const t = (lo + hi) / 2;
-      const r = read(lerpPose(from, to, t));
-      if (r.broken.length === 0) lo = t;
+      const r = this.read(lerpPose(from, to, t));
+      if (badness(r) <= base) lo = t;
       else [hi, stopped] = [t, r.broken];
     }
-    return take(lo > 0 ? lerpPose(from, to, lo) : from, stopped);
+    return take(lo > 0 ? lerpPose(from, to, lo) : from, stopped.filter((b) => !had.has(b.text)));
+  }
+
+  /** Measure a pose for a search (a rule counts a hair before its limit). `hold` keeps a hand at a place in the world. */
+  read(p: Pose, hold?: Pair<V3 | null>): Reading {
+    this.solve(p, hold);
+    this.hair = -0.002;
+    const reading = this.measure(p);
+    this.hair = 0.002;
+    return reading;
+  }
+
+  /** Take a pose: the body is left in it, and its hands are written down where the arms brought them. */
+  adopt(p: Pose, hold?: Pair<V3 | null>): Reading {
+    this.solve(p, hold);
+    const reading = this.measure(p);
+    this.settle(p);
+    this.last = clonePose(p);
+    return reading;
+  }
+
+  /** How far a hand held at a place fell short of it in the last solve, in metres. */
+  handShort(k: number): number {
+    return this.miss.hand[k];
   }
 
   /**
@@ -826,6 +855,7 @@ export class PoseRig {
         const w = world(k, this.at(`${s}Arm`));
         p.handWorld[k].copy(w);
         p.hand[k].copy(chest.worldToLocal(w.clone()));
+        p.hang[k] = false;
       });
     };
     const reach = this.arms[0].l1 + this.arms[0].l2;

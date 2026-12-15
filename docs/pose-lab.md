@@ -23,6 +23,12 @@ a floor. No clip plays. Every pose is solved from where fifteen dots are.
 - **rules: stop me / only show**. Stopping, a drag goes as far as no rule breaks and then slides along what stopped
   it, and the rule is named at the top right. Only showing, anything can be posed and the broken rules are listed in
   red, with the joint's spot in purple.
+- **body: follows the dot / stays as put**. Following, the parts nobody has placed (the hips, the lean and turn of
+  the trunk, the nod of the head, which way the elbows point) go where the whole body is least stressed while the
+  dot is pulled, so pulling a hand toward the floor makes him sit back, lean and turn. A hips, chest, head or elbow
+  dot that was dragged is *placed*: it turns blue and stays put. A hand nobody has dragged hangs from its shoulder
+  by its own weight. `let go of all` frees everything again; so does a pose button.
+- **most stress**: no joint may pass this (40% to start with; 100% is no cap). It is a rule like the others.
 - **hands: go with the body / stay in place**. Staying in place is for a hand on something.
 - **carried**: a weight in the hands, in both or one. It moves the centre of mass and loads the arms, back and legs.
 - The **spots** on the joints go from green to red with stress. On the floor, the green ring is what he stands on
@@ -38,6 +44,7 @@ a floor. No clip plays. Every pose is solved from where fifteen dots are.
 | ground | A wrist, elbow, knee, the hips or the head under the floor. |
 | balance | The centre of mass, with what is carried, outside the ring round the soles (and round a hand or knee on the ground). |
 | strength | A joint asked for more turning force than it has (`STRENGTH`). |
+| stress | A joint under more stress than the `most stress` slider allows. |
 
 **Stress** of a joint is the larger of: the turning force gravity asks of it over its strength; and how far it is
 from **where a person keeps that joint at ease**, toward the end of its range. `AXES` gives each turn of each joint a
@@ -57,7 +64,8 @@ through the sole; the weight is shared between two feet by where the centre of m
 ## What it does not know
 
 - **Movement.** It makes poses, not the way from one to the next.
-- **What looks like a person.** Among poses that keep every rule it has no preference except stress.
+- **What looks like a person**, beyond stress: with `body: follows` it chooses the least-stressed pose it can find
+  by small steps from where it is, which is not always the least there is, and depends on the way the dot came.
 - The fingers do not move, the forearm does not turn palm up or down, the feet do not come up on their toes, and the
   shoulders do not shrug.
 - With a hand or knee on the ground the legs and back are still charged with the whole weight (the panel says so).
@@ -124,3 +132,33 @@ What it found on its first runs (15 December 2026), over about 800 pulls each ti
 
 The jam was the last digit of a number: a search now counts a rule as broken a hair before its limit, and a pose
 that was taken is read a hair after it (`hair` in poseRig.ts).
+
+## Third round (15 December 2026): the freeze, the stress cap, and the body following
+
+**The freeze.** From a pose that broke a rule, a move was taken only if it broke *less*. One shoulder a hair past
+its range (which the drag itself could leave, before the `hair` fix) and every other dot was refused: the owner's
+picture shows a right hand refused for the left shoulder's 17° of 17°. Now a move may not *add* to what is already
+broken, and nothing else is asked of it; a hand moves 0.39 m with the other shoulder 17° past its range.
+
+**The cap on stress**, and how far it lets a hand go from standing, the body following (left hand pulled to 0.10 m
+up, 0.35 m ahead; right hand pulled to 1.75 m up):
+
+| Most stress | Lowest the hand comes | Highest | What gives first |
+|---|---|---|---|
+| 40% | 0.65 m | 1.44 m | knees and ankles at 0.31, the shoulder at 0.40 |
+| 60% | 0.52 m | 1.53 m | hips and knees |
+| 80% | 0.35 m | 1.53 m | ankles, hips |
+| none | 0.19 m | 1.53 m | hips 0.89, back 0.88 |
+
+So 40% does keep him looking easy, and it also keeps his hand above his knees: nothing on the ground can be
+taken under it. A cap is a setting for how the pose *looks* at rest, not for what he may do; taking something from
+the ground needs 80% or more on this scale.
+
+**The body following** is a search by small steps (each free part a step either way, and several at once by
+chance, since sitting back needs the hips down and back while the trunk leans). Its cost: every joint's stress
+squared; the worst joint counted three times; steeply more past 70%; a hand's distance from where it was pulled;
+the centre of mass within 4 cm of the edge of the feet; the head off level. Without the steep part it ran the
+ankles to 99% and stopped at 0.53 m with no cap, worse than with a cap of 80%.
+
+What it gives: reaching low he stoops with soft knees, turns the shoulder of the reaching arm forward and lets the
+other arm hang; lifting a foot, his hips go over the other foot first (0.18 m) and the foot then comes up.

@@ -19,7 +19,7 @@ import { loadBodyGlb } from './assets';
 import { tidySkinWeights } from './skinWeights';
 import { SkinStrain } from './skinStrain';
 import { BODY_LIMITS } from './bodyModel';
-import { PoseRig, clonePose, type Broken, type Pose, type Reading } from './poseRig';
+import { PoseRig, badness, clonePose, type Broken, type Pose, type Reading } from './poseRig';
 import { SkinInside } from './poseSkin';
 
 const DEG = THREE.MathUtils.RAD2DEG;
@@ -82,6 +82,11 @@ export async function startPoseLab(): Promise<void> {
   const skin = new SkinInside(rig.mesh);
   let pose = rig.pose;
   let enforce = true;
+  /** The rest of the body goes where it is least stressed as a dot is dragged; what was dragged itself stays put. */
+  let follow = true;
+  const placed = new Set<string>();
+  rig.cap = 0.4;
+  const isPlaced = (name: string) => placed.has(name) || (name === 'left hand' && !pose.hang[0]) || (name === 'right hand' && !pose.hang[1]);
 
   // ----- The view -----
   const camera = new THREE.PerspectiveCamera(30, 1, 0.05, 60);
@@ -121,6 +126,7 @@ export async function startPoseLab(): Promise<void> {
   const chestBone = () => rig.bone('Spine2');
   const chestBack = () => chestBone().getWorldQuaternion(new THREE.Quaternion()).invert();
   const hand = (k: number) => (p: Pose, at: THREE.Vector3) => {
+    p.hang[k] = false;
     p.handWorld[k].copy(at);
     p.hand[k].copy(chestBone().worldToLocal(at.clone()));
   };
@@ -247,6 +253,18 @@ export async function startPoseLab(): Promise<void> {
   const rules = row('rules');
   const rulesButton = button(rules, 'stop me', () => api.enforce(!enforce));
   const pinButton = button(rules, 'hands go with the body', () => move((p) => (p.pinned = !p.pinned)));
+  const bodyRow = row('body');
+  const followButton = button(bodyRow, 'follows', () => {
+    follow = !follow;
+    show();
+  });
+  button(bodyRow, 'let go of all', () => api.letGo());
+  const capRow = row('most stress');
+  const capInput = Object.assign(document.createElement('input'), { type: 'range', min: '20', max: '100', step: '5', value: '40' });
+  capInput.style.width = '130px';
+  const capValue = document.createElement('span');
+  capRow.append(capInput, capValue);
+  capInput.oninput = () => api.cap(Number(capInput.value) / 100);
   const sliders = [
     slider('carried', 0, 60, 1, (p) => p.load, (p, v) => (p.load = v), ' kg'),
     slider('turn chest', -70, 70, 1, (p) => p.twist * DEG, (p, v) => (p.twist = v / DEG), '°'),
@@ -276,6 +294,10 @@ export async function startPoseLab(): Promise<void> {
     drop.geometry.setFromPoints([reading.com, new THREE.Vector3(reading.com.x, 0.004, reading.com.z)]);
 
     rulesButton.textContent = enforce ? 'rules: stop me' : 'rules: only show';
+    followButton.textContent = follow ? 'follows the dot' : 'stays as put';
+    capInput.value = String(Math.round(rig.cap * 100));
+    capValue.textContent = rig.cap < 1 ? `${Math.round(rig.cap * 100)}%` : 'no cap';
+    for (const h of handles) if (h !== lit) (h.dot.material as THREE.MeshBasicMaterial).color.set(isPlaced(h.name) ? 0x8fd0ff : 0xffffff);
     pinButton.textContent = pose.pinned ? 'hands: stay in place' : 'hands: go with the body';
     handButtons.forEach((b, i) => (b.style.background = ['both', 'left', 'right'][i] === pose.loadIn ? '#4a6fa5' : '#2a2f3a'));
     for (const set of sliders) set();
@@ -310,6 +332,113 @@ export async function startPoseLab(): Promise<void> {
     show();
     return stopped;
   };
+  /**
+   * With a dot pulled to a place, let the parts of the body nobody has placed go where the whole is least stressed:
+   * the hips, the lean of the trunk, its turn, the nod of the head. Each is tried a step either way, a few times
+   * round, and a change is kept when the cost comes down. The cost is every joint's stress squared, with what is
+   * asked for besides: a hand as near where it was pulled as it can come, the centre of mass well inside the feet,
+   * the head level. A pose that breaks a rule is never taken.
+   */
+  const FREE: Array<{ of: string; step: number; get: (p: Pose) => number; set: (p: Pose, v: number) => void }> = [
+    { of: 'hips', step: 0.02, get: (p) => p.hips.y, set: (p, v) => (p.hips.y = v) },
+    { of: 'hips', step: 0.02, get: (p) => p.hips.z, set: (p, v) => (p.hips.z = v) },
+    { of: 'hips', step: 0.02, get: (p) => p.hips.x, set: (p, v) => (p.hips.x = v) },
+    { of: 'chest', step: 0.04, get: (p) => p.lean, set: (p, v) => (p.lean = v) },
+    { of: 'chest', step: 0.04, get: (p) => p.side, set: (p, v) => (p.side = v) },
+    { of: 'chest', step: 0.04, get: (p) => p.twist, set: (p, v) => (p.twist = v) },
+    { of: 'head', step: 0.04, get: (p) => p.nod, set: (p, v) => (p.nod = v) },
+    // Which way each elbow points: swung about the line ahead of the chest, and about the line up it.
+    ...[0, 1].flatMap((k) =>
+      [new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 1, 0)].map((axis) => ({
+        of: k ? 'right elbow' : 'left elbow',
+        step: 0.2,
+        get: () => 0,
+        set: (p: Pose, v: number) => void p.elbow[k].applyAxisAngle(axis, v),
+      }))
+    ),
+  ];
+  let luck = 12345;
+  const chance = () => (luck = (Math.imul(luck, 1664525) + 1013904223) >>> 0) / 4294967296;
+  const settleRound = (handle: Handle, at: THREE.Vector3, rounds: number): boolean => {
+    const k = handle.name === 'left hand' ? 0 : handle.name === 'right hand' ? 1 : -1;
+    const hold: [THREE.Vector3 | null, THREE.Vector3 | null] = [k === 0 ? at : null, k === 1 ? at : null];
+    const base = enforce ? badness(rig.read(pose)) + 1e-6 : Infinity;
+    const weigh = (q: Pose) => {
+      const made = clonePose(q);
+      if (k < 0) handle.pull(made, at, rig);
+      const r = rig.read(made, hold);
+      const over = Math.max(0, badness(r) - base);
+      // Every joint's stress squared, and the worst of them counted three times: a person spreads the work.
+      let cost = r.joints.reduce((sum, j) => sum + j.stress * j.stress, 0) + 2 * Math.max(...r.joints.map((j) => j.stress)) ** 2 + 50 * over;
+      // Past 70% a joint costs steeply more, so that no one joint is run to its end while others have room.
+      cost += r.joints.reduce((sum, j) => sum + 40 * Math.max(0, j.stress - 0.7) ** 2, 0);
+      if (k >= 0) cost += (rig.handShort(k) / 0.03) ** 2;
+      cost += Math.max(0, (0.04 - r.margin) / 0.04) ** 2;
+      cost += 0.5 * (made.lean + made.nod) ** 2;
+      return { cost, made, fine: over === 0 };
+    };
+    const free = FREE.filter((f) => f.of !== handle.name && !placed.has(f.of));
+    let best = weigh(pose);
+    const first = best.cost;
+    let base0 = clonePose(pose);
+    const attempt = (change: (q: Pose) => void) => {
+      const q = clonePose(base0);
+      change(q);
+      const tried = weigh(q);
+      if (tried.cost < best.cost - 1e-4) {
+        best = tried;
+        base0 = q;
+      }
+    };
+    for (let round = 0; round < rounds; round++) {
+      // Each part by itself, a step either way.
+      for (const f of free) for (const way of [1, -1]) attempt((q) => f.set(q, f.get(q) + way * f.step * (round % 2 ? 0.5 : 1)));
+      // And several at once, by chance: sitting back takes the hips going down and back while the trunk leans, and
+      // no one of those is better by itself.
+      for (let i = 0; i < 24; i++) {
+        const size = [0.5, 1, 2.5][Math.floor(chance() * 3)];
+        const parts = free.map((f) => (chance() < 0.5 ? (chance() * 2 - 1) * f.step * size : 0));
+        attempt((q) => free.forEach((f, n) => parts[n] && f.set(q, f.get(q) + parts[n])));
+      }
+    }
+    if (best.cost >= first - 1e-4) {
+      rig.solve(pose);
+      return false;
+    }
+    if (best.fine) {
+      reading = rig.adopt(best.made, hold);
+      pose = best.made;
+      return true;
+    }
+    // The dot cannot be all the way there yet, but the body has found a way to give: take that much, with the dot
+    // where it is, if that by itself breaks nothing. The next pull then goes further.
+    if (enforce && badness(rig.read(base0)) > base) {
+      rig.solve(pose);
+      return false;
+    }
+    reading = rig.adopt(base0);
+    pose = base0;
+    return true;
+  };
+  /** Pull a dot toward a place, as one move of the mouse does. */
+  const dragTo = (handle: Handle, at: THREE.Vector3): void => {
+    if (/^(hips|chest|head|left elbow|right elbow)$/.test(handle.name)) placed.add(handle.name);
+    const first = move((p) => handle.pull(p, at, rig));
+    if (follow && settleRound(handle, at, 2)) {
+      // The body gave way: what stopped the dot may not stop it now.
+      stopped = move((p) => handle.pull(p, at, rig));
+      return show();
+    }
+    if (first.length === 0) return;
+    // Stopped on the way: go on along each direction by itself, so that the dot slides along what stopped it.
+    for (const axis of ['x', 'y', 'z'] as const) {
+      const along = handle.dot.position.clone();
+      along[axis] = at[axis];
+      move((p) => handle.pull(p, along, rig));
+    }
+    stopped = first;
+    show();
+  };
   const countSkin = () => {
     crushed = strain.sample().crushed;
     show();
@@ -320,6 +449,9 @@ export async function startPoseLab(): Promise<void> {
   const plane = new THREE.Plane();
   const pointer = new THREE.Vector2();
   let held: Handle | null = null;
+  /** The dot the pointer is over, and where the held dot was last pulled to. */
+  let lit: Handle | null = null;
+  let wanted: THREE.Vector3 | null = null;
   const nearest = (e: PointerEvent): Handle | null => {
     const box = renderer.domElement.getBoundingClientRect();
     let best: Handle | null = null;
@@ -332,7 +464,8 @@ export async function startPoseLab(): Promise<void> {
     return best;
   };
   const tint = (h: Handle | null) => {
-    for (const each of handles) (each.dot.material as THREE.MeshBasicMaterial).color.set(each === h ? 0xffd040 : 0xffffff);
+    lit = h;
+    for (const each of handles) (each.dot.material as THREE.MeshBasicMaterial).color.set(each === h ? 0xffd040 : isPlaced(each.name) ? 0x8fd0ff : 0xffffff);
     renderer.domElement.style.cursor = h ? 'grab' : '';
   };
   renderer.domElement.addEventListener(
@@ -353,22 +486,14 @@ export async function startPoseLab(): Promise<void> {
     pointer.set(((e.clientX - box.left) / box.width) * 2 - 1, 1 - ((e.clientY - box.top) / box.height) * 2);
     ray.setFromCamera(pointer, camera);
     const at = ray.ray.intersectPlane(plane, new THREE.Vector3());
-    const handle = held;
     if (!at) return;
-    const first = move((p) => handle.pull(p, at, rig));
-    if (first.length === 0) return;
-    // Stopped on the way: go on along each direction by itself, so that the dot slides along what stopped it.
-    for (const axis of ['x', 'y', 'z'] as const) {
-      const along = handle.dot.position.clone();
-      along[axis] = at[axis];
-      move((p) => handle.pull(p, along, rig));
-    }
-    stopped = first;
-    show();
+    wanted = at;
+    dragTo(held, at);
   });
   const release = () => {
     if (!held) return;
     held = null;
+    wanted = null;
     controls.enabled = true;
     countSkin();
   };
@@ -390,9 +515,34 @@ export async function startPoseLab(): Promise<void> {
     pull: (name: string, x: number, y: number, z: number) => {
       const handle = handles.find((h) => h.name === name);
       if (!handle) return [`there is no dot called ${name}: ${handles.map((h) => h.name).join(', ')}`];
-      return api.move((p) => handle.pull(p, new THREE.Vector3(x, y, z), rig));
+      const at = new THREE.Vector3(x, y, z);
+      // As a drag held there does: pulled again and again until the dot no longer moves.
+      luck = 12345;
+      for (let i = 0, still = 0; i < 150 && still < 4; i++) {
+        const was = JSON.stringify(pose);
+        dragTo(handle, at);
+        still = was === JSON.stringify(pose) ? still + 1 : 0;
+      }
+      countSkin();
+      return stopped.map((b) => b.text);
+    },
+    /** The rest of the body follows a dragged dot (true) or stays as put. */
+    follow: (on: boolean) => {
+      follow = on;
+      show();
+    },
+    /** The most stress any joint may be under, 0 to 1; 1 is no cap. */
+    cap: (most: number) => {
+      rig.cap = most;
+      move(() => {});
+    },
+    /** Let go of what was placed by hand (hips, chest, head), so that it follows again. */
+    letGo: () => {
+      placed.clear();
+      move((p) => (p.hang = [true, true]));
     },
     preset: (name: string) => {
+      placed.clear();
       const steps = name === 'stand' ? [clonePose(rig.standing)] : rig.preset(name);
       return steps.flatMap((to) => api.move((p) => Object.assign(p, { ...clonePose(to), load: p.load, loadIn: p.loadIn, pinned: p.pinned })));
     },
@@ -468,6 +618,15 @@ export async function startPoseLab(): Promise<void> {
   move(() => {});
   countSkin();
   const frame = () => {
+    // A dot held still: the body goes on settling under it.
+    if (held && wanted && follow) {
+      const [handle, at] = [held, wanted];
+      if (settleRound(handle, at, 1)) {
+        stopped = move((p) => handle.pull(p, at, rig));
+        show();
+      }
+      (handle.dot.material as THREE.MeshBasicMaterial).color.set(0xffd040);
+    }
     controls.update();
     renderer.render(scene, camera);
     requestAnimationFrame(frame);
