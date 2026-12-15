@@ -4,13 +4,41 @@ import { loadStaticGlb } from './assets';
 import { edgeZ, FALLS_X, noise, valleyHeight } from './hill';
 import { WATER_Y } from './land';
 import type { Level } from './level';
-import { hazed } from './vista';
+import { hazed, withWorld } from './vista';
 
 /**
  * The cliff south of the house (docs/home-hill-plan.md): its face, from the lip down to the scree
  * 120 m below; the falls, where the stream goes over; and the big tree that stands alone at the edge.
  * The line of the edge is hill.ts's; the hero is kept from it by level.ts.
  */
+
+/**
+ * The rock close up, drawn per pixel from where it is: blotches a metre or two across, beds of
+ * stone a few metres thick with soft joints, and here and there cracks that run down it. Not on the turf at the lip.
+ */
+const ROCK = /* glsl */ `
+float rockHash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float rockNoise(vec3 x) {
+  vec3 i = floor(x), f = fract(x);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(rockHash(i), rockHash(i + vec3(1, 0, 0)), f.x), mix(rockHash(i + vec3(0, 1, 0)), rockHash(i + vec3(1, 1, 0)), f.x), f.y),
+             mix(mix(rockHash(i + vec3(0, 0, 1)), rockHash(i + vec3(1, 0, 1)), f.x), mix(rockHash(i + vec3(0, 1, 1)), rockHash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+}
+float rockDetail(vec3 p) {
+  if (p.y > -1.3) return 1.0;
+  float blotch = 0.86 + 0.28 * rockNoise(p * 0.45) + 0.1 * rockNoise(p * 2.3);
+  // Beds of stone a few metres thick, their joints soft and not everywhere.
+  float wobble = rockNoise(p * vec3(0.08, 0.0, 0.08)) * 1.6;
+  float bed = abs(fract(p.y / 3.4 + wobble) - 0.5);
+  float beds = 1.0 - 0.16 * smoothstep(0.38, 0.5, bed) * smoothstep(0.35, 0.6, rockNoise(p * 0.21 + 7.0));
+  // Cracks, here and there: down the face, and only where a patch of the rock is broken.
+  float crack = abs(rockNoise(p * vec3(0.7, 0.09, 0.7)) - 0.5);
+  float broken = smoothstep(0.58, 0.78, rockNoise(p * 0.13 + 3.0));
+  float cracks = 1.0 - 0.3 * broken * (1.0 - smoothstep(0.0, 0.05, crack));
+  float k = smoothstep(-1.3, -2.2, p.y);
+  return mix(1.0, blotch * beds * cracks, k);
+}
+`;
 
 /** Where the big tree stands: east of the house, a few steps back from the edge. */
 export const BIG_TREE = { x: -127, z: edgeZ(-127) - 3.2, height: 12.5 };
@@ -246,7 +274,13 @@ export function createCliff(level: Level): Cliff {
   group.name = 'Cliff';
   level.group.add(group);
   const { geometry, camera } = faceGeometry();
-  const material = hazed(new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: getToonGradientMap() }), 0.6);
+  const material = hazed(new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: getToonGradientMap() }), 0.6, {
+    key: 'rock',
+    change: (shader) => {
+      withWorld(shader);
+      shader.fragmentShader = shader.fragmentShader.replace('void main() {', `${ROCK}\nvoid main() {`).replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb *= rockDetail(vWorld);');
+    },
+  });
   const face = new THREE.Mesh(geometry, material);
   face.name = 'Cliff_Face';
   face.receiveShadow = true;
