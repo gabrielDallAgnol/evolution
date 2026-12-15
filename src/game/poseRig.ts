@@ -111,6 +111,12 @@ function away(value: number, [least, easeLow, easeHigh, most]: Axis, mostNow = m
   return 0;
 }
 
+/** The fingers, from the thumb. */
+const FINGER_NAMES = ['Thumb', 'Index', 'Middle', 'Ring', 'Pinky'] as const;
+/** How a hand lies when it holds nothing: a little curled. And the most each joint curls. */
+export const FINGERS_AT_REST = [0.1, 0.15, 0.15, 0.25, 0.35, 0.25, 0.28, 0.38, 0.27, 0.32, 0.42, 0.3, 0.36, 0.45, 0.32];
+const FINGERS_MOST = [0.7, 0.8, 0.9, 1.4, 1.6, 1.1, 1.4, 1.6, 1.1, 1.4, 1.6, 1.1, 1.4, 1.6, 1.1];
+
 /** Which way each elbow points by itself, from the chest: behind, below and a little out. */
 const ELBOW_WAY = [new THREE.Vector3(0.5, -0.6, -1), new THREE.Vector3(-0.5, -0.6, -1)] as const;
 
@@ -166,6 +172,8 @@ export interface Pose {
    * aimed goes where its wrist is sent and its palm follows the forearm; these three are then where its palm is.
    */
   aim: Pair<boolean>;
+  /** How far each joint of each finger is curled, in radians: thumb, index, middle, ring, little, three joints each. */
+  fingers: Pair<number[]>;
   palmAt: Pair<V3>;
   palmF: Pair<V3>;
   palmN: Pair<V3>;
@@ -212,7 +220,7 @@ export const badness = (r: Reading) => r.broken.reduce((sum, b) => sum + b.exces
 
 export function clonePose(p: Pose): Pose {
   const two = (v: Pair<V3>): Pair<V3> => [v[0].clone(), v[1].clone()];
-  return { ...p, hips: p.hips.clone(), hand: two(p.hand), handWorld: two(p.handWorld), elbow: two(p.elbow), foot: two(p.foot), knee: two(p.knee), footTurn: [p.footTurn[0], p.footTurn[1]], heel: [p.heel[0], p.heel[1]], palm: two(p.palm), aim: [p.aim[0], p.aim[1]], palmAt: two(p.palmAt), palmF: two(p.palmF), palmN: two(p.palmN), hang: [p.hang[0], p.hang[1]] };
+  return { ...p, hips: p.hips.clone(), hand: two(p.hand), handWorld: two(p.handWorld), elbow: two(p.elbow), foot: two(p.foot), knee: two(p.knee), footTurn: [p.footTurn[0], p.footTurn[1]], heel: [p.heel[0], p.heel[1]], palm: two(p.palm), aim: [p.aim[0], p.aim[1]], fingers: [[...p.fingers[0]], [...p.fingers[1]]], palmAt: two(p.palmAt), palmF: two(p.palmF), palmN: two(p.palmN), hang: [p.hang[0], p.hang[1]] };
 }
 
 export function lerpPose(a: Pose, b: Pose, t: number): Pose {
@@ -238,6 +246,7 @@ export function lerpPose(a: Pose, b: Pose, t: number): Pose {
     palm: [a.palm[0].clone().lerp(b.palm[0], t).normalize(), a.palm[1].clone().lerp(b.palm[1], t).normalize()],
     // Between a hand that is aimed and one that is not, it is aimed: from where the one palm was to where the other is.
     aim: [a.aim[0] || b.aim[0], a.aim[1] || b.aim[1]],
+    fingers: [a.fingers[0].map((x, i) => lerp(x, b.fingers[0][i], t)), a.fingers[1].map((x, i) => lerp(x, b.fingers[1][i], t))],
     palmAt: two(a.palmAt, b.palmAt),
     palmF: [a.palmF[0].clone().lerp(b.palmF[0], t).normalize(), a.palmF[1].clone().lerp(b.palmF[1], t).normalize()],
     palmN: [a.palmN[0].clone().lerp(b.palmN[0], t).normalize(), a.palmN[1].clone().lerp(b.palmN[1], t).normalize()],
@@ -358,6 +367,8 @@ export class PoseRig {
    */
   private readonly palmIn: Pair<{ at: V3; f: V3; n: V3; back: THREE.Quaternion }>;
   /** After the last solve: how far each forearm is rolled and each wrist bent, in radians. */
+  /** Each finger's three bones, and the line each one curls about, in the bone's own frame. */
+  private readonly fingerBones: Pair<Array<Array<{ bone: THREE.Object3D; rest: THREE.Quaternion; axis: V3 }>>>;
   private readonly rolled = [0, 0];
   private readonly bent = [0, 0];
   /** Standing: each wrist from its shoulder. */
@@ -519,6 +530,32 @@ export class PoseRig {
       return { at: middle.sub(wrist).applyQuaternion(turn), f: fIn, n: nIn, back: frame(fIn, nIn).invert() };
     }) as Pair<{ at: V3; f: V3; n: V3; back: THREE.Quaternion }>;
 
+    // The fingers: each joint curls about the line across its finger and the palm's facing, toward the palm; the
+    // thumb's about a line that brings it across the palm toward the other fingers.
+    this.fingerBones = SIDES.map((s, k) => {
+      const hand = this.bones.get(`${s}Hand`)!;
+      const handTurn = hand.getWorldQuaternion(new THREE.Quaternion());
+      const facing = this.palmIn[k].n.clone().applyQuaternion(handTurn);
+      const toLittle = this.at(`${s}HandPinky1`).sub(this.at(`${s}HandIndex1`)).normalize();
+      return FINGER_NAMES.map((name) => {
+        const three = [1, 2, 3].map((i) => this.bones.get(`${s}Hand${name}${i}`)!);
+        const along = this.at(`${s}Hand${name}3`).sub(this.at(`${s}Hand${name}1`)).normalize();
+        const toward = name === 'Thumb' ? facing.clone().multiplyScalar(0.6).addScaledVector(toLittle, 0.8).normalize() : facing;
+        const line = new THREE.Vector3().crossVectors(along, toward).normalize();
+        // Of the two ways round that line, the one that takes the fingertip toward the palm.
+        const tip = () => new THREE.Vector3().setFromMatrixPosition(three[2].matrixWorld);
+        const made = three.map((bone) => ({ bone, rest: bone.quaternion.clone(), axis: line.clone().applyQuaternion(bone.getWorldQuaternion(new THREE.Quaternion()).invert()) }));
+        const before = tip();
+        made[0].bone.quaternion.copy(made[0].rest).multiply(new THREE.Quaternion().setFromAxisAngle(made[0].axis, 0.3));
+        made[0].bone.updateMatrixWorld(true);
+        const wrongWay = tip().sub(before).dot(toward) < 0;
+        made[0].bone.quaternion.copy(made[0].rest);
+        made[0].bone.updateMatrixWorld(true);
+        if (wrongWay) for (const joint of made) joint.axis.negate();
+        return made;
+      });
+    }) as Pair<Array<Array<{ bone: THREE.Object3D; rest: THREE.Quaternion; axis: V3 }>>>;
+
     this.standing = this.makeStanding();
     this.hangs = SIDES.map((s, k) => this.standing.handWorld[k].clone().sub(this.at(`${s}Arm`))) as Pair<V3>;
     this.last = clonePose(this.standing);
@@ -571,6 +608,7 @@ export class PoseRig {
       heel: [0, 0],
       palm: [this.palmRest[0].clone(), this.palmRest[1].clone()],
       aim: [false, false],
+      fingers: [[...FINGERS_AT_REST], [...FINGERS_AT_REST]],
       palmAt: [new THREE.Vector3(), new THREE.Vector3()],
       palmF: [new THREE.Vector3(0, -1, 0), new THREE.Vector3(0, -1, 0)],
       palmN: [new THREE.Vector3(-1, 0, 0), new THREE.Vector3(1, 0, 0)],
@@ -624,6 +662,7 @@ export class PoseRig {
       const target = handTurn
         ? p.palmAt[k].clone().sub(this.palmIn[k].at.clone().applyQuaternion(handTurn))
         : (hold?.[k] ?? (p.hang[k] ? this.hangsAt(k) : p.pinned ? p.handWorld[k] : chest.localToWorld(p.hand[k].clone())));
+      this.curlFingers(k, p.fingers[k]);
       // A reach past the arm's length is met by the shoulder coming forward, up to 6 cm.
       const arm = this.arms[k].a;
       const from = new THREE.Vector3().setFromMatrixPosition(arm.matrixWorld);
@@ -733,6 +772,69 @@ export class PoseRig {
       p.palmF[k].copy(palm.fingers);
       p.palmN[k].copy(palm.facing);
     });
+  }
+
+  private curlFingers(k: number, curled: number[]): void {
+    this.fingerBones[k].forEach((finger, f) => finger.forEach((joint, j) => joint.bone.quaternion.copy(joint.rest).multiply(new THREE.Quaternion().setFromAxisAngle(joint.axis, curled[f * 3 + j]))));
+  }
+
+  /**
+   * Close a hand on a thing, in the pose the body is in: each finger curls joint by joint from its knuckle, each
+   * joint until the bone beyond it touches the thing (`away` is how far a place is from the thing's surface, in
+   * metres, negative inside it) or it has curled as far as it goes. Writes the curls into the pose and returns how
+   * many of the five fingers ended on the thing, and how deep the deepest finger is in it.
+   */
+  closeHand(p: Pose, k: number, away: (at: V3) => number, thick = 0.009): { on: number; deepCm: number } {
+    const hand = this.bones.get(`${SIDES[k]}Hand`)!;
+    const curled = new Array<number>(15).fill(0);
+    this.curlFingers(k, curled);
+    hand.updateMatrixWorld(true);
+    const at = (o: THREE.Object3D) => new THREE.Vector3().setFromMatrixPosition(o.matrixWorld);
+    let on = 0;
+    let deep = 0;
+    this.fingerBones[k].forEach((finger, f) => {
+      /** The ends of the bone beyond joint `j`: the next joint, or past the last one, the fingertip. */
+      const beyond = (j: number): [V3, V3] => {
+        const from = at(finger[j].bone);
+        if (j < 2) return [from, at(finger[j + 1].bone)];
+        return [from, from.clone().add(from.clone().sub(at(finger[1].bone)).normalize().multiplyScalar(0.028))];
+      };
+      const nearest = (j: number) => {
+        const [a, b] = beyond(j);
+        return Math.min(away(a.clone().lerp(b, 0.5)), away(b));
+      };
+      let touched = false;
+      for (let j = 0; j < 3; j++) {
+        const most = FINGERS_MOST[f * 3 + j];
+        let angle = 0;
+        const set = (to: number) => {
+          finger[j].bone.quaternion.copy(finger[j].rest).multiply(new THREE.Quaternion().setFromAxisAngle(finger[j].axis, to));
+          finger[j].bone.updateMatrixWorld(true);
+        };
+        // A bone that lies in the thing before it has curled at all (a thumb, on a thing under the palm) opens away
+        // from it first, as far as it has to and no more than a joint goes back.
+        set(0);
+        while (nearest(j) < thick && angle > -0.7) set((angle -= 0.06));
+        if (angle < 0) touched = true;
+        while (angle >= 0 && angle < most) {
+          const next = Math.min(most, angle + 0.06);
+          finger[j].bone.quaternion.copy(finger[j].rest).multiply(new THREE.Quaternion().setFromAxisAngle(finger[j].axis, next));
+          finger[j].bone.updateMatrixWorld(true);
+          if (nearest(j) < thick) {
+            touched = true;
+            break;
+          }
+          angle = next;
+        }
+        curled[f * 3 + j] = angle;
+        finger[j].bone.quaternion.copy(finger[j].rest).multiply(new THREE.Quaternion().setFromAxisAngle(finger[j].axis, angle));
+        finger[j].bone.updateMatrixWorld(true);
+        deep = Math.max(deep, thick - nearest(j));
+      }
+      if (touched) on++;
+    });
+    p.fingers[k] = curled;
+    return { on, deepCm: Math.max(0, (deep - thick) * 100) };
   }
 
   /** Where a palm is now: the middle of it, which way its fingers point and which way it faces. */

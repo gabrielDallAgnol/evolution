@@ -93,6 +93,8 @@ __POSE__.skin();                                // how deep each forearm, hand, 
 __POSE__.fuzz(110, 1);                          // the random test: 110 pulls, seed 1 (about 10 s; see below)
 __POSE__.put(found[0].pose);                    // show a pose the random test found
 __POSE__.aim('left', [0.2, 1, 0.3], [0, 0, 1], [0, 1, 0]);  // a palm at a place, fingers ahead, facing up
+__POSE__.lookAtHand('left');                    // the camera close on a hand, from the side its palm faces
+__POSE__.marks(false);                          // hide the dots and spots, to see the body and hands bare
 __POSE__.play('pick up the log');               // an action, in time, on the page
 __POSE__.rehearse('pick up the log');           // the same frame by frame, not drawn: where a rule broke on the way
 __POSE__.seek('pick up the log', 1.2);          // stand him at a time through it, to look
@@ -371,3 +373,32 @@ Not done (the fourth step of the plan): **the fingers do not close.** The palm i
 lie straight. Also: the log's grip changes from over it to under it between the knees and the chest, and the
 hands slide round it as it does; nothing yet says "a weight wants a hand beneath it" except that the action
 offers only under-grips at the chest.
+
+## Tenth round (15 December 2026): fingers that close
+
+**Each finger curls onto the thing** (`closeHand` in poseRig.ts). A pose now holds the curl of every finger joint
+(thumb, index, middle, ring, little; three joints each), and a hand holding nothing lies a little curled
+(`FINGERS_AT_REST`). To close a hand on a thing, each finger curls joint by joint from its knuckle: each joint
+turns until the bone beyond it touches the thing's surface, or it has curled as far as it goes. A bone that lies in
+the thing before it has curled at all opens away from it first (the thumb, on a thing under the palm). The thing is
+only its shape: how far a place is from its surface (`cylinder`, `roundThing` in poseLab.ts). Nothing about
+fingers is written for any thing.
+
+Which way a joint curls is worked out from the hand, not written: about the line across the finger and the palm's
+facing, the way that takes the fingertip toward the palm; the thumb's about a line that takes it across the palm
+toward the other fingers.
+
+In the actions the hands close as he takes a thing and are closed again at every key while he carries it, since
+the grip changes; the blend between keys is what is seen as closing.
+
+| Action | Fingers on the thing | Deepest a finger is in it |
+|---|---|---|
+| the log, on the ground and to the chest | 5 of 5, each hand | 0.9 cm |
+| the apple on the shelf | 3 of 5 | under 0.3 cm |
+| the mushroom | 2 of 5 | under 0.3 cm |
+
+Before the opening-away, a finger was 3.2 cm inside the log: the thumb, which at rest points to the palm's side.
+
+Still weak: **the thumb**. It closes onto a thing and keeps out of it, but it does not yet come round to face the
+fingers, so the mushroom is held between two fingers and not between finger and thumb. And a small thing does not
+decide how many fingers it needs.
