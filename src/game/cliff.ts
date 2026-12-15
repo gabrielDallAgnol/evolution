@@ -215,7 +215,7 @@ function falls(): { group: THREE.Group; update: (time: number) => void } {
     side: THREE.DoubleSide,
     fog: true,
   });
-  hazed(material, 0.45);
+  hazed(material, 0.45, undefined, true);
   const sheet = new THREE.Mesh(geometry, material);
   sheet.name = 'Falls_Sheet';
   sheet.renderOrder = 3;
@@ -232,7 +232,7 @@ function falls(): { group: THREE.Group; update: (time: number) => void } {
   const PUFFS = 26;
   const spray = new THREE.InstancedMesh(
     new THREE.PlaneGeometry(1, 1),
-    hazed(new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(canvas), transparent: true, depthWrite: false, color: 0xeef3f5, opacity: 0.5 }), 0.45),
+    hazed(new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(canvas), transparent: true, depthWrite: false, color: 0xeef3f5, opacity: 0.5 }), 0.45, undefined, true),
     PUFFS
   );
   spray.name = 'Falls_Spray';

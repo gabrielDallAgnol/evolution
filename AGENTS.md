@@ -108,7 +108,7 @@ does not happen again. The full guide is [docs/character-checks.md](docs/charact
 | **Asset check** | `npm run check:assets` | Triangle and texture budgets, clips, sockets, bones. |
 | **Turnaround check** | `python3 tools/check_turnaround_sheet.py <sheet> --strict` | Checks a 2×2 creature model sheet for `#FFFFFF` margins, height/width parity, front/back symmetry and mirrored opposite side views; `--slice` outputs centered `front/back/left/right` PNGs for `image_to_3d.sh`. |
 
-Useful switches: `?lab=elbows` starts on another joint; `?lab&body=file` and `?verify&body=file`
+Useful switches: `?hour=21` starts the game at that hour (the checks stay at noon); `?lab=elbows` starts on another joint; `?lab&body=file` and `?verify&body=file`
 use the body in the hero's own file, to compare; `?lab&gear=scavenger` shows a gear tier.
 
 The lab can be driven from the page's console, which is how an agent uses it:

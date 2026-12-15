@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { getToonGradientMap } from '../engine3d/toonMaterial';
+import { unlitLight } from './daytime';
 import { cardMeshes, type CardTree, photographTrees, turnToEye } from './treeCards';
 import { edgeZ, noise, riverZ, VALLEY_Y, valleyHeight, VILLAGE } from './hill';
 
@@ -22,15 +23,22 @@ const HAZE = /* glsl */ `
 #endif
 `;
 
-/** Give a material the far air in place of the fog. `thickness` 1 is the valley's; the cliff uses less. */
-export function hazed<M extends THREE.Material>(material: M, thickness = 1, more?: { key: string; change: (shader: THREE.WebGLProgramParametersWithUniforms) => void }): M {
+/**
+ * Give a material the far air in place of the fog. `thickness` 1 is the valley's; the cliff uses less.
+ * `unlit` is for what no light falls on (pictures, smoke, falling water): it is darkened at night
+ * as the lights are (daytime.ts), where it would otherwise glow.
+ */
+export function hazed<M extends THREE.Material>(material: M, thickness = 1, more?: { key: string; change: (shader: THREE.WebGLProgramParametersWithUniforms) => void }, unlit = false): M {
   (material as unknown as { fog: boolean }).fog = true;
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uHaze = { value: 0.62 * thickness };
-    shader.fragmentShader = shader.fragmentShader.replace('#include <fog_fragment>', HAZE).replace('void main() {', 'uniform float uHaze;\nvoid main() {');
+    if (unlit) shader.uniforms.uUnlit = unlitLight;
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <fog_fragment>', (unlit ? 'gl_FragColor.rgb *= uUnlit;\n' : '') + HAZE)
+      .replace('void main() {', `uniform float uHaze;${unlit ? '\nuniform float uUnlit;' : ''}\nvoid main() {`);
     more?.change(shader);
   };
-  material.customProgramCacheKey = () => `hazed${thickness}${more?.key ?? ''}`;
+  material.customProgramCacheKey = () => `hazed${thickness}${more?.key ?? ''}${unlit ? 'unlit' : ''}`;
   return material;
 }
 
@@ -283,7 +291,7 @@ function waters(fallsX: number): THREE.Mesh[] {
 }
 
 /** The village: houses with steep roofs round a green, a church tower, a mill, fields round about, and smoke. */
-function village(rand: () => number): { group: THREE.Group; smoke: THREE.Object3D[] } {
+function village(rand: () => number): { group: THREE.Group; smoke: THREE.Object3D[]; lamps: THREE.Vector3[] } {
   const group = new THREE.Group();
   group.name = 'Village';
   const walls = [0xd8cdb6, 0xcbbd9c, 0xe2d8c4, 0xb9a988, 0xc9b08a];
@@ -294,6 +302,9 @@ function village(rand: () => number): { group: THREE.Group; smoke: THREE.Object3
   const wallMats = walls.map((c) => hazed(new THREE.MeshLambertMaterial({ color: c })));
   const roofMats = roofs.map((c) => hazed(new THREE.MeshLambertMaterial({ color: c })));
   const smoke: THREE.Object3D[] = [];
+  // Windows that are lit at night: one or two on a long side of each house (with luck of their own, so the village stands as it did).
+  const lamps: THREE.Vector3[] = [];
+  const own = luck(5309);
   const house = (x: number, z: number, w: number, d: number, h: number, yaw: number, chimney = false) => {
     const y = valleyHeight(x, z) - 0.6;
     const one = new THREE.Group();
@@ -314,6 +325,12 @@ function village(rand: () => number): { group: THREE.Group; smoke: THREE.Object3
       smoke[smoke.length - 1].position.set(x + Math.cos(yaw) * w * 0.22 + Math.sin(yaw) * d * 0.2, y + h + 0.6 + w * 0.75, z - Math.sin(yaw) * w * 0.22 + Math.cos(yaw) * d * 0.2);
     }
     group.add(one);
+    for (const side of [-1, 1]) {
+      if (own() < 0.45) continue;
+      const along = (own() - 0.5) * d * 0.6;
+      const out = side * (w / 2 + 0.15);
+      lamps.push(new THREE.Vector3(x + Math.cos(yaw) * out + Math.sin(yaw) * along, y + 0.6 + Math.min(1.6, h * 0.4), z - Math.sin(yaw) * out + Math.cos(yaw) * along));
+    }
   };
   // Houses along two lanes that cross at the green, facing them.
   const lanes = [0.35, 0.35 + Math.PI / 2 + 0.2];
@@ -375,7 +392,7 @@ function village(rand: () => number): { group: THREE.Group; smoke: THREE.Object3
   }
   for (const m of group.children) m.matrixAutoUpdate = m.name === 'Mill_Sails';
   group.traverse((o) => o.updateMatrix());
-  return { group, smoke };
+  return { group, smoke, lamps };
 }
 
 /** Smoke from the village's chimneys: a few soft puffs each, rising and drifting off with the wind. */
@@ -390,7 +407,7 @@ function chimneySmoke(chimneys: THREE.Object3D[]): { mesh: THREE.InstancedMesh; 
   g.fillRect(0, 0, 64, 64);
   const map = new THREE.CanvasTexture(canvas);
   const PUFFS = 7;
-  const material = hazed(new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, color: 0xd9dde0, opacity: 0.55 }), 0.8);
+  const material = hazed(new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, color: 0xd9dde0, opacity: 0.55 }), 0.8, undefined, true);
   const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), material, Math.max(1, chimneys.length * PUFFS));
   mesh.name = 'Village_Smoke';
   mesh.frustumCulled = false;
@@ -573,6 +590,39 @@ function farTop(rand: () => number): { objects: THREE.Object3D[]; trees: CardTre
   return { objects: out, trees };
 }
 
+/** The village's lit windows, as points a few pixels wide that show through the dark and the air. */
+function windowLights(lamps: THREE.Vector3[]): { object: THREE.Object3D; show: (dark: number) => void } {
+  const geometry = new THREE.BufferGeometry().setFromPoints(lamps);
+  // A soft round dot.
+  const size = 32;
+  const data = new Uint8Array(size * size * 4);
+  for (let j = 0; j < size; j++) {
+    for (let i = 0; i < size; i++) {
+      const r = Math.hypot(i + 0.5 - size / 2, j + 0.5 - size / 2) / (size / 2);
+      const a = Math.max(0, 1 - r) ** 1.6;
+      data.set([255, 255, 255, Math.round(a * 255)], (j * size + i) * 4);
+    }
+  }
+  const dot = new THREE.DataTexture(data, size, size);
+  dot.needsUpdate = true;
+  const make = (px: number, color: number) =>
+    new THREE.Points(geometry, new THREE.PointsMaterial({ color, size: px, sizeAttenuation: false, map: dot, transparent: true, depthWrite: false, fog: false, toneMapped: false, opacity: 0 }));
+  const core = make(4, 0xffd08a);
+  const halo = make(14, 0xff9a40);
+  const object = new THREE.Group();
+  object.name = 'Village_Lights';
+  object.add(halo, core);
+  object.visible = false;
+  return {
+    object,
+    show: (dark) => {
+      object.visible = dark > 0.02;
+      (core.material as THREE.PointsMaterial).opacity = Math.min(1, dark * 1.4);
+      (halo.material as THREE.PointsMaterial).opacity = Math.min(1, dark * 1.4) * 0.35;
+    },
+  };
+}
+
 /**
  * Hawks circling over the valley, below the cliff's top: seen from above, they say how high home is.
  * Each is two dark wings that beat now and then and glide between.
@@ -584,7 +634,7 @@ function hawks(): { group: THREE.Group; update: (time: number) => void } {
   // A body and two long wings, tips swept back: 1.3 m across.
   wing.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0.35, 0.65, 0, -0.18, 0.12, 0, -0.05, 0, 0, 0.35, -0.12, 0, -0.05, -0.65, 0, -0.18, 0, 0, 0.35, 0.12, 0, -0.05, -0.12, 0, -0.05, 0, 0, -0.4, 0.12, 0, -0.05, -0.12, 0, -0.05], 3));
   wing.computeVertexNormals();
-  const material = hazed(new THREE.MeshBasicMaterial({ color: 0x2b2622, side: THREE.DoubleSide }), 0.8);
+  const material = hazed(new THREE.MeshBasicMaterial({ color: 0x2b2622, side: THREE.DoubleSide }), 0.8, undefined, true);
   const birds = [
     { x: -120, z: 150, y: -45, r: 38, speed: 0.11, phase: 0 },
     { x: -60, z: 220, y: -70, r: 55, speed: -0.08, phase: 2 },
@@ -618,7 +668,8 @@ function hawks(): { group: THREE.Group; update: (time: number) => void } {
 
 export interface Vista {
   group: THREE.Group;
-  update(time: number): void;
+  /** `light` is how light the day is (daytime.ts): 1 by day, 0 at night, when the village's windows are lit. */
+  update(time: number, light?: number): void;
   /**
    * Put the far woods' plain shapes away for cards with pictures of the woods' own tree models:
    * pines, then oaks and birches (see treeCards.ts). `prepare` readies the models' shaders to be photographed.
@@ -634,12 +685,13 @@ export function createVista(scene: THREE.Scene, fallsX: number): Vista {
   const town = village(rand);
   const smoke = chimneySmoke(town.smoke);
   const flying = hawks();
+  const lights = windowLights(town.lamps);
   const woods = farWoods(rand);
   const top = farTop(rand);
   // Cards go in here when the tree models are in (a group from the start, so the pool's mirror knows to leave it out).
   const cards = new THREE.Group();
   cards.name = 'Far_Cards';
-  group.add(valleyMesh(), ...woods.meshes, ...waters(fallsX), town.group, smoke.mesh, mountains(), tower(), ...top.objects, flying.group, cards);
+  group.add(valleyMesh(), ...woods.meshes, ...waters(fallsX), town.group, lights.object, smoke.mesh, mountains(), tower(), ...top.objects, flying.group, cards);
   group.traverse((o) => {
     o.castShadow = false;
     o.receiveShadow = false;
@@ -652,13 +704,16 @@ export function createVista(scene: THREE.Scene, fallsX: number): Vista {
       const all = [...models.pines.slice(0, 2), ...models.leafy.slice(0, 3)];
       if (all.length < 5) return;
       const sheet = photographTrees(renderer, all, prepare);
-      const material = hazed(new THREE.MeshBasicMaterial({ color: 0xffffff }), 1, { key: 'card', change: turnToEye });
+      const material = hazed(new THREE.MeshBasicMaterial({ color: 0xffffff }), 1, { key: 'card', change: turnToEye }, true);
       cards.add(...cardMeshes(sheet, woods.trees, material, 'Valley_Cards'), ...cardMeshes(sheet, top.trees, material, 'Top_Cards'));
       for (const mesh of [...woods.meshes, ...top.objects.filter((o) => o.name === 'Top_Firs')]) mesh.visible = false;
     },
-    update: (time) => {
+    update: (time, light = 1) => {
       smoke.update(time);
-      flying.update(time);
+      lights.show(1 - light);
+      // Hawks go to roost.
+      flying.group.visible = light > 0.4;
+      if (flying.group.visible) flying.update(time);
       if (sails) {
         sails.rotation.z = time * 0.35;
         sails.updateMatrix();

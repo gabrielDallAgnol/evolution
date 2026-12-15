@@ -9,6 +9,8 @@ export const skyUniforms = {
   /** 0 a few clouds .. 1 covered. */
   uOvercast: { value: 0.25 },
   uSkyTime: { value: 0 },
+  /** 0 by day .. 1 in the depth of the night (daytime.ts): stars come out. */
+  uNight: { value: 0 },
   /** Where the light comes from, lower than the sun that casts the shadows: a low sun is what makes water glitter. */
   uGleam: { value: new THREE.Vector3(SUN_OFFSET.x, 8.5, SUN_OFFSET.z).normalize() },
 };
@@ -20,6 +22,7 @@ uniform vec3 uSkyHigh;
 uniform vec3 uCloud;
 uniform float uOvercast;
 uniform float uSkyTime;
+uniform float uNight;
 uniform vec3 uGleam;
 float skyHash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float skyNoise(vec2 p) {
@@ -32,7 +35,16 @@ vec3 skyAt(vec3 d) {
   float up = clamp(d.y, 0.0, 1.0);
   vec3 c = mix(uSkyLow, uSkyHigh, pow(up, 0.6));
   float toward = max(dot(d, uGleam), 0.0);
-  c += vec3(1.0, 0.86, 0.62) * (0.22 * pow(toward, 6.0) + 0.35 * pow(toward, 60.0)) * (1.0 - uOvercast * 0.95);
+  c += vec3(1.0, 0.86, 0.62) * (0.22 * pow(toward, 6.0) + 0.35 * pow(toward, 60.0)) * (1.0 - uOvercast * 0.95) * (1.0 - uNight);
+  if (uNight > 0.0) {
+    // Stars: a few to a patch of sky, twinkling, gone behind cloud and low down in the air.
+    vec2 sp = d.xz / (up + 0.35) * 160.0;
+    vec2 cell = floor(sp);
+    float h = skyHash(cell);
+    float star = step(0.985, h) * (1.0 - smoothstep(0.06, 0.2, length(sp - cell - 0.5)));
+    star *= 0.6 + 0.4 * sin(uSkyTime * 3.0 + h * 90.0);
+    c += vec3(0.85, 0.9, 1.0) * star * uNight * uNight * smoothstep(0.04, 0.3, d.y) * (1.0 - uOvercast);
+  }
   vec2 p = d.xz / (up + 0.18) * 1.5 + uSkyTime * vec2(0.012, 0.007);
   float n = 0.5 * skyNoise(p) + 0.27 * skyNoise(p * 2.1 + 7.0) + 0.15 * skyNoise(p * 4.3 + 3.0) + 0.08 * skyNoise(p * 8.7);
   float cover = smoothstep(0.66 - 0.5 * uOvercast, 0.86 - 0.3 * uOvercast, n + 0.12);

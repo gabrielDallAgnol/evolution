@@ -39,6 +39,7 @@ import { createVista } from './vista';
 import { depthAt, restHeight, shoreAt, WATER_Y } from './land';
 import { createWater, wetGround } from './water';
 import { createWeather } from './weather';
+import { createDaytime } from './daytime';
 import { RainMap } from './rainMap';
 import { markSkin, STUFF, Wetness, type Stuff } from './wetness';
 import { Chop, CHOP_SECONDS, CONTACT, CUT_EDGE, FREE, STRIKE } from './chop';
@@ -211,6 +212,7 @@ export function startGame(): void {
     { touch: (x, z) => water.disturb(x, z, 0.1, 0.007 + Math.random() * 0.008) },
     modes.has('rain') ? 'rain' : ['verify', 'moves', 'lab', 'look', 'fair'].some((mode) => modes.has(mode)) ? 'fair' : 'changing'
   );
+  const daytime = createDaytime(scene, keyLight, modes);
   const rainMap = new RainMap(scene, level.group);
   const wetness = new Wetness(rainMap, (x, y, z) => particles.spawnDrip(x, y, z));
   // (The valley is far below the pool's rim and none of it shows in the water: drawn in the mirror as well, it doubled what the valley costs.)
@@ -2656,11 +2658,13 @@ export function startGame(): void {
       forest.update(dt, camera, camFocus, body, renderer);
       if (controller.hitstopTimer <= 0) stirWater(dt);
       weather.update(dt, camera, camFocus);
+      daytime.update(dt);
+      daytime.apply();
       smallLife?.update(dt, body, weather.rain);
       water.update(dt, camFocus);
       sceneryTime += dt;
       cliff.update(sceneryTime);
-      vista.update(sceneryTime);
+      vista.update(sceneryTime, daytime.light);
       // Who is in the rain, and how wet they are.
       const rains = weather.rain > 0.01;
       if (rains || weather.held > 0 || weather.wet > 0) rainMap.update(renderer, dt, camFocus, wetness.things, handle.manual);
@@ -2674,7 +2678,8 @@ export function startGame(): void {
       bellIn -= dt;
       if (bellIn <= 0) {
         bellIn = 70 + Math.random() * 90;
-        if (screen === 'playing') audio.villageBell(open * open * (1 - weather.rain));
+        // (Not at night: the village is asleep.)
+        if (screen === 'playing' && daytime.light > 0.5) audio.villageBell(open * open * (1 - weather.rain));
       }
       // The controls are there to be learnt: after a while in play they step back (a pause brings them up again).
       played = screen === 'playing' ? played + dt : 0;
@@ -2727,6 +2732,7 @@ export function startGame(): void {
     house,
     water,
     weather,
+    daytime,
     wetness,
     rainMap,
     slimes,

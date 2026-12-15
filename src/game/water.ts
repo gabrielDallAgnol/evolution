@@ -4,6 +4,7 @@ import { WATER_LIGHT_PARS, waterUniforms } from '../engine3d/waterLight';
 import { createToonMaterial } from '../engine3d/toonMaterial';
 import { depthAt, flowAt, landHeight, POOL, shoreAt, streamLine, SURVEY, surveyed, WATER_Y, WET_LAND } from './land';
 import { RIPPLE_PARS, SKY_PARS, skyUniforms } from './skyLight';
+import { unlitLight } from './daytime';
 
 /**
  * The water: the pool west of the house and the stream through it. What makes it look like water is
@@ -435,7 +436,7 @@ uniform sampler2D uSwims;
 uniform vec2 uScreen;
 uniform sampler2D uRings;
 uniform vec2 uRingsAt;
-uniform float uMirrorPart, uWaves, uRingsPart, uCaustics, uGlitter, uFoam;
+uniform float uMirrorPart, uWaves, uRingsPart, uCaustics, uGlitter, uFoam, uUnlit;
 ${WATER_LIGHT_PARS}${SKY_PARS}${RIPPLE_PARS}${MIRROR_PARS}
 
 vec3 toLinear(vec3 c) { return mix(pow(c * 0.9478672986 + 0.0521327014, vec3(2.4)), c * 0.0773993808, vec3(lessThanEqual(c, vec3(0.04045)))); }
@@ -499,7 +500,7 @@ void main() {
   float over = mix(depth, clamp(swims.r / max(swims.g, 0.01), 0.0, depth) * 0.28, swims.g);
   float through = over * (1.0 + 0.9 / max(-down.y, 0.35));
   vec3 left = exp(-through * vec3(1.7, 0.5, 0.75));
-  vec3 own = vec3(0.028, 0.105, 0.088) * (0.55 + 0.6 * sun) * (1.0 - 0.25 * uOvercast);
+  vec3 own = vec3(0.028, 0.105, 0.088) * (0.55 + 0.6 * sun) * (1.0 - 0.25 * uOvercast) * uUnlit;
   vec3 color = bed * left + own * (1.0 - exp(-through * 1.15));
 
   // ----- What it mirrors -----
@@ -531,7 +532,7 @@ void main() {
   float rim = smoothstep(0.022, 0.0, depth + lace * 0.015) * 0.26 * (1.0 - 0.7 * uOvercast);
   float flecks = smoothstep(0.34, 0.62, fleck + lace * 0.3) * smoothstep(0.35, 0.65, pace) * 0.42;
   float broken = smoothstep(0.03, 0.08, abs(h0)) * near * 0.3 * smoothstep(0.1, 0.3, depth) * (1.0 - uRain) * smoothstep(-0.2, 0.5, lace);
-  color = mix(color, vec3(0.62, 0.67, 0.64) * (0.6 + 0.4 * sun), clamp((rim + flecks + broken) * uFoam, 0.0, 0.7));
+  color = mix(color, vec3(0.62, 0.67, 0.64) * (0.6 + 0.4 * sun) * uUnlit, clamp((rim + flecks + broken) * uFoam, 0.0, 0.7));
 
   gl_FragColor = linearToOutputTexel(vec4(color, smoothstep(-0.012, 0.02, depth)));
   #include <fog_fragment>
@@ -595,6 +596,7 @@ export function createWater(level: { group: THREE.Group }): Water {
       uCaustics: parts.caustics,
       uGlitter: parts.glitter,
       uFoam: parts.foam,
+      uUnlit: unlitLight,
     },
     vertexShader: surfaceVertex,
     fragmentShader: surfaceFragment,
