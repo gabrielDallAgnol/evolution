@@ -253,3 +253,20 @@ Not done: a knee on the ground is counted as carrying weight but no pose button 
 What comes out: hips on the ground, knees 21 cm up, feet on their heels, the trunk leaning back 24°; no rule
 broken, the hips at 48% (forward 105° of 121°) and the back at 46%. Leaning back is the search easing the hips,
 as a person does. His hands hang behind him and do not yet carry weight: propping on them would ease the back.
+
+## Seventh round (15 December 2026): sitting, the hips at 100%, and his boots out of reach
+
+The owner sat him upright on the ground: hips at 100%, and a hand could not be brought to a boot.
+
+**The number was right and the cause was the trunk.** Sitting with the knees up, the thighs are already 117°
+forward of the pelvis, of the 119° a hip goes with the knee that much bent. But a lean of the trunk was always
+split in one share, 45% to the back and 55% to the pelvis turning on the hips, so 4° more lean was refused by the
+hips with the back bent 2° of its 50°. A person whose hips are at their end rounds his back.
+
+Now the back rounds by itself (`curl` in the pose, the `round back` slider, and a part the body varies while
+following). The chest dot gives the pelvis as much of a lean as the hips allow and the rest to the back, worked out
+from where the dot is pulled and not from the pose before, so it comes out the same each time (standing it is as
+it was: a pull to 45° forward is lean 45°, curl 0°; sitting, lean 3°, curl 37°).
+
+Sitting on the ground, both hands pulled to his toes: the back rounds 47° to 49° and the fingertips come within
+0.11 m of the joint of the toes (the hands are on the boots) at a cap of 70%, the back at 69% and the hips at 70%.

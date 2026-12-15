@@ -128,6 +128,8 @@ export interface Pose {
   lean: number;
   side: number;
   twist: number;
+  /** The back rounded forward by itself, the pelvis staying as it is, in radians (negative: arched). */
+  curl: number;
   /** The head forward, to his left, and turned to his left. */
   nod: number;
   tilt: number;
@@ -203,6 +205,7 @@ export function lerpPose(a: Pose, b: Pose, t: number): Pose {
     lean: lerp(a.lean, b.lean, t),
     side: lerp(a.side, b.side, t),
     twist: lerp(a.twist, b.twist, t),
+    curl: lerp(a.curl, b.curl, t),
     nod: lerp(a.nod, b.nod, t),
     tilt: lerp(a.tilt, b.tilt, t),
     turn: lerp(a.turn, b.turn, t),
@@ -503,6 +506,7 @@ export class PoseRig {
       lean: 0,
       side: 0,
       twist: 0,
+      curl: 0,
       nod: 0,
       tilt: 0,
       turn: 0,
@@ -542,10 +546,12 @@ export class PoseRig {
     const Z = new THREE.Vector3(0, 0, 1);
     const turn = (y: number, x: number, z: number) =>
       new THREE.Quaternion().setFromAxisAngle(Y, y).multiply(new THREE.Quaternion().setFromAxisAngle(X, x)).multiply(new THREE.Quaternion().setFromAxisAngle(Z, -z));
-    const spineLean = clamp(p.lean * SPINE_SHARE, AXES.spineBend[0] * RAD, AXES.spineBend[3] * RAD);
+    // Of a lean the back takes its share and the pelvis the rest; the back can round further by itself (`curl`).
+    const shared = clamp(p.lean * SPINE_SHARE, AXES.spineBend[0] * RAD, AXES.spineBend[3] * RAD);
+    const spineLean = shared + p.curl;
     const hips = this.bones.get('Hips')!;
     hips.position.copy(hips.parent!.worldToLocal(p.hips.clone()));
-    hips.quaternion.premultiply(turn(0, p.lean - spineLean, p.side * (1 - SPINE_SIDE_SHARE)));
+    hips.quaternion.premultiply(turn(0, p.lean - shared, p.side * (1 - SPINE_SIDE_SHARE)));
     for (const name of ['Spine', 'Spine1', 'Spine2']) this.bones.get(name)!.quaternion.multiply(turn(p.twist / 3, spineLean / 3, (p.side * SPINE_SIDE_SHARE) / 3));
     for (const name of ['Neck', 'Head']) this.bones.get(name)!.quaternion.multiply(turn(p.turn / 2, p.nod / 2, p.tilt / 2));
     this.root.updateMatrixWorld(true);
@@ -783,7 +789,7 @@ export class PoseRig {
       ['tilt', p.tilt * DEG, AXES.headTilt],
       ['turn', p.turn * DEG, AXES.headTurn],
     ]);
-    const spineLean = clamp(p.lean * SPINE_SHARE, AXES.spineBend[0] * RAD, AXES.spineBend[3] * RAD) * DEG;
+    const spineLean = (clamp(p.lean * SPINE_SHARE, AXES.spineBend[0] * RAD, AXES.spineBend[3] * RAD) + p.curl) * DEG;
     add('back', at('Spine'), pull(at('Spine'), [belly, chest, head, ...armLumps(0), ...armLumps(1)]), STRENGTH.back, [
       ['bent', spineLean, AXES.spineBend],
       ['to the side', p.side * SPINE_SIDE_SHARE * DEG, AXES.spineSide],

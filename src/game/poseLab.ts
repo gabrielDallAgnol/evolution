@@ -160,10 +160,29 @@ export async function startPoseLab(): Promise<void> {
     {
       name: 'chest',
       bone: 'Neck',
-      pull: (p, at) => {
+      pull: (p, at, r) => {
         const u = at.clone().sub(p.hips);
-        p.lean = Math.atan2(u.z, u.y);
+        const lean = Math.atan2(u.z, u.y);
         p.side = Math.atan2(u.x, Math.hypot(u.y, u.z));
+        // The pelvis goes with the lean as far as the hips let it; past that the back rounds by itself. Worked out
+        // from where the dot is asked to be and not from the pose he is in, so that it comes out the same each time.
+        const hipsStop = (with_: number) => {
+          const tried = clonePose(p);
+          [tried.lean, tried.curl] = [with_, 0];
+          return r.read(tried).broken.some((b) => b.rule === 'range' && / hip /.test(b.text));
+        };
+        let far = lean;
+        if (lean > 0 && hipsStop(lean)) {
+          let [lo, hi] = [Math.min(0, lean), lean];
+          for (let n = 0; n < 6; n++) {
+            const mid = (lo + hi) / 2;
+            if (hipsStop(mid)) hi = mid;
+            else lo = mid;
+          }
+          far = lo;
+        }
+        r.solve(pose);
+        [p.lean, p.curl] = [far, Math.min(0.85, (lean - far) * 1.6)];
       },
     },
     {
@@ -271,6 +290,7 @@ export async function startPoseLab(): Promise<void> {
   const sliders = [
     slider('carried', 0, 60, 1, (p) => p.load, (p, v) => (p.load = v), ' kg'),
     slider('turn chest', -70, 70, 1, (p) => p.twist * DEG, (p, v) => (p.twist = v / DEG), '°'),
+    slider('round back', -20, 50, 1, (p) => p.curl * DEG, (p, v) => (p.curl = v / DEG), '°'),
     slider('turn head', -90, 90, 1, (p) => p.turn * DEG, (p, v) => (p.turn = v / DEG), '°'),
   ];
   sliders.push(
@@ -367,6 +387,7 @@ export async function startPoseLab(): Promise<void> {
     { of: 'chest', step: 0.04, get: (p) => p.lean, set: (p, v) => (p.lean = v) },
     { of: 'chest', step: 0.04, get: (p) => p.side, set: (p, v) => (p.side = v) },
     { of: 'chest', step: 0.04, get: (p) => p.twist, set: (p, v) => (p.twist = v) },
+    { of: 'back', step: 0.05, get: (p) => p.curl, set: (p, v) => (p.curl = v) },
     { of: 'head', step: 0.04, get: (p) => p.nod, set: (p, v) => (p.nod = v) },
     // Each hand bent at the wrist, two ways: so that fingers can lie along the ground and not go into it.
     ...[0, 1].flatMap((k) =>
@@ -416,9 +437,9 @@ export async function startPoseLab(): Promise<void> {
       cost += r.joints.reduce((sum, j) => sum + 40 * Math.max(0, j.stress - 0.7) ** 2, 0);
       for (const n of [0, 1]) if (hold[n]) cost += (rig.handShort(n) / 0.03) ** 2;
       cost += Math.max(0, (0.04 - r.margin) / 0.04) ** 2;
-      cost += 0.5 * (made.lean + made.nod) ** 2;
+      cost += 0.5 * (made.lean + made.curl + made.nod) ** 2;
       // Moving at all costs a little: a change that gains next to nothing is not made, so the body does not wander.
-      cost += 0.15 * ((q.hips.distanceTo(pose.hips) / 0.04) ** 2 + ((q.lean - pose.lean) ** 2 + (q.side - pose.side) ** 2 + (q.twist - pose.twist) ** 2 + (q.nod - pose.nod) ** 2) / 0.15 ** 2);
+      cost += 0.15 * ((q.hips.distanceTo(pose.hips) / 0.04) ** 2 + ((q.lean - pose.lean) ** 2 + (q.side - pose.side) ** 2 + (q.twist - pose.twist) ** 2 + (q.curl - pose.curl) ** 2 + (q.nod - pose.nod) ** 2) / 0.15 ** 2);
       cost += 0.15 * (q.palm[0].angleTo(pose.palm[0]) ** 2 + q.palm[1].angleTo(pose.palm[1]) ** 2 + q.elbow[0].angleTo(pose.elbow[0]) ** 2 + q.elbow[1].angleTo(pose.elbow[1]) ** 2 + (q.heel[0] - pose.heel[0]) ** 2 + (q.heel[1] - pose.heel[1]) ** 2) / 0.3 ** 2;
       return { cost, made, fine: over === 0 };
     };
