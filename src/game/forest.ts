@@ -61,7 +61,7 @@ const uniforms = {
  * face the camera about their own middles (see tools/blender/build_trees.py). `parts` is for soft
  * low growth that gives way to the hero: grass, ferns, bushes. Never wood, which does not bend.
  */
-function addForestShader(mat: THREE.Material, sway: number, seeThrough: boolean, clumps = false, parts = false): void {
+export function addForestShader(mat: THREE.Material, sway: number, seeThrough: boolean, clumps = false, parts = false): void {
   const inner = mat.onBeforeCompile;
   const innerKey = inner.toString();
   mat.onBeforeCompile = (shader, renderer) => {

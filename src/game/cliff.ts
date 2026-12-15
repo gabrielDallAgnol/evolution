@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { getToonGradientMap } from '../engine3d/toonMaterial';
 import { loadStaticGlb } from './assets';
+import { addForestShader } from './forest';
 import { edgeZ, FALLS_X, noise, valleyHeight } from './hill';
 import { WATER_Y } from './land';
 import type { Level } from './level';
@@ -309,6 +310,17 @@ export function createCliff(level: Level): Cliff {
     model.position.set(BIG_TREE.x, -box.min.y * scale - 0.05, BIG_TREE.z);
     model.rotation.y = 2.2;
     model.name = 'Big_Tree';
+    // Drawn as the woods' trees are: leaves in clumps that face the eye, stirring in the wind like the rest.
+    const seen = new Set<THREE.Material>();
+    model.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+        if (seen.has(m)) continue;
+        seen.add(m);
+        addForestShader(m, m.alphaTest > 0 ? 0.0011 / scale : 0, false, mesh.geometry.hasAttribute('_center'));
+      }
+    });
     group.add(model);
     const r = 0.34 * scale;
     level.blockers.push({ x0: BIG_TREE.x - r, x1: BIG_TREE.x + r, z0: BIG_TREE.z - r, z1: BIG_TREE.z + r, y0: 0, y1: 4, round: r });
