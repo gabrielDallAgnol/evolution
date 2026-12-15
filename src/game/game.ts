@@ -34,7 +34,7 @@ import { buildLevel, groundHeight, moveBody, blocked, HOUSE, TRACK, type Body, t
 import { addDaylight, setPicture, SHADOW_HALF, SUN_OFFSET } from './daylight';
 import { createForest } from './forest';
 import { createCliff } from './cliff';
-import { FALLS_X, toEdge } from './hill';
+import { EDGE_MARGIN, edgeZ, FALLS_X, toEdge } from './hill';
 import { createVista } from './vista';
 import { depthAt, restHeight, shoreAt, WATER_Y } from './land';
 import { createWater, wetGround } from './water';
@@ -1271,6 +1271,11 @@ export function startGame(): void {
   const _handTo = new THREE.Vector3();
   const _palmTo = new THREE.Vector3();
   let sips = 0;
+  /** How much the hero is looking over the cliff's edge, 0..1. */
+  let peer = 0;
+  const _overEdge = new THREE.Vector3();
+  /** How hard the hero brakes coming up to the cliff's edge, m/s². */
+  const EDGE_BRAKE = 2.6;
   /** How far the cupped hand has come up to the mouth, 0..1: the head comes up to meet it. */
   let drinkUp = 0;
   /** Plucked, and not yet eaten. */
@@ -2062,6 +2067,21 @@ export function startGame(): void {
         body.vz *= k;
       }
     }
+    // Coming to the cliff's edge, the hero slows to stop at the lip rather than being stopped there: no
+    // faster toward it than would bring them to a halt, braking gently, at the place they stop (hill.ts).
+    {
+      const lip = toEdge(body.x, body.z) - (EDGE_MARGIN + body.radius * 0.5);
+      if (lip < 4) {
+        const slope = (edgeZ(body.x + 0.5) - edgeZ(body.x - 0.5)) / 1;
+        const [nx, nz] = [-slope / Math.hypot(slope, 1), 1 / Math.hypot(slope, 1)];
+        const toward = body.vx * nx + body.vz * nz;
+        const most = Math.max(0.55, Math.sqrt(2 * EDGE_BRAKE * Math.max(0, lip)));
+        if (toward > most) {
+          body.vx -= nx * (toward - most);
+          body.vz -= nz * (toward - most);
+        }
+      }
+    }
     moveBody(body, level, dt);
 
     // ----- State for the game's own events (slash trail, combos) -----
@@ -2194,6 +2214,20 @@ export function startGame(): void {
     if (!thing && stood > 0 && stood < glance.until) {
       const yaw = heroYaw + glance.yaw;
       lookTarget.set(body.x + Math.sin(yaw) * 8, body.y + 1.4 + glance.pitch * 8, body.z + Math.cos(yaw) * 8);
+    }
+    // At the cliff's edge, facing it, the eyes go over the lip and down, and the hero settles a little
+    // lower, weight back: someone at a 120 m drop does not stand there as on flat ground.
+    {
+      const lip = toEdge(body.x, body.z);
+      const slope = edgeZ(body.x + 0.5) - edgeZ(body.x - 0.5);
+      const facingOut = (facing.x * -slope + facing.y) / Math.hypot(slope, 1);
+      const wanted = !thing && !task && !carried && controller.state !== 'attack' && controller.state !== 'dodge' ? THREE.MathUtils.smoothstep(2.6 - lip, 0, 1.6) * THREE.MathUtils.smoothstep(facingOut, 0.2, 0.7) * (1 - THREE.MathUtils.smoothstep(speed, 0.8, 2)) : 0;
+      peer += (wanted - peer) * (1 - Math.exp(-3 * dt));
+      if (peer > 0.01) {
+        lookTarget.lerp(_overEdge.set(body.x + facing.x * 5, body.y - 7, body.z + facing.y * 5), peer);
+        crouch = Math.max(crouch, 0.14 * peer);
+        leanForward = Math.max(leanForward, 0.1 * peer);
+      }
     }
   };
 
