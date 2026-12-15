@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { getToonGradientMap } from '../engine3d/toonMaterial';
+import { cardMeshes, type CardTree, photographTrees, turnToEye } from './treeCards';
 import { edgeZ, noise, riverZ, VALLEY_Y, valleyHeight, VILLAGE } from './hill';
 
 /**
@@ -162,7 +163,7 @@ function valleyMesh(): THREE.Mesh {
 }
 
 /** The valley's woods: plain cones and rounds, many to one draw, thinned out with distance. */
-function farWoods(rand: () => number): THREE.InstancedMesh[] {
+function farWoods(rand: () => number): { meshes: THREE.InstancedMesh[]; trees: CardTree[] } {
   // (A fir is two cones, one on the other; a leafy tree a lumpy ball on a short trunk.)
   const cone = mergeGeometries([new THREE.ConeGeometry(1, 0.7, 7).translate(0, 0.45, 0), new THREE.ConeGeometry(0.7, 0.55, 7).translate(0, 0.85, 0)])!;
   const ball = new THREE.IcosahedronGeometry(1, 0);
@@ -209,7 +210,21 @@ function farWoods(rand: () => number): THREE.InstancedMesh[] {
     mesh.computeBoundingSphere();
     out.push(mesh);
   }
-  return out;
+  // The same trees, for cards once the tree models have loaded: firs are pines, rounds oaks or birches.
+  const own = luck(41);
+  const trees = place.map((p) => ({ x: p.x, y: p.y + 0.3, z: p.z, height: p.s * (p.kind === 0 ? 1.6 : 1.45), model: p.kind === 0 ? Math.floor(own() * 2) : 2 + Math.floor(own() * 3), tint: cardTint(own) }));
+  return { meshes: out, trees };
+}
+
+/** Luck of its own, so that what draws on it does not move what grew before it. */
+function luck(seed: number): () => number {
+  return () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+}
+
+/** Colour for a far tree's card: its own picture, a little darker or warmer here and there. */
+function cardTint(rand: () => number): THREE.Color {
+  const t = new THREE.Color(1, 1, 1).multiplyScalar(0.6 + rand() * 0.25);
+  return t.multiply(new THREE.Color(0.9, 1, 0.85).lerp(new THREE.Color(1, 1, 1), rand()));
 }
 
 /** A ribbon of water along a line of points, `width` across, a little above the bed. */
@@ -489,7 +504,7 @@ function tower(): THREE.Mesh {
  * along the whole cliff, so that from the edge the cliff is seen running off with land on top of it.
  * A little below the ground of the woods, which covers it where both are.
  */
-function farTop(rand: () => number): THREE.Object3D[] {
+function farTop(rand: () => number): { objects: THREE.Object3D[]; trees: CardTree[] } {
   const xs: number[] = [];
   for (let x = -1500; x <= 1500; x += Math.abs(x + 150) < 300 ? 10 : 30) xs.push(x);
   const position: number[] = [];
@@ -527,6 +542,8 @@ function farTop(rand: () => number): THREE.Object3D[] {
   const material = hazed(new THREE.MeshToonMaterial({ gradientMap: getToonGradientMap() }), 1, INKED);
   const blocks = new Map<string, THREE.Matrix4[]>();
   const tones: THREE.Color[] = [];
+  const trees: CardTree[] = [];
+  const own = luck(77);
   for (let tries = 0, placed = 0; tries < 40000 && placed < 7000; tries++) {
     const x = -1100 + rand() * 2200;
     const z = -900 + rand() * 1000;
@@ -538,6 +555,7 @@ function farTop(rand: () => number): THREE.Object3D[] {
     if (!blocks.has(key)) blocks.set(key, []);
     blocks.get(key)!.push(new THREE.Matrix4().compose(new THREE.Vector3(x, -0.4, z), new THREE.Quaternion().setFromAxisAngle(THREE.Object3D.DEFAULT_UP, rand() * 6.3), new THREE.Vector3(s * 0.34, s * 1.2, s * 0.34)));
     tones.push(new THREE.Color([0x34472e, 0x3d5233, 0x2f3f2b][Math.floor(rand() * 3)]));
+    trees.push({ x, y: -0.2, z, height: s * 1.5, model: Math.floor(own() * 2), tint: cardTint(own) });
     placed++;
   }
   const out: THREE.Object3D[] = [ground];
@@ -552,7 +570,7 @@ function farTop(rand: () => number): THREE.Object3D[] {
     mesh.computeBoundingSphere();
     out.push(mesh);
   }
-  return out;
+  return { objects: out, trees };
 }
 
 /**
@@ -601,6 +619,11 @@ function hawks(): { group: THREE.Group; update: (time: number) => void } {
 export interface Vista {
   group: THREE.Group;
   update(time: number): void;
+  /**
+   * Put the far woods' plain shapes away for cards with pictures of the woods' own tree models:
+   * pines, then oaks and birches (see treeCards.ts). `prepare` readies the models' shaders to be photographed.
+   */
+  cardTrees(renderer: THREE.WebGLRenderer, models: { pines: THREE.Object3D[]; leafy: THREE.Object3D[] }, prepare?: (on: boolean) => void): void;
 }
 
 export function createVista(scene: THREE.Scene, fallsX: number): Vista {
@@ -611,7 +634,12 @@ export function createVista(scene: THREE.Scene, fallsX: number): Vista {
   const town = village(rand);
   const smoke = chimneySmoke(town.smoke);
   const flying = hawks();
-  group.add(valleyMesh(), ...farWoods(rand), ...waters(fallsX), town.group, smoke.mesh, mountains(), tower(), ...farTop(rand), flying.group);
+  const woods = farWoods(rand);
+  const top = farTop(rand);
+  // Cards go in here when the tree models are in (a group from the start, so the pool's mirror knows to leave it out).
+  const cards = new THREE.Group();
+  cards.name = 'Far_Cards';
+  group.add(valleyMesh(), ...woods.meshes, ...waters(fallsX), town.group, smoke.mesh, mountains(), tower(), ...top.objects, flying.group, cards);
   group.traverse((o) => {
     o.castShadow = false;
     o.receiveShadow = false;
@@ -620,6 +648,14 @@ export function createVista(scene: THREE.Scene, fallsX: number): Vista {
   const sails = town.group.getObjectByName('Mill_Sails');
   return {
     group,
+    cardTrees: (renderer, models, prepare) => {
+      const all = [...models.pines.slice(0, 2), ...models.leafy.slice(0, 3)];
+      if (all.length < 5) return;
+      const sheet = photographTrees(renderer, all, prepare);
+      const material = hazed(new THREE.MeshBasicMaterial({ color: 0xffffff }), 1, { key: 'card', change: turnToEye });
+      cards.add(...cardMeshes(sheet, woods.trees, material, 'Valley_Cards'), ...cardMeshes(sheet, top.trees, material, 'Top_Cards'));
+      for (const mesh of [...woods.meshes, ...top.objects.filter((o) => o.name === 'Top_Firs')]) mesh.visible = false;
+    },
     update: (time) => {
       smoke.update(time);
       flying.update(time);

@@ -35,6 +35,8 @@ export interface Forest {
   mirrored: (on: boolean) => void;
   /** Resolves when every model has loaded (or turned out to be missing). */
   ready: Promise<void>;
+  /** Each kind of tree's model, as it is drawn here, once loaded: the far woods take pictures of them (treeCards.ts). */
+  treeModels: Map<TreeKind, THREE.Object3D>;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -752,6 +754,7 @@ export function createForest(level: Level): Forest {
 
   // ----- Models: the trees, and the stumps, fallen trunks and saplings between them -----
   const treeItems = new Map<TreeInstance, { item: Item; batch: Batch; model: THREE.Group }>();
+  const treeModels = new Map<TreeKind, THREE.Object3D>();
 
   const loadTrees = async (kind: TreeKind) => {
     const mine = level.trees.filter((t) => t.kind === kind);
@@ -764,6 +767,7 @@ export function createForest(level: Level): Forest {
       return;
     }
     const parts = forestParts(model, 0.0011);
+    treeModels.set(kind, model);
     const batch = new Batch(group, parts, items, { detail: 26, castShadow: true, ink });
     batches.push(batch);
     mine.forEach((t, i) => treeItems.set(t, { item: items[i], batch, model }));
@@ -860,6 +864,7 @@ export function createForest(level: Level): Forest {
     standAlone,
     update,
     ready,
+    treeModels,
     fallen,
     fruitBushes,
     clearFor,

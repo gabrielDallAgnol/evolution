@@ -30,7 +30,7 @@ import {
   type ActionId,
   type StanceId,
 } from './heroBehaviour';
-import { buildLevel, groundHeight, moveBody, blocked, HOUSE, TRACK, type Body, type Usable } from './level';
+import { buildLevel, groundHeight, moveBody, blocked, HOUSE, TRACK, type Body, type TreeKind, type Usable } from './level';
 import { addDaylight, setPicture, SHADOW_HALF, SUN_OFFSET } from './daylight';
 import { createForest } from './forest';
 import { createCliff } from './cliff';
@@ -215,6 +215,11 @@ export function startGame(): void {
   const wetness = new Wetness(rainMap, (x, y, z) => particles.spawnDrip(x, y, z));
   // (The valley is far below the pool's rim and none of it shows in the water: drawn in the mirror as well, it doubled what the valley costs.)
   water.hideInMirror.push(...forest.plain, ...weather.hideInMirror, ...vista.group.children.filter((o) => o.name !== 'Mountains'));
+  // The far woods become pictures of the near trees once those have loaded (see treeCards.ts).
+  void forest.ready.then(() => {
+    const kinds = (names: TreeKind[]) => names.map((n) => forest.treeModels.get(n)).filter((m): m is THREE.Object3D => !!m);
+    vista.cardTrees(renderer, { pines: kinds(['tree_pine_a', 'tree_pine_b']), leafy: kinds(['tree_oak_a', 'tree_oak_b', 'tree_birch_a']) }, forest.mirrored);
+  });
   water.onMirror = forest.mirrored;
 
   // What is built is kept between visits. `?fresh` starts from the ruin again; checks neither read nor keep anything.
