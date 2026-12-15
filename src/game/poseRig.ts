@@ -68,6 +68,12 @@ export const AXES = {
   /** The upper arm behind the body (less far when raised) and across it (less far behind the body). */
   shoulderBack: [0, 0, 15, 50],
   shoulderAcross: [0, 0, 12, 45],
+  /**
+   * The whole arm turned about its own length: how far the elbow points from where it points by itself (behind and
+   * a little out with the arm hanging, down and out with it forward). Toward out and up is the easy way; the other
+   * way the elbow goes behind the back.
+   */
+  shoulderTurn: [-35, -10, 25, 90],
   elbowBend: [0, 0, 100, 180 - BODY_LIMITS.foldDeg],
   wristBend: [0, 0, 15, BODY_LIMITS.wristDeg],
   /** The thigh forward of the pelvis. The hamstrings stop it at `hipForwardStraight` with the knee straight. */
@@ -92,6 +98,9 @@ function away(value: number, [least, easeLow, easeHigh, most]: Axis, mostNow = m
   if (value < easeLow && easeLow > least) return (easeLow - value) / (easeLow - least);
   return 0;
 }
+
+/** Which way each elbow points by itself, from the chest: behind, below and a little out. */
+const ELBOW_WAY = [new THREE.Vector3(0.5, -0.6, -1), new THREE.Vector3(-0.5, -0.6, -1)] as const;
 
 /** Of a lean, how much the back takes (the pelvis takes the rest), forward and to the side. */
 const SPINE_SHARE = 0.45;
@@ -475,7 +484,7 @@ export class PoseRig {
       handWorld: hand,
       pinned: false,
       hang: [true, true],
-      elbow: [new THREE.Vector3(0.5, -0.6, -1), new THREE.Vector3(-0.5, -0.6, -1)],
+      elbow: [ELBOW_WAY[0].clone(), ELBOW_WAY[1].clone()],
       foot: SIDES.map((s) => this.at(`${s}Foot`)) as Pair<V3>,
       knee: this.footWay.map((a) => new THREE.Vector3(Math.sin(a), 0, Math.cos(a))) as Pair<V3>,
       footTurn: [0, 0],
@@ -699,14 +708,19 @@ export class PoseRig {
       const out = d.x * OUT[k];
       const back = d.z < 0 ? Math.asin(clamp(-d.z, 0, 1)) * DEG : 0;
       const across = out < 0 ? Math.asin(clamp(-out, 0, 1)) * DEG : 0;
+      // How far the elbow points from where it points by itself, about the line from shoulder to wrist.
+      const reach = wrist.clone().sub(shoulder).normalize();
+      const byItself = ELBOW_WAY[k].clone().applyQuaternion(chestBack.clone().invert());
+      const turnedArm = about(reach, byItself, this.arms[k].way) * OUT[k];
       add(`${side} shoulder`, shoulder, pull(shoulder, armLumps(k)), STRENGTH.shoulder, [
+        ['elbow turned out', turnedArm, AXES.shoulderTurn],
         ['lifted', Math.acos(clamp(-d.y, -1, 1)) * DEG, AXES.shoulderLift, 180],
         ['back', back, AXES.shoulderBack, lerp(AXES.shoulderBack[3], RANGE.shoulderBackRaised, clamp(d.y, 0, 1))],
         ['across', across, AXES.shoulderAcross, lerp(RANGE.shoulderAcrossBehind, AXES.shoulderAcross[3], clamp(d.z / 0.3, 0, 1))],
       ]);
       // (The lift is scored against a range set past straight up, so that overhead is hard and not refused.)
       const lifted = joints[joints.length - 1];
-      lifted.used = Math.max(away(Math.acos(clamp(-d.y, -1, 1)) * DEG, AXES.shoulderLift), away(back, AXES.shoulderBack, lerp(AXES.shoulderBack[3], RANGE.shoulderBackRaised, clamp(d.y, 0, 1))), away(across, AXES.shoulderAcross, lerp(RANGE.shoulderAcrossBehind, AXES.shoulderAcross[3], clamp(d.z / 0.3, 0, 1))));
+      lifted.used = Math.max(away(Math.acos(clamp(-d.y, -1, 1)) * DEG, AXES.shoulderLift), away(back, AXES.shoulderBack, lerp(AXES.shoulderBack[3], RANGE.shoulderBackRaised, clamp(d.y, 0, 1))), away(across, AXES.shoulderAcross, lerp(RANGE.shoulderAcrossBehind, AXES.shoulderAcross[3], clamp(d.z / 0.3, 0, 1))), away(turnedArm, AXES.shoulderTurn));
       lifted.stress = Math.max(lifted.effort, lifted.used);
 
       add(`${side} elbow`, elbow, pull(elbow, [arm[k].fore, arm[k].hand, arm[k].load]), STRENGTH.elbow, [['bent', 180 - inner(shoulder, elbow, wrist), AXES.elbowBend]]);

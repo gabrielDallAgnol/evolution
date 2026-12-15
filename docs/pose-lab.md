@@ -162,3 +162,19 @@ ankles to 99% and stopped at 0.53 m with no cap, worse than with a cap of 80%.
 
 What it gives: reaching low he stoops with soft knees, turns the shoulder of the reaching arm forward and lets the
 other arm hang; lifting a foot, his hips go over the other foot first (0.18 m) and the foot then comes up.
+
+## Fourth round (15 December 2026): low stress and not natural
+
+The owner's picture: a hand dragged in front of the waist, every joint under 30%, and the arm turned about its own
+length so the palm faced up and the elbow pointed the wrong way. **The cause was a turn nobody measured.** A
+shoulder was scored on where the upper arm points (lifted, back, across) and not on the arm's turn about its own
+length, so that turn cost nothing; and the body following a dot swings the elbows by chance, so with no cost it
+left them wherever chance put them.
+
+`AXES.shoulderTurn` now measures it: how far the elbow points from where it points by itself (`ELBOW_WAY`: behind,
+below and a little out, from the chest), about the line from shoulder to wrist. At ease from 10° in to 25° out;
+it goes 35° in (the elbow toward the back) and 90° out. The same hand place now comes out with the elbow by the
+side and the forearm forward, turn -2°; over six other places for the hand it settles between -17° and 36°.
+
+The lesson for the next "low stress but wrong": look for the turn that is not in `AXES`. Still not in it: the
+forearm turning palm up or down (the hand goes with the elbow), and the shoulder shrugging.
