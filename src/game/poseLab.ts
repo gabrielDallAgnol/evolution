@@ -13,6 +13,7 @@
  * From a script: `__POSE__` (see the end of this file).
  */
 import * as THREE from 'three';
+import { rest, RUN, stride, WALK } from './moveBook';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { addDaylight, setPicture, SUN_OFFSET } from './daylight';
 import { loadBodyGlb } from './assets';
@@ -760,6 +761,22 @@ export async function startPoseLab(): Promise<void> {
       const hands = g ? `not reaching ${g.onAir}, turned away ${g.astray}, thumbs off ${g.thumbOff}, in the thing ${g.inThingCm.toFixed(1)} cm, in what is beside it ${g.inOtherCm.toFixed(1)} cm` : '';
       return { ...out, byRule: Object.fromEntries(broke), hands };
     },
+    /** The gaits' numbers, to try others: `__POSE__.gaits.walk.duty = 0.62`. */
+    gaits: { walk: WALK, run: RUN },
+    /** A move baked into a clip, every frame judged by the rules: `__POSE__.bake('walk')` (see moveBook.ts). */
+    bake: (name: string, fps = 30) => bake(name, fps),
+    /** Show a move at a time through it, loops included: `__POSE__.show('walk', 0.3)`. */
+    showAt: (name: string, t: number) => {
+      const at = motionOf(name).at(t);
+      pose = at.q;
+      reading = rig.adopt(pose);
+      shown = clonePose(pose);
+      holding = at.held;
+      heldOffset.copy(at.offset);
+      placeThings(at.held, at.offset);
+      show();
+      return reading.broken.map((b) => b.text);
+    },
     /** Stand him at a time through an action, to look at it: `__POSE__.seek('pick up the log', 1.2)`. */
     seek: (name: string, t: number) => {
       const keys = acts.get(name) ?? keysOf(name);
@@ -1222,6 +1239,75 @@ export async function startPoseLab(): Promise<void> {
     }
     return build(name);
   };
+  // ----- Moves that loop, and baking any move into a clip -----
+  // A move is a pose for every moment: an action's keys gone through in time, or a stride or a rest written as a
+  // function of time (moveBook.ts). Baking goes through it frame by frame, has the rules judge each frame, and keeps
+  // every bone's turn, so that the game can play it without working anything out.
+  interface Motion {
+    duration: number;
+    loop: boolean;
+    at: (t: number) => { q: Pose; held: Thing; offset: THREE.Vector3; key: string };
+    /** Rules that do not apply to it: a stride is never in balance standing still, and is not meant to be. */
+    skip: string[];
+    /** The cap on stress it is held to. */
+    cap: number;
+    /** Metres a second the ground goes by under him, for a stride. */
+    speed?: number;
+  }
+  const loops: Record<string, () => Motion> = {
+    walk: () => ({ duration: WALK.period, loop: true, at: (t) => ({ q: stride(rig, WALK, t), held: null, offset: new THREE.Vector3(), key: 'walk' }), skip: ['balance'], cap: 0.7, speed: WALK.speed }),
+    run: () => ({ duration: RUN.period, loop: true, at: (t) => ({ q: stride(rig, RUN, t), held: null, offset: new THREE.Vector3(), key: 'run' }), skip: ['balance'], cap: 0.8, speed: RUN.speed }),
+    idle: () => ({ duration: 8, loop: true, at: (t) => ({ q: rest(rig, t), held: null, offset: new THREE.Vector3(), key: 'idle' }), skip: [], cap: 0.4 }),
+  };
+  const motionOf = (name: string): Motion => {
+    if (loops[name]) return loops[name]();
+    const keys = keysOf(name);
+    return { duration: lengthOf(keys), loop: false, at: (t) => poseAt(keys, t), skip: [], cap: Math.max(rig.cap, 0.7) };
+  };
+  /** The props drawn in the lab, by name, for the bake to say where each is in every frame. */
+  const propMeshes: Record<string, THREE.Object3D> = { log: logMesh, mushroom: mushroomMesh, apple: appleMesh };
+  const bake = (name: string, fps = 30) => {
+    const m = motionOf(name);
+    const was = rig.cap;
+    rig.cap = m.cap;
+    const bones = rig.mesh.skeleton.bones;
+    const count = m.loop ? Math.round(m.duration * fps) : Math.round(m.duration * fps) + 1;
+    const frames: number[][] = [];
+    const props: Record<string, number[][]> = {};
+    const check = { frames: count, brokeIn: 0, first: '', byRule: {} as Record<string, number>, mostStress: 0, mostAt: '', skinCm: 0, peaks: [] as string[], kinds: [] as string[] };
+    const peaks = new Map<string, { stress: number; at: string }>();
+    const rules = new Map<string, string>();
+    for (let n = 0; n < count; n++) {
+      const t = m.loop ? (n / count) * m.duration : Math.min(m.duration, n / fps);
+      const at = m.at(t);
+      const r = rig.read(at.q);
+      const broken = r.broken.filter((b) => !m.skip.includes(b.rule));
+      if (broken.length) {
+        check.brokeIn++;
+        if (!check.first) check.first = `${t.toFixed(2)} s (${at.key}): ${broken[0].text}`;
+        for (const b of broken) check.byRule[b.rule] = (check.byRule[b.rule] ?? 0) + 1;
+      }
+      const worst = [...r.joints].sort((a, b) => b.stress - a.stress)[0];
+      if (worst.stress > check.mostStress) [check.mostStress, check.mostAt] = [Number(worst.stress.toFixed(2)), `${worst.name} at ${t.toFixed(2)} s (${at.key})`];
+      for (const j of r.joints) if (j.stress > (peaks.get(j.name)?.stress ?? 0)) peaks.set(j.name, { stress: j.stress, at: `${t.toFixed(2)} s: ${j.note}` });
+      for (const b of broken) if (!rules.has(b.text.replace(/[\d.-]+/g, '#'))) rules.set(b.text.replace(/[\d.-]+/g, '#'), `${t.toFixed(2)} s: ${b.text}`);
+      if (n % 3 === 0) for (const h of skin.measure()) check.skinCm = Math.max(check.skinCm, Number(h.cm.toFixed(1)));
+      const hips = bones.find((b) => /Hips$/.test(b.name))!;
+      frames.push([...hips.position.toArray().map((v) => Number(v.toFixed(5))), ...bones.flatMap((b) => b.quaternion.toArray().map((v) => Number(v.toFixed(5))))]);
+      placeThings(at.held, at.offset);
+      for (const [prop, mesh] of Object.entries(propMeshes)) {
+        if (!mesh.visible) continue;
+        mesh.updateMatrixWorld();
+        const q = mesh.getWorldQuaternion(new THREE.Quaternion());
+        (props[prop] ??= []).push([...mesh.getWorldPosition(new THREE.Vector3()).toArray(), ...q.toArray()].map((v) => Number(v.toFixed(4))));
+      }
+    }
+    rig.cap = was;
+    check.peaks = [...peaks.entries()].sort((a, b) => b[1].stress - a[1].stress).slice(0, 6).map(([j, v]) => `${j} ${Math.round(v.stress * 100)}% at ${v.at}`);
+    check.kinds = [...rules.values()].slice(0, 12);
+    return { name, fps, duration: m.duration, loop: m.loop, speed: m.speed ?? 0, cap: m.cap, skip: m.skip, bones: bones.map((b) => b.name), frames, props, check };
+  };
+
   const doRow = row('do');
   for (const name of ['pick up the log', 'put the log down', 'pick a mushroom', 'take from the shelf', 'sit down']) button(doRow, name, () => api.play(name));
   const said = document.createElement('div');

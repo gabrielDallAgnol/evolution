@@ -182,6 +182,35 @@ const HANDS = `
   go(0.5);
 `;
 
+/** In a page that is not the game (the pose lab, the stage): only a place to keep files and pictures. */
+const LAB_HANDS = `
+  window.shots = {};
+  window.saves = {};
+  window.taken = {};
+  window.shot = async (name, canvas = document.querySelector('canvas')) => { window.shots[name] = window.taken[name] = canvas.toDataURL('image/jpeg', 0.9); };
+  // Every shot so far whose name begins with \`prefix\`, as one picture of cells in order, each cropped to its middle \`crop\`.
+  window.sheet = async (prefix, cols = 4, crop = 0.6) => {
+    const names = Object.keys(window.taken).filter((n) => n.startsWith(prefix)).sort();
+    if (!names.length) return;
+    const pictures = await Promise.all(names.map((n) => new Promise((done) => { const i = new Image(); i.onload = () => done(i); i.src = window.taken[n]; })));
+    const [w, h] = [pictures[0].width * crop, pictures[0].height * crop];
+    const cell = 420 / w;
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(w * cell * Math.min(cols, names.length));
+    canvas.height = Math.round(h * cell * Math.ceil(names.length / cols));
+    const c = canvas.getContext('2d');
+    pictures.forEach((p, k) => {
+      const [x, y] = [(k % cols) * w * cell, Math.floor(k / cols) * h * cell];
+      c.drawImage(p, (p.width - w) / 2, (p.height - h) / 2, w, h, x, y, w * cell, h * cell);
+      c.fillStyle = '#fff'; c.font = '600 15px sans-serif'; c.fillText(names[k].slice(prefix.length) || String(k), x + 6, y + 18);
+      c.strokeStyle = '#000'; c.strokeRect(x, y, w * cell, h * cell);
+    });
+    for (const n of names) delete window.shots[n], delete window.taken[n];
+    window.shots[prefix + '_sheet'] = canvas.toDataURL('image/jpeg', 0.88);
+  };
+`;
+const LAB_PAGE = /^\?(pose|stage)\b/.test(switches);
+
 /** One of the hero's checks, in a browser of its own. */
 async function check(base, what) {
   const [name, only = ''] = what.split(':');
@@ -260,8 +289,8 @@ try {
       continue;
     }
     if (!page) {
-      page = await open(`${base}/${switches}&still`); // (nothing moves until it is told to)
-      await page.evaluate(HANDS);
+      page = await open(LAB_PAGE ? `${base}/${switches}` : `${base}/${switches}&still`); // (nothing moves until it is told to)
+      await page.evaluate(LAB_PAGE ? LAB_HANDS : HANDS);
     }
     const numbers = value.split(',').map(Number);
     if (['at', 'look', 'wait', 'rain', 'time'].includes(name) && numbers.some(Number.isNaN)) throw new Error(`${name}=${value}: that wants numbers`);
@@ -289,9 +318,10 @@ try {
     }
     for (const [file, text] of Object.entries(await page.evaluate('const s = window.saves; window.saves = {}; return s;'))) {
       const to = path.normalize(file);
-      if (!/^(scratch|public\/assets\/hero\/clips)\//.test(to)) throw new Error(`a run file may not save to ${file}`);
+      if (!/^(scratch|public\/assets\/hero\/(clips|moves))\//.test(to)) throw new Error(`a run file may not save to ${file}`);
       fs.mkdirSync(path.dirname(to), { recursive: true });
-      fs.writeFileSync(to, text);
+      // (Text that is a data address is kept as the bytes it holds: a film, a picture.)
+      fs.writeFileSync(to, text.startsWith('data:') ? Buffer.from(text.slice(text.indexOf(',') + 1), 'base64') : text);
       console.log(to);
     }
     if (name === 'time') console.log(`${say} ms a frame`);
