@@ -61,8 +61,9 @@ through the sole; the weight is shared between two feet by where the centre of m
 - The fingers do not move, the forearm does not turn palm up or down, the feet do not come up on their toes, and the
   shoulders do not shrug.
 - With a hand or knee on the ground the legs and back are still charged with the whole weight (the panel says so).
-- A limb is tested against the body at a few points, not along its whole skin: a hand can pass close across the
-  chest where the real skin would touch.
+- The "inside" rule tests balls along each limb against oval slices of the body, not skin against skin. The random
+  test below holds it to the real skin: the worst it lets through is about 2 cm, the animation check's own limit.
+- One arm is not tested against the other arm.
 
 ## From a script
 
@@ -75,6 +76,9 @@ __POSE__.enforce(false);                        // rules only shown
 __POSE__.read();                                // broken rules, balance, skin crushed, every joint's numbers
 __POSE__.view(-4.6, 0.9, 0);                    // camera
 __POSE__.dots();                                // where each dot is on the page, for dragging with the mouse
+__POSE__.skin();                                // how deep each forearm, hand, shin and foot is in the real skin, now
+__POSE__.fuzz(110, 1);                          // the random test: 110 pulls, seed 1 (about 10 s; see below)
+__POSE__.put(found[0].pose);                    // show a pose the random test found
 ```
 
 ## First findings (15 December 2026)
@@ -99,3 +103,24 @@ __POSE__.dots();                                // where each dot is on the page
   from the knee are both measured about the leg's own length, straight or bent, and both have ranges.
 - **Stress knew only the ends of the ranges.** An arm held overhead read as no stress. It is now measured from the
   band where a person keeps each joint.
+
+## The random test: the rules held to the real skin
+
+`__POSE__.fuzz(steps, seed)` pulls dots chosen by chance (the same chance for the same seed) to places in and round
+the body, half of them aimed at a part of the body, with the rules stopping them. After each pull it asks two
+things. Was any rule left broken? And is any forearm, hand, shin or foot inside the rest of the body, asked of the
+real skin (`src/game/poseSkin.ts`: for a spread of skin points on each limb, whether the body's surface wraps round
+it, as the animation check does)? It returns every case deeper than 2 cm with the pose that made it.
+
+**Run it after any change to the rules or to the body**, with three or four seeds. It is the check that a hand in
+the head would have failed.
+
+What it found on its first runs (15 December 2026), over about 800 pulls each time:
+
+| | Deepest limb in the body | A rule left broken |
+|---|---|---|
+| The rules as the owner tried them (second round) | 4.0 cm: hand in thigh, forearm in waist | a pose stopped exactly at a limit read back as just past it, and the dots then jammed |
+| Forearm and shin tested along their length, shapes the full size of the skin, the feet given shapes | 2.2 to 2.5 cm, one case in every two runs: shin against shin, forearm against belly | none |
+
+The jam was the last digit of a number: a search now counts a rule as broken a hair before its limit, and a pose
+that was taken is read a hair after it (`hair` in poseRig.ts).

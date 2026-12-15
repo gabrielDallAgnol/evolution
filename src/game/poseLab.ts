@@ -20,6 +20,7 @@ import { tidySkinWeights } from './skinWeights';
 import { SkinStrain } from './skinStrain';
 import { BODY_LIMITS } from './bodyModel';
 import { PoseRig, clonePose, type Broken, type Pose, type Reading } from './poseRig';
+import { SkinInside } from './poseSkin';
 
 const DEG = THREE.MathUtils.RAD2DEG;
 const PRESETS = ['stand', 'squat', 'bend', 'reach up', 'reach forward', 'one leg'];
@@ -78,6 +79,7 @@ export async function startPoseLab(): Promise<void> {
 
   const rig = new PoseRig(body);
   const strain = new SkinStrain(rig.mesh);
+  const skin = new SkinInside(rig.mesh);
   let pose = rig.pose;
   let enforce = true;
 
@@ -407,6 +409,48 @@ export async function startPoseLab(): Promise<void> {
       joints: Object.fromEntries(reading.joints.map((j) => [j.name, { torque: Math.round(j.torque), effort: Number(j.effort.toFixed(2)), used: Number(j.used.toFixed(2)), stress: Number(j.stress.toFixed(2)), note: j.note }])),
     }),
     view: lookFrom,
+    /** How deep each forearm, hand, shin and foot is inside the rest of the body's real skin, now. */
+    skin: () => skin.measure().map((h) => ({ ...h, cm: Number(h.cm.toFixed(1)) })),
+    /**
+     * The rules tried against the real skin: many pulls of dots chosen by chance (the same chance for the same
+     * `seed`) to places in and round the body, with the rules stopping them, and after each the skin asked whether
+     * a limb is inside the body. Returns the worst cases over `overCm`, deepest first, each with the pose that made
+     * it (`__POSE__.put(found[0].pose)` shows it), and any pull after which a rule was left broken.
+     */
+    fuzz: (steps = 200, seed = 1, overCm: number = BODY_LIMITS.insideCm) => {
+      let state = seed >>> 0 || 1;
+      const chance = () => ((state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 4294967296);
+      const was = enforce;
+      enforce = true;
+      const worst = new Map<string, { cm: number; limb: string; part: string; into: string; dot: string; pose: Pose }>();
+      const left: string[] = [];
+      move((p) => Object.assign(p, clonePose(rig.standing)));
+      for (let i = 0; i < steps; i++) {
+        if (i % 30 === 29) move((p) => Object.assign(p, clonePose(rig.standing)));
+        const handle = handles[Math.floor(chance() * handles.length)];
+        // Half the pulls go at the body itself, the rest anywhere he could reach.
+        const at = chance() < 0.5 ? rig.at(['Head', 'Neck', 'Spine2', 'Spine', 'Hips', 'LeftUpLeg', 'RightLeg', 'RightUpLeg', 'LeftLeg', 'LeftForeArm', 'RightForeArm'][Math.floor(chance() * 11)]) : new THREE.Vector3();
+        at.add(new THREE.Vector3((chance() - 0.5) * (at.lengthSq() ? 0.2 : 1.4), at.lengthSq() ? (chance() - 0.5) * 0.2 : chance() * 1.9, (chance() - 0.5) * (at.lengthSq() ? 0.2 : 1.3)));
+        move((p) => handle.pull(p, at, rig));
+        if (reading.broken.length) left.push(`${handle.name}: ${reading.broken[0].text}`);
+        for (const hit of skin.measure()) {
+          const key = `${hit.limb} in ${hit.into}`;
+          if (hit.cm > overCm && hit.cm > (worst.get(key)?.cm ?? 0)) worst.set(key, { ...hit, cm: Number(hit.cm.toFixed(1)), dot: handle.name, pose: clonePose(pose) });
+        }
+      }
+      enforce = was;
+      move((p) => Object.assign(p, clonePose(rig.standing)));
+      countSkin();
+      return { found: [...worst.values()].sort((a, b) => b.cm - a.cm), left };
+    },
+    /** Take a pose as it is, rules or not: to look at one the random test found. */
+    put: (to: Pose) => {
+      const was = enforce;
+      enforce = false;
+      move((p) => Object.assign(p, clonePose(to)));
+      enforce = was;
+      countSkin();
+    },
     /** Where each dot is on the page, in pixels: for a script that drags with the mouse. */
     dots: () => {
       const box = renderer.domElement.getBoundingClientRect();

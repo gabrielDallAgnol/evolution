@@ -292,6 +292,11 @@ export class PoseRig {
   /** How far each planted foot or held hand is from where it was put, after the last solve. */
   private readonly miss = { hand: [0, 0], foot: [0, 0] };
   private last: Pose;
+  /**
+   * Measuring for a search, a rule counts as broken a hair before its limit; measuring a pose that was taken, a hair
+   * after. So a pose the search stopped at is never read back as broken by the last digit of a number.
+   */
+  private hair = 0.002;
   readonly standing: Pose;
 
   constructor(readonly root: THREE.Object3D) {
@@ -344,12 +349,15 @@ export class PoseRig {
       ['RightUpLeg', ['RightUpLeg'], 'RightLeg', 0.05],
       ['LeftLeg', ['LeftLeg'], 'LeftFoot', 0],
       ['RightLeg', ['RightLeg'], 'RightFoot', 0],
+      ['LeftFoot', ['LeftFoot', 'LeftToeBase'], 'LeftToeBase', -0.04],
+      ['RightFoot', ['RightFoot', 'RightToeBase'], 'RightToeBase', -0.04],
     ];
     for (const [name, owners, next, from] of slices) {
       const bone = this.bones.get(name);
       const child = next && this.bones.get(next);
       if (!bone || !child) continue;
-      const to = bone.worldToLocal(child.getWorldPosition(new THREE.Vector3())).y;
+      // (A foot's slice runs on past the joint of the toes, to their tips.)
+      const to = bone.worldToLocal(child.getWorldPosition(new THREE.Vector3())).y + (/Foot$/.test(name) ? 0.07 : 0);
       const xs: number[] = [];
       const zs: number[] = [];
       world.forEach((v, i) => {
@@ -363,8 +371,7 @@ export class PoseRig {
       xs.sort((a, b) => a - b);
       zs.sort((a, b) => a - b);
       const [x0, x1, z0, z1] = [pct(xs, 0.03), pct(xs, 0.97), pct(zs, 0.03), pct(zs, 0.97)];
-      // A little inside the skin, so that surfaces may touch.
-      this.volumes.push({ name, bone, cx: (x0 + x1) / 2, cz: (z0 + z1) / 2, rx: ((x1 - x0) / 2) * 0.9, rz: ((z1 - z0) / 2) * 0.9, y0: from, y1: to });
+      this.volumes.push({ name, bone, cx: (x0 + x1) / 2, cz: (z0 + z1) / 2, rx: (x1 - x0) / 2, rz: (z1 - z0) / 2, y0: from, y1: to });
     }
 
     const chain = (a: string, b: string, c: string, pokes: V3): LimbChain => {
@@ -553,6 +560,7 @@ export class PoseRig {
 
   /** What the pose the body is in costs it, and what it breaks. `p` is the pose that was solved. */
   measure(p: Pose): Reading {
+    const hair = this.hair;
     const broken: Broken[] = [];
     const joints: JointReading[] = [];
     const at = (n: string) => this.at(n);
@@ -618,7 +626,7 @@ export class PoseRig {
     }
     const support = ringOf(points);
     const margin = insideRing(support, comFlat);
-    if (margin < 0) {
+    if (margin < -hair) {
       const way = support.length === 0 ? 'nothing is on the ground' : `the centre of mass would go outside what he stands on (${(-margin * 100).toFixed(1)} cm)`;
       broken.push({ rule: 'balance', text: `balance: ${way}`, excess: 0.2 + -margin / 0.05 });
     }
@@ -644,8 +652,8 @@ export class PoseRig {
       const note = each.map((t) => `${t.label} ${t.value.toFixed(0)}° (most ${t.most.toFixed(0)}°)`).join(', ');
       const effort = torque / strength;
       joints.push({ name, at: where, torque, effort, used, stress: Math.max(effort, used), note });
-      if (effort > 1) broken.push({ rule: 'strength', text: `strength: the ${name} is asked for ${torque.toFixed(0)} N·m and has ${strength}`, excess: effort - 1 + 0.05 });
-      for (const t of each) if (t.used > 1) broken.push({ rule: 'range', text: `range: the ${name} is past its range: ${t.label} ${t.value.toFixed(0)}°, most ${t.most.toFixed(0)}°`, excess: t.used - 1 + 0.05 });
+      if (effort > 1 + hair) broken.push({ rule: 'strength', text: `strength: the ${name} is asked for ${torque.toFixed(0)} N·m and has ${strength}`, excess: effort - 1 + 0.05 });
+      for (const t of each) if (t.used > 1 + hair) broken.push({ rule: 'range', text: `range: the ${name} is past its range: ${t.label} ${t.value.toFixed(0)}°, most ${t.most.toFixed(0)}°`, excess: t.used - 1 + 0.05 });
     };
     /** The angle from `a` to `b` about `axis`, all three in the world. */
     const about = (axis: V3, a: V3, b: V3) => {
@@ -691,7 +699,7 @@ export class PoseRig {
 
       add(`${side} elbow`, elbow, pull(elbow, [arm[k].fore, arm[k].hand, arm[k].load]), STRENGTH.elbow, [['bent', 180 - inner(shoulder, elbow, wrist), AXES.elbowBend]]);
       add(`${side} wrist`, wrist, pull(wrist, [arm[k].hand, arm[k].load]), STRENGTH.wrist, [['bent', p.palm[k].angleTo(this.palmRest[k]) * DEG, AXES.wristBend]]);
-      if (p.pinned && this.miss.hand[k] > 0.008) broken.push({ rule: 'reach', text: `reach: the ${side} hand cannot stay where it is held (${(this.miss.hand[k] * 100).toFixed(0)} cm short)`, excess: 0.1 + this.miss.hand[k] / 0.05 });
+      if (p.pinned && this.miss.hand[k] > 0.008 + hair / 2) broken.push({ rule: 'reach', text: `reach: the ${side} hand cannot stay where it is held (${(this.miss.hand[k] * 100).toFixed(0)} cm short)`, excess: 0.1 + this.miss.hand[k] / 0.05 });
 
       const [hip, knee, ankle] = [at(`${s}UpLeg`), at(`${s}Leg`), at(`${s}Foot`)];
       const bent = 180 - inner(hip, knee, ankle);
@@ -718,7 +726,7 @@ export class PoseRig {
       ]);
       // Ankle: the shin over the foot.
       add(`${side} ankle`, ankle, planted ? force * lever(ankle) : pull(ankle, [leg[k].foot]), STRENGTH.ankle, [['shin over the foot', this.ankleRest[k] - this.shinToFoot(s), AXES.ankleUp]]);
-      if (this.miss.foot[k] > 0.008) broken.push({ rule: 'reach', text: `reach: the ${side} leg is at full stretch, its foot ${(this.miss.foot[k] * 100).toFixed(0)} cm from where it stands`, excess: 0.1 + this.miss.foot[k] / 0.05 });
+      if (this.miss.foot[k] > 0.008 + hair / 2) broken.push({ rule: 'reach', text: `reach: the ${side} leg is at full stretch, its foot ${(this.miss.foot[k] * 100).toFixed(0)} cm from where it stands`, excess: 0.1 + this.miss.foot[k] / 0.05 });
     });
 
     // ----- A limb inside the body, or under the ground -----
@@ -735,26 +743,29 @@ export class PoseRig {
       for (const v of this.volumes) {
         if (skip.test(v.name)) continue;
         const deep = depthIn(v, point, radius);
-        if (deep > 0) broken.push({ rule: 'inside', text: `inside: the ${what} is ${(deep * 100).toFixed(1)} cm inside the ${VOLUME_NAMES[v.name] ?? v.name}`, excess: 0.2 + deep / 0.03 });
+        if (deep > Math.max(0, hair / 2)) broken.push({ rule: 'inside', text: `inside: the ${what} is ${(deep * 100).toFixed(1)} cm inside the ${VOLUME_NAMES[v.name] ?? v.name}`, excess: 0.2 + deep / 0.03 });
       }
     };
     const under = (what: string, point: V3, least: number) => {
-      if (point.y < least) broken.push({ rule: 'ground', text: `ground: the ${what} is ${((least - point.y) * 100).toFixed(0)} cm into the ground`, excess: 0.2 + (least - point.y) / 0.03 });
+      if (point.y < least - hair / 2) broken.push({ rule: 'ground', text: `ground: the ${what} is ${((least - point.y) * 100).toFixed(0)} cm into the ground`, excess: 0.2 + (least - point.y) / 0.03 });
     };
     SIDES.forEach((s, k) => {
       const side = s.toLowerCase();
       const other = SIDES[1 - k];
       const none = /^$/;
-      test(`${side} wrist`, at(`${s}Hand`), 0.025, none);
-      test(`${side} hand`, at(`${s}HandMiddle1`), 0.03, none);
-      test(`${side} fingers`, at(`${s}HandMiddle3`), 0.015, none);
-      test(`${side} thumb`, at(`${s}HandThumb3`), 0.012, none);
-      test(`${side} forearm`, mid(at(`${s}ForeArm`), at(`${s}Hand`)), 0.03, none);
-      test(`${side} elbow`, at(`${s}ForeArm`), 0.02, /UpLeg|Leg/);
-      const notOwn = new RegExp(`^(${s}UpLeg|${s}Leg|Hips|Spine)$`);
-      test(`${side} ankle`, at(`${s}Foot`), 0.03, notOwn);
-      test(`${side} toes`, at(`${s}ToeBase`), 0.02, notOwn);
-      test(`${side} knee`, at(`${s}Leg`), 0.03, new RegExp(`^(${s}UpLeg|${s}Leg|Hips|Spine|Spine1|${other}UpLeg)$`));
+      test(`${side} wrist`, at(`${s}Hand`), 0.03, none);
+      test(`${side} hand`, at(`${s}HandMiddle1`), 0.035, none);
+      test(`${side} fingers`, at(`${s}HandMiddle3`), 0.025, none);
+      test(`${side} fingers`, at(`${s}HandPinky2`), 0.02, none);
+      test(`${side} thumb`, at(`${s}HandThumb3`), 0.02, none);
+      // The forearm along its length, and not only at its ends.
+      for (const along of [0.25, 0.5, 0.75]) test(`${side} forearm`, mid(at(`${s}ForeArm`), at(`${s}Hand`), along), 0.035, none);
+      test(`${side} elbow`, at(`${s}ForeArm`), 0.025, /UpLeg|Leg|Foot/);
+      const notOwn = new RegExp(`^(${s}UpLeg|${s}Leg|${s}Foot|Hips|Spine)$`);
+      test(`${side} ankle`, at(`${s}Foot`), 0.035, notOwn);
+      test(`${side} toes`, at(`${s}ToeBase`), 0.03, notOwn);
+      for (const along of [0.2, 0.4, 0.6, 0.8]) test(`${side} shin`, mid(at(`${s}Leg`), at(`${s}Foot`), along), 0.055, notOwn);
+      test(`${side} knee`, at(`${s}Leg`), 0.03, new RegExp(`^(${s}UpLeg|${s}Leg|${s}Foot|Hips|Spine|Spine1|${other}UpLeg)$`));
       under(`${side} wrist`, at(`${s}Hand`), 0.03);
       under(`${side} fingers`, at(`${s}HandMiddle3`), 0.01);
       under(`${side} elbow`, at(`${s}ForeArm`), 0.03);
@@ -773,17 +784,22 @@ export class PoseRig {
   tryMove(from: Pose, to: Pose, enforce: boolean): { pose: Pose; reading: Reading; stopped: Broken[] } {
     const read = (p: Pose) => {
       this.solve(p);
-      return this.measure(p);
+      this.hair = -0.002;
+      const reading = this.measure(p);
+      this.hair = 0.002;
+      return reading;
     };
     const take = (p: Pose, stopped: Broken[]) => {
-      const reading = read(p);
+      this.solve(p);
+      const reading = this.measure(p);
       this.settle(p);
       this.last = clonePose(p);
       return { pose: p, reading, stopped };
     };
     const wanted = read(to);
     if (!enforce || wanted.broken.length === 0) return take(to, []);
-    const before = badness(read(from));
+    this.solve(from);
+    const before = badness(this.measure(from));
     if (before > 0) return badness(wanted) < before ? take(to, []) : take(from, wanted.broken);
     let lo = 0;
     let hi = 1;
@@ -857,4 +873,6 @@ const VOLUME_NAMES: Record<string, string> = {
   RightUpLeg: 'right thigh',
   LeftLeg: 'left shin',
   RightLeg: 'right shin',
+  LeftFoot: 'left foot',
+  RightFoot: 'right foot',
 };
