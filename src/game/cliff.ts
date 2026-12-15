@@ -64,9 +64,11 @@ function faceOut(s: number, y: number): number {
 function faceGeometry(): { geometry: THREE.BufferGeometry; camera: THREE.BufferGeometry } {
   // Along the edge: a metre apart near home, coarser where it runs off into the distance.
   const xs: number[] = [];
-  for (let x = -900; x <= 700; ) {
+  // Until it has gone round behind the nearest ridge of the mountains (about 850 m either way of home): ending
+  // short of that, the hilltop beyond showed as a slab against the sky.
+  for (let x = -1150; x <= 850; ) {
     xs.push(x);
-    x += Math.abs(x + 150) < 110 ? 1 : Math.abs(x + 150) < 300 ? 3 : 8;
+    x += Math.abs(x + 150) < 110 ? 1 : Math.abs(x + 150) < 300 ? 3 : Math.abs(x + 150) < 600 ? 8 : 16;
   }
   const depths: number[] = [];
   for (let d = 0; d < 135; ) {

@@ -109,23 +109,25 @@ function wooded(x: number, z: number): number {
 /** The valley floor, from the cliff's foot out to the far hills: finer near the cliff, coarse far off. */
 function valleyMesh(): THREE.Mesh {
   const xs: number[] = [];
-  for (let x = -2200; x <= 2400; ) {
+  // Far past anything that can be seen, so that it ends in the air and never at an edge. (It ran 2 km either
+  // way, and looking along the cliff its end showed as a slab with the river on it.)
+  for (let x = -7000; x <= 7000; ) {
     xs.push(x);
-    x += Math.min(80, 6 + Math.abs(x + 150) * 0.05 + Math.max(0, Math.abs(x - VILLAGE.x) - 0) * 0.0);
+    x += Math.min(Math.abs(x + 150) > 2500 ? 260 : 80, 6 + Math.abs(x + 150) * 0.05);
   }
   const position: number[] = [];
   const colors: number[] = [];
   const index: number[] = [];
   const tilled: number[] = [];
   const rows: number[] = [];
-  for (let out = -6; out < 3200; ) {
+  for (let out = -6; out < 8000; ) {
     rows.push(out);
-    out += Math.min(90, 3 + out * 0.045);
+    out += Math.min(out > 3000 ? 300 : 90, 3 + out * 0.045);
   }
   const c = new THREE.Color();
   for (const out of rows) {
     for (const x of xs) {
-      const z = edgeZ(x) + out;
+      const z = Math.max(edgeZ(x), -1800) + out; // (Far to the sides the edge runs off north, behind the mountains: the floor need not follow.)
       const y = valleyHeight(x, z);
       position.push(x, y, z);
       // Fields in a patchwork near the village and along the river, grass elsewhere, woods where they stand.
@@ -267,7 +269,7 @@ function waters(fallsX: number): THREE.Mesh[] {
   // The brook runs in the shade of the woods: darker, and with less of the sky in it.
   const shaded = hazed(new THREE.MeshLambertMaterial({ color: 0x587080, emissive: 0x141c22, side: THREE.DoubleSide }));
   const river: Array<[number, number]> = [];
-  for (let x = -2200; x <= 2400; x += 12) river.push([x, riverZ(x)]);
+  for (let x = -7000; x <= 7000; x += Math.abs(x + 150) > 2500 ? 40 : 12) river.push([x, riverZ(x)]);
   const brook: Array<[number, number]> = [];
   const start = edgeZ(fallsX) + 14;
   const end = riverZ(fallsX + 120);
@@ -467,7 +469,7 @@ function mountains(): THREE.Group {
       // Dying away to the sides, where the valley opens.
       const k2 = Math.max(0, Math.min(1, (layer.reach - Math.abs(a)) / 0.9));
       const side = k2 * k2 * (3 - 2 * k2);
-      let h = layer.top * (0.35 + 0.65 * crest ** 1.4 * 0.7 + 0.45 * shoulder + crag) * side;
+      let h = layer.top * ((k === 0 ? 0.55 : 0.35) + 0.65 * crest ** 1.4 * 0.7 + 0.45 * shoulder + crag) * side;
       if (k === 2) h -= layer.top * 0.55 * Math.exp(-(((a - 0.55) / 0.07) ** 2));
       const [sx, cz] = [Math.sin(a), -Math.cos(a)];
       const x = centre.x + sx * layer.r;
@@ -477,7 +479,8 @@ function mountains(): THREE.Group {
       const snowy = k === 2 ? Math.min(1, Math.max(0, (h - layer.top * 0.8) / (layer.top * 0.3))) : 0;
       // (Ragged where it ends, as snow lies in gullies and not on the ribs between.)
       const cap = k === 2 ? (40 + 220 * snowy) * (0.6 + 0.8 * noise(p * 3.1, 2)) : 30 + h * 0.15;
-      const topY = VALLEY_Y + 40 + h;
+      // (Where a ridge dies away it goes down under the valley's floor: left 40 m above it, its end stood as a slab on the horizon.)
+      const topY = VALLEY_Y - 90 + (130 + h) * side;
       position.push(x, VALLEY_Y - 200, z, x, topY - cap, z, x, topY, z);
       c.set(layer.color).multiplyScalar(0.9);
       colors.push(c.r, c.g, c.b);
@@ -523,7 +526,7 @@ function tower(): THREE.Mesh {
  */
 function farTop(rand: () => number): { objects: THREE.Object3D[]; trees: CardTree[] } {
   const xs: number[] = [];
-  for (let x = -1500; x <= 1500; x += Math.abs(x + 150) < 300 ? 10 : 30) xs.push(x);
+  for (let x = -1150; x <= 850; x += Math.abs(x + 150) < 300 ? 10 : 30) xs.push(x);
   const position: number[] = [];
   const colors: number[] = [];
   const index: number[] = [];
