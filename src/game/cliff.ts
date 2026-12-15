@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { getToonGradientMap } from '../engine3d/toonMaterial';
 import { loadStaticGlb } from './assets';
 import { addForestShader } from './forest';
@@ -36,8 +37,17 @@ float rockDetail(vec3 p) {
   float crack = abs(rockNoise(p * vec3(0.7, 0.09, 0.7)) - 0.5);
   float broken = smoothstep(0.58, 0.78, rockNoise(p * 0.13 + 3.0));
   float cracks = 1.0 - 0.3 * broken * (1.0 - smoothstep(0.0, 0.05, crack));
+  // Drawn joints, as in the game's other drawings: thin dark lines between the beds, and down between blocks.
+  float joint = abs(fract(p.y / 1.7 + 0.8 * rockNoise(p * vec3(0.05, 0.0, 0.05))) - 0.5);
+  float lineH = smoothstep(0.46, 0.49, joint) * smoothstep(0.45, 0.7, rockNoise(p * 0.18 + 2.0));
+  float across = abs(fract((p.x + p.z) / 3.2 + 0.7 * rockNoise(p * vec3(0.0, 0.2, 0.0) + 5.0) + floor(p.y / 1.7) * 0.37) - 0.5);
+  float lineV = smoothstep(0.475, 0.495, across) * smoothstep(0.5, 0.75, rockNoise(p * 0.3 + 9.0));
+  // (Fading with distance: far off, lines a pixel apart read as brickwork.)
+  float ink = 1.0 - 0.62 * max(lineH, lineV) * (1.0 - smoothstep(40.0, 140.0, distance(p, cameraPosition)));
+  // Each block its own tone.
+  float tone = 0.88 + 0.24 * rockHash(floor(vec3((p.x + p.z) / 3.2, p.y / 1.7, 0.0)));
   float k = smoothstep(-1.3, -2.2, p.y);
-  return mix(1.0, blotch * beds * cracks, k);
+  return mix(1.0, blotch * beds * cracks * ink * tone, k);
 }
 `;
 
@@ -57,8 +67,13 @@ function faceOut(s: number, y: number): number {
   // Buttresses and gullies: whole columns of rock that stand out, or are worn back, more the lower they go.
   const columns = (noise(s * 0.018, 11) - 0.5) * 9 + (noise(s * 0.055, 5) - 0.5) * 3.5;
   const gully = -2.4 * Math.max(0, 1 - Math.abs(((s * 0.021 + noise(s * 0.01, 2)) % 1) - 0.5) * 9);
+  // Slabs: beds a metre or two thick, each standing out or set back from its neighbours in blocks a few
+  // metres wide, so that the face is stepped and jointed like stone and not smooth like clay.
+  const layer = Math.floor(d / 1.7 + 0.8 * noise(s * 0.05, 1));
+  const block = Math.floor(s / 3.2 + 0.7 * noise(d * 0.2, layer));
+  const slab = (noise(layer * 2.31 + 0.5, block * 1.37 + 0.5) - 0.5) * 1.3;
   const settle = Math.min(1, d / 4);
-  return lip + (batter + ledge + rough) * settle + (columns + gully) * Math.min(1, d / 18);
+  return lip + (batter + ledge + rough * 0.6 + slab) * settle + (columns + gully) * Math.min(1, d / 18);
 }
 
 function faceGeometry(): { geometry: THREE.BufferGeometry; camera: THREE.BufferGeometry } {
@@ -85,7 +100,7 @@ function faceGeometry(): { geometry: THREE.BufferGeometry; camera: THREE.BufferG
     along.push(s);
   });
   const c = new THREE.Color();
-  const rock = [new THREE.Color(0x8b8274), new THREE.Color(0x766d61), new THREE.Color(0x9a8f7d), new THREE.Color(0x6c665d)];
+  const rock = [new THREE.Color(0x7b7468), new THREE.Color(0x675f55), new THREE.Color(0x857c6d), new THREE.Color(0x5c574f)];
   const turf = new THREE.Color(0x5f6649);
   const soil = new THREE.Color(0x5a4a3a);
   xs.forEach((x, i) => {
@@ -106,7 +121,7 @@ function faceGeometry(): { geometry: THREE.BufferGeometry; camera: THREE.BufferG
       c.multiplyScalar(1 - 0.28 * Math.max(0, noise(along[i] * 0.35, d * 0.015) - 0.55) * 2.5);
       if (noise(along[i] * 0.09 + 3, d * 0.06) > 0.78) c.lerp(new THREE.Color(0xb5aa95), 0.45);
       if (d < 0.5) c.copy(turf);
-      else if (d < 1.4) c.copy(soil).lerp(turf, 0.2);
+      else if (d < 1.4) c.copy(soil).multiplyScalar(0.7); // (in the shade of the turf that overhangs it)
       colors.push(c.r, c.g, c.b);
     }
   });
@@ -147,6 +162,82 @@ function faceGeometry(): { geometry: THREE.BufferGeometry; camera: THREE.BufferG
   camera.setAttribute('position', geometry.getAttribute('position'));
   camera.setIndex(near);
   return { geometry, camera };
+}
+
+/** How far along the edge a point is, in metres from the face's west end, as `faceGeometry` measures it. */
+function alongEdge(x: number): number {
+  let s = 0;
+  for (let a = -1150; a < x; a += 1) s += Math.hypot(1, edgeZ(a + 1) - edgeZ(a));
+  return s;
+}
+
+/**
+ * Rocks along the lip and just under it: the edge's own stone, broken out of the turf, so that the top
+ * ends in rock and not in a smooth band of soil (15 December 2026: "too rough and unfinished"). Drawn
+ * like the near things, flat-faced, toon-lit and inked. None reaches more than 0.45 m in from the
+ * edge's line, where the hero's feet come no nearer than 0.5 m.
+ */
+function lipRocks(): THREE.Group {
+  const group = new THREE.Group();
+  group.name = 'Cliff_Lip_Rocks';
+  let seed = 4417;
+  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const shape = new THREE.DodecahedronGeometry(0.5, 0);
+  const where = shape.getAttribute('position');
+  for (let k = 0; k < where.count; k++) {
+    // A broken block rather than a ball: flattened on top, squarer, uneven.
+    const [x, y, z] = [where.getX(k), where.getY(k), where.getZ(k)];
+    const f = 0.85 + 0.3 * Math.abs(Math.sin(x * 11 + z * 7 + y * 5));
+    where.setXYZ(k, x * f * 1.15, Math.min(y, 0.32) * f, z * f);
+  }
+  const rock = mergeVertices(shape.toNonIndexed());
+  rock.computeVertexNormals();
+  const flat = rock.toNonIndexed();
+  flat.computeVertexNormals();
+  const items: THREE.Matrix4[] = [];
+  const tints: THREE.Color[] = [];
+  const m = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const e = new THREE.Euler();
+  const add = (x: number, y: number, z: number, size: number, squash: number) => {
+    items.push(m.compose(new THREE.Vector3(x, y, z), q.setFromEuler(e.set((rand() - 0.5) * 0.4, rand() * 6.3, (rand() - 0.5) * 0.4)), new THREE.Vector3(size, size * squash, size * (0.8 + rand() * 0.4))).clone());
+    tints.push(new THREE.Color(0x6f675b).multiplyScalar(0.75 + rand() * 0.35).lerp(new THREE.Color(0x56603f), rand() < 0.3 ? 0.45 : 0));
+  };
+  for (let x = -460; x < 200; x += 0.45 + rand() * 1.3) {
+    // In runs, with gaps of turf between, as a rim breaks.
+    if (Math.abs(x - FALLS_X) < 5 || noise(x * 0.09, 17) < 0.36) continue;
+    const z0 = edgeZ(x);
+    const dz = edgeZ(x + 0.5) - edgeZ(x - 0.5);
+    const l = Math.hypot(1, dz);
+    const [nx, nz] = [-dz / l, 1 / l];
+    // On the lip: out past the line, so that the most any reaches in is 0.45 m.
+    const outward = -0.15 + rand() * 0.6;
+    const size = Math.min(0.35 + rand() ** 1.5 * 1.6, 2 * (0.45 + outward));
+    add(x + nx * outward, -0.04 * size - rand() * 0.08, z0 + nz * outward, size, 0.55 + rand() * 0.35);
+    // And under it, standing out of the face's first few metres, now and then.
+    if (rand() < 0.3) {
+      const d = 1.2 + rand() * 7;
+      const out = faceOut(alongEdge(x), -d) + 0.1;
+      const big = 0.8 + rand() * 1.6;
+      add(x + nx * out, -d, z0 + nz * out, big, 0.5 + rand() * 0.4);
+    }
+  }
+  const material = new THREE.MeshToonMaterial({ gradientMap: getToonGradientMap() });
+  const ink = new THREE.MeshBasicMaterial({ color: 0x1b1612, side: THREE.BackSide });
+  const solid = new THREE.InstancedMesh(flat, material, items.length);
+  const hull = new THREE.InstancedMesh(rock.clone().scale(1.07, 1.07, 1.07), ink, items.length);
+  items.forEach((matrix, i) => {
+    solid.setMatrixAt(i, matrix);
+    solid.setColorAt(i, tints[i]);
+    hull.setMatrixAt(i, matrix);
+  });
+  solid.castShadow = true;
+  solid.receiveShadow = true;
+  for (const mesh of [solid, hull]) mesh.computeBoundingSphere();
+  solid.name = 'Lip_Rocks';
+  hull.name = 'Lip_Rocks_outline';
+  group.add(solid, hull);
+  return group;
 }
 
 /** The falls: the stream leaves the lip, curves out, and falls as a sheet that frays into spray. */
@@ -295,7 +386,7 @@ export function createCliff(level: Level): Cliff {
   level.cameraSolids.push(stop);
 
   const water = falls();
-  group.add(water.group);
+  group.add(water.group, lipRocks());
 
   // The big tree: alone, so nothing else grows close to it.
   for (let i = level.trees.length - 1; i >= 0; i--) {
