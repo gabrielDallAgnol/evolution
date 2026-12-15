@@ -260,6 +260,7 @@ Open the game with `?verify` (for example `http://localhost:5173/?verify`). It p
 - **A tool through the shield:** how much of the length of what is in the right hand lies inside the shield on the left arm. Over 2 cm fails.
 - **Feet too wide:** in the walking and running scenarios, once under way, how much further apart the feet are side to side than the hip joints. Over 4 cm fails. (A fighting lunge or guard stands side-on by design and is not measured.)
 - **A tool that jumps:** every frame, how much the turning of what is in the hand changes from the frame before, when standing, walking, running and carrying. More than 8° fails: that is a flicker.
+- **Where and when:** a jump is reported with the moment it happened, which hand, and what the hero was in the middle of (`left hand jumps 7.7 cm at 0.17 s (climb turn 0.03 s)`), so it can be found with a frame tracer (see [character-checks.md](character-checks.md#watching-a-move-from-a-command)). At the bench the worst jump is each blow landing on the wood, which is a real stop, as in chopping.
 - **Tools are tested along their whole length,** not only at their ends: a handle or a blade has vertices only at its ends, so points down its middle are added.
 - **What it does not test:** tools against each other, armour, or anything against the world.
 

@@ -180,8 +180,8 @@ const wrong = (r) =>
     r.depthCm > 2 && `${r.part} ${r.depthCm.toFixed(1)} cm inside (${r.into[r.part]}) at ${r.at.toFixed(2)} s`,
     r.throughShield > 2 && `tool ${r.throughShield.toFixed(1)} cm through the shield`,
     r.feetWide > 4 && `feet ${r.feetWide.toFixed(1)} cm wide`,
-    r.toolJump > 8 && `tool turns ${r.toolJump.toFixed(0)}° in a frame`,
-    r.handJump > 6 && `hand jumps ${r.handJump.toFixed(1)} cm`,
+    r.toolJump > 8 && `tool turns ${r.toolJump.toFixed(0)}° in a frame${r.toolJumpAt !== undefined ? ` at ${r.toolJumpAt.toFixed(2)} s` : ''}`,
+    r.handJump > 6 && `${r.handJumped ?? ''} hand jumps ${r.handJump.toFixed(1)} cm${r.handJumpAt !== undefined ? ` at ${r.handJumpAt.toFixed(2)} s` : ''}${r.handJumpDoing ? ` (${r.handJumpDoing})` : ''}`.trim(),
     ...Object.entries(r.joints).filter(([, d]) => d > 5).map(([n, d]) => `${n} ${d.toFixed(0)}° past its range`),
     ...r.missed.map((m) => `missed ${m}`),
   ].filter(Boolean).join('; ');

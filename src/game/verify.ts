@@ -83,6 +83,12 @@ export interface VerifyRow {
   feetWide: number;
   /** Biggest change, from one frame to the next, in how fast the held tool is turning, in degrees. */
   toolJump: number;
+  /** Seconds into the scenario of the worst of each jump, and which hand jumped. */
+  toolJumpAt?: number;
+  handJumpAt?: number;
+  handJumped?: string;
+  /** What the hero was in the middle of at the worst hand jump: the task, its phase and how far in. */
+  handJumpDoing?: string;
   /** Biggest change, from one frame to the next, in how far a wrist moves in a frame, in centimetres. */
   handJump: number;
   samples: number;
@@ -581,7 +587,8 @@ export async function runVerification(game: VerifyTarget, onProgress: (text: str
         if (before && seenTool >= 1) {
           const turn = before.angleTo(now);
           // (Two frames of turning are needed before one can be compared with the last.)
-          if (frame > 12 && seenTool >= 2) row.toolJump = Math.max(row.toolJump, THREE.MathUtils.radToDeg(Math.abs(turn - turning)));
+          const jump = THREE.MathUtils.radToDeg(Math.abs(turn - turning));
+          if (frame > 12 && seenTool >= 2 && jump > row.toolJump) [row.toolJump, row.toolJumpAt] = [jump, frame / 60];
           turning = turn;
         }
         before = now;
@@ -596,7 +603,12 @@ export async function runVerification(game: VerifyTarget, onProgress: (text: str
           const w = wrists[i];
           const now = hand.getWorldPosition(toolDir).applyMatrix4(toRoot);
           const step = wristStep.subVectors(now, w.last);
-          if (w.seen >= 2 && frame > 3) row.handJump = Math.max(row.handJump, step.distanceTo(w.step) * 100);
+          const jump = step.distanceTo(w.step) * 100;
+          if (w.seen >= 2 && frame > 3 && jump > row.handJump) {
+            [row.handJump, row.handJumpAt, row.handJumped] = [jump, frame / 60, i === 0 ? 'left' : 'right'];
+            const doing = game.task as { action?: string; phase?: string; time?: number } | null;
+            row.handJumpDoing = doing ? `${doing.action} ${doing.phase} ${(doing.time ?? 0).toFixed(2)} s` : game.toolSwitch ? 'changing tools' : undefined;
+          }
           w.step.copy(step);
           w.last.copy(now);
           w.seen++;
