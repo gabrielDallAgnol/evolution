@@ -1175,7 +1175,8 @@ export function startGame(): void {
     // (One being stood on end keeps the same hand uppermost.)
     if (rising ? axis.y < -0.2 : axis.x * Math.cos(heroYaw) - axis.z * Math.sin(heroYaw) < 0) axis.negate();
     // Up in the arms it lies on the palms, hands under it and forearms forward. On the ground there
-    // is no getting under it: the hands take it by its ends and roll under as it comes up.
+    // is no getting under it: the hands take it by its ends, a little beyond its middle line (nearer, the
+    // forearm came down over the toes), and roll under as it comes up.
     const up = THREE.MathUtils.smoothstep(centre.y - body.y, 0.15, 0.6);
     const near = _near.set(-Math.sin(heroYaw), 0, -Math.cos(heroYaw));
     near.addScaledVector(axis, -near.dot(axis)).normalize();
@@ -1184,7 +1185,7 @@ export function startGame(): void {
     const high = THREE.MathUtils.smoothstep(centre.y - body.y, 1.42, 1.62);
     for (const hand of ['left', 'right'] as const) {
       const out = hand === 'left' ? 1 : -1;
-      const target = holdTargets[hand].copy(centre).addScaledVector(axis, apart * out).addScaledVector(near, THREE.MathUtils.lerp(0.02, 0.075, up) + 0.035 * high);
+      const target = holdTargets[hand].copy(centre).addScaledVector(axis, apart * out).addScaledVector(near, THREE.MathUtils.lerp(-0.02, 0.075, up) + 0.035 * high);
       target.y += THREE.MathUtils.lerp(-0.02, -0.135, up);
       const palm = holdPalms[hand].copy(near).multiplyScalar(-0.12).addScaledVector(axis, -THREE.MathUtils.lerp(0.75, 0.22, up) * out);
       palm.y += THREE.MathUtils.lerp(0.7, 1, up);
