@@ -51,6 +51,8 @@ const uniforms = {
   /** How far in front of the camera the hero stands. */
   uForestFocus: { value: 5 },
   uForestRes: { value: new THREE.Vector2(1, 1) },
+  /** How high on the screen the hero's feet are, as the see-through measures it (-0.5 bottom, 0.5 top). */
+  uForestFeet: { value: -1 },
   /** Where the hero's feet are. */
   uForestHero: { value: new THREE.Vector3(0, -100, 0) },
   /** Small creatures that low growth must not hide: where each stands, and how wide it is (0 for none). */
@@ -135,7 +137,7 @@ export function addForestShader(mat: THREE.Material, sway: number, seeThrough: b
     );
     if (!seeThrough) return;
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uForestFocus;\nuniform vec2 uForestRes;')
+      .replace('#include <common>', '#include <common>\nuniform float uForestFocus;\nuniform vec2 uForestRes;\nuniform float uForestFeet;')
       .replace(
         '#include <clipping_planes_fragment>',
         `#include <clipping_planes_fragment>
@@ -143,6 +145,9 @@ export function addForestShader(mat: THREE.Material, sway: number, seeThrough: b
           float forestDepth = 1.0 / gl_FragCoord.w;
           vec2 forestP = (gl_FragCoord.xy / uForestRes - 0.5) * vec2(uForestRes.x / uForestRes.y, 1.0);
           float forestGone = (1.0 - smoothstep(uForestFocus - 1.5, uForestFocus - 0.6, forestDepth)) * (1.0 - smoothstep(0.3, 0.55, length(forestP)));
+          // Only what could stand in front of the hero: nothing below the feet on screen hides them. (A fern at the
+          // cliff's lip, in front of the hero and under them on screen, was dissolved into dark hatching against the river.)
+          forestGone *= smoothstep(uForestFeet - 0.03, uForestFeet + 0.01, forestP.y);
           // Right in front of the lens, leaves go wherever they are on screen.
           forestGone = max(forestGone, 1.0 - smoothstep(1.5, 3.0, forestDepth));
           float forestNoise = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
@@ -268,6 +273,7 @@ class Batch {
   }
 }
 const _scale = new THREE.Vector3();
+const _feet = new THREE.Vector3();
 
 /** The meshes of a loaded model, ready for a batch. */
 function partsOf(model: THREE.Object3D): Part[] {
@@ -843,6 +849,7 @@ export function createForest(level: Level): Forest {
     lastFocus.copy(focus);
     uniforms.uForestFocus.value = cam.distanceTo(focus);
     renderer.getDrawingBufferSize(uniforms.uForestRes.value);
+    uniforms.uForestFeet.value = _feet.set(feet.x, feet.y, feet.z).project(camera).y * 0.5;
     for (const [tree, { item: it, batch }] of treeItems) {
       const inside = Math.hypot(tree.x - cam.x, tree.z - cam.z) < 2.75 * tree.scale && cam.y < 7.8 * tree.scale;
       if (inside !== !!it.noOutline) {
