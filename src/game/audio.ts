@@ -156,7 +156,7 @@ export class HeroAudio {
 
   footstep(surface: SurfaceKind, speed01: number): void {
     const name = ({ grass: 'stepGrass', path: 'stepPath', wood: 'stepWood', stone: 'stepStone' } as const)[surface];
-    this.play(name, (surface === 'grass' ? 0.055 : 0.042) + (surface === 'grass' ? 0.06 : 0.04) * speed01);
+    this.play(name, (surface === 'grass' ? 0.05 : 0.042) + (surface === 'grass' ? 0.04 : 0.035) * speed01);
   }
 
   /** Feet digging in to stop. */

@@ -241,6 +241,8 @@ export function wrong(n: Numbers): string[] {
     say(n['heard ms'] < 60, 'a click: gone before it is heard as a step');
     say(n['static %'] > 12, 'static');
     say(n['alike %'] > 60, 'every step the same');
+    // (Low and sudden is a knuckle on a door: 15 December 2026, steps that were two low thuds.)
+    say(n.sound.startsWith('step grass') || n.sound.startsWith('step path') ? n['pitch Hz'] < 600 && n['rise ms'] < 8 : false, 'a knock, not a foot on the ground');
   }
   if (n.sound.startsWith('hit')) {
     say(n['loud dB'] < -37, 'a blow no louder than a swing');

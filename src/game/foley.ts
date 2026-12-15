@@ -107,12 +107,26 @@ const wood = (c: Clip, at: number, pitches: number[], fades: number, loud: numbe
 
 export const FOLEY = {
   // ----- Feet -----
-  stepGrass: () => new Clip(0.26).thud(0, 190, 0.022, 1.1).thud(rand(0.045, 0.06), 260, 0.016, 0.5).grains(0, 0.15, 20, 900, 3600, 0.34, 0.005),
-  stepPath: () => new Clip(0.24).thud(0, 240, 0.02, 1.1).thud(rand(0.04, 0.055), 320, 0.014, 0.5).grains(0, 0.12, 26, 700, 2800, 0.4, 0.004),
+  // (A sole is soft and the ground gives: the weight is a low, slow press with no edge to it, and what is heard
+  // is the grass or the grit under it. Two hard low thuds, heel then toe, sounded like knocking on a door.)
+  stepGrass: () =>
+    new Clip(0.3)
+      .thud(0, 150, 0.03, 0.45, 0.012)
+      .rush(0.005, 0.13, () => 700, () => 1700, 0.32, (u) => Math.sin(Math.PI * Math.min(1, u * 1.6)) ** 2 * (1 - u))
+      .grains(0.01, 0.16, 22, 800, 2600, 0.2, 0.005),
+  stepPath: () =>
+    new Clip(0.26)
+      .thud(0, 180, 0.026, 0.5, 0.01)
+      .grains(0, 0.12, 36, 700, 2600, 0.36, 0.004)
+      .rush(0.01, 0.08, () => 1100, () => 2400, 0.12, (u) => Math.exp(-u * 4)),
   stepWood: () => wood(new Clip(0.3).thud(0, 420, 0.014, 0.6), 0, [132, 291, 474, 810], 0.05, 0.5),
   stepStone: () => new Clip(0.2).thud(0, 500, 0.01, 0.8).grains(0, 0.08, 14, 1400, 4200, 0.35, 0.003),
   /** A foot put into shallow water, the splash, and drops falling back. */
-  stepWater: () => new Clip(0.62).thud(0, 420, 0.035, 0.5, 0.01).bubbles(0.005, 0.2, 26, 420, 1900, 0.42).bubbles(0.09, 0.46, 13, 1500, 3800, 0.16).grains(0.01, 0.16, 12, 900, 2600, 0.09, 0.008),
+  stepWater: () =>
+    new Clip(0.62)
+      .rush(0, 0.18, () => 250, (u) => 1600 - 900 * u, 0.5, (u) => Math.exp(-u * 3) * Math.min(1, u * 20))
+      .bubbles(0.01, 0.22, 18, 300, 1200, 0.3)
+      .bubbles(0.1, 0.46, 7, 900, 2000, 0.08),
   /** A leg pushing through deeper water: lower, longer, and hardly a splash. */
   wade: () =>
     new Clip(0.85)
@@ -150,12 +164,16 @@ export const FOLEY = {
   // ----- Going on and on -----
   /** A stream over stones. */
   stream: () => {
+    // A low, steady babble, with the odd bright drop. (It was 620 bright plinks up to 2 kHz, all near as loud:
+    // a stream of sharp peaks. Now the body is the water's rush, most bubbles are low and quiet, and they swell in.)
     const c = new Clip(7, true);
-    for (let i = 0; i < 620; i++) {
-      const f = pitch(260, 2100);
-      c.ring(rand(0, 7), f, 0.006 + 12 / f, rand(0.1, 1) * (260 / f) ** 0.5, rand(0.05, 0.5), 0.003);
+    for (let i = 0; i < 380; i++) {
+      const f = pitch(180, 1100);
+      c.ring(rand(0, 7), f, 0.01 + 14 / f, rand(0.05, 1) ** 2.2 * (180 / f) ** 0.7, rand(0.05, 0.35), 0.012);
     }
-    return c.rush(0, 7, () => 180, () => 700, 0.16, () => 1);
+    for (let i = 0; i < 14; i++) c.ring(rand(0, 7), pitch(1200, 1900), 0.02, rand(0.05, 0.12), 0.3, 0.008);
+    // The rush swells and settles slowly, as water does over stones.
+    return c.rush(0, 7, () => 120, () => 650, 0.5, (u) => 0.75 + 0.25 * Math.sin(u * Math.PI * 2 * 3) * Math.sin(u * Math.PI * 2 * 5 + 1));
   },
   /** Drops on leaves and ground close by. */
   patter: () => {

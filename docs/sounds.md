@@ -29,3 +29,14 @@ The owner heard water steps and "running or hitting" as terrible. Measured:
 | Rain and stream | one second over and over | The ear finds the repeat |
 
 `wrong` in `soundLab.ts` now checks for these. The numbers find what is broken; they cannot say that a sound is good. That takes someone listening.
+
+## What was wrong on 15 December 2026
+
+- **Steps sounded like knocking on a door.** Each was two low thuds 50 ms apart (heel, then toe), loud and
+  sudden: exactly a knuckle on wood. Now the weight is one soft, slow press (attack 12 ms, under 200 Hz and
+  quiet) and what is heard is the grass or the grit, in a narrow band round 1 to 2 kHz: grass walk 1640 Hz,
+  -40 dB, rise 15 ms. A first try put the rustle up to 4.8 kHz and the lab called it static (25 %); kept under
+  2.6 kHz it is 3 %. The lab now calls a step that is low (under 600 Hz) and sudden (under 8 ms) a knock.
+- **The stream was a run of sharp high peaks.** It was 620 plinks up to 2.1 kHz, all nearly as loud. Now it
+  is a low rush that swells and settles (120 to 650 Hz), 380 bubbles under 1.1 kHz that swell in and are
+  mostly quiet, and a few bright drops. Splashes in the shallows lost their bubbles up to 3.8 kHz the same way.
