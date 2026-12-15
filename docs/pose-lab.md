@@ -28,7 +28,12 @@ a floor. No clip plays. Every pose is solved from where fifteen dots are.
   dot is pulled, so pulling a hand toward the floor makes him sit back, lean and turn. A hips, chest, head or elbow
   dot that was dragged is *placed*: it turns blue and stays put. A hand nobody has dragged hangs from its shoulder
   by its own weight. `let go of all` frees everything again; so does a pose button.
-- **most stress**: no joint may pass this (40% to start with; 100% is no cap). It is a rule like the others.
+- **most stress**: no joint may pass this (70% to start with; 100% is no cap). It is a rule like the others.
+- **heels up**: both heels off the ground, the feet on their toes. Following, the body lifts them by itself.
+- **seat**: a seat behind him, its top at this height (under 15 cm: none). Its top is ground to the hips, and
+  carries him when he is on it. The `sit` pose puts one there at 28 cm.
+- Poses `sit` and `take from the floor` are done by pulling (the hips onto the seat; both hands to the ground
+  ahead of the feet) with the body following, so they come out differently under a different cap.
 - **hands: go with the body / stay in place**. Staying in place is for a hand on something.
 - **carried**: a weight in the hands, in both or one. It moves the centre of mass and loads the arms, back and legs.
 - The **spots** on the joints go from green to red with stress. On the floor, the green ring is what he stands on
@@ -178,3 +183,54 @@ side and the forearm forward, turn -2°; over six other places for the hand it s
 
 The lesson for the next "low stress but wrong": look for the turn that is not in `AXES`. Still not in it: the
 forearm turning palm up or down (the hand goes with the elbow), and the shoulder shrugging.
+
+## Fifth round (15 December 2026): the scale, sitting, the floor, and the flicker
+
+The owner: at 40% he could do little, 65 to 70% was better, he could not sit or take a thing from the floor, and
+the body following a dot flickered.
+
+**The scale was that of standing.** The bands of ease were those of a person standing at work, so a knee or a hip
+at a right angle read as far from ease: sitting was 65% and a squat 87%. A bent knee is hard standing because of
+the turning force on it, which is counted apart. The bands now run to the middle of each range (knee and elbow to
+110°, hip to 95°, back to 20°, ankle to 15°), and stress from the angle begins only toward its end.
+
+**Sitting.** There was nothing to sit on, and nothing but feet carried weight. Now a seat (`rig.seat`), and the
+weight is shared between feet, knees on the ground and the seat by how near under the centre of mass each is.
+On a 28 cm seat every joint is under 12%.
+
+**The floor.** Three things stopped a hand short of it: the ankles (30° with the heels down), fingers held straight
+on from the forearm going into the ground before the wrist got low, and the search (below). Now the heels lift
+(the foot turns on the joint of the toes, and what he stands on shrinks to the front of the sole), and the wrists
+bend while following. How low the fingertips come, from standing:
+
+| Most stress | One hand | Both hands (`take from the floor`) |
+|---|---|---|
+| 40% | 0.20 m | does not start |
+| 55% | 0.08 m | 0.16 m |
+| 70% | 0.13 m | 0.12 m |
+| 85% | 0.01 m | 0.07 m |
+| none | 0.01 m | 0.03 m |
+
+So one hand touches the ground at 85%, and a thing 10 cm or more high can be taken in both hands at 70%.
+
+**The flicker** was measured before it was mended: `__POSE__.replay(dot, x, y, z)` plays a drag back and gives how
+far the hips travelled over how far they ended from where they began (1 is a steady move).
+
+| | Hand to the floor | Hand high | Hand to the side | Foot lifted |
+|---|---|---|---|---|
+| As the owner had it | 5.6 | 3.8 | 5.3 | 2.4 |
+| Now | 1.6 | 1.9 | 2.2 | 1.0 |
+
+Its causes: every frame the search tried new moves by chance and kept any that gained a ten-thousandth, so the
+body wandered where the cost was flat; and what was drawn jumped from pose to pose. Now moving costs a little,
+a gain under 0.002 is not taken, the search rests once it finds nothing until the dot moves, and what is drawn
+follows the pose a part of the way each frame.
+
+**The search was caught by small steps**: the knees went forward until the ankles stopped them, and sitting back
+was then uphill both ways, so how low a hand came went up and down with the cap (0.58 m at 70%, 0.13 m at 85%,
+0.34 m with none). It now also tries the ways a person gets low (`WAYS` in poseLab.ts: stand, stoop, half squat,
+squat, squat on the toes), each part of the way and all the way from where he is. That is strategy written by
+hand, and the first place where rules and stress alone were not enough.
+
+Not done: sitting on the ground (a foot is either flat on the ground or hanging from its shin; it cannot rest on
+its heel), and a knee on the ground is counted as carrying weight but no pose button kneels.

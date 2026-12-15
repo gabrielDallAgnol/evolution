@@ -51,20 +51,22 @@ export const STRENGTH = { neck: 40, back: 240, shoulder: 80, elbow: 70, wrist: 2
 
 /**
  * Each way a joint turns, in degrees: the least it goes, the band in which it is at ease, and the most it goes.
- * Inside the band the joint is where a person keeps it without thinking, and costs nothing; from the band to either
- * end its stress goes from 0 to 1. The ends are round numbers from anatomy; the bands are those of the posture
- * scores used for people at work (RULA, REBA), loosely.
+ * Inside the band the joint is somewhere a person holds it with no strain of its own (sitting counts: a hip or a
+ * knee at a right angle is at ease), and costs nothing; from the band to either end its stress goes from 0 to 1.
+ * What makes a bent knee hard standing is the turning force on it, which is counted apart. The ends are round
+ * numbers from anatomy. (The bands were first those of standing at work, after RULA and REBA: a squat then read
+ * 87% and sitting 65%, and a cap of 40% forbade both.)
  */
 export const AXES = {
   headNod: [-50, -5, 15, 45],
   headTilt: [-35, -5, 5, 35],
   headTurn: [-70, -20, 20, 70],
   /** The back by itself; the rest of a lean is the pelvis turning on the hips. */
-  spineBend: [-20, -3, 8, 50],
+  spineBend: [-20, -3, 20, 50],
   spineSide: [-30, -4, 4, 30],
   spineTwist: [-40, -8, 8, 40],
   /** The upper arm away from hanging. It goes all the way up: its most is set past that, so overhead is hard and not refused. */
-  shoulderLift: [0, 0, 30, 230],
+  shoulderLift: [0, 0, 45, 300],
   /** The upper arm behind the body (less far when raised) and across it (less far behind the body). */
   shoulderBack: [0, 0, 15, 50],
   shoulderAcross: [0, 0, 12, 45],
@@ -74,18 +76,20 @@ export const AXES = {
    * way the elbow goes behind the back.
    */
   shoulderTurn: [-35, -10, 25, 90],
-  elbowBend: [0, 0, 100, 180 - BODY_LIMITS.foldDeg],
+  elbowBend: [0, 0, 110, 180 - BODY_LIMITS.foldDeg],
   wristBend: [0, 0, 15, BODY_LIMITS.wristDeg],
   /** The thigh forward of the pelvis. The hamstrings stop it at `hipForwardStraight` with the knee straight. */
-  hipForward: [-20, -5, 25, 125],
+  hipForward: [-20, -5, 95, 125],
   hipOut: [-25, -4, 14, 45],
   /** The whole leg turned out about its own length, at the hip. */
   hipTurn: [-25, -6, 14, 50],
-  kneeBend: [0, 0, 25, 180 - BODY_LIMITS.foldDeg],
+  kneeBend: [0, 0, 110, 180 - BODY_LIMITS.foldDeg],
   /** The foot turned out from where the knee points: the little a knee and ankle twist. */
   kneeTwist: [-20, -6, 8, 20],
   /** The shin over the foot (what stops a squat with the heels down), and the foot pointed. */
-  ankleUp: [-45, -5, 8, 30],
+  ankleUp: [-45, -10, 15, 30],
+  /** The heel raised off the ground, the foot turning on the joint of the toes. */
+  heelUp: [0, 0, 20, 60],
 } as const;
 type Axis = readonly [number, number, number, number];
 
@@ -93,7 +97,7 @@ export const RANGE = { shoulderBackRaised: 15, shoulderAcrossBehind: 10, hipForw
 
 /** How far from at ease a turn is: 0 in the band, 1 at the end of the range, more past it. */
 function away(value: number, [least, easeLow, easeHigh, most]: Axis, mostNow = most): number {
-  const high = Math.min(easeHigh, mostNow * 0.4);
+  const high = Math.min(easeHigh, mostNow * 0.75);
   if (value > high) return (value - high) / (mostNow - high);
   if (value < easeLow && easeLow > least) return (easeLow - value) / (easeLow - least);
   return 0;
@@ -101,6 +105,10 @@ function away(value: number, [least, easeLow, easeHigh, most]: Axis, mostNow = m
 
 /** Which way each elbow points by itself, from the chest: behind, below and a little out. */
 const ELBOW_WAY = [new THREE.Vector3(0.5, -0.6, -1), new THREE.Vector3(-0.5, -0.6, -1)] as const;
+
+/** A seat's front edge, behind his heels, and how far under the hip bone the skin he sits on is, in metres. */
+export const SEAT_FRONT = -0.1;
+export const SEAT_UNDER = 0.09;
 
 /** Of a lean, how much the back takes (the pelvis takes the rest), forward and to the side. */
 const SPINE_SHARE = 0.45;
@@ -138,6 +146,8 @@ export interface Pose {
   knee: Pair<V3>;
   /** Each foot turned on the ground, to his left, in radians. */
   footTurn: Pair<number>;
+  /** Each heel raised off the ground, in radians: the foot stands on its toes. */
+  heel: Pair<number>;
   /** Which way each hand points, from its forearm. */
   palm: Pair<V3>;
   /** What is carried, in kilograms, and in which hands. */
@@ -183,7 +193,7 @@ export const badness = (r: Reading) => r.broken.reduce((sum, b) => sum + b.exces
 
 export function clonePose(p: Pose): Pose {
   const two = (v: Pair<V3>): Pair<V3> => [v[0].clone(), v[1].clone()];
-  return { ...p, hips: p.hips.clone(), hand: two(p.hand), handWorld: two(p.handWorld), elbow: two(p.elbow), foot: two(p.foot), knee: two(p.knee), footTurn: [p.footTurn[0], p.footTurn[1]], palm: two(p.palm), hang: [p.hang[0], p.hang[1]] };
+  return { ...p, hips: p.hips.clone(), hand: two(p.hand), handWorld: two(p.handWorld), elbow: two(p.elbow), foot: two(p.foot), knee: two(p.knee), footTurn: [p.footTurn[0], p.footTurn[1]], heel: [p.heel[0], p.heel[1]], palm: two(p.palm), hang: [p.hang[0], p.hang[1]] };
 }
 
 export function lerpPose(a: Pose, b: Pose, t: number): Pose {
@@ -204,6 +214,7 @@ export function lerpPose(a: Pose, b: Pose, t: number): Pose {
     foot: two(a.foot, b.foot),
     knee: two(a.knee, b.knee),
     footTurn: [lerp(a.footTurn[0], b.footTurn[0], t), lerp(a.footTurn[1], b.footTurn[1], t)],
+    heel: [lerp(a.heel[0], b.heel[0], t), lerp(a.heel[1], b.heel[1], t)],
     palm: [a.palm[0].clone().lerp(b.palm[0], t).normalize(), a.palm[1].clone().lerp(b.palm[1], t).normalize()],
     load: lerp(a.load, b.load, t),
     loadIn: b.loadIn,
@@ -292,6 +303,11 @@ export class PoseRig {
   private readonly arms: Pair<LimbChain>;
   private readonly legs: Pair<LimbChain>;
   private readonly footFlat: Pair<THREE.Quaternion>;
+  /** Standing: the turn of each toe bone in the world, and the joint of the toes from the ankle. */
+  private readonly toeFlat: Pair<THREE.Quaternion>;
+  private readonly toeFrom: Pair<V3>;
+  /** A seat behind him, as the height of its top in metres, or none. Its front edge is at SEAT_FRONT. */
+  seat: number | null = null;
   private readonly volumes: Volume[] = [];
   /** Each sole, from its ankle: x0, x1, z0, z1. */
   private readonly sole: Pair<[number, number, number, number]>;
@@ -416,6 +432,8 @@ export class PoseRig {
     this.footFlat = SIDES.map((s) => this.bones.get(`${s}Foot`)!.getWorldQuaternion(new THREE.Quaternion())) as Pair<THREE.Quaternion>;
 
     const ankles = SIDES.map((s) => this.at(`${s}Foot`));
+    this.toeFlat = SIDES.map((s) => this.bones.get(`${s}ToeBase`)!.getWorldQuaternion(new THREE.Quaternion())) as Pair<THREE.Quaternion>;
+    this.toeFrom = SIDES.map((s, k) => this.at(`${s}ToeBase`).sub(ankles[k])) as Pair<V3>;
     this.ankleUp = (ankles[0].y + ankles[1].y) / 2;
     this.sole = SIDES.map((s, k) => {
       const box: [number, number, number, number] = [Infinity, -Infinity, Infinity, -Infinity];
@@ -488,6 +506,7 @@ export class PoseRig {
       foot: SIDES.map((s) => this.at(`${s}Foot`)) as Pair<V3>,
       knee: this.footWay.map((a) => new THREE.Vector3(Math.sin(a), 0, Math.cos(a))) as Pair<V3>,
       footTurn: [0, 0],
+      heel: [0, 0],
       palm: [this.palmRest[0].clone(), this.palmRest[1].clone()],
       load: 0,
       loadIn: 'both',
@@ -534,8 +553,18 @@ export class PoseRig {
       const bend = new THREE.Quaternion().setFromUnitVectors(this.palmRest[k].clone().applyQuaternion(forearm), p.palm[k].clone().normalize().applyQuaternion(forearm));
       this.arms[k].c.quaternion.copy(forearm.clone().invert().multiply(bend).multiply(rest));
       // A planted foot is flat, turned on the ground; a lifted one hangs from its shin as it does standing.
-      const flatFoot = this.planted(p, k) ? new THREE.Quaternion().setFromAxisAngle(Y, p.footTurn[k]).multiply(this.footFlat[k]) : undefined;
-      this.miss.foot[k] = this.twoBone(this.legs[k], p.foot[k], p.knee[k], flatFoot);
+      if (!this.planted(p, k)) {
+        this.miss.foot[k] = this.twoBone(this.legs[k], p.foot[k], p.knee[k]);
+        continue;
+      }
+      // With the heel raised the foot turns about the joint of its toes, which stay on the ground.
+      const yaw = new THREE.Quaternion().setFromAxisAngle(Y, p.footTurn[k]);
+      const lift = yaw.clone().multiply(new THREE.Quaternion().setFromAxisAngle(X, Math.max(0, p.heel[k])));
+      const toes = p.foot[k].clone().add(this.toeFrom[k].clone().applyQuaternion(yaw));
+      const ankle = toes.clone().sub(this.toeFrom[k].clone().applyQuaternion(lift));
+      const footTurn = lift.clone().multiply(this.footFlat[k]);
+      this.miss.foot[k] = this.twoBone(this.legs[k], ankle, p.knee[k], footTurn);
+      this.bones.get(`${SIDES[k]}ToeBase`)!.quaternion.copy(footTurn.invert().multiply(yaw.multiply(this.toeFlat[k])));
     }
     this.root.updateMatrixWorld(true);
   }
@@ -620,10 +649,15 @@ export class PoseRig {
     const points: THREE.Vector2[] = [];
     const press: Array<THREE.Vector2 | null> = [null, null];
     const middle: Array<THREE.Vector2 | null> = [null, null];
+    /** Each knee, when it is on the ground, and what share of the weight it and the foot of that leg carry. */
+    const kneeDown: Array<THREE.Vector2 | null> = [null, null];
     SIDES.forEach((s, k) => {
       if (!this.planted(p, k)) return;
-      const ankle = at(`${s}Foot`);
-      const [x0, x1, z0, z1] = this.sole[k];
+      const ankle = p.foot[k];
+      const [x0, x1, z0full, z1] = this.sole[k];
+      // On its toes only the front of the sole is on the ground. (The back edge is brought forward over the first
+      // 10° of the heel's rise and not all at once, so that a search can find its way onto the toes by small steps.)
+      const z0 = lerp(z0full, this.toeFrom[k].z - 0.02, clamp(p.heel[k] / 0.17, 0, 1));
       // The sole turns with the foot.
       const [sin, cos] = [Math.sin(p.footTurn[k]), Math.cos(p.footTurn[k])];
       const out = (x: number, z: number) => new THREE.Vector2(ankle.x + x * cos + z * sin, ankle.z - x * sin + z * cos);
@@ -634,14 +668,28 @@ export class PoseRig {
       press[k] = out(clamp(dx * cos - dz * sin, x0, x1), clamp(dx * sin + dz * cos, z0, z1));
     });
     let propped = false;
-    for (const s of SIDES) {
-      for (const [name, under] of [[`${s}Hand`, 0.06], [`${s}Leg`, 0.09]] as const) {
-        const v = at(name);
-        if (v.y < under) {
-          points.push(flat(v));
-          propped = true;
-        }
+    SIDES.forEach((s, k) => {
+      const hand = at(`${s}Hand`);
+      if (hand.y < 0.06) {
+        points.push(flat(hand));
+        propped = true;
       }
+      const knee = at(`${s}Leg`);
+      if (knee.y < 0.09) {
+        kneeDown[k] = flat(knee);
+        points.push(kneeDown[k]!);
+      }
+    });
+    // Sitting: the seat carries him under the hips and along the thighs as far as its edge.
+    const hipsAt = at('Hips');
+    const seated = this.seat !== null && hipsAt.z < SEAT_FRONT && hipsAt.y < this.seat + SEAT_UNDER + 0.015;
+    const sat: THREE.Vector2[] = [];
+    if (seated) {
+      for (const s of SIDES) {
+        const hip = at(`${s}UpLeg`);
+        sat.push(new THREE.Vector2(hip.x, hip.z - 0.1), new THREE.Vector2(hip.x, Math.min(SEAT_FRONT, at(`${s}Leg`).z)));
+      }
+      points.push(...sat);
     }
     const support = ringOf(points);
     const margin = insideRing(support, comFlat);
@@ -649,16 +697,26 @@ export class PoseRig {
       const way = support.length === 0 ? 'nothing is on the ground' : `the centre of mass would go outside what he stands on (${(-margin * 100).toFixed(1)} cm)`;
       broken.push({ rule: 'balance', text: `balance: ${way}`, excess: 0.2 + -margin / 0.05 });
     }
-    // How the weight is shared between two planted feet: by where the centre of mass is between the middles of the soles.
+    // How the weight is shared. Between two feet and nothing else: by where the centre of mass is between the middles
+    // of the soles. With a knee down or a seat under him: each thing that carries takes more the nearer under the
+    // centre of mass it is.
     const weight = total * G;
     const share = [0, 0];
-    if (middle[0] && middle[1]) {
-      const ab = middle[1].clone().sub(middle[0]);
-      const t = ab.lengthSq() > 1e-8 ? clamp(comFlat.clone().sub(middle[0]).dot(ab) / ab.lengthSq(), 0, 1) : 0.5;
-      share[0] = 1 - t;
-      share[1] = t;
-    } else if (press[0]) share[0] = 1;
-    else if (press[1]) share[1] = 1;
+    const kneeShare = [0, 0];
+    if (!seated && !kneeDown[0] && !kneeDown[1]) {
+      if (middle[0] && middle[1]) {
+        const ab = middle[1].clone().sub(middle[0]);
+        const t = ab.lengthSq() > 1e-8 ? clamp(comFlat.clone().sub(middle[0]).dot(ab) / ab.lengthSq(), 0, 1) : 0.5;
+        share[0] = 1 - t;
+        share[1] = t;
+      } else if (press[0]) share[0] = 1;
+      else if (press[1]) share[1] = 1;
+    } else {
+      const near = (q: THREE.Vector2 | null) => (q ? 1 / (q.distanceTo(comFlat) + 0.05) ** 2 : 0);
+      const all = [near(press[0]), near(press[1]), near(kneeDown[0]), near(kneeDown[1]), sat.reduce((sum, q) => sum + near(q), 0)];
+      const sum = all.reduce((a, b) => a + b, 0) || 1;
+      [share[0], share[1], kneeShare[0], kneeShare[1]] = all.map((w) => w / sum);
+    }
 
     // ----- Joint by joint -----
     const capped: JointReading[] = [];
@@ -732,13 +790,19 @@ export class PoseRig {
       const planted = this.planted(p, k);
       const force = weight * share[k];
       const lever = (joint: V3) => (press[k] ? Math.hypot(press[k]!.x - joint.x, press[k]!.y - joint.z) : 0);
+      // What the ground does to the hip: through the foot, and through the knee when that is down.
+      const carried = planted || kneeDown[k] !== null;
+      const onHip = Math.hypot(
+        (press[k] ? force * (press[k]!.x - hip.x) : 0) + (kneeDown[k] ? weight * kneeShare[k] * (kneeDown[k]!.x - hip.x) : 0),
+        (press[k] ? force * (press[k]!.y - hip.z) : 0) + (kneeDown[k] ? weight * kneeShare[k] * (kneeDown[k]!.y - hip.z) : 0)
+      );
       // Hip: which way the thigh points, from the pelvis (the hamstrings let it further forward as the knee bends), and
       // how far the whole leg is turned about its own length from where the pelvis faces.
       const t = knee.clone().sub(hip).normalize().applyQuaternion(pelvisBack);
       const down = ankle.clone().sub(hip).normalize();
       const ahead = new THREE.Vector3(0, 0, 1).applyQuaternion(pelvisTurn);
       const turned = -about(down, ahead, this.legs[k].way) * OUT[k];
-      add(`${side} hip`, hip, planted ? force * lever(hip) : pull(hip, Object.values(leg[k])), STRENGTH.hip, [
+      add(`${side} hip`, hip, carried ? onHip : pull(hip, Object.values(leg[k])), STRENGTH.hip, [
         ['forward', Math.atan2(t.z, -t.y) * DEG, AXES.hipForward, lerp(RANGE.hipForwardStraight, AXES.hipForward[3], clamp(bent / 60, 0, 1))],
         ['out', Math.asin(clamp(t.x * OUT[k], -1, 1)) * DEG, AXES.hipOut],
         ['turned out', turned, AXES.hipTurn],
@@ -746,12 +810,15 @@ export class PoseRig {
       // Knee: how far it folds, and how far the foot is turned from where the knee points.
       const shin = ankle.clone().sub(knee).normalize();
       const twist = -about(shin, this.legs[k].way, at(`${s}ToeBase`).sub(ankle)) * OUT[k];
-      add(`${side} knee`, knee, planted ? force * lever(knee) : pull(knee, [leg[k].shin, leg[k].foot]), STRENGTH.knee, [
+      add(`${side} knee`, knee, planted ? force * lever(knee) : kneeDown[k] ? 0 : pull(knee, [leg[k].shin, leg[k].foot]), STRENGTH.knee, [
         ['bent', bent, AXES.kneeBend],
         ['foot turned out from the knee', twist, AXES.kneeTwist],
       ]);
       // Ankle: the shin over the foot.
-      add(`${side} ankle`, ankle, planted ? force * lever(ankle) : pull(ankle, [leg[k].foot]), STRENGTH.ankle, [['shin over the foot', this.ankleRest[k] - this.shinToFoot(s), AXES.ankleUp]]);
+      add(`${side} ankle`, ankle, planted ? force * lever(ankle) : pull(ankle, [leg[k].foot]), STRENGTH.ankle, [
+        ['shin over the foot', this.ankleRest[k] - this.shinToFoot(s), AXES.ankleUp],
+        ['heel raised', planted ? Math.max(0, p.heel[k]) * DEG : 0, AXES.heelUp],
+      ]);
       if (this.miss.foot[k] > 0.008 + hair / 2) broken.push({ rule: 'reach', text: `reach: the ${side} leg is at full stretch, its foot ${(this.miss.foot[k] * 100).toFixed(0)} cm from where it stands`, excess: 0.1 + this.miss.foot[k] / 0.05 });
     });
 
@@ -802,6 +869,19 @@ export class PoseRig {
       under(`${side} knee`, at(`${s}Leg`), 0.05);
     });
     under('hips', at('Hips'), 0.12);
+    // Over the seat, its top is the ground.
+    if (this.seat !== null) {
+      const top = this.seat;
+      const over = (what: string, point: V3, above: number) => {
+        if (point.z < SEAT_FRONT && point.y < top + above - hair / 2) broken.push({ rule: 'ground', text: `ground: the ${what} is ${((top + above - point.y) * 100).toFixed(0)} cm into the seat`, excess: 0.2 + (top + above - point.y) / 0.03 });
+      };
+      over('hips', at('Hips'), SEAT_UNDER);
+      for (const s of SIDES) {
+        over(`${s.toLowerCase()} knee`, at(`${s}Leg`), 0.05);
+        over(`${s.toLowerCase()} wrist`, at(`${s}Hand`), 0.03);
+        over(`${s.toLowerCase()} ankle`, at(`${s}Foot`), 0.04);
+      }
+    }
     under('head', at('Head'), 0.1);
 
     return { joints, broken, com, support, margin, propped };

@@ -19,11 +19,11 @@ import { loadBodyGlb } from './assets';
 import { tidySkinWeights } from './skinWeights';
 import { SkinStrain } from './skinStrain';
 import { BODY_LIMITS } from './bodyModel';
-import { PoseRig, badness, clonePose, type Broken, type Pose, type Reading } from './poseRig';
+import { PoseRig, SEAT_FRONT, badness, clonePose, lerpPose, type Broken, type Pose, type Reading } from './poseRig';
 import { SkinInside } from './poseSkin';
 
 const DEG = THREE.MathUtils.RAD2DEG;
-const PRESETS = ['stand', 'squat', 'bend', 'reach up', 'reach forward', 'one leg'];
+const PRESETS = ['stand', 'squat', 'bend', 'reach up', 'reach forward', 'one leg', 'sit', 'take from the floor'];
 
 interface Handle {
   name: string;
@@ -85,7 +85,7 @@ export async function startPoseLab(): Promise<void> {
   /** The rest of the body goes where it is least stressed as a dot is dragged; what was dragged itself stays put. */
   let follow = true;
   const placed = new Set<string>();
-  rig.cap = 0.4;
+  rig.cap = 0.7;
   const isPlaced = (name: string) => placed.has(name) || (name === 'left hand' && !pose.hang[0]) || (name === 'right hand' && !pose.hang[1]);
 
   // ----- The view -----
@@ -211,7 +211,10 @@ export async function startPoseLab(): Promise<void> {
   const underDot = new THREE.Mesh(new THREE.CircleGeometry(0.025, 20), over(0x40a0ff, 1));
   underDot.renderOrder = 6;
   underDot.rotation.x = -Math.PI / 2;
-  scene.add(ring, drop, comDot, underDot);
+  const seatBox = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1, 0.5), new THREE.MeshStandardMaterial({ color: 0x8a6a48, roughness: 0.9 }));
+  seatBox.castShadow = seatBox.receiveShadow = true;
+  seatBox.visible = false;
+  scene.add(ring, drop, comDot, underDot, seatBox);
 
   // ----- The bar -----
   const row = (label: string) => {
@@ -260,7 +263,7 @@ export async function startPoseLab(): Promise<void> {
   });
   button(bodyRow, 'let go of all', () => api.letGo());
   const capRow = row('most stress');
-  const capInput = Object.assign(document.createElement('input'), { type: 'range', min: '20', max: '100', step: '5', value: '40' });
+  const capInput = Object.assign(document.createElement('input'), { type: 'range', min: '20', max: '100', step: '5', value: '70' });
   capInput.style.width = '130px';
   const capValue = document.createElement('span');
   capRow.append(capInput, capValue);
@@ -270,6 +273,10 @@ export async function startPoseLab(): Promise<void> {
     slider('turn chest', -70, 70, 1, (p) => p.twist * DEG, (p, v) => (p.twist = v / DEG), '°'),
     slider('turn head', -90, 90, 1, (p) => p.turn * DEG, (p, v) => (p.turn = v / DEG), '°'),
   ];
+  sliders.push(
+    slider('heels up', 0, 60, 1, (p) => Math.max(p.heel[0], p.heel[1]) * DEG, (p, v) => (p.heel = [v / DEG, v / DEG]), '°'),
+    slider('seat', 0, 60, 1, () => (rig.seat ?? 0) * 100, (_p, v) => api.seat(v < 15 ? null : v / 100), ' cm')
+  );
   const hands = row('carried in');
   const handButtons = (['both', 'left', 'right'] as const).map((which) => button(hands, which, () => move((p) => (p.loadIn = which))));
 
@@ -280,11 +287,10 @@ export async function startPoseLab(): Promise<void> {
   const show = () => {
     for (const j of reading.joints) {
       const spot = spotFor(j.name);
-      spot.position.copy(j.at);
       spot.scale.setScalar(0.03 + 0.035 * Math.min(1.2, j.stress));
       (spot.material as THREE.MeshBasicMaterial).color.copy(stressColor(j.stress));
     }
-    for (const h of handles) h.dot.position.copy(rig.at(h.bone));
+    place();
     const fine = reading.margin >= 0;
     (ring.material as THREE.LineBasicMaterial).color.set(fine ? 0x40e060 : 0xff3030);
     ring.geometry.setFromPoints(reading.support.map((q) => new THREE.Vector3(q.x, 0.004, q.y)));
@@ -293,6 +299,11 @@ export async function startPoseLab(): Promise<void> {
     (underDot.material as THREE.MeshBasicMaterial).color.set(fine ? 0x40a0ff : 0xff3030);
     drop.geometry.setFromPoints([reading.com, new THREE.Vector3(reading.com.x, 0.004, reading.com.z)]);
 
+    seatBox.visible = rig.seat !== null;
+    if (rig.seat !== null) {
+      seatBox.scale.y = rig.seat;
+      seatBox.position.set(0, rig.seat / 2, SEAT_FRONT - 0.25);
+    }
     rulesButton.textContent = enforce ? 'rules: stop me' : 'rules: only show';
     followButton.textContent = follow ? 'follows the dot' : 'stays as put';
     capInput.value = String(Math.round(rig.cap * 100));
@@ -321,6 +332,16 @@ export async function startPoseLab(): Promise<void> {
       `<table style="border-collapse:collapse;margin-top:8px;width:100%"><thead><tr style="text-align:left;color:#aab"><th>joint</th><th style="text-align:right">N·m</th><th style="text-align:right">of strength</th><th style="text-align:right">from ease</th><th>stress</th></tr></thead><tbody>${lines}</tbody></table>` +
       '<div style="color:#aab;margin-top:8px">Hover a row for the angles. From ease: 0% where a person keeps that joint without thinking, 100% at the end of its range. Stress is the larger of the two shares.</div>';
   };
+  /** The dots and spots go where the bones are now. */
+  const SPOT_BONE = (name: string) => {
+    const side = name.startsWith('left') ? 'Left' : name.startsWith('right') ? 'Right' : '';
+    const part = name.replace(/^(left|right) /, '');
+    return side + ({ neck: 'Neck', back: 'Spine', shoulder: 'Arm', elbow: 'ForeArm', wrist: 'Hand', hip: 'UpLeg', knee: 'Leg', ankle: 'Foot' }[part] ?? 'Hips');
+  };
+  const place = () => {
+    for (const [name, spot] of spots) spot.position.copy(rig.at(SPOT_BONE(name)));
+    for (const h of handles) h.dot.position.copy(rig.at(h.bone));
+  };
   /** Change the pose as far as the rules let it be changed. */
   const move = (change: (p: Pose) => void): Broken[] => {
     const to = clonePose(pose);
@@ -347,21 +368,42 @@ export async function startPoseLab(): Promise<void> {
     { of: 'chest', step: 0.04, get: (p) => p.side, set: (p, v) => (p.side = v) },
     { of: 'chest', step: 0.04, get: (p) => p.twist, set: (p, v) => (p.twist = v) },
     { of: 'head', step: 0.04, get: (p) => p.nod, set: (p, v) => (p.nod = v) },
+    // Each hand bent at the wrist, two ways: so that fingers can lie along the ground and not go into it.
+    ...[0, 1].flatMap((k) =>
+      [new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0, 1)].map((axis) => ({
+        of: k ? 'right fingers' : 'left fingers',
+        step: 0.15,
+        get: () => 0,
+        set: (p: Pose, v: number) => void p.palm[k].applyAxisAngle(axis, v).normalize(),
+      }))
+    ),
+    // Each heel off the ground (never under it).
+    { of: 'left heel', step: 0.1, get: (p) => p.heel[0], set: (p, v) => (p.heel[0] = Math.max(0, v)) },
+    { of: 'right heel', step: 0.1, get: (p) => p.heel[1], set: (p, v) => (p.heel[1] = Math.max(0, v)) },
     // Which way each elbow points: swung about the line ahead of the chest, and about the line up it.
     ...[0, 1].flatMap((k) =>
       [new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 1, 0)].map((axis) => ({
         of: k ? 'right elbow' : 'left elbow',
-        step: 0.2,
+        step: 0.1,
         get: () => 0,
         set: (p: Pose, v: number) => void p.elbow[k].applyAxisAngle(axis, v),
       }))
     ),
   ];
+  /** How far down and back the hips go, the lean of the trunk and the lift of the heels, for each way of getting low. */
+  const WAYS = [
+    { name: 'stand', down: 0, back: 0, lean: 0, heels: 0 },
+    { name: 'stoop', down: -0.03, back: -0.12, lean: 1.2, heels: 0 },
+    { name: 'half squat', down: -0.2, back: -0.14, lean: 0.6, heels: 0 },
+    { name: 'squat', down: -0.33, back: -0.15, lean: 0.85, heels: 0 },
+    { name: 'squat on the toes', down: -0.4, back: -0.04, lean: 0.7, heels: 0.5 },
+  ];
   let luck = 12345;
   const chance = () => (luck = (Math.imul(luck, 1664525) + 1013904223) >>> 0) / 4294967296;
-  const settleRound = (handle: Handle, at: THREE.Vector3, rounds: number): boolean => {
+  /** With `both`, the two hands are held at two places at once (and `handle` and `at` are the left one's). */
+  const settleRound = (handle: Handle, at: THREE.Vector3, rounds: number, both?: [THREE.Vector3, THREE.Vector3]): boolean => {
     const k = handle.name === 'left hand' ? 0 : handle.name === 'right hand' ? 1 : -1;
-    const hold: [THREE.Vector3 | null, THREE.Vector3 | null] = [k === 0 ? at : null, k === 1 ? at : null];
+    const hold: [THREE.Vector3 | null, THREE.Vector3 | null] = both ?? [k === 0 ? at : null, k === 1 ? at : null];
     const base = enforce ? badness(rig.read(pose)) + 1e-6 : Infinity;
     const weigh = (q: Pose) => {
       const made = clonePose(q);
@@ -372,9 +414,12 @@ export async function startPoseLab(): Promise<void> {
       let cost = r.joints.reduce((sum, j) => sum + j.stress * j.stress, 0) + 2 * Math.max(...r.joints.map((j) => j.stress)) ** 2 + 50 * over;
       // Past 70% a joint costs steeply more, so that no one joint is run to its end while others have room.
       cost += r.joints.reduce((sum, j) => sum + 40 * Math.max(0, j.stress - 0.7) ** 2, 0);
-      if (k >= 0) cost += (rig.handShort(k) / 0.03) ** 2;
+      for (const n of [0, 1]) if (hold[n]) cost += (rig.handShort(n) / 0.03) ** 2;
       cost += Math.max(0, (0.04 - r.margin) / 0.04) ** 2;
       cost += 0.5 * (made.lean + made.nod) ** 2;
+      // Moving at all costs a little: a change that gains next to nothing is not made, so the body does not wander.
+      cost += 0.15 * ((q.hips.distanceTo(pose.hips) / 0.04) ** 2 + ((q.lean - pose.lean) ** 2 + (q.side - pose.side) ** 2 + (q.twist - pose.twist) ** 2 + (q.nod - pose.nod) ** 2) / 0.15 ** 2);
+      cost += 0.15 * (q.palm[0].angleTo(pose.palm[0]) ** 2 + q.palm[1].angleTo(pose.palm[1]) ** 2 + q.elbow[0].angleTo(pose.elbow[0]) ** 2 + q.elbow[1].angleTo(pose.elbow[1]) ** 2 + (q.heel[0] - pose.heel[0]) ** 2 + (q.heel[1] - pose.heel[1]) ** 2) / 0.3 ** 2;
       return { cost, made, fine: over === 0 };
     };
     const free = FREE.filter((f) => f.of !== handle.name && !placed.has(f.of));
@@ -385,11 +430,24 @@ export async function startPoseLab(): Promise<void> {
       const q = clonePose(base0);
       change(q);
       const tried = weigh(q);
-      if (tried.cost < best.cost - 1e-4) {
+      if (tried.cost < best.cost - 2e-3) {
         best = tried;
         base0 = q;
       }
     };
+    // The ways a person gets low or stands back up, each tried part of the way and all the way from where he is:
+    // small steps alone get caught (the knees go forward until the ankles stop them, and sitting back is then
+    // uphill both ways).
+    const loose = (of: string) => of !== handle.name && !placed.has(of);
+    for (const way of WAYS) {
+      for (const t of [0.3, 0.6, 1]) {
+        attempt((q) => {
+          if (loose('hips')) q.hips.lerp(new THREE.Vector3(q.hips.x, rig.standing.hips.y + way.down, rig.standing.hips.z + way.back), t);
+          if (loose('chest')) q.lean += (way.lean - q.lean) * t;
+          q.heel = [q.heel[0] + (way.heels - q.heel[0]) * t, q.heel[1] + (way.heels - q.heel[1]) * t];
+        });
+      }
+    }
     for (let round = 0; round < rounds; round++) {
       // Each part by itself, a step either way.
       for (const f of free) for (const way of [1, -1]) attempt((q) => f.set(q, f.get(q) + way * f.step * (round % 2 ? 0.5 : 1)));
@@ -401,7 +459,7 @@ export async function startPoseLab(): Promise<void> {
         attempt((q) => free.forEach((f, n) => parts[n] && f.set(q, f.get(q) + parts[n])));
       }
     }
-    if (best.cost >= first - 1e-4) {
+    if (best.cost >= first - 2e-3) {
       rig.solve(pose);
       return false;
     }
@@ -452,6 +510,11 @@ export async function startPoseLab(): Promise<void> {
   /** The dot the pointer is over, and where the held dot was last pulled to. */
   let lit: Handle | null = null;
   let wanted: THREE.Vector3 | null = null;
+  /** The body has settled under the held dot: nothing more is tried until the dot moves again. */
+  let resting = false;
+  /** The pose as drawn, which follows the pose he is in. */
+  let shown = clonePose(pose);
+  const smooth = true;
   const nearest = (e: PointerEvent): Handle | null => {
     const box = renderer.domElement.getBoundingClientRect();
     let best: Handle | null = null;
@@ -488,6 +551,7 @@ export async function startPoseLab(): Promise<void> {
     const at = ray.ray.intersectPlane(plane, new THREE.Vector3());
     if (!at) return;
     wanted = at;
+    resting = false;
     dragTo(held, at);
   });
   const release = () => {
@@ -526,6 +590,67 @@ export async function startPoseLab(): Promise<void> {
       countSkin();
       return stopped.map((b) => b.text);
     },
+    /**
+     * A drag played back, to measure how steadily the body follows: the dot is pulled along a straight line from
+     * where it is to a place in `steps` moves of the mouse, with `frames` frames after each, and then held still
+     * for 60 frames. Returns how far the hips travelled over how far they ended from where they began (1 is a
+     * straight, steady move; much more is flicker), the same for the trunk's lean, and how many of the last 60
+     * frames still changed the pose.
+     */
+    replay: (name: string, x: number, y: number, z: number, steps = 30, frames = 2) => {
+      const handle = handles.find((h) => h.name === name)!;
+      const from = rig.at(handle.bone);
+      const to = new THREE.Vector3(x, y, z);
+      const start = clonePose(pose);
+      let [hipsPath, leanPath, last] = [0, 0, clonePose(pose)];
+      const note = () => {
+        hipsPath += pose.hips.distanceTo(last.hips);
+        leanPath += Math.abs(pose.lean - last.lean) + Math.abs(pose.twist - last.twist) + Math.abs(pose.side - last.side);
+        last = clonePose(pose);
+      };
+      for (let i = 1; i <= steps; i++) {
+        const at = from.clone().lerp(to, i / steps);
+        resting = false;
+        dragTo(handle, at);
+        note();
+        for (let f = 0; f < frames; f++) {
+          settleFrame(handle, at);
+          note();
+        }
+      }
+      let moving = 0;
+      for (let f = 0; f < 60; f++) {
+        const was = JSON.stringify(pose);
+        settleFrame(handle, to);
+        note();
+        if (was !== JSON.stringify(pose)) moving++;
+      }
+      countSkin();
+      const net = pose.hips.distanceTo(start.hips);
+      const turn = Math.abs(pose.lean - start.lean) + Math.abs(pose.twist - start.twist) + Math.abs(pose.side - start.side);
+      return { hips: Number((hipsPath / Math.max(net, 0.01)).toFixed(1)), trunk: Number((leanPath / Math.max(turn, 0.02)).toFixed(1)), stillMoving: moving, hipsCm: Math.round(net * 100) };
+    },
+    /** Both hands pulled to two places at once, the body following: as taking a thing in two hands. */
+    pullBoth: (left: [number, number, number], right: [number, number, number]) => {
+      const both: [THREE.Vector3, THREE.Vector3] = [new THREE.Vector3(...left), new THREE.Vector3(...right)];
+      const [l, r] = [handles.find((h) => h.name === 'left hand')!, handles.find((h) => h.name === 'right hand')!];
+      luck = 12345;
+      for (let i = 0, still = 0; i < 200 && still < 4; i++) {
+        const was = JSON.stringify(pose);
+        move((p) => {
+          l.pull(p, both[0], rig);
+          r.pull(p, both[1], rig);
+        });
+        settleRound(l, both[0], 2, both);
+        still = was === JSON.stringify(pose) ? still + 1 : 0;
+      }
+      stopped = move((p) => {
+        l.pull(p, both[0], rig);
+        r.pull(p, both[1], rig);
+      });
+      countSkin();
+      return stopped.map((b) => b.text);
+    },
     /** The rest of the body follows a dragged dot (true) or stays as put. */
     follow: (on: boolean) => {
       follow = on;
@@ -536,13 +661,29 @@ export async function startPoseLab(): Promise<void> {
       rig.cap = most;
       move(() => {});
     },
+    /** A seat behind him, its top this many metres up; null takes it away. */
+    seat: (height: number | null) => {
+      rig.seat = height;
+      move(() => {});
+    },
     /** Let go of what was placed by hand (hips, chest, head), so that it follows again. */
     letGo: () => {
       placed.clear();
       move((p) => (p.hang = [true, true]));
     },
-    preset: (name: string) => {
+    preset: (name: string): string[] => {
       placed.clear();
+      if (name === 'sit') {
+        // On the seat: the hips go back and down onto it, and the body follows.
+        if (rig.seat === null) api.seat(0.28);
+        api.preset('stand');
+        return api.pull('hips', 0, (rig.seat ?? 0.28) + 0.095, SEAT_FRONT - 0.2);
+      }
+      if (name === 'take from the floor') {
+        // Both hands to a thing on the ground ahead of his feet: one, which then stays there, and the other.
+        api.preset('stand');
+        return api.pullBoth([0.14, 0.14, 0.3], [-0.14, 0.14, 0.3]);
+      }
       const steps = name === 'stand' ? [clonePose(rig.standing)] : rig.preset(name);
       return steps.flatMap((to) => api.move((p) => Object.assign(p, { ...clonePose(to), load: p.load, loadIn: p.loadIn, pinned: p.pinned })));
     },
@@ -617,18 +758,29 @@ export async function startPoseLab(): Promise<void> {
 
   move(() => {});
   countSkin();
+  /** What one frame does while a dot is held: the body goes on settling under it, until it has. */
+  const settleFrame = (handle: Handle, at: THREE.Vector3) => {
+    if (!follow || resting) return;
+    if (settleRound(handle, at, 1)) {
+      stopped = move((p) => handle.pull(p, at, rig));
+      show();
+    } else resting = true;
+  };
   const frame = () => {
-    // A dot held still: the body goes on settling under it.
-    if (held && wanted && follow) {
-      const [handle, at] = [held, wanted];
-      if (settleRound(handle, at, 1)) {
-        stopped = move((p) => handle.pull(p, at, rig));
-        show();
-      }
-      (handle.dot.material as THREE.MeshBasicMaterial).color.set(0xffd040);
+    if (held && wanted) {
+      settleFrame(held, wanted);
+      (held.dot.material as THREE.MeshBasicMaterial).color.set(0xffd040);
     }
+    // What is drawn comes after the pose he is in, a part of the way each frame: a change of pose is seen as a move.
+    const apart = shown.hips.distanceTo(pose.hips) + Math.abs(shown.lean - pose.lean) + shown.handWorld[0].distanceTo(pose.handWorld[0]) + shown.handWorld[1].distanceTo(pose.handWorld[1]) + shown.foot[0].distanceTo(pose.foot[0]) + shown.foot[1].distanceTo(pose.foot[1]);
+    shown = apart > 0.6 || !smooth ? clonePose(pose) : lerpPose(shown, pose, 0.3);
+    rig.solve(shown);
+    place();
     controls.update();
     renderer.render(scene, camera);
+    // (Everything that measures or pulls reads the bones of the pose he is really in.)
+    rig.solve(pose);
+    place();
     requestAnimationFrame(frame);
   };
   frame();
