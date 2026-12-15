@@ -57,6 +57,7 @@ export const SOUNDS: Sound[] = [
   { name: 'rain', when: 'rain, heard in the open', play: (a, i) => i === 0 && a.weather(1, 99), every: 1 },
   { name: 'stream', when: 'standing at the water', play: (a, i) => i === 0 && a.weather(0, 0), every: 1 },
   { name: 'falls', when: 'at the edge, beside the falls', play: (a, i) => i === 0 && a.cliff(8, 0), every: 1 },
+  { name: 'bell', when: 'the village bell, heard from the cliff', play: (a) => a.villageBell(1), every: 9 },
   { name: 'wind', when: 'at the cliff\'s edge, away from the falls', play: (a, i) => i === 0 && a.cliff(9999, 1), every: 1 },
 ];
 const lateBy = (a: HeroAudio, seconds: number, play: () => void) => {

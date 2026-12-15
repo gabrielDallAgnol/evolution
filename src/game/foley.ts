@@ -179,6 +179,18 @@ export const FOLEY = {
     }
     return c;
   },
+  /** The village's church bell, heard from the cliff: a struck bell's partials (hum, prime, tierce, quint, nominal), the high ones gone first. */
+  bell: () => {
+    const c = new Clip(9);
+    for (let k = 0; k < 3; k++) {
+      const at = k * 2.6;
+      const f = 392 * rand(0.997, 1.003);
+      for (const [ratio, loud, fades] of [[0.5, 0.5, 2.6], [1, 0.8, 1.9], [1.19, 0.5, 1.3], [1.5, 0.3, 1.0], [2, 0.35, 0.8], [2.51, 0.15, 0.5]]) {
+        c.ring(at, f * ratio, fades, loud * (1 - 0.15 * k), 0, 0.004);
+      }
+    }
+    return c;
+  },
   /** Wind over the edge: air with no pitch of its own, rising and falling in long gusts, with a breathy whistle at the top of each. */
   wind: () => {
     const c = new Clip(12, true);

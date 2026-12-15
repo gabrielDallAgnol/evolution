@@ -1332,6 +1332,8 @@ export function startGame(): void {
     brace += ((found ? 1 : 0) - brace) * (1 - Math.exp(-(found ? 7 : 5) * dt));
     if (brace > 0.01) reaches.push({ hand: braceHand, target: braceAt, weight: brace * 0.9, palm: bracePalm, follow: false });
   };
+  /** Seconds to the village bell's next ringing. */
+  let bellIn = 25;
   /** Whether the hero has stood at the edge and looked down yet, this visit. */
   let sawValley = false;
   /** How much the hero is looking over the cliff's edge, 0..1. */
@@ -2606,7 +2608,14 @@ export function startGame(): void {
       for (const { herd, stuff } of herds) for (const one of herd.list) if (one.object.visible) wetness.tend(one.object, one.body, stuff, dt, weather.rain);
       weather.inside = rains && glb !== null && (wetness.of(glb.root)?.open ?? 1) < 0.3;
       audio.weather(screen === 'playing' ? weather.rain : weather.rain * 0.5, level.shore!(body.x, body.z), weather.inside);
-      audio.cliff(Math.hypot(body.x - cliff.fallsAt.x, body.z - cliff.fallsAt.z), THREE.MathUtils.clamp(1 - (toEdge(body.x, body.z) - 2) / 22, 0, 1), weather.rain);
+      const open = THREE.MathUtils.clamp(1 - (toEdge(body.x, body.z) - 2) / 22, 0, 1);
+      audio.cliff(Math.hypot(body.x - cliff.fallsAt.x, body.z - cliff.fallsAt.z), open, weather.rain);
+      // Now and then, from the village, its bell: heard only out in the open by the edge, and not through rain.
+      bellIn -= dt;
+      if (bellIn <= 0) {
+        bellIn = 70 + Math.random() * 90;
+        if (screen === 'playing') audio.villageBell(open * open * (1 - weather.rain));
+      }
       // The controls are there to be learnt: after a while in play they step back (a pause brings them up again).
       played = screen === 'playing' ? played + dt : 0;
       hudHint.style.opacity = played > 40 ? '0' : '';

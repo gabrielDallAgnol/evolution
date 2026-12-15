@@ -425,6 +425,21 @@ export class HeroAudio {
     this.around.stream.gain.setTargetAtTime(on * 0.045 * near, t, 0.3);
   }
 
+  /** The church bell in the village, 650 m off: faint, its top taken off by the distance. `near` 0..1. */
+  villageBell(near: number): void {
+    const ctx = this.ready();
+    if (!ctx || near < 0.02) return;
+    const src = ctx.createBufferSource();
+    src.buffer = this.clip('bell', 0);
+    const tone = ctx.createBiquadFilter();
+    tone.type = 'lowpass';
+    tone.frequency.value = 1400;
+    const amp = ctx.createGain();
+    amp.gain.value = 0.022 * near;
+    src.connect(tone).connect(amp).connect(this.out!);
+    src.start(ctx.currentTime + this.later);
+  }
+
   private high: { falls: GainNode; wind: GainNode; windTone: BiquadFilterNode } | null = null;
 
   /**
