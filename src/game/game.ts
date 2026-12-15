@@ -1271,6 +1271,66 @@ export function startGame(): void {
   const _handTo = new THREE.Vector3();
   const _palmTo = new THREE.Vector3();
   let sips = 0;
+  /**
+   * Walking into a trunk or a wall, a hand goes out to it, flat against it at shoulder height: the
+   * hero is stopped by something, not by nothing. Only with a hand to spare and nothing else to do.
+   */
+  let brace = 0;
+  let braceHand: Hand = 'right';
+  const braceAt = new THREE.Vector3();
+  const bracePalm = new THREE.Vector3();
+  const _surface = new THREE.Vector3();
+  const braceAgainst = (dt: number, speed: number, busy: boolean) => {
+    let found = false;
+    const free = !busy && !task && !carried && !toolSwitch && downTime < 0 && controller.state !== 'attack' && controller.state !== 'dodge' && controller.state !== 'hit';
+    if (free && move.lengthSq() > 0.09 && speed < 0.7) {
+      let best = 0.62;
+      for (const b of level.blockers) {
+        if (b.y1 - body.y < 1.0 || b.y0 > body.y + 0.9) continue;
+        const [cx, cz] = [(b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2];
+        if (Math.abs(cx - body.x) > 3 || Math.abs(cz - body.z) > 3) continue;
+        // The nearest point of its side: round things are round, the rest are boxes.
+        if (b.round !== undefined) {
+          const d = Math.hypot(body.x - cx, body.z - cz) || 1;
+          _surface.set(cx + ((body.x - cx) / d) * b.round, 0, cz + ((body.z - cz) / d) * b.round);
+        } else {
+          _surface.set(THREE.MathUtils.clamp(body.x, b.x0, b.x1), 0, THREE.MathUtils.clamp(body.z, b.z0, b.z1));
+        }
+        const [dx, dz] = [_surface.x - body.x, _surface.z - body.z];
+        const gap = Math.hypot(dx, dz);
+        if (gap < 0.05 || gap - body.radius > best) continue;
+        // In front, and where the hero is trying to go.
+        if ((dx * facing.x + dz * facing.y) / gap < 0.6 || (dx * move.x + dz * move.y) / (gap * move.length()) < 0.5) continue;
+        best = gap - body.radius;
+        found = true;
+        const left = (dx * facing.y - dz * facing.x) / gap > 0.15;
+        braceHand = equipment?.held ? 'left' : left ? 'left' : 'right';
+        // Not straight ahead, where the hero stands too close for the arm to go out (it folded against the
+        // chest), but round toward that hand's side: the arm reaches out and the palm lies on the flank.
+        const sideways = braceHand === 'left' ? 1 : -1;
+        const [lx, lz] = [facing.y * sideways, -facing.x * sideways];
+        if (b.round !== undefined) {
+          const [ox, oz] = [_surface.x - cx, _surface.z - cz];
+          const [c, sn] = [Math.cos(0.75), Math.sin(0.75)];
+          // (Round toward the hand's side, whichever way that is.)
+          const [ax, az] = [ox * c - oz * sn, ox * sn + oz * c];
+          const [bx, bz] = [ox * c + oz * sn, -ox * sn + oz * c];
+          const pick = (ax * lx + az * lz) > (bx * lx + bz * lz) ? [ax, az] : [bx, bz];
+          _surface.set(cx + pick[0], 0, cz + pick[1]);
+        } else {
+          _surface.set(THREE.MathUtils.clamp(_surface.x + lx * 0.26, b.x0, b.x1), 0, THREE.MathUtils.clamp(_surface.z + lz * 0.26, b.z0, b.z1));
+        }
+        const [ex, ez] = [_surface.x - body.x, _surface.z - body.z];
+        const reach = Math.hypot(ex, ez) || 1;
+        const height = THREE.MathUtils.clamp(body.y + 1.12, b.y0 + 0.2, b.y1 - 0.1);
+        // The wrist a hand's length back from where the palm lies on it.
+        braceAt.set(_surface.x - (ex / reach) * 0.08, height, _surface.z - (ez / reach) * 0.08);
+        bracePalm.set(ex / reach, 0, ez / reach);
+      }
+    }
+    brace += ((found ? 1 : 0) - brace) * (1 - Math.exp(-(found ? 7 : 5) * dt));
+    if (brace > 0.01) reaches.push({ hand: braceHand, target: braceAt, weight: brace * 0.9, palm: bracePalm, follow: false });
+  };
   /** How much the hero is looking over the cliff's edge, 0..1. */
   let peer = 0;
   const _overEdge = new THREE.Vector3();
@@ -2329,6 +2389,7 @@ export function startGame(): void {
       if (swing?.at) lookTarget.copy(swing.at);
       if (stroke.feet.weight > 0.5) animator.setHandPose('left', 'relaxed');
     }
+    braceAgainst(dt, speed, stroke !== null);
     const holdStyle: HoldStyle = held === 'axe' || held === 'pick' || held === 'hammer' ? held : 'none';
     animator.update({
       dt,
