@@ -115,6 +115,10 @@ function away(value: number, [least, easeLow, easeHigh, most]: Axis, mostNow = m
 const FINGER_NAMES = ['Thumb', 'Index', 'Middle', 'Ring', 'Pinky'] as const;
 /** How a hand lies when it holds nothing: a little curled. And the most each joint curls. */
 export const FINGERS_AT_REST = [0.1, 0.15, 0.15, 0.25, 0.35, 0.25, 0.28, 0.38, 0.27, 0.32, 0.42, 0.3, 0.36, 0.45, 0.32];
+/** A finger kept out of the way of a thing taken in the fingertips: curled in, not clenched. */
+const FINGERS_TUCKED = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0.95, 1.05, 0.7, 1.0, 1.1, 0.75];
+const THUMB_ROUND_AT_REST = 0.15;
+const THUMB_ROUND_MOST = 1.3;
 const FINGERS_MOST = [0.7, 0.8, 0.9, 1.4, 1.6, 1.1, 1.4, 1.6, 1.1, 1.4, 1.6, 1.1, 1.4, 1.6, 1.1];
 
 /** Which way each elbow points by itself, from the chest: behind, below and a little out. */
@@ -174,6 +178,8 @@ export interface Pose {
   aim: Pair<boolean>;
   /** How far each joint of each finger is curled, in radians: thumb, index, middle, ring, little, three joints each. */
   fingers: Pair<number[]>;
+  /** Each thumb brought round in front of the palm to face the fingers, in radians. */
+  thumbRound: Pair<number>;
   palmAt: Pair<V3>;
   palmF: Pair<V3>;
   palmN: Pair<V3>;
@@ -220,7 +226,7 @@ export const badness = (r: Reading) => r.broken.reduce((sum, b) => sum + b.exces
 
 export function clonePose(p: Pose): Pose {
   const two = (v: Pair<V3>): Pair<V3> => [v[0].clone(), v[1].clone()];
-  return { ...p, hips: p.hips.clone(), hand: two(p.hand), handWorld: two(p.handWorld), elbow: two(p.elbow), foot: two(p.foot), knee: two(p.knee), footTurn: [p.footTurn[0], p.footTurn[1]], heel: [p.heel[0], p.heel[1]], palm: two(p.palm), aim: [p.aim[0], p.aim[1]], fingers: [[...p.fingers[0]], [...p.fingers[1]]], palmAt: two(p.palmAt), palmF: two(p.palmF), palmN: two(p.palmN), hang: [p.hang[0], p.hang[1]] };
+  return { ...p, hips: p.hips.clone(), hand: two(p.hand), handWorld: two(p.handWorld), elbow: two(p.elbow), foot: two(p.foot), knee: two(p.knee), footTurn: [p.footTurn[0], p.footTurn[1]], heel: [p.heel[0], p.heel[1]], palm: two(p.palm), aim: [p.aim[0], p.aim[1]], fingers: [[...p.fingers[0]], [...p.fingers[1]]], thumbRound: [p.thumbRound[0], p.thumbRound[1]], palmAt: two(p.palmAt), palmF: two(p.palmF), palmN: two(p.palmN), hang: [p.hang[0], p.hang[1]] };
 }
 
 export function lerpPose(a: Pose, b: Pose, t: number): Pose {
@@ -246,6 +252,7 @@ export function lerpPose(a: Pose, b: Pose, t: number): Pose {
     palm: [a.palm[0].clone().lerp(b.palm[0], t).normalize(), a.palm[1].clone().lerp(b.palm[1], t).normalize()],
     // Between a hand that is aimed and one that is not, it is aimed: from where the one palm was to where the other is.
     aim: [a.aim[0] || b.aim[0], a.aim[1] || b.aim[1]],
+    thumbRound: [lerp(a.thumbRound[0], b.thumbRound[0], t), lerp(a.thumbRound[1], b.thumbRound[1], t)],
     fingers: [a.fingers[0].map((x, i) => lerp(x, b.fingers[0][i], t)), a.fingers[1].map((x, i) => lerp(x, b.fingers[1][i], t))],
     palmAt: two(a.palmAt, b.palmAt),
     palmF: [a.palmF[0].clone().lerp(b.palmF[0], t).normalize(), a.palmF[1].clone().lerp(b.palmF[1], t).normalize()],
@@ -369,6 +376,10 @@ export class PoseRig {
   /** After the last solve: how far each forearm is rolled and each wrist bent, in radians. */
   /** Each finger's three bones, and the line each one curls about, in the bone's own frame. */
   private readonly fingerBones: Pair<Array<Array<{ bone: THREE.Object3D; rest: THREE.Quaternion; axis: V3 }>>>;
+  /** The line each thumb comes round the palm about, in its first bone's own frame. */
+  private readonly thumbLine: Pair<V3>;
+  /** Where thumb and first finger meet in a pinch, from the palm: along the fingers, off the palm, across. */
+  readonly pinchIn: Pair<V3>;
   private readonly rolled = [0, 0];
   private readonly bent = [0, 0];
   /** Standing: each wrist from its shoulder. */
@@ -556,6 +567,43 @@ export class PoseRig {
       });
     }) as Pair<Array<Array<{ bone: THREE.Object3D; rest: THREE.Quaternion; axis: V3 }>>>;
 
+    // The thumb comes round in front of the palm about the line the fingers point along, the way that takes its tip
+    // toward where the palm faces.
+    this.thumbLine = SIDES.map((s, k) => {
+      const first = this.fingerBones[k][0][0];
+      const hand = this.bones.get(`${s}Hand`)!.getWorldQuaternion(new THREE.Quaternion());
+      const along = this.palmIn[k].f.clone().applyQuaternion(hand);
+      const facing = this.palmIn[k].n.clone().applyQuaternion(hand);
+      const line = along.applyQuaternion(first.bone.getWorldQuaternion(new THREE.Quaternion()).invert());
+      const tip = () => new THREE.Vector3().setFromMatrixPosition(this.fingerBones[k][0][2].bone.matrixWorld);
+      const before = tip();
+      first.bone.quaternion.copy(first.rest).multiply(new THREE.Quaternion().setFromAxisAngle(line, 0.3));
+      first.bone.updateMatrixWorld(true);
+      if (tip().sub(before).dot(facing) < 0) line.negate();
+      first.bone.quaternion.copy(first.rest);
+      first.bone.updateMatrixWorld(true);
+      return line;
+    }) as Pair<V3>;
+
+    // Where the tips of the thumb and the first finger meet when they pinch, from the middle of the palm: along
+    // the fingers, off the palm the way it faces, and across. Found by pinching, on this hand.
+    this.pinchIn = SIDES.map((s, k) => {
+      const pinched = [...FINGERS_AT_REST];
+      [pinched[0], pinched[1], pinched[2], pinched[3], pinched[4], pinched[5]] = [0.35, 0.3, 0.25, 0.95, 0.75, 0.35];
+      this.curlFingers(k, pinched, 0.9);
+      this.bones.get(`${s}Hand`)!.updateMatrixWorld(true);
+      const tip = (name: string) => {
+        const [two, three] = [this.at(`${s}Hand${name}2`), this.at(`${s}Hand${name}3`)];
+        return three.clone().add(three.clone().sub(two).normalize().multiplyScalar(0.028));
+      };
+      const palm = this.palm(k);
+      const from = tip('Thumb').add(tip('Index')).multiplyScalar(0.5).sub(palm.at);
+      const here = new THREE.Vector3(from.dot(palm.fingers), from.dot(palm.facing), from.dot(new THREE.Vector3().crossVectors(palm.fingers, palm.facing)));
+      this.curlFingers(k, new Array<number>(15).fill(0), 0);
+      this.bones.get(`${s}Hand`)!.updateMatrixWorld(true);
+      return here;
+    }) as Pair<V3>;
+
     this.standing = this.makeStanding();
     this.hangs = SIDES.map((s, k) => this.standing.handWorld[k].clone().sub(this.at(`${s}Arm`))) as Pair<V3>;
     this.last = clonePose(this.standing);
@@ -609,6 +657,7 @@ export class PoseRig {
       palm: [this.palmRest[0].clone(), this.palmRest[1].clone()],
       aim: [false, false],
       fingers: [[...FINGERS_AT_REST], [...FINGERS_AT_REST]],
+      thumbRound: [THUMB_ROUND_AT_REST, THUMB_ROUND_AT_REST],
       palmAt: [new THREE.Vector3(), new THREE.Vector3()],
       palmF: [new THREE.Vector3(0, -1, 0), new THREE.Vector3(0, -1, 0)],
       palmN: [new THREE.Vector3(-1, 0, 0), new THREE.Vector3(1, 0, 0)],
@@ -662,7 +711,7 @@ export class PoseRig {
       const target = handTurn
         ? p.palmAt[k].clone().sub(this.palmIn[k].at.clone().applyQuaternion(handTurn))
         : (hold?.[k] ?? (p.hang[k] ? this.hangsAt(k) : p.pinned ? p.handWorld[k] : chest.localToWorld(p.hand[k].clone())));
-      this.curlFingers(k, p.fingers[k]);
+      this.curlFingers(k, p.fingers[k], p.thumbRound[k]);
       // A reach past the arm's length is met by the shoulder coming forward, up to 6 cm.
       const arm = this.arms[k].a;
       const from = new THREE.Vector3().setFromMatrixPosition(arm.matrixWorld);
@@ -774,67 +823,113 @@ export class PoseRig {
     });
   }
 
-  private curlFingers(k: number, curled: number[]): void {
-    this.fingerBones[k].forEach((finger, f) => finger.forEach((joint, j) => joint.bone.quaternion.copy(joint.rest).multiply(new THREE.Quaternion().setFromAxisAngle(joint.axis, curled[f * 3 + j]))));
+  private curlFingers(k: number, curled: number[], round: number): void {
+    this.fingerBones[k].forEach((finger, f) =>
+      finger.forEach((joint, j) => {
+        joint.bone.quaternion.copy(joint.rest);
+        if (f === 0 && j === 0) joint.bone.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(this.thumbLine[k], round));
+        joint.bone.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(joint.axis, curled[f * 3 + j]));
+      })
+    );
   }
 
   /**
-   * Close a hand on a thing, in the pose the body is in: each finger curls joint by joint from its knuckle, each
-   * joint until the bone beyond it touches the thing (`away` is how far a place is from the thing's surface, in
-   * metres, negative inside it) or it has curled as far as it goes. Writes the curls into the pose and returns how
-   * many of the five fingers ended on the thing, and how deep the deepest finger is in it.
+   * Close a hand on a thing, in the pose the body is in. `away` is how far a place is from the thing's surface, in
+   * metres (negative inside it); `blocked`, the same for whatever else is there (a shelf, the ground), which a
+   * finger stops at and does not hold. `tips` is for a thing taken in the fingertips: thumb, index and middle take
+   * it and the other two curl in out of the way.
+   *
+   * Each finger curls joint by joint from its knuckle, each joint until the bone beyond it touches something or it
+   * has curled as far as it goes; a bone that lies in the thing before it has curled at all opens away from it
+   * first. A finger that never touches the thing is not left clenched on air: it goes back to how it lies at rest.
+   * The thumb is tried at each of several places round the palm, and the place kept is the one where it touches
+   * the thing furthest from the fingers that touch it: across the thing from them.
+   *
+   * Writes the curls into the pose; returns how many fingers ended on the thing, whether the thumb did, and how
+   * deep the deepest finger is in the thing.
    */
-  closeHand(p: Pose, k: number, away: (at: V3) => number, thick = 0.009): { on: number; deepCm: number } {
+  closeHand(p: Pose, k: number, away: (at: V3) => number, blocked: ((at: V3) => number) | null = null, tips = false, thick = 0.009): { on: number; thumb: boolean; deepCm: number } {
     const hand = this.bones.get(`${SIDES[k]}Hand`)!;
     const curled = new Array<number>(15).fill(0);
-    this.curlFingers(k, curled);
+    this.curlFingers(k, curled, 0);
     hand.updateMatrixWorld(true);
     const at = (o: THREE.Object3D) => new THREE.Vector3().setFromMatrixPosition(o.matrixWorld);
-    let on = 0;
-    let deep = 0;
-    this.fingerBones[k].forEach((finger, f) => {
-      /** The ends of the bone beyond joint `j`: the next joint, or past the last one, the fingertip. */
-      const beyond = (j: number): [V3, V3] => {
-        const from = at(finger[j].bone);
-        if (j < 2) return [from, at(finger[j + 1].bone)];
-        return [from, from.clone().add(from.clone().sub(at(finger[1].bone)).normalize().multiplyScalar(0.028))];
-      };
-      const nearest = (j: number) => {
-        const [a, b] = beyond(j);
-        return Math.min(away(a.clone().lerp(b, 0.5)), away(b));
-      };
+    const fingers = this.fingerBones[k];
+    /** The ends of the bone beyond joint `j` of a finger: the next joint, or past the last one, the fingertip. */
+    const beyond = (f: number, j: number): [V3, V3] => {
+      const from = at(fingers[f][j].bone);
+      if (j < 2) return [from, at(fingers[f][j + 1].bone)];
+      return [from, from.clone().add(from.clone().sub(at(fingers[f][1].bone)).normalize().multiplyScalar(0.028))];
+    };
+    const nearest = (f: number, j: number, to: (at: V3) => number) => {
+      const [a, b] = beyond(f, j);
+      return Math.min(to(a.clone().lerp(b, 0.5)), to(b));
+    };
+    /** Curl one finger onto the thing. `round` is for the thumb. Leaves the bones as it ends. */
+    const close = (f: number, most: number[], round = 0) => {
+      const angles = [0, 0, 0];
       let touched = false;
+      let deep = 0;
       for (let j = 0; j < 3; j++) {
-        const most = FINGERS_MOST[f * 3 + j];
-        let angle = 0;
+        const joint = fingers[f][j];
         const set = (to: number) => {
-          finger[j].bone.quaternion.copy(finger[j].rest).multiply(new THREE.Quaternion().setFromAxisAngle(finger[j].axis, to));
-          finger[j].bone.updateMatrixWorld(true);
+          joint.bone.quaternion.copy(joint.rest);
+          if (f === 0 && j === 0) joint.bone.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(this.thumbLine[k], round));
+          joint.bone.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(joint.axis, to));
+          joint.bone.updateMatrixWorld(true);
         };
-        // A bone that lies in the thing before it has curled at all (a thumb, on a thing under the palm) opens away
-        // from it first, as far as it has to and no more than a joint goes back.
+        const stops = () => nearest(f, j, away) < thick || (blocked !== null && nearest(f, j, blocked) < thick);
+        let angle = 0;
         set(0);
-        while (nearest(j) < thick && angle > -0.7) set((angle -= 0.06));
-        if (angle < 0) touched = true;
-        while (angle >= 0 && angle < most) {
-          const next = Math.min(most, angle + 0.06);
-          finger[j].bone.quaternion.copy(finger[j].rest).multiply(new THREE.Quaternion().setFromAxisAngle(finger[j].axis, next));
-          finger[j].bone.updateMatrixWorld(true);
-          if (nearest(j) < thick) {
-            touched = true;
+        while (stops() && angle > -0.7) set((angle -= 0.06));
+        if (angle < 0 && nearest(f, j, away) < thick + 0.012) touched = true;
+        while (angle >= 0 && angle < most[j]) {
+          const next = Math.min(most[j], angle + 0.06);
+          set(next);
+          if (stops()) {
+            if (nearest(f, j, away) < thick) touched = true;
             break;
           }
           angle = next;
         }
-        curled[f * 3 + j] = angle;
-        finger[j].bone.quaternion.copy(finger[j].rest).multiply(new THREE.Quaternion().setFromAxisAngle(finger[j].axis, angle));
-        finger[j].bone.updateMatrixWorld(true);
-        deep = Math.max(deep, thick - nearest(j));
+        set(angle);
+        angles[j] = angle;
+        deep = Math.max(deep, -nearest(f, j, away));
       }
-      if (touched) on++;
-    });
+      return { angles, touched, deep, tip: beyond(f, 2)[1] };
+    };
+    const write = (f: number, angles: number[]) => angles.forEach((a, j) => (curled[f * 3 + j] = a));
+    const atRest = (f: number, reached: number[]) => reached.map((a, j) => Math.min(a, FINGERS_AT_REST[f * 3 + j]));
+    let on = 0;
+    let deep = 0;
+    const touching: V3[] = [];
+    for (let f = 1; f < 5; f++) {
+      const tucked = tips && f >= 3;
+      const most = [0, 1, 2].map((j) => (tucked ? FINGERS_TUCKED : FINGERS_MOST)[f * 3 + j]);
+      let got = close(f, most);
+      if (!got.touched && !tucked) got = close(f, atRest(f, got.angles));
+      else if (got.touched && !tucked) {
+        on++;
+        touching.push(got.tip);
+      }
+      write(f, got.angles);
+      deep = Math.max(deep, got.deep);
+    }
+    // The thumb: round the palm to where it meets the thing across from the fingers.
+    const most = [0, 1, 2].map((j) => FINGERS_MOST[j]);
+    const middle = touching.reduce((sum, t) => sum.addScaledVector(t, 1 / touching.length), new THREE.Vector3());
+    let best: { round: number; far: number } | null = null;
+    for (let round = 0; round <= THUMB_ROUND_MOST + 1e-6; round += THUMB_ROUND_MOST / 6) {
+      const got = close(0, most, round);
+      const far = touching.length ? got.tip.distanceTo(middle) : -round;
+      if (got.touched && got.deep < 0.004 && (!best || far > best.far)) best = { round, far };
+    }
+    const thumb = best ? close(0, most, best.round) : close(0, atRest(0, close(0, most, THUMB_ROUND_AT_REST).angles), THUMB_ROUND_AT_REST);
+    write(0, thumb.angles);
+    deep = Math.max(deep, thumb.deep);
     p.fingers[k] = curled;
-    return { on, deepCm: Math.max(0, (deep - thick) * 100) };
+    p.thumbRound[k] = best ? best.round : THUMB_ROUND_AT_REST;
+    return { on: on + (best ? 1 : 0), thumb: best !== null, deepCm: Math.max(0, deep * 100) };
   }
 
   /** Where a palm is now: the middle of it, which way its fingers point and which way it faces. */

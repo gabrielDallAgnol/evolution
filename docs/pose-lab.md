@@ -93,7 +93,8 @@ __POSE__.skin();                                // how deep each forearm, hand, 
 __POSE__.fuzz(110, 1);                          // the random test: 110 pulls, seed 1 (about 10 s; see below)
 __POSE__.put(found[0].pose);                    // show a pose the random test found
 __POSE__.aim('left', [0.2, 1, 0.3], [0, 0, 1], [0, 1, 0]);  // a palm at a place, fingers ahead, facing up
-__POSE__.lookAtHand('left');                    // the camera close on a hand, from the side its palm faces
+__POSE__.handView('left');                      // the small close view of a hand: 'auto', 'left', 'right', 'off'
+__POSE__.lookAtHand('left');                    // the main camera close on a hand
 __POSE__.marks(false);                          // hide the dots and spots, to see the body and hands bare
 __POSE__.play('pick up the log');               // an action, in time, on the page
 __POSE__.rehearse('pick up the log');           // the same frame by frame, not drawn: where a rule broke on the way
@@ -402,3 +403,37 @@ Before the opening-away, a finger was 3.2 cm inside the log: the thumb, which at
 Still weak: **the thumb**. It closes onto a thing and keeps out of it, but it does not yet come round to face the
 fingers, so the mushroom is held between two fingers and not between finger and thumb. And a small thing does not
 decide how many fingers it needs.
+
+## Eleventh round (15 December 2026): the hand on the apple, the thumb, and a view of the hand
+
+The owner's picture of the hand on the apple showed three faults, and each had its own cause:
+
+| What was seen | Cause | Now |
+|---|---|---|
+| Fingers curled into a loop in the air over the apple | A finger that met nothing went on curling to the end of its joints | A finger that never touches the thing goes back to how it lies at rest |
+| The thumb down through the shelf | Only the thing was known to the hand; the shelf was not | A hand closing is given whatever else is there (`inTheWay`, and always the ground): a finger stops at it and does not count it as held |
+| The hand coming at the apple from the front, its thumb with nowhere to go | The grips offered were from the front, the side and under; the choice did not know of the shelf either | `choose` charges a grip whose open hand would lie in what is in the way, and the apple is offered from above too. It is now taken from above: five fingers on it, the thumb across from them |
+
+**The thumb comes round** (`thumbRound` in the pose). It turns about the line the fingers point along, to stand in
+front of the palm. Closing a hand, the fingers close first; the thumb is then tried at seven places round the palm
+and kept where it touches the thing furthest from the fingertips that touch it, which is across the thing from
+them.
+
+**A thing taken in the fingertips** (`pinch`, `tips` on a grip): thumb, first and middle finger close on it and
+the other two curl in out of the way. Where the thing has to be for that is measured on the hand, by pinching
+(`rig.pinchIn`: 2 to 3 cm along the fingers and 4.5 cm off the palm), and not guessed: guessed at 7 cm along, the
+thumb did not reach it. The mushroom went from two fingers and no thumb to three fingers and the thumb.
+
+**The hand view**: a small close view at the bottom right of whichever hand is aimed at a grip (`hand: auto` in
+the `view` row; `left`, `right`, `off`), from behind the hand and its thumb's side, with no dots. From the palm's
+side the thing held is in the way, which was the first try.
+
+| Action | Fingers on the thing | Thumb | Frames breaking a rule |
+|---|---|---|---|
+| the log | 5, each hand | across | 0 of 95 |
+| the apple | 5 | across | 0 of 59 |
+| the mushroom | 3 | across | 2 of 65 (the idle hand's thumb, 0.2 cm in the thigh) |
+
+Still: on the mushroom the fingers reach past it to the ground beside it; a small thing would want the hand
+higher and the fingers more bent. And the idle hand's thumb, now a little round the palm at rest, is the limb the
+random test finds nearest the thigh (2.3 cm).

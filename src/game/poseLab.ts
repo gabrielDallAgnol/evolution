@@ -275,6 +275,10 @@ export async function startPoseLab(): Promise<void> {
   button(views, 'front', () => lookFrom(0, 0.9, 4.6));
   button(views, 'side', () => lookFrom(-4.6, 0.9, 0));
   button(views, 'top', () => lookFrom(0, 5.4, 0.01));
+  const handButton = button(views, 'hand: auto', () => {
+    handView = handView === 'auto' ? 'left' : handView === 'left' ? 'right' : handView === 'right' ? 'off' : 'auto';
+    handButton.textContent = `hand: ${handView}`;
+  });
   const rules = row('rules');
   const rulesButton = button(rules, 'stop me', () => api.enforce(!enforce));
   const pinButton = button(rules, 'hands go with the body', () => move((p) => (p.pinned = !p.pinned)));
@@ -548,6 +552,8 @@ export async function startPoseLab(): Promise<void> {
   let wanted: THREE.Vector3 | null = null;
   /** The body has settled under the held dot: nothing more is tried until the dot moves again. */
   let resting = false;
+  /** The small close view of a hand: of whichever hand is aimed at a grip, of one hand always, or none. */
+  let handView: 'auto' | 'left' | 'right' | 'off' = 'auto';
   /** The pose as drawn, which follows the pose he is in. */
   let shown = clonePose(pose);
   const smooth = true;
@@ -820,6 +826,11 @@ export async function startPoseLab(): Promise<void> {
       joints: Object.fromEntries(reading.joints.map((j) => [j.name, { torque: Math.round(j.torque), effort: Number(j.effort.toFixed(2)), used: Number(j.used.toFixed(2)), stress: Number(j.stress.toFixed(2)), note: j.note }])),
     }),
     view: lookFrom,
+    /** The small close view of a hand: 'auto' (whichever is aimed at a grip), 'left', 'right' or 'off'. */
+    handView: (which: 'auto' | 'left' | 'right' | 'off') => {
+      handView = which;
+      handButton.textContent = `hand: ${which}`;
+    },
     /** Show or hide the dots and the spots of stress, to see the body and hands bare. */
     marks: (on: boolean) => {
       for (const h of handles) h.dot.visible = on;
@@ -897,7 +908,14 @@ export async function startPoseLab(): Promise<void> {
     at: THREE.Vector3;
     fingers: THREE.Vector3;
     facing: THREE.Vector3;
+    /** Taken in the fingertips: thumb, index and middle close on it and the other two curl in out of the way. */
+    tips?: boolean;
   }
+  type Away = (at: THREE.Vector3) => number;
+  /** Whatever else is there that a hand may not be in, while an action is worked out: a shelf, the log beside a mushroom. */
+  let inTheWay: Away | null = null;
+  /** The grips last taken, by hand. */
+  let lastTaken: Array<Grip | null> = [null, null];
   /** How far off a thing's surface the middle of the palm sits. */
   const PALM_OFF = 0.012;
   /**
@@ -919,11 +937,13 @@ export async function startPoseLab(): Promise<void> {
     return { at: middle.clone().addScaledVector(out, radius + PALM_OFF), facing: out.clone().negate(), fingers: u.multiplyScalar(Math.cos(turn)).addScaledVector(v, Math.sin(turn)) };
   };
   /** A small thing taken in the fingertips: the fingers pointing at it from `from`'s side, the palm facing `turn` round. */
-  const pinch = (middle: THREE.Vector3, from: THREE.Vector3, turn: number): Grip => {
-    // The thing ends between the pads of the fingers and the thumb: ahead of the palm along the fingers, and a
-    // little to the side the palm faces, so that the fingers curl onto it.
+  const pinch = (k: number, middle: THREE.Vector3, from: THREE.Vector3, turn: number): Grip => {
+    // The thing ends where this hand's thumb and first finger meet when they pinch (measured on the hand).
     const g = cup(middle, 0, from, turn);
-    return { at: middle.clone().addScaledVector(g.facing, -0.07).addScaledVector(g.fingers, -0.035), fingers: g.facing, facing: g.fingers };
+    const [fingers, facing] = [g.facing, g.fingers];
+    const meet = rig.pinchIn[k];
+    const at = middle.clone().addScaledVector(fingers, -meet.x).addScaledVector(facing, -meet.y).addScaledVector(new THREE.Vector3().crossVectors(fingers, facing), -meet.z);
+    return { at, fingers, facing, tips: true };
   };
   const setAim = (p: Pose, k: number, g: Grip) => {
     p.aim[k] = true;
@@ -942,7 +962,13 @@ export async function startPoseLab(): Promise<void> {
       const r = rig.read(q);
       const arm = r.joints.filter((j) => j.name.startsWith(side) && /shoulder|elbow|wrist/.test(j.name));
       // The arm's own stress, how far short the hand falls, and whether the hand ends inside something.
-      const cost = arm.reduce((sum, j) => sum + j.stress * j.stress, 0) + (rig.handShort(k) / 0.1) ** 2 + 5 * r.broken.filter((b) => (b.rule === 'inside' || b.rule === 'ground' || b.rule === 'range') && b.text.includes(side)).length;
+      let cost = arm.reduce((sum, j) => sum + j.stress * j.stress, 0) + (rig.handShort(k) / 0.1) ** 2 + 5 * r.broken.filter((b) => (b.rule === 'inside' || b.rule === 'ground' || b.rule === 'range') && b.text.includes(side)).length;
+      // And whether the hand, laid open as it comes, would be in something else that is there.
+      if (inTheWay) {
+        const s = k ? 'Right' : 'Left';
+        const deepest = Math.min(...['Hand', 'HandIndex1', 'HandPinky1', 'HandMiddle3', 'HandIndex3', 'HandPinky3', 'HandThumb3'].map((bone) => inTheWay!(rig.at(s + bone))));
+        if (deepest < 0.012) cost += 5 + (0.012 - deepest) * 200;
+      }
       if (cost < least) [best, least] = [g, cost];
     }
     rig.solve(pose);
@@ -967,6 +993,7 @@ export async function startPoseLab(): Promise<void> {
     }
     bold = false;
     countSkin();
+    lastTaken = taken;
     return taken;
   };
   /** One hand to a thing by way of a place half way there, the hand already turned as it will take it; two keys. */
@@ -993,12 +1020,18 @@ export async function startPoseLab(): Promise<void> {
     const along = from.dot(axis);
     return Math.max(from.addScaledVector(axis, -along).length() - radius, Math.abs(along) - length / 2);
   };
-  /** Close the aimed hands on a thing; says how many fingers ended on it. */
-  const grasp = (away: (at: THREE.Vector3) => number): string => {
+  const boxThing = (middle: THREE.Vector3, half: THREE.Vector3) => (at: THREE.Vector3) => {
+    const d = new THREE.Vector3(Math.abs(at.x - middle.x) - half.x, Math.abs(at.y - middle.y) - half.y, Math.abs(at.z - middle.z) - half.z);
+    return Math.min(Math.max(d.x, d.y, d.z), 0) + new THREE.Vector3(Math.max(d.x, 0), Math.max(d.y, 0), Math.max(d.z, 0)).length();
+  };
+  const ground: Away = (at) => at.y;
+  /** Close the aimed hands on a thing, keeping out of the ground and whatever else is in the way; says how it went. */
+  const grasp = (away: Away): string => {
     rig.solve(pose);
+    const blocked: Away = (at) => Math.min(ground(at), inTheWay ? inTheWay(at) : Infinity);
     const said = [0, 1].filter((k) => pose.aim[k]).map((k) => {
-      const got = rig.closeHand(pose, k, away);
-      return `${k ? 'right' : 'left'} hand ${got.on} of 5 fingers on it${got.deepCm > 0.3 ? `, ${got.deepCm.toFixed(1)} cm into it` : ''}`;
+      const got = rig.closeHand(pose, k, away, blocked, lastTaken[k]?.tips === true);
+      return `${k ? 'right' : 'left'} hand ${got.on} fingers on it${got.thumb ? ', the thumb across from them' : ', the thumb not on it'}${got.deepCm > 0.3 ? `, ${got.deepCm.toFixed(1)} cm into it` : ''}`;
     });
     reading = rig.adopt(pose);
     show();
@@ -1121,8 +1154,9 @@ export async function startPoseLab(): Promise<void> {
       carry('to the knees', 0.7, V(0, 0.5, 0.32), false, 1);
       carry('to the chest', 0.9, TWO_HAND_HOLD.carried.clone(), true, 3);
     } else if (name === 'pick a mushroom') {
-      // One hand to a small thing on the ground: in the fingertips from above, or the palm laid on it.
-      const offered = [0, 1.57, 3.14, -1.57].flatMap((turn) => [pinch(MUSHROOM, V(0, 1, 0), turn), pinch(MUSHROOM, V(0, 1, -0.6), turn), pinch(MUSHROOM, V(0.4, 1, -0.4), turn), cup(MUSHROOM, 0.04, V(0, 1, 0), turn)]);
+      // One hand to a small thing on the ground: in the fingertips from above, or the palm laid on it. The log lies beside it.
+      inTheWay = cylinder(LOG.at, V(1, 0, 0), LOG.across / 2, LOG.length);
+      const offered = [0, 1.57, 3.14, -1.57].flatMap((turn) => [pinch(0, MUSHROOM, V(0, 1, 0), turn), pinch(0, MUSHROOM, V(0, 1, -0.6), turn), pinch(0, MUSHROOM, V(0.4, 1, -0.4), turn), cup(MUSHROOM, 0.04, V(0, 1, 0), turn)]);
       reachTo(keys, 0, offered, 'reaches it', 1.0);
       fingersSaid = grasp(roundThing(MUSHROOM, 0.04));
       inHand.copy(inPalmFrame(0, MUSHROOM));
@@ -1131,8 +1165,10 @@ export async function startPoseLab(): Promise<void> {
       keys.push(keyNow('stands with it', 0.9, 'mushroom', none, palmShort(takeHold([holdAt(0, V(0.22, 0.95, 0.26)), null]))));
     } else if (name === 'take from the shelf') {
       // One hand to a small thing on a shelf: the palm on it from the front, from a little under or from its side, or in the fingertips.
-      const from = [V(0, 0, -1), V(0, -0.4, -1), V(-1, 0, -0.5)];
-      const offered = [0, 1.57, 3.14, -1.57].flatMap((turn) => from.flatMap((f) => [cup(APPLE, 0.04, f, turn), pinch(APPLE, f, turn)]));
+      // The shelf it stands on is in the way of a hand from under it.
+      inTheWay = boxThing(shelf.position, V(0.3, 0.015, 0.1));
+      const from = [V(0, 0, -1), V(0, 0.6, -1), V(0, 1, -0.3), V(-1, 0.3, -0.5), V(-0.6, 0.8, -0.4)];
+      const offered = [0, 1.57, 3.14, -1.57].flatMap((turn) => from.flatMap((f) => [cup(APPLE, 0.04, f, turn), pinch(1, APPLE, f, turn)]));
       reachTo(keys, 1, offered, 'reaches it', 0.9);
       fingersSaid = grasp(roundThing(APPLE, 0.04));
       inHand.copy(inPalmFrame(1, APPLE));
@@ -1144,6 +1180,7 @@ export async function startPoseLab(): Promise<void> {
       keys.push(keyNow('sits', 1.4, null, none));
     }
     fingersSaid = '';
+    inTheWay = null;
     acts.set(name, keys);
     return keys;
   };
@@ -1184,6 +1221,7 @@ export async function startPoseLab(): Promise<void> {
       show();
     } else resting = true;
   };
+  const handEye = new THREE.PerspectiveCamera(32, 1, 0.02, 20);
   let before = performance.now();
   const frame = () => {
     const now = performance.now();
@@ -1212,7 +1250,28 @@ export async function startPoseLab(): Promise<void> {
     place();
     placeThings(holding, heldOffset);
     controls.update();
+    renderer.setScissorTest(false);
+    renderer.setViewport(0, 0, renderer.domElement.clientWidth, renderer.domElement.clientHeight);
     renderer.render(scene, camera);
+    // The hand, close: from the side its palm faces, with no dots on it.
+    const watched = handView === 'off' ? -1 : handView === 'left' ? 0 : handView === 'right' ? 1 : shown.aim[1] && !shown.aim[0] ? 1 : shown.aim[0] || shown.aim[1] ? 0 : -1;
+    if (watched >= 0) {
+      const palm = rig.palm(watched);
+      const across = new THREE.Vector3().crossVectors(palm.fingers, palm.facing);
+      // (From behind the hand and to its thumb's side: from the palm's side the thing it holds is in the way.)
+      handEye.position.copy(palm.at).addScaledVector(palm.facing, -0.2).addScaledVector(across, watched ? 0.26 : -0.26).addScaledVector(palm.fingers, 0.1);
+      handEye.lookAt(palm.at.clone().addScaledVector(palm.fingers, 0.03));
+      const size = Math.round(Math.min(300, renderer.domElement.clientHeight * 0.42));
+      const shownMarks = handles[0].dot.visible;
+      api.marks(false);
+      renderer.setScissorTest(true);
+      const left = renderer.domElement.clientWidth - size - 8;
+      renderer.setViewport(left, 8, size, size);
+      renderer.setScissor(left, 8, size, size);
+      renderer.render(scene, handEye);
+      renderer.setScissorTest(false);
+      api.marks(shownMarks);
+    }
     // (Everything that measures or pulls reads the bones of the pose he is really in.)
     rig.solve(pose);
     place();
