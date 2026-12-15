@@ -64,3 +64,10 @@ Learnt on the way:
 
 - **The stripes on the pool were a fault in the game**, though an earlier version of this page blamed the check. Coming near the pool, the rings' picture was wiped with the sky's colour in place of nothing: a wave 30 cm high that took seconds to die. A texture that holds numbers must be cleared to a colour said outright.
 - A roof of branches is painted the same way as leaves on a tree. So being a leaf is marked where trees are planted (`userData.leaves`) and not guessed from the material.
+
+## Hands over the water
+
+Waist deep and more, the hero holds the hands up out of the water and a little out to the sides, as
+someone wading does, and they swing less (`keepHandsDry` in `game.ts`). Measured in the middle of the
+pool, 0.62 m deep: both hands 18 to 20 cm over the surface standing, never under it walking in.
+`npm run play -- run=scripts/runs/wade.js` wades in, prints depth and hand heights, and makes a contact sheet.

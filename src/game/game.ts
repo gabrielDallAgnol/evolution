@@ -1361,6 +1361,28 @@ export function startGame(): void {
   };
   /** Whether the hero has stood at the edge and looked down yet, this visit. */
   let sawValley = false;
+  /**
+   * Waist deep, the hands come up out of the water and a little out to the sides, for balance, and
+   * swing less: a person wading holds them over the water, not trailing in it.
+   */
+  let dryHands = 0;
+  const dryAt = { left: new THREE.Vector3(), right: new THREE.Vector3() };
+  const keepHandsDry = (dt: number, busy: boolean) => {
+    const deep = depthAt(body.x, body.z);
+    const wanted = busy || task || carried || toolSwitch || downTime >= 0 ? 0 : THREE.MathUtils.smoothstep(deep, 0.3, 0.55);
+    dryHands += (wanted - dryHands) * (1 - Math.exp(-4 * dt));
+    if (dryHands < 0.01) return;
+    // In the torso's own space (left is +x, forward +z, from where the feet would be): just over the water.
+    const over = THREE.MathUtils.clamp(deep + 0.16, 0.7, 1.0);
+    for (const hand of ['left', 'right'] as const) {
+      if (hand === 'right' && equipment?.held) continue;
+      const side = hand === 'left' ? 1 : -1;
+      const sway = Math.sin(sceneryTime * 2.5 + side) * 0.02;
+      dryAt[hand].set(side * 0.36, over + sway, 0.12);
+      reaches.push({ hand, target: dryAt[hand], weight: dryHands * 0.75, space: 'torso', palm: _palmDown, resting: true });
+    }
+  };
+  const _palmDown = new THREE.Vector3(0, -1, 0);
   /** How much the hero is looking over the cliff's edge, 0..1. */
   let peer = 0;
   const _overEdge = new THREE.Vector3();
@@ -2438,6 +2460,7 @@ export function startGame(): void {
       if (stroke.feet.weight > 0.5) animator.setHandPose('left', 'relaxed');
     }
     braceAgainst(dt, speed, stroke !== null);
+    keepHandsDry(dt, stroke !== null);
     const holdStyle: HoldStyle = held === 'axe' || held === 'pick' || held === 'hammer' ? held : 'none';
     animator.update({
       dt,
