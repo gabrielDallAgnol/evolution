@@ -393,36 +393,30 @@ function chimneySmoke(chimneys: THREE.Object3D[]): { mesh: THREE.InstancedMesh; 
  */
 function mountains(): THREE.Mesh {
   const position: number[] = [];
-  const colors: number[] = [];
   const index: number[] = [];
   const centre = { x: -150, z: 0 };
-  const angles = 220;
-  const rings = 26;
-  // Angle 0 is north (-z); they wrap round to about 115° either side.
+  const angles = 340;
+  const rings = 44;
+  // Angle 0 is north (-z); they wrap round to about 103° either side.
   const reach = 1.8;
-  const c = new THREE.Color();
   for (let j = 0; j <= rings; j++) {
     for (let i = 0; i <= angles; i++) {
       const a = -reach + (2 * reach * i) / angles;
       const t = j / rings;
-      const r = 1900 + t * 2800;
+      // (Rings closer together in front, where the faces are seen.)
+      const r = 1900 + t * t * 2800;
       const x = centre.x + Math.sin(a) * r;
       const z = centre.z - Math.cos(a) * r;
-      const ridge = 1 - Math.abs(noise(x * 0.0018, z * 0.0018) * 2 - 1);
-      const crags = noise(x * 0.006 + 4, z * 0.006) * 0.35 + noise(x * 0.018, z * 0.018 + 2) * 0.12;
-      // Down to nothing at the ends, which are far out over the valley's own hills.
+      const ridge = 1 - Math.abs(noise(x * 0.0016, z * 0.0016) * 2 - 1);
+      const body = noise(x * 0.0008 + 11, z * 0.0008);
+      const crags = noise(x * 0.005 + 4, z * 0.005) * 0.3 + noise(x * 0.012, z * 0.012 + 2) * 0.08;
       const k = Math.max(0, Math.min(1, (reach - Math.abs(a)) / 1.0));
       const sideways = k * k * (3 - 2 * k);
-      const rise = Math.sin(Math.min(1, t * 1.25) * Math.PI * 0.5);
-      let y = VALLEY_Y - 30 + (200 + 950 * ridge * ridge + 480 * crags) * rise * sideways;
+      const rise = Math.sin(Math.min(1, ((r - 1900) / 2800) * 2.4) * Math.PI * 0.5);
+      let y = VALLEY_Y - 30 + (180 + 650 * ridge ** 1.6 + 420 * body + 380 * crags) * rise * sideways;
       // The pass the snow keeps shut, north-east, where the ridge dips.
       y -= 380 * Math.exp(-(((a - 0.55) / 0.08) ** 2)) * rise;
       position.push(x, y, z);
-      const snowLine = 520 + 140 * noise(x * 0.01, z * 0.01);
-      c.copy(GRASS[3]).lerp(ROCK, Math.min(1, Math.max(0, (y - 80) / 260)));
-      c.lerp(WOOD, Math.max(0, 1 - Math.abs(y - 60) / 140) * 0.7);
-      if (y > snowLine) c.copy(SNOW);
-      colors.push(c.r, c.g, c.b);
     }
   }
   const n = angles + 1;
@@ -434,10 +428,26 @@ function mountains(): THREE.Mesh {
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
-  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   geometry.setIndex(index);
   geometry.computeVertexNormals();
-  const mesh = new THREE.Mesh(geometry, hazed(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), 0.42));
+  // Coloured by height and by slope: woods low down, rock where it is steep, snow high up where it can lie.
+  const normal = geometry.getAttribute('normal');
+  const colors: number[] = [];
+  const c = new THREE.Color();
+  for (let k = 0; k < normal.count; k++) {
+    const [x, y, z] = [position[k * 3], position[k * 3 + 1], position[k * 3 + 2]];
+    const flat = Math.abs(normal.getY(k));
+    const above = y - VALLEY_Y;
+    c.copy(WOOD).lerp(GRASS[3], 0.3);
+    c.lerp(ROCK, Math.min(1, Math.max(0, (above - 260) / 220)));
+    c.lerp(ROCK, Math.min(1, Math.max(0, (0.75 - flat) / 0.3)) * 0.8);
+    const snowLine = 470 + 120 * noise(x * 0.004, z * 0.004);
+    const snow = Math.min(1, Math.max(0, (above - snowLine) / 80)) * Math.min(1, Math.max(0, (flat - 0.45) / 0.2));
+    c.lerp(SNOW, snow);
+    colors.push(c.r, c.g, c.b);
+  }
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  const mesh = new THREE.Mesh(geometry, hazed(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), 0.3));
   mesh.name = 'Mountains';
   return mesh;
 }
@@ -503,7 +513,8 @@ function farTop(rand: () => number): THREE.Object3D[] {
     const x = -1100 + rand() * 2200;
     const z = -900 + rand() * 1000;
     const home = Math.hypot(x + 150, z + 4);
-    if (home < 70 || z > edgeZ(x) - 6 || noise(x * 0.01 + 4, z * 0.01) < 0.35 || rand() > 0.6 + 0.4 * Math.min(1, (home - 70) / 200)) continue;
+    // (Not where they can be seen close: plain cones beside the drawn trees look like what they are.)
+    if (home < 140 || z > edgeZ(x) - 6 || noise(x * 0.01 + 4, z * 0.01) < 0.35 || rand() > 0.6 + 0.4 * Math.min(1, (home - 140) / 200)) continue;
     const s = 8 + rand() * 7;
     const key = `${Math.floor(x / 300)} ${Math.floor(z / 300)}`;
     if (!blocks.has(key)) blocks.set(key, []);

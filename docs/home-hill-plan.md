@@ -79,9 +79,9 @@ Each step ends with something to look at. Stop and change the plan after any of 
 | **The falls** | `cliff.ts` `falls` | The stream (`land.ts` now ends at the lip) leaves at about 2.4 m/s and falls as a sheet that frays into streaks, with spray at the foot. A brook runs from there across the valley to the river |
 | **The big tree** | `cliff.ts` `BIG_TREE` | An oak 12.5 m tall at the east side of the meadow, 3 m back from the edge, with nothing else within 7 m. It cannot be cut. To be replaced by the drawn one ([creature-art.md](creature-art.md)) |
 | **The valley** | `src/game/vista.ts` | Rolling floor 120 m down, scree at the cliff's foot, the river about 300 m out, fields drawn per pixel round the village and along the river, 14 000 plain trees in woods that are thickest below the cliff east of home (the first stretch of the journey). The river lies on the land, not in a bed: the valley is drawn from points tens of metres apart, and a river in its bed showed only in patches |
-| **The rest of the top** | `vista.ts` `farTop` | The hilltop beyond the woods the hero walks in, out to the mountains and along the whole cliff, with 7 000 more plain firs on it: without it the top ended 220 m either side of the house, and the cliff further along had nothing behind its lip |
+| **The rest of the top** | `vista.ts` `farTop` | The hilltop beyond the woods the hero walks in, out to the mountains and along the whole cliff, with up to 7 000 more plain firs on it, from 140 m out: without it the top ended 220 m either side of the house, and the cliff further along had nothing behind its lip |
 | **The village** | `vista.ts` `village` | About 40 houses on two lanes that cross at a green, a church with a spire, a windmill that turns, farms among the fields, and smoke from a third of the chimneys. 636 m from the edge in front of the house |
-| **The mountains** | `vista.ts` `mountains` | A ring 1.9 to 4.7 km out from west through north to east, snow over about 520 m above the valley, and a dip to the north-east for the pass the snow keeps shut. Open to the south |
+| **The mountains** | `vista.ts` `mountains` | A ring 1.9 to 4.7 km out from west through north to east, coloured by height and slope: woods low down, rock where steep, snow over about 470 m above the valley where it can lie. A dip to the north-east for the pass the snow keeps shut. Open to the south |
 | **The tower** | `vista.ts` `tower` | A dark shape 430 m tall, 5 km to the south-east, mostly lost in the haze |
 | **The haze** | `vista.ts` `hazed` | What is far is not under the game's fog (which ends at 520 m) but under thinner air of its own, which follows the fog's colour and grows with it: the village is plain in fair weather and nearly gone in rain |
 | **The sound** | `audio.ts` `cliff`, `foley.ts` `falls` and `wind` | The falls carry: faint in the yard, filling the ears at the lip. Wind grows from a murmur in the woods (its top taken off by the trees) to gusts in the open at the edge, and more in rain. In the sound lab as `falls` and `wind` |
@@ -92,7 +92,9 @@ The camera now sees 7 km. All of the far view costs about 0.6 ms a frame at 1920
 
 - **The mountains first wrapped 150° each way and stood 1.4 km out.** They walled in the valley beside the village and took the open view away. Now 103° each way from north, tapering to nothing, from 1.9 km.
 - **Fields were first coloured at the valley mesh's points,** which are 6 to 80 m apart: they smeared into streaks. Now the shader draws them from the world position, with hedges and furrows.
-- **Haze at the same thickness for everything** hid the snow on the mountains: they take 0.42 of the valley's.
+- **Haze at the same thickness for everything** hid the snow on the mountains: they take 0.3 of the valley's.
+- **The mountains were first coloured by height alone** and built from long thin triangles: a grey wall with streaks down it, and spikes. Now finer rings in front, gentler crests, and snow only where the slope can hold it.
+- **The plain firs on the hilltop first stood from 70 m out**, where they were seen beside the drawn trees of the woods and looked like what they are. Now from 140 m.
 
 ### Still to do
 
