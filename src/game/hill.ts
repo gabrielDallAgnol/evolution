@@ -63,9 +63,6 @@ export function valleyHeight(x: number, z: number): number {
   h += 22 * Math.exp(-out / 9);
   // Far hills, rising toward the horizon.
   h += Math.max(0, z - 1400) * 0.022 + 70 * Math.max(0, noise(x * 0.0025, z * 0.0025) - 0.4) * Math.min(1, Math.max(0, (z - 700) / 700));
-  // The river's bed.
-  const across = Math.abs(z - riverZ(x));
-  h -= 4 * Math.exp(-((across / 14) ** 2));
   // The village's rise.
   const v = Math.hypot(x - VILLAGE.x, z - VILLAGE.z) / (VILLAGE.radius * 1.6);
   h += 5 * Math.exp(-v * v);

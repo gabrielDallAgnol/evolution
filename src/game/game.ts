@@ -213,7 +213,8 @@ export function startGame(): void {
   );
   const rainMap = new RainMap(scene, level.group);
   const wetness = new Wetness(rainMap, (x, y, z) => particles.spawnDrip(x, y, z));
-  water.hideInMirror.push(...forest.plain, ...weather.hideInMirror);
+  // (The valley is far below the pool's rim and none of it shows in the water: drawn in the mirror as well, it doubled what the valley costs.)
+  water.hideInMirror.push(...forest.plain, ...weather.hideInMirror, ...vista.group.children.filter((o) => o.name !== 'Mountains'));
   water.onMirror = forest.mirrored;
 
   // What is built is kept between visits. `?fresh` starts from the ruin again; checks neither read nor keep anything.

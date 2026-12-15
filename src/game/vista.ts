@@ -147,7 +147,7 @@ function valleyMesh(): THREE.Mesh {
 function farWoods(rand: () => number): THREE.InstancedMesh[] {
   // (A fir is two cones, one on the other; a leafy tree a lumpy ball on a short trunk.)
   const cone = mergeGeometries([new THREE.ConeGeometry(1, 0.7, 7).translate(0, 0.45, 0), new THREE.ConeGeometry(0.7, 0.55, 7).translate(0, 0.85, 0)])!;
-  const ball = new THREE.IcosahedronGeometry(1, 1);
+  const ball = new THREE.IcosahedronGeometry(1, 0);
   const where = ball.getAttribute('position');
   for (let k = 0; k < where.count; k++) {
     const f = 0.82 + 0.3 * hash(Math.round(where.getX(k) * 9), Math.round(where.getY(k) * 9 + where.getZ(k) * 5));
@@ -158,19 +158,27 @@ function farWoods(rand: () => number): THREE.InstancedMesh[] {
   const tones = [0x34472e, 0x3d5233, 0x2f3f2b, 0x48583a];
   const out: THREE.InstancedMesh[] = [];
   const place: Array<{ x: number; y: number; z: number; s: number; tone: number; kind: number }> = [];
-  for (let tries = 0; tries < 160000 && place.length < 26000; tries++) {
+  for (let tries = 0; tries < 160000 && place.length < 14000; tries++) {
     // Most of them near enough to read as trees; fewer far away, where the colour of the ground says woods.
     const x = -1200 + rand() * 2600;
-    const out = Math.pow(rand(), 1.6) * 1500;
+    const out = Math.pow(rand(), 1.8) * 1300;
     const z = edgeZ(x) + 8 + out;
     const w = wooded(x, z);
     if (w < 0.02 || rand() > Math.min(1, w * 4)) continue;
     const s = 5 + rand() * 6 + out * 0.004;
     place.push({ x, y: valleyHeight(x, z) - 0.5, z, s, tone: Math.floor(rand() * tones.length), kind: rand() < 0.55 ? 0 : 1 });
   }
-  for (const kind of [0, 1]) {
-    const mine = place.filter((p) => p.kind === kind);
-    const mesh = new THREE.InstancedMesh(kind === 0 ? cone : round, hazed(new THREE.MeshToonMaterial({ gradientMap: getToonGradientMap() })), mine.length);
+  // In blocks 300 m wide, so that those out of sight are not drawn at all.
+  const material = hazed(new THREE.MeshToonMaterial({ gradientMap: getToonGradientMap() }));
+  const blocks = new Map<string, typeof place>();
+  for (const p of place) {
+    const key = `${p.kind} ${Math.floor(p.x / 300)} ${Math.floor((p.z - edgeZ(p.x)) / 300)}`;
+    if (!blocks.has(key)) blocks.set(key, []);
+    blocks.get(key)!.push(p);
+  }
+  for (const [key, mine] of blocks) {
+    const kind = Number(key.split(' ')[0]);
+    const mesh = new THREE.InstancedMesh(kind === 0 ? cone : round, material, mine.length);
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion();
     mine.forEach((p, i) => {
@@ -180,6 +188,7 @@ function farWoods(rand: () => number): THREE.InstancedMesh[] {
       mesh.setColorAt(i, new THREE.Color(tones[p.tone]).multiplyScalar(0.85 + rand() * 0.3));
     });
     mesh.name = kind === 0 ? 'Valley_Firs' : 'Valley_Trees';
+    mesh.computeBoundingSphere();
     out.push(mesh);
   }
   return out;
@@ -195,7 +204,8 @@ function ribbon(points: Array<[number, number]>, width: (i: number) => number, l
     const [dx, dz] = [nx - px, nz - pz];
     const l = Math.hypot(dx, dz) || 1;
     const [sx, sz] = [(-dz / l) * width(i) * 0.5, (dx / l) * width(i) * 0.5];
-    const y = Math.min(valleyHeight(x + sx, z + sz), valleyHeight(x - sx, z - sz), valleyHeight(x, z) + 1.5) + lift;
+    // (The valley is drawn from points tens of metres apart: over the highest of the land beside it, or the land shows through.)
+    const y = Math.max(valleyHeight(x + sx, z + sz), valleyHeight(x - sx, z - sz), valleyHeight(x, z)) + lift;
     position.push(x + sx, y, z + sz, x - sx, y, z - sz);
     if (i > 0) {
       const a = (i - 1) * 2;
@@ -212,17 +222,22 @@ function ribbon(points: Array<[number, number]>, width: (i: number) => number, l
 /** The river, and the brook the falls make, which winds out across the valley to join it. */
 function waters(fallsX: number): THREE.Mesh[] {
   const material = hazed(new THREE.MeshLambertMaterial({ color: 0x9fb2c0, emissive: 0x3c4c5c, side: THREE.DoubleSide }));
+  // The brook runs in the shade of the woods: darker, and with less of the sky in it.
+  const shaded = hazed(new THREE.MeshLambertMaterial({ color: 0x587080, emissive: 0x141c22, side: THREE.DoubleSide }));
   const river: Array<[number, number]> = [];
   for (let x = -2200; x <= 2400; x += 12) river.push([x, riverZ(x)]);
   const brook: Array<[number, number]> = [];
   const start = edgeZ(fallsX) + 14;
   const end = riverZ(fallsX + 120);
-  for (let k = 0; k <= 60; k++) {
-    const t = k / 60;
-    brook.push([fallsX + 120 * t * t + 18 * Math.sin(t * 9), start + (end - start) * t]);
+  for (let k = 0; k <= 160; k++) {
+    const t = k / 160;
+    // Winding: bends of a few tens of metres, wider as it slows toward the river.
+    const wind = (14 + 26 * t) * Math.sin(t * 23 + 0.6) + 9 * Math.sin(t * 61);
+    brook.push([fallsX + 140 * t * t + wind, start + (end - start) * t + 6 * Math.sin(t * 37)]);
   }
-  const a = ribbon(river, () => 16, -2.2, material);
-  const b = ribbon(brook, (i) => 2.5 + i * 0.05, 0.25, material);
+  // (Laid on the land either side of it: the valley's points are tens of metres apart, and in its own bed it was under them.)
+  const a = ribbon(river, () => 16, 1.2, material);
+  const b = ribbon(brook, (i) => 1.6 + i * 0.02, 0.9, shaded);
   a.name = 'River';
   b.name = 'Brook';
   return [a, b];
@@ -435,6 +450,76 @@ function tower(): THREE.Mesh {
   return mesh;
 }
 
+/**
+ * The top of the hill beyond the woods the hero walks in: the same height, out to the mountains and
+ * along the whole cliff, so that from the edge the cliff is seen running off with land on top of it.
+ * A little below the ground of the woods, which covers it where both are.
+ */
+function farTop(rand: () => number): THREE.Object3D[] {
+  const xs: number[] = [];
+  for (let x = -1500; x <= 1500; x += Math.abs(x + 150) < 300 ? 10 : 30) xs.push(x);
+  const position: number[] = [];
+  const colors: number[] = [];
+  const index: number[] = [];
+  const c = new THREE.Color();
+  const rows = 40;
+  for (const x of xs) {
+    const edge = edgeZ(x);
+    for (let j = 0; j <= rows; j++) {
+      // Close together near the edge, where it is seen from.
+      const t = 1 - (1 - j / rows) ** 2.2;
+      const z = -2000 + (edge - 0.2 + 2000) * t;
+      position.push(x, -0.3 + (j === rows ? -0.4 : 0), z);
+      c.copy(GRASS[3]).lerp(WOOD, 0.45 + 0.3 * noise(x * 0.01, z * 0.01)).multiplyScalar(0.9 + 0.2 * hash(x, z));
+      colors.push(c.r, c.g, c.b);
+    }
+  }
+  const n = rows + 1;
+  for (let i = 0; i < xs.length - 1; i++) {
+    for (let j = 0; j < rows; j++) {
+      const a = i * n + j;
+      index.push(a, a + 1, a + n, a + 1, a + n + 1, a + n);
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geometry.setIndex(index);
+  geometry.computeVertexNormals();
+  const ground = new THREE.Mesh(geometry, hazed(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })));
+  ground.name = 'Far_Top';
+  // Woods on it, past the thicket round home and back from the edge.
+  const cone = mergeGeometries([new THREE.ConeGeometry(1, 0.7, 7).translate(0, 0.45, 0), new THREE.ConeGeometry(0.7, 0.55, 7).translate(0, 0.85, 0)])!;
+  const material = hazed(new THREE.MeshToonMaterial({ gradientMap: getToonGradientMap() }));
+  const blocks = new Map<string, THREE.Matrix4[]>();
+  const tones: THREE.Color[] = [];
+  for (let tries = 0, placed = 0; tries < 40000 && placed < 7000; tries++) {
+    const x = -1100 + rand() * 2200;
+    const z = -900 + rand() * 1000;
+    const home = Math.hypot(x + 150, z + 4);
+    if (home < 70 || z > edgeZ(x) - 6 || noise(x * 0.01 + 4, z * 0.01) < 0.35 || rand() > 0.6 + 0.4 * Math.min(1, (home - 70) / 200)) continue;
+    const s = 8 + rand() * 7;
+    const key = `${Math.floor(x / 300)} ${Math.floor(z / 300)}`;
+    if (!blocks.has(key)) blocks.set(key, []);
+    blocks.get(key)!.push(new THREE.Matrix4().compose(new THREE.Vector3(x, -0.4, z), new THREE.Quaternion().setFromAxisAngle(THREE.Object3D.DEFAULT_UP, rand() * 6.3), new THREE.Vector3(s * 0.34, s * 1.2, s * 0.34)));
+    tones.push(new THREE.Color([0x34472e, 0x3d5233, 0x2f3f2b][Math.floor(rand() * 3)]));
+    placed++;
+  }
+  const out: THREE.Object3D[] = [ground];
+  let k = 0;
+  for (const matrices of blocks.values()) {
+    const mesh = new THREE.InstancedMesh(cone, material, matrices.length);
+    matrices.forEach((m, i) => {
+      mesh.setMatrixAt(i, m);
+      mesh.setColorAt(i, tones[k++ % tones.length]);
+    });
+    mesh.name = 'Top_Firs';
+    mesh.computeBoundingSphere();
+    out.push(mesh);
+  }
+  return out;
+}
+
 export interface Vista {
   group: THREE.Group;
   update(time: number): void;
@@ -447,7 +532,7 @@ export function createVista(scene: THREE.Scene, fallsX: number): Vista {
   group.name = 'Vista';
   const town = village(rand);
   const smoke = chimneySmoke(town.smoke);
-  group.add(valleyMesh(), ...farWoods(rand), ...waters(fallsX), town.group, smoke.mesh, mountains(), tower());
+  group.add(valleyMesh(), ...farWoods(rand), ...waters(fallsX), town.group, smoke.mesh, mountains(), tower(), ...farTop(rand));
   group.traverse((o) => {
     o.castShadow = false;
     o.receiveShadow = false;
