@@ -339,6 +339,23 @@ Still failing: the roll (blade in the shield), four of the six tool changes (eac
 
 After walking was made the default and the lean reduced (13 December), the check stood at 22 of 32: running with empty hands now brushes the axe at the hip with the forearm (2.5 cm), and putting the sword away at a run is 8.5 cm against the far shoulder (6.7 before), since the body straightens as the stance changes with the sword still over the shoulder.
 
+### 15 December 2026, night: 27 of 31 clean, with drinking measured
+
+Without the sword and shield (the hero has neither for now). At the start of the night 9 of 29 failed; two drinking scenarios were added, last, so that the others start as they did.
+
+| Was | Now | What changed |
+|---|---|---|
+| Putting the axe away running: blade 7.6 cm in the head | 2.2 cm of the hanging axe against the hand as it lets go | The axe hangs at the hip, not behind the shoulder (see Switching tools) |
+| Taking the axe: forearm 5.3 cm in the chest, hand jumps 9 cm | clean | The same, and the hand sets off from the swinging arm |
+| Putting the axe away standing: 4.6 cm in the back | clean | The same |
+| Picking up from the ground: forearm 2.9 cm in the thigh | clean | The other hand goes beside its knee, as a resting reach |
+| Lifting a log: forearm 2.2 cm over the toes | clean | Its ends taken a little beyond its middle line |
+| Running with empty hands: hand jumps 11.7 cm | clean | (The axe no longer hangs behind the shoulder) |
+| Climbing the ladder: hand jumps 7.7 cm | clean | Turning to the ladder with a load is eased, not set |
+| Drinking (new): hand 5.7 to 7.6 cm in the face | clean empty-handed; 2.5 cm in the thigh with the axe in the other hand | The head comes up to the hand, which stops short of the face |
+
+Still failing: the roll (2.4 cm, the recorded tuck), the bench (each blow landing on the wood, a real stop, 7.9 cm), drinking with the axe in the other hand (the forearm touching the thigh as the hero goes down, 2.5 cm), and putting the axe away at a run (2.2 cm).
+
 ### What made the weapon change flicker, and what was done
 
 Measured frame by frame, each of these threw a hand or the tool from one place to another between two frames:
