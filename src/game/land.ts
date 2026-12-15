@@ -3,13 +3,15 @@
  * the house, the pool it fills, and the bed under both. Everything that asks how high the ground is,
  * or whether a place is wet, asks here. The rest of the land is at height 0.
  *
- * (The stream runs from the mountains in the north to the south, where docs/home-hill-plan.md has the cliff.)
+ * (The stream runs from the mountains in the north to the south, and goes over the cliff's edge as the falls: see hill.ts.)
  */
+
+import { toEdge, valleyHeight } from './hill';
 
 /** Height of the water's surface: one level for the pool and the stream, so one mirror serves both. */
 export const WATER_Y = -0.12;
 /** The part of the land that is shaped. Nothing outside it is. */
-export const WET_LAND = { x0: -192, x1: -152, z0: -68, z1: 60 };
+export const WET_LAND = { x0: -192, x1: -152, z0: -68, z1: 24 };
 export const POOL = { x: -168, z: 2, rx: 6.6, rz: 5.8 };
 /** How far the bank slopes back from the waterline before the ground is level. */
 export const BANK = 1;
@@ -17,7 +19,7 @@ export const BANK = 1;
 /** The way the stream takes: x, z, and half its width. */
 const COURSE: Array<[number, number, number]> = [
   [-176, -70, 1.5], [-171, -52, 1.3], [-175.5, -38, 1.5], [-170, -26, 1.25], [-173, -14, 1.35], [-169, -4, 1.7],
-  [-168, 3, 2], [-171, 12, 1.6], [-174, 21, 1.35], [-168, 32, 1.4], [-171, 46, 1.4], [-167, 62, 1.6],
+  [-168, 3, 2], [-170.5, 9, 1.6], [-172.3, 13.4, 1.4], [-172.5, 18, 1.3], [-172.5, 24, 1.3],
 ];
 
 /** The course as short straight lengths, curved through its points. */
@@ -63,6 +65,8 @@ function survey(x: number, z: number): [number, number, number, number] {
   let height = 0;
   if (shore < 0) height = WATER_Y - 0.34 * smooth((-shore + 0.12) / 1.3) * (1 + 0.25 * Math.sin(x * 2.1 + z * 1.3)) - inPool * 0.8 * smooth((-shore - 0.5) / 4) + 0.34 * smooth(0.12 / 1.3);
   else if (shore < BANK) height = WATER_Y * (1 - smooth(shore / BANK));
+  // Past the edge there is only air: no water to draw there, and the falls take over (cliff.ts).
+  if (toEdge(x, z) < 0) return [Math.max(shore, 2), height, 0, 0];
   return [shore, height, fx * running, fz * running];
 }
 
@@ -86,7 +90,7 @@ const outside = (x: number, z: number) => x < WET_LAND.x0 || z < WET_LAND.z0 || 
 /** Metres to the waterline: above 0 on land, below 0 in the water. Large far from any water. */
 export const shoreAt = (x: number, z: number): number => (outside(x, z) ? 20 : read(x, z, 0));
 /** Height of the ground, which is the bed where there is water. */
-export const landHeight = (x: number, z: number): number => (outside(x, z) ? 0 : read(x, z, 1));
+export const landHeight = (x: number, z: number): number => (toEdge(x, z) < 0 ? valleyHeight(x, z) : outside(x, z) ? 0 : read(x, z, 1));
 /** How deep the water is here; 0 on land. */
 export const depthAt = (x: number, z: number): number => (outside(x, z) || read(x, z, 0) > 0.3 ? 0 : Math.max(0, WATER_Y - read(x, z, 1)));
 /** Which way the water goes, in metres a second. */

@@ -33,6 +33,9 @@ import {
 import { buildLevel, groundHeight, moveBody, blocked, HOUSE, TRACK, type Body, type Usable } from './level';
 import { addDaylight, setPicture, SHADOW_HALF, SUN_OFFSET } from './daylight';
 import { createForest } from './forest';
+import { createCliff } from './cliff';
+import { FALLS_X, toEdge } from './hill';
+import { createVista } from './vista';
 import { depthAt, restHeight, shoreAt, WATER_Y } from './land';
 import { createWater, wetGround } from './water';
 import { createWeather } from './weather';
@@ -172,7 +175,8 @@ export function startGame(): void {
 
   const keyLight = addDaylight(scene);
 
-  const camera = new THREE.PerspectiveCamera(CAMERA_FOV, 16 / 9, 0.1, 700);
+  // (Far enough for the mountains and the tower: see vista.ts.)
+  const camera = new THREE.PerspectiveCamera(CAMERA_FOV, 16 / 9, 0.1, 7000);
 
   /** Most pixels drawn per point of the window. Comes down by itself when frames take too long (see `tick`). */
   let sharpness = 2;
@@ -191,6 +195,10 @@ export function startGame(): void {
   const level = buildLevel({ trials: ['verify', 'lab'].some((mode) => new URLSearchParams(location.search).has(mode)) });
   scene.add(level.group);
 
+  // The cliff, and what is seen from it (docs/home-hill-plan.md). Before the forest, which it clears round the big tree.
+  const cliff = createCliff(level);
+  const vista = createVista(scene, FALLS_X);
+  let sceneryTime = 0;
   const forest = createForest(level);
 
   // ----- Water and weather (see docs/water.md) -----
@@ -2425,6 +2433,9 @@ export function startGame(): void {
       weather.update(dt, camera, camFocus);
       smallLife?.update(dt, body, weather.rain);
       water.update(dt, camFocus);
+      sceneryTime += dt;
+      cliff.update(sceneryTime);
+      vista.update(sceneryTime);
       // Who is in the rain, and how wet they are.
       const rains = weather.rain > 0.01;
       if (rains || weather.held > 0 || weather.wet > 0) rainMap.update(renderer, dt, camFocus, wetness.things, handle.manual);
@@ -2432,6 +2443,7 @@ export function startGame(): void {
       for (const { herd, stuff } of herds) for (const one of herd.list) if (one.object.visible) wetness.tend(one.object, one.body, stuff, dt, weather.rain);
       weather.inside = rains && glb !== null && (wetness.of(glb.root)?.open ?? 1) < 0.3;
       audio.weather(screen === 'playing' ? weather.rain : weather.rain * 0.5, level.shore!(body.x, body.z), weather.inside);
+      audio.cliff(Math.hypot(body.x - cliff.fallsAt.x, body.z - cliff.fallsAt.z), THREE.MathUtils.clamp(1 - (toEdge(body.x, body.z) - 2) / 22, 0, 1), weather.rain);
       // The controls are there to be learnt: after a while in play they step back (a pause brings them up again).
       played = screen === 'playing' ? played + dt : 0;
       hudHint.style.opacity = played > 40 ? '0' : '';
@@ -2520,6 +2532,7 @@ export function startGame(): void {
     },
     takes,
     renderer,
+    scene,
     camera,
     step,
     gearSets: GEAR_SETS.map((g) => ({ id: g.id, tier: g.tier, name: g.name })),

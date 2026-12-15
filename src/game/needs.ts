@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Food, Fruit } from './food';
 import { landHeight, POOL, shoreAt, streamLine, WATER_Y } from './land';
 import { FOREST, type Body, type Level } from './level';
+import { onTop } from './hill';
 
 /**
  * Thirst and hunger, and how an animal gets to what will end them.
@@ -92,7 +93,7 @@ export function createWants(level: Level, food: Food): Wants {
     for (let j = 0; j < SIDE; j++) {
       for (let i = 0; i < SIDE; i++) {
         const [x, z] = [CORNER.x + (i + 0.5) * CELL, CORNER.z + (j + 0.5) * CELL];
-        if (shoreAt(x, z) < 0.3 || Math.hypot(x - FOREST.x, z - FOREST.z) > 50) cells[j * SIDE + i] = 1;
+        if (shoreAt(x, z) < 0.3 || Math.hypot(x - FOREST.x, z - FOREST.z) > 50 || !onTop(x, z, 1.2)) cells[j * SIDE + i] = 1;
       }
     }
     const room = radius + 0.12;

@@ -6,6 +6,7 @@ import { Foliage, v } from './foliage';
 import type { BushPlace } from './food';
 import { plantGround } from './groundCover';
 import { landHeight, onWaterPath, POOL, shoreAt, streamLine } from './land';
+import { inMeadow, onTop } from './hill';
 import { FOREST, HOME_X, HOUSE, landGeometry, TRACK, type Level, type TreeInstance, type TreeKind } from './level';
 
 /**
@@ -566,7 +567,8 @@ export function createForest(level: Level): Forest {
   const item = (x: number, z: number, yaw: number, scale: number, tint = new THREE.Color(1, 1, 1), squash = 1): Item => ({
     x,
     z,
-    matrix: new THREE.Matrix4().compose(v(x, landHeight(x, z), z), new THREE.Quaternion().setFromAxisAngle(UP, yaw), v(scale, scale * squash, scale)),
+    // (Past the cliff's edge, or hanging over it, there is nothing: made of no size, so that the rest of the woods grow as they did.)
+    matrix: new THREE.Matrix4().compose(v(x, landHeight(x, z), z), new THREE.Quaternion().setFromAxisAngle(UP, yaw), onTop(x, z, 0.25 + 0.3 * scale) ? v(scale, scale * squash, scale) : v(0, 0, 0)),
     color: tint,
   });
 
@@ -576,7 +578,7 @@ export function createForest(level: Level): Forest {
     (x > HOME_X + 3 && x < HOME_X + 9 && Math.abs(z + 2.4) < 0.6) || // what is left of the way to the door
     (x > HOME_X + 7 && x < TRACK.end && Math.abs(Math.abs(z - TRACK.z) - 0.75) < 0.5 * (1 - (x - HOME_X) / (TRACK.end - HOME_X))) || // the ruts of the track
     (x > HOME_X + 2 && x < HOME_X + 12.5 && z > 1.8 && z < 4); // the things to try
-  const clearing = (x: number, z: number) => Math.hypot(x - HOME_X, z + 4) < 10 || (x > HOME_X && x < HOME_X + 14 && z > -7 && z < 7);
+  const clearing = (x: number, z: number) => Math.hypot(x - HOME_X, z + 4) < 10 || (x > HOME_X && x < HOME_X + 14 && z > -7 && z < 7) || inMeadow(x, z);
   /** Solid things (and what the hero walks on) keep clear of the track and the yard. */
   const open = (x: number, z: number, gap: number) =>
     clearing(x, z) || (x > HOME_X && x < TRACK.end && Math.abs(z - TRACK.z) < 3 + gap) || level.trees.some((t) => Math.hypot(t.x - x, t.z - z) < gap + t.radius);
@@ -701,7 +703,7 @@ export function createForest(level: Level): Forest {
       for (let i = 0; i < 120; i++) {
         const [a, r] = [i * 2.4, 0.28 * Math.sqrt(i)];
         const [px, pz] = [x + Math.cos(a) * r, z + Math.sin(a) * r];
-        if (shoreAt(px, pz) < 1.5 || onWaterPath(px, pz) || Math.abs(pz - TRACK.z) < 1.7 && px > HOME_X || level.trees.some((t) => Math.hypot(t.x - px, t.z - pz) < t.radius + 1.15)) continue;
+        if (shoreAt(px, pz) < 1.5 || onWaterPath(px, pz) || !onTop(px, pz, 2) || Math.abs(pz - TRACK.z) < 1.7 && px > HOME_X || level.trees.some((t) => Math.hypot(t.x - px, t.z - pz) < t.radius + 1.15)) continue;
         fruitBushes.push({ x: px, z: pz, scale: 0.82 + luck() * 0.3, yaw: luck() * 6.3, kind: fruitBushes.length % 5 < 3 ? 'red' : 'blue' });
         break;
       }

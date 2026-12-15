@@ -19,6 +19,7 @@ const HELP = `npm run play -- ["?switches"] step step ...
 
   at=x,z              put the hero here
   look=yaw,up,far     the camera: the way round and up in radians, and how far back
+  view=x,y,z,tx,ty,tz the camera anywhere, looking at a point, for the shots that follow (view=off goes back)
   wait=seconds        let time go by
   hold=KeyW:2         hold a key this many seconds (KeyW+ShiftLeft:2 for two keys)
   rain=0..1           this much rain, at once
@@ -37,7 +38,7 @@ if (!words.length || words.includes('--help')) {
 const twice = words.includes('twice');
 const switches = words.find((w) => w.startsWith('?')) ?? '?fair';
 const steps = words.filter((w) => !w.startsWith('?') && w !== 'twice').map((w) => [w.slice(0, w.indexOf('=')), w.slice(w.indexOf('=') + 1)]);
-const KNOWN = ['at', 'look', 'wait', 'hold', 'rain', 'shot', 'time', 'run', 'size', 'check', 'sounds'];
+const KNOWN = ['at', 'look', 'view', 'wait', 'hold', 'rain', 'shot', 'time', 'run', 'size', 'check', 'sounds'];
 for (const [name] of steps) if (!KNOWN.includes(name)) throw new Error(`no step called "${name}"\n\n${HELP}`);
 const size = (steps.find(([name]) => name === 'size')?.[1] ?? '1280x720').split('x').map(Number);
 
@@ -116,7 +117,16 @@ const HANDS = `
   window.go = (s) => { for (let i = 0; i < Math.round(s * 60); i++) g.step(1 / 60); };
   window.hold = (keys, s) => { const all = (type) => { for (const code of keys.split('+')) window.dispatchEvent(new KeyboardEvent(type, { code, key: code })); }; all('keydown'); go(s); all('keyup'); };
   window.shots = {};
-  window.shot = async (name) => { g.step(1 / 60); window.shots[name] = g.renderer.domElement.toDataURL('image/jpeg', 0.9); };
+  window.shot = async (name) => {
+    g.step(1 / 60);
+    if (window.view) {
+      g.camera.position.set(view[0], view[1], view[2]);
+      g.camera.lookAt(view[3], view[4], view[5]);
+      g.camera.updateMatrixWorld();
+      g.renderer.render(g.scene, g.camera);
+    }
+    window.shots[name] = g.renderer.domElement.toDataURL('image/jpeg', 0.9);
+  };
   window.time = (frames) => {
     const gl = g.renderer.getContext(), px = new Uint8Array(4), all = [];
     const done = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
@@ -154,7 +164,9 @@ const wrong = (r) =>
     ...r.missed.map((m) => `missed ${m}`),
   ].filter(Boolean).join('; ');
 
-const server = await createServer({ cacheDir: 'node_modules/.vite-play', server: { host: '127.0.0.1', port: 5190, hmr: false, ws: false, watch: null }, logLevel: 'error' });
+// Two sessions can play at once: give the second another PLAY_PORT (each port keeps a cache of its own).
+const playPort = Number(process.env.PLAY_PORT) || 5190;
+const server = await createServer({ cacheDir: playPort === 5190 ? 'node_modules/.vite-play' : `node_modules/.vite-play-${playPort}`, server: { host: '127.0.0.1', port: playPort, strictPort: true, hmr: false, ws: false, watch: null }, logLevel: 'error' });
 let bad = false;
 let page = null;
 try {
@@ -208,6 +220,7 @@ try {
       {
         at: () => `g.teleport(${numbers[0]}, 0, ${numbers[1]}); go(0.5);`,
         look: () => `g.setCamera(${numbers.join(',')}); go(0.1);`,
+        view: () => (value === 'off' ? 'window.view = null;' : `window.view = [${numbers.join(',')}];`),
         wait: () => `go(${numbers[0]});`,
         hold: () => `hold(${JSON.stringify(keys)}, ${Number(long)});`,
         rain: () => `g.weather.set(${numbers[0]}, true); go(0.1);`,

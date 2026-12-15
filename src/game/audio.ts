@@ -424,4 +424,40 @@ export class HeroAudio {
     this.around.patter.gain.setTargetAtTime(on * (inside ? 0.012 : 0.06) * rain, t, 0.3);
     this.around.stream.gain.setTargetAtTime(on * 0.045 * near, t, 0.3);
   }
+
+  private high: { falls: GainNode; wind: GainNode; windTone: BiquadFilterNode } | null = null;
+
+  /**
+   * The sounds of the cliff, every frame: the falls `falls` metres away, heard over the edge, and the
+   * wind, `open` 0 in the woods .. 1 at the edge, stronger in rain. See cliff.ts.
+   */
+  cliff(falls: number, open: number, rain = 0): void {
+    const ctx = this.ctx;
+    if (!this.ready() || !ctx) return;
+    if (!this.high) {
+      const loop = (name: FoleyName) => {
+        const src = ctx.createBufferSource();
+        src.buffer = this.clip(name, 0);
+        src.loop = true;
+        const tone = ctx.createBiquadFilter();
+        tone.type = 'lowpass';
+        tone.frequency.value = 20000;
+        const amp = ctx.createGain();
+        amp.gain.value = 0;
+        src.connect(tone).connect(amp).connect(this.out!);
+        src.start();
+        return { amp, tone };
+      };
+      const [f, w] = [loop('falls'), loop('wind')];
+      this.high = { falls: f.amp, wind: w.amp, windTone: w.tone };
+    }
+    const t = ctx.currentTime;
+    const on = this.muted ? 0 : 1;
+    // A big sound carries: heard faintly from the yard, and filling the ears at the lip.
+    const near = Math.min(1, 12 / Math.max(12, falls)) ** 1.3;
+    this.high.falls.gain.setTargetAtTime(on * 0.07 * near, t, 0.4);
+    this.high.wind.gain.setTargetAtTime(on * (0.006 + 0.03 * open + 0.02 * rain), t, 0.8);
+    // Among the trees the wind is only heard high up in them: the top taken off.
+    this.high.windTone.frequency.setTargetAtTime(500 + 2500 * open, t, 0.8);
+  }
 }

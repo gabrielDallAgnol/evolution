@@ -1,6 +1,8 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Fruit } from './food';
 import { depthAt, landHeight, onWaterPath, POOL, shoreAt, WET_LAND } from './land';
+import { EDGE_MARGIN, edgeZ, inMeadow, onTop, toEdge } from './hill';
 
 /**
  * The first part of the game: an old house in a clearing, and the woods round it (X and Z across
@@ -134,30 +136,60 @@ function makeLabel(text: string, height = 0.55): THREE.Sprite {
   return sprite;
 }
 
-/** The ground round the woods as a sheet, `half` metres each way from their middle: fine where the land is shaped, and one piece elsewhere. */
+/**
+ * The ground round the woods as a sheet, `half` metres each way from their middle: fine where the land
+ * is shaped, and coarser elsewhere. It ends at the cliff's edge (hill.ts): each column of points runs
+ * north to south and its last point is on the edge, so the lip is a clean line however the grid falls.
+ */
 export function landGeometry(half: number): THREE.BufferGeometry {
-  const lines = (middle: number, a: number, b: number) => {
-    const out = [middle - half];
-    for (let i = 0, n = Math.round((b - a) / 0.4); i <= n; i++) out.push(a + ((b - a) * i) / n);
-    out.push(middle + half);
-    return out;
+  const [left, right, north] = [FOREST.x - half, FOREST.x + half, FOREST.z - half];
+  const near = (a: number, b: number, middle: number, reach: number) => a < middle + reach && b > middle - reach;
+  /** Where the columns stand: 0.4 m apart over the water, 1 m across the woods, wider beyond. */
+  const xs: number[] = [];
+  for (let x = left; x < right; ) {
+    xs.push(x);
+    x += x >= WET_LAND.x0 - 0.4 && x < WET_LAND.x1 ? 0.4 : Math.abs(x - FOREST.x) < 75 ? 1 : 4;
+  }
+  xs.push(right);
+  const wet = (x: number) => x >= WET_LAND.x0 && x <= WET_LAND.x1;
+  const column = (x: number): number[] => {
+    const edge = Math.min(edgeZ(x), FOREST.z + half);
+    const zs: number[] = [];
+    for (let z = north; z < edge - 0.05; ) {
+      zs.push(z);
+      const step = wet(x) && z >= WET_LAND.z0 - 0.4 && z < WET_LAND.z1 ? 0.4 : near(z, z, FOREST.z, 75) ? (edge - z < 8 ? 0.5 : 1) : 4;
+      z = Math.min(z + step, Math.max(z + 0.05, edge - 0.05));
+      if (z >= edge - 0.05) break;
+    }
+    zs.push(edge);
+    return zs;
   };
-  const xs = lines(FOREST.x, WET_LAND.x0, WET_LAND.x1);
-  const zs = lines(FOREST.z, WET_LAND.z0, WET_LAND.z1);
   const position: number[] = [];
   const uv: number[] = [];
   const index: number[] = [];
-  for (const z of zs) {
-    for (const x of xs) {
-      position.push(x, landHeight(x, z), z);
-      uv.push((x - FOREST.x) / (2 * half) + 0.5, 0.5 - (z - FOREST.z) / (2 * half));
+  const point = (x: number, z: number) => {
+    position.push(x, landHeight(x, Math.min(z, edgeZ(x) - 0.01)), z);
+    uv.push((x - FOREST.x) / (2 * half) + 0.5, 0.5 - (z - FOREST.z) / (2 * half));
+    return position.length / 3 - 1;
+  };
+  let before = column(xs[0]);
+  let first = before.map((z) => point(xs[0], z));
+  for (let c = 1; c < xs.length; c++) {
+    const zs = column(xs[c]);
+    const ids = zs.map((z) => point(xs[c], z));
+    // Zip the two columns together, always taking the nearer next point, so that they need not match.
+    let [i, j] = [0, 0];
+    while (i < before.length - 1 || j < zs.length - 1) {
+      const takeLeft = j >= zs.length - 1 || (i < before.length - 1 && before[i + 1] <= zs[j + 1]);
+      if (takeLeft) {
+        index.push(first[i], first[i + 1], ids[j]);
+        i++;
+      } else {
+        index.push(first[i], ids[j + 1], ids[j]);
+        j++;
+      }
     }
-  }
-  for (let j = 0; j < zs.length - 1; j++) {
-    for (let i = 0; i < xs.length - 1; i++) {
-      const a = j * xs.length + i;
-      index.push(a, a + xs.length, a + 1, a + 1, a + xs.length, a + xs.length + 1);
-    }
+    [before, first] = [zs, ids];
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
@@ -217,7 +249,19 @@ export function buildLevel({ trials = false } = {}): Level {
 
   // ----- The land -----
   // (The box only keeps the camera above ground, and above the water. What is seen is the shaped land.)
-  box(FOREST.x - 220, FOREST.x + 220, -3, 0, FOREST.z - 220, FOREST.z + 220, PALETTE.ground).visible = false;
+  // It ends at the cliff's edge, in strips that follow it (see hill.ts).
+  {
+    const strips: THREE.BufferGeometry[] = [];
+    for (let x = FOREST.x - 220; x < FOREST.x + 220; x += 2) {
+      const z1 = Math.min(edgeZ(x), edgeZ(x + 1), edgeZ(x + 2)) - 0.15;
+      strips.push(new THREE.BoxGeometry(2, 3, z1 - (FOREST.z - 220)).translate(x + 1, -1.5, (z1 + FOREST.z - 220) / 2));
+    }
+    const under = new THREE.Mesh(mergeGeometries(strips), mat(PALETTE.ground));
+    under.name = 'Under_Top';
+    under.visible = false;
+    group.add(under);
+    cameraSolids.push(under);
+  }
   const ground = new THREE.Mesh(landGeometry(220), new THREE.MeshStandardMaterial({ color: PALETTE.ground, roughness: 0.92, metalness: 0.02 })); // (its wet and its bed: game.ts)
   ground.name = 'Ground';
   ground.receiveShadow = true;
@@ -322,16 +366,18 @@ export function buildLevel({ trials = false } = {}): Level {
       addTree(x, z, scale, pickSpecies(x, z), rand() * Math.PI * 2);
       placed++;
     }
-    // None in the water or on its banks, nor between the yard and the pool. (Taken out afterwards, so that the rest of the woods stand as they did.)
+    // None in the water or on its banks, nor between the yard and the pool, nor past the cliff's edge or
+    // so near it that a root would hang in the air. (Taken out afterwards, so that the rest of the woods stand as they did.)
     for (let i = trees.length - 1; i >= 0; i--) {
       const t = trees[i];
-      if (shoreAt(t.x, t.z) > 1.1 + t.radius && !onWaterPath(t.x, t.z)) continue;
+      if (shoreAt(t.x, t.z) > 1.1 + t.radius && !onWaterPath(t.x, t.z) && onTop(t.x, t.z, 1.2 + t.radius) && !inMeadow(t.x, t.z)) continue;
       blockers.splice(blockers.indexOf(t.blocker), 1);
       trees.splice(i, 1);
     }
   }
 
   const placeName = (x: number, z: number) => {
+    if (toEdge(x, z) < 3) return 'The cliff';
     if (Math.hypot(x - FOREST.x, z - FOREST.z) > WOODS_EDGE - 1.5) return 'The woods are too thick to go on';
     if (shoreAt(x, z) < 1.5) return Math.hypot(x - POOL.x, z - POOL.z) < 11 ? 'The pool' : 'The stream';
     return Math.hypot(x - HOME_X, z + 4) < 14 ? 'Home' : 'The woods';
@@ -382,6 +428,8 @@ const heightAt = (s: Surface, x: number, z: number) =>
  */
 function groundAt(level: Level, x: number, z: number, body: Body): number | null {
   const { y, height } = body;
+  // The cliff's edge: nobody goes over it, or nearer than to stand with their toes at the lip.
+  if (toEdge(x, z) < EDGE_MARGIN + body.radius * 0.5 && toEdge(x, z) < toEdge(body.x, body.z)) return null;
   if (level.shore && tooWet(level, x, z, body) && wetness(level, x, z, body) > wetness(level, body.x, body.z, body)) return null;
   let best: number | null = null;
   for (const s of level.surfaces) {
@@ -415,6 +463,7 @@ const tooWet = (level: Level, x: number, z: number, body: Body) => wetness(level
 export function blocked(level: Level, x: number, z: number, y: number, body: Body, rounds = true): boolean {
   // (Only for asking whether there is room, as with round things: a moving body is stopped by `groundAt`.)
   if (rounds && level.shore && tooWet(level, x, z, body)) return true;
+  if (rounds && toEdge(x, z) < EDGE_MARGIN + body.radius * 0.5) return true;
   for (const b of level.blockers) {
     if (b.round !== undefined) {
       // (Only for asking whether there is room: a moving body is put off round things in `moveBody`.)

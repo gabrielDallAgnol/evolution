@@ -166,6 +166,27 @@ export const FOLEY = {
     }
     return c;
   },
+  /** The falls, heard from the top: a deep roar where the water lands far below, and the near water churning over the lip. */
+  falls: () => {
+    const c = new Clip(8, true);
+    // (The swells are whole numbers of turns in the 8 seconds, so that the loop has no seam.)
+    const swell = (u: number) => 0.8 + 0.12 * Math.sin(u * Math.PI * 2 * 3) + 0.08 * Math.sin(u * Math.PI * 2 * 7 + 1);
+    c.rush(0, 8, () => 40, () => 420, 0.55, swell);
+    c.rush(0, 8, () => 260, () => 1300, 0.12, (u) => swell(u + 0.3));
+    for (let i = 0; i < 700; i++) {
+      const f = pitch(140, 900);
+      c.ring(rand(0, 8), f, 0.01 + 14 / f, rand(0.1, 1) * (140 / f) ** 0.6 * 0.6, rand(0.05, 0.4), 0.004);
+    }
+    return c;
+  },
+  /** Wind over the edge: air with no pitch of its own, rising and falling in long gusts, with a breathy whistle at the top of each. */
+  wind: () => {
+    const c = new Clip(12, true);
+    const gust = (u: number) => 0.35 + 0.35 * Math.sin(u * Math.PI * 2 * 2 - 1) ** 2 + 0.3 * Math.max(0, Math.sin(u * Math.PI * 2 * 3 + 0.5)) ** 3;
+    c.rush(0, 12, () => 70, (u) => 380 + 520 * gust(u), 0.7, gust);
+    c.rush(0, 12, (u) => 700 + 300 * gust(u), (u) => 1000 + 600 * gust(u), 0.05, (u) => gust(u) ** 3);
+    return c;
+  },
 } satisfies Record<string, () => Clip>;
 
 export type FoleyName = keyof typeof FOLEY;
@@ -173,7 +194,7 @@ export type FoleyName = keyof typeof FOLEY;
 /** How many versions there are of a sound. Those that go on and on need only one. */
 const VERSIONS = 6;
 const made = new Map<FoleyName, Float32Array[]>();
-export const versions = (name: FoleyName): number => (name === 'stream' || name === 'patter' ? 1 : VERSIONS);
+export const versions = (name: FoleyName): number => (['stream', 'patter', 'falls', 'wind'].includes(name) ? 1 : VERSIONS);
 /** One version of a sound, made the first time it is asked for. */
 export function foley(name: FoleyName, version: number): Float32Array {
   let list = made.get(name);

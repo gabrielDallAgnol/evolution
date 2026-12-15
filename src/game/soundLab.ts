@@ -56,6 +56,8 @@ export const SOUNDS: Sound[] = [
   { name: 'gulp', when: 'the hero swallowing', play: (a) => a.gulp(1), every: 0.6 },
   { name: 'rain', when: 'rain, heard in the open', play: (a, i) => i === 0 && a.weather(1, 99), every: 1 },
   { name: 'stream', when: 'standing at the water', play: (a, i) => i === 0 && a.weather(0, 0), every: 1 },
+  { name: 'falls', when: 'at the edge, beside the falls', play: (a, i) => i === 0 && a.cliff(8, 0), every: 1 },
+  { name: 'wind', when: 'at the cliff\'s edge, away from the falls', play: (a, i) => i === 0 && a.cliff(9999, 1), every: 1 },
 ];
 const lateBy = (a: HeroAudio, seconds: number, play: () => void) => {
   a.later += seconds;
@@ -131,7 +133,7 @@ const ear = (f: number) => {
 };
 
 async function measure(sound: Sound): Promise<Numbers> {
-  const ongoing = sound.name === 'rain' || sound.name === 'stream';
+  const ongoing = ['rain', 'stream', 'falls', 'wind'].includes(sound.name);
   const gap = ongoing ? 1 : 1.6;
   const times = ongoing ? 4 : 6;
   const buffer = await record(sound, times, gap);
