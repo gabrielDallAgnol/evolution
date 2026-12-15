@@ -163,6 +163,13 @@ export interface ReachSpec {
   /** Direction the palm should face, in the world (or torso space when `space === 'torso'`). Omit to keep the clip's hand angle. */
   palm?: THREE.Vector3;
   /**
+   * With `palm`: which way the fingers point, in the same space (only its part square to the palm counts).
+   * Omit for fingers up along the palm, or ahead when the palm faces up or down. A hand taking something
+   * small points its fingers at it; left to point up, a hand picking a berry from the side stood upright,
+   * palm out, like a sign to stop.
+   */
+  fingers?: THREE.Vector3;
+  /**
    * How the hand itself should be turned (the hand bone's orientation), in the same space as
    * `target`: to line a held tool up with where it hangs. The wrist goes as far as it can.
    */
@@ -171,9 +178,10 @@ export interface ReachSpec {
   gripWeight?: number;
   /**
    * False for a target that rides on the hero's own body (a thing carried against the chest):
-   * the chest and back do not go after it, since turning them moves it. Default true.
+   * the chest and back do not go after it, since turning them moves it. Default true. A number, 0..1, is how much
+   * of their range they may use: for going from one to the other over a moment, not in a frame.
    */
-  follow?: boolean;
+  follow?: boolean | number;
   /**
    * A hand only resting somewhere (on a knee, on the ground beside it): the body does not go after it
    * and it does not count as a second reach for placing the body, so it can come and go without the
@@ -256,6 +264,10 @@ interface Performance {
   duration: number;
   upperOnly: boolean;
   weight: number;
+  /** 0..1: how much of the pose is the clip's, the rest the movement's (standing): a recorded bend made shallower. */
+  strength: number;
+  /** Seconds it fades out over at its end. Default 0.16. */
+  fadeOut?: number;
 }
 
 interface HandRig {
@@ -746,11 +758,23 @@ export class HeroAnimator {
   }
 
   /** Play a clip once by name, over movement. Returns false when no such clip exists. */
-  perform(name: string, opts: { upperOnly?: boolean; seconds?: number } = {}): boolean {
+  perform(name: string, opts: { upperOnly?: boolean; seconds?: number; strength?: number; fadeOut?: number } = {}): boolean {
     const clip = this.clips.get(name);
     if (!clip) return false;
-    this.performance = { name, t: 0, duration: opts.seconds ?? clip.duration, upperOnly: opts.upperOnly ?? false, weight: 0 };
+    this.performance = { name, t: 0, duration: opts.seconds ?? clip.duration, upperOnly: opts.upperOnly ?? false, weight: 0, strength: opts.strength ?? 1, fadeOut: opts.fadeOut };
     return true;
+  }
+
+  /** How much of the pose the clip being performed has, 0..1, from now on (see `Performance.strength`). */
+  setPerformanceStrength(strength: number): void {
+    if (this.performance) this.performance.strength = THREE.MathUtils.clamp(strength, 0, 1);
+  }
+
+  /** A clip by name, as added. */
+  clipNamed(name: string): THREE.AnimationClip | null {
+    const half = this.clips.get(name);
+    if (!half) return null;
+    return new THREE.AnimationClip(name, half.duration, [...half.upper.getClip().tracks, ...half.lower.getClip().tracks]);
   }
 
   /** Progress 0..1 of the clip started with `perform`, or null when none is playing. */
@@ -909,7 +933,7 @@ export class HeroAnimator {
           if (!rig || reach.weight <= 0.001 || reach.resting) continue;
           const target = reach.space === 'torso' ? this.torsoToWorld(reach.target, _target) : reach.target;
           // A place on the hero's own body moves with the chest, so only the shoulder goes after it.
-          this.reachLack[reach.hand] = this.followReach(rig, target, reach.weight, f.yaw, reach.space !== 'torso' && reach.follow !== false, round === 0 ? 1 : 0.5);
+          this.reachLack[reach.hand] = this.followReach(rig, target, reach.weight, f.yaw, reach.space !== 'torso' && reach.follow !== false && reach.follow !== 0, round === 0 ? 1 : 0.5, typeof reach.follow === 'number' ? reach.follow : 1);
         }
         if (f.reaches.filter((r) => !r.resting).length < 2) break;
       }
@@ -992,11 +1016,12 @@ export class HeroAnimator {
     if (p) {
       const clip = this.clips.get(p.name)!;
       p.t = Math.min(1, p.t + dt / p.duration);
-      p.weight = THREE.MathUtils.clamp(p.weight + (p.t < 1 ? dt / 0.1 : -dt / 0.16), 0, 1);
+      p.weight = THREE.MathUtils.clamp(p.weight + (p.t < 1 ? dt / 0.1 : -dt / (p.fadeOut ?? 0.16)), 0, 1);
       if (p.weight > 0) {
-        add(p.name, p.weight, p.upperOnly ? 0 : p.weight, Math.min(p.t, 0.9999) * clip.duration);
-        if (p.upperOnly) upperOnly += p.weight;
-        else fullBody += p.weight;
+        const w = p.weight * p.strength;
+        add(p.name, w, p.upperOnly ? 0 : w, Math.min(p.t, 0.9999) * clip.duration);
+        if (p.upperOnly) upperOnly += w;
+        else fullBody += w;
       } else if (p.t >= 1) {
         this.performance = null;
       }
@@ -1276,8 +1301,28 @@ export class HeroAnimator {
       grip = _q4.copy(reach.grip);
       if (reach.space === 'torso') grip.premultiply(this.torsoQ);
     }
+    // A palm and fingers both given say all of how the hand is turned: that is a grip, and goes the grip's
+    // way, with the forearm rolling and the elbow placed for it. (Turned by the wrist alone, a hand bringing
+    // food to the mouth could not get its fingers up toward the lips: the berry stopped 18 cm short.)
+    const fromPalm = !grip && !!reach.palm && !!reach.fingers;
+    if (fromPalm) {
+      const palm = _v.copy(reach.palm!);
+      const fingers = _v2.copy(reach.fingers!);
+      if (reach.space === 'torso') {
+        palm.transformDirection(this.torsoMatrix);
+        fingers.transformDirection(this.torsoMatrix);
+      }
+      palm.normalize();
+      fingers.addScaledVector(palm, -fingers.dot(palm));
+      if (fingers.lengthSq() > 1e-4) {
+        fingers.normalize();
+        _m.makeBasis(fingers, palm, _v3.crossVectors(fingers, palm));
+        _m2.makeBasis(rig.fingers, rig.palm, _v3.crossVectors(rig.fingers, rig.palm));
+        grip = _q4.setFromRotationMatrix(_m).multiply(_q.setFromRotationMatrix(_m2).invert());
+      }
+    }
     if (this.steerElbows) this.steerElbow(rig, reach.hand, reach.weight, f.dt, grip, gripWeight);
-    if (grip && f.swinging) this.rollForearm(rig, reach.hand, grip, gripWeight, f.dt);
+    if (grip && (f.swinging || fromPalm)) this.rollForearm(rig, reach.hand, grip, gripWeight, f.dt);
     if (grip) {
       // The turn is made at the wrist, as a wrist makes it: from how the clips have the hand
       // on the forearm, toward the nearest the wrist can get to the grip's own turn, by the
@@ -1298,7 +1343,7 @@ export class HeroAnimator {
         swing *= 1 - 0.5 * THREE.MathUtils.smoothstep(land(), 0.004, 0.04);
       }
     }
-    if (!reach.palm) return;
+    if (!reach.palm || fromPalm) return;
 
     // Fingers point up along the surface the palm faces; for a palm facing the ground or the
     // sky, they point the way the hero faces.
@@ -1306,6 +1351,11 @@ export class HeroAnimator {
     if (reach.space === 'torso') palm.transformDirection(this.torsoMatrix);
     palm.normalize();
     const fingers = _v2.copy(UP).addScaledVector(palm, -UP.dot(palm));
+    if (reach.fingers) {
+      fingers.copy(reach.fingers);
+      if (reach.space === 'torso') fingers.transformDirection(this.torsoMatrix);
+      fingers.addScaledVector(palm, -fingers.dot(palm));
+    }
     if (fingers.lengthSq() < 0.1) {
       fingers.set(Math.sin(f.yaw), 0, Math.cos(f.yaw));
       fingers.addScaledVector(palm, -fingers.dot(palm));
@@ -1327,7 +1377,7 @@ export class HeroAnimator {
    * collar bone, the chest turns to bring that shoulder round, and the back bends toward it.
    * Each does only as much as is still needed, within its own range.
    */
-  private followReach(rig: HandRig, target: THREE.Vector3, weight: number, yaw: number, wholeBody: boolean, range = 1): number {
+  private followReach(rig: HandRig, target: THREE.Vector3, weight: number, yaw: number, wholeBody: boolean, range = 1, body = 1): number {
     const shoulder = rig.limb.root;
     // The arm reaches comfortably to a little short of straight.
     const comfortable = rig.length * 0.94;
@@ -1361,8 +1411,8 @@ export class HeroAnimator {
     const spine = wholeBody ? this.bones.get('Spine') : null;
     const sideways = _v2.set(Math.cos(yaw), 0, -Math.sin(yaw));
     let collarLeft = 0.38 * range;
-    let chestLeft = 0.5 * range;
-    let spineLeft = 0.6 * range;
+    let chestLeft = 0.5 * range * body;
+    let spineLeft = 0.6 * range * body;
     for (let round = 0; round < 3 && lack > 0.002; round++) {
       // The collar bone lifts or carries the shoulder forward; the chest turns about the
       // upright axis; the back bends about the hero's own left-right axis.

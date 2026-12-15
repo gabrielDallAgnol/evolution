@@ -1,4 +1,6 @@
+import { BODY_LIMITS } from './bodyModel';
 import * as THREE from 'three';
+import { SkinStrain } from './skinStrain';
 import type { Equipment } from './equipment';
 import type { HeroAnimator } from './heroAnimator';
 import type { House } from './house';
@@ -57,6 +59,8 @@ export interface VerifyTarget {
   readonly animator: HeroAnimator | null;
   readonly heroModel: THREE.Object3D | null;
   readonly task: unknown;
+  /** The bushes, for eating from one. */
+  readonly forest?: { fruitBushes: Array<{ x: number; z: number }> };
   readonly toolSwitch: unknown;
   readonly carried: unknown;
   /** The whole scene, to test the hero's limbs against what is solid in it. */
@@ -101,16 +105,25 @@ export interface VerifyRow {
   worldCm: number;
   worldPart?: string;
   worldAt?: number;
+  /** Most triangles of the skin crushed to under half their area at once (see skinStrain.ts), and when. */
+  skinCrushed: number;
+  skinAt?: number;
   samples: number;
 }
 
 /** Deeper than this counts as a failure; shallower is surfaces touching. */
-export const TOLERANCE_CM = 2;
+export const TOLERANCE_CM = BODY_LIMITS.insideCm;
 /** A joint this many degrees past its range counts as a failure. */
-export const JOINT_TOLERANCE_DEG = 5;
+export const JOINT_TOLERANCE_DEG = BODY_LIMITS.jointPastDeg;
 /** Tightest an elbow or knee folds (the angle left between the two bones), and furthest a wrist bends, in degrees. */
-const FOLD_LIMIT_DEG = 27;
-const WRIST_LIMIT_DEG = 72;
+const FOLD_LIMIT_DEG = BODY_LIMITS.foldDeg;
+const WRIST_LIMIT_DEG = BODY_LIMITS.wristDeg;
+/**
+ * More skin triangles than this crushed at once counts as a failure: the clay look. Standing, the clean hero has
+ * about 110; with its weights tidied (skinWeights.ts), 455 eating from a bush and 397 drinking. As Blender made
+ * them they were 628 and 803. See docs/character-checks.md.
+ */
+export const SKIN_CRUSHED_LIMIT = BODY_LIMITS.skinCrushed;
 
 /** True when a row has anything wrong in it. */
 export const failed = (r: VerifyRow) =>
@@ -121,6 +134,7 @@ export const failed = (r: VerifyRow) =>
   r.handJump > HAND_JUMP_TOLERANCE_CM ||
   r.missed.length > 0 ||
   r.worldCm > TOLERANCE_CM ||
+  r.skinCrushed > SKIN_CRUSHED_LIMIT ||
   Object.values(r.joints).some((deg) => deg > JOINT_TOLERANCE_DEG);
 /** A held tool whose turning changes by more than this in one frame, outside swings and changes, counts as a failure. */
 export const JUMP_TOLERANCE_DEG = 8;
@@ -182,7 +196,7 @@ function lengthInside(tool: THREE.Object3D, other: THREE.Object3D): number {
 }
 
 /** The elbows, knees and wrists, as triples of bones, to measure joint angles on. */
-class JointProbe {
+export class JointProbe {
   private chains: Array<{ name: string; a: THREE.Object3D; b: THREE.Object3D; c: THREE.Object3D; kind: 'fold' | 'wrist' }> = [];
   private pa = new THREE.Vector3();
   private pb = new THREE.Vector3();
@@ -219,11 +233,11 @@ class JointProbe {
   }
 }
 
-const LIMB = { none: 0, leftArm: 1, rightArm: 2, leftLeg: 3, rightLeg: 4 } as const;
-const LIMB_NAMES = ['', 'left forearm and hand', 'right forearm and hand', 'left shin and foot', 'right shin and foot'];
+export const LIMB = { none: 0, leftArm: 1, rightArm: 2, leftLeg: 3, rightLeg: 4 } as const;
+export const LIMB_NAMES = ['', 'left forearm and hand', 'right forearm and hand', 'left shin and foot', 'right shin and foot'];
 
 /** The skinned body, posed, as plain triangles; answers "is this point inside?". */
-class BodyProbe {
+export class BodyProbe {
   private mesh: THREE.SkinnedMesh;
   private index: ArrayLike<number>;
   private vertexCount: number;
@@ -589,6 +603,8 @@ export async function runVerification(game: VerifyTarget, onProgress: (text: str
   const root = game.heroModel!;
   const equipment = game.equipment!;
   const body = new BodyProbe(root);
+  const skinMesh = SkinStrain.bodyOf(root);
+  const skin = skinMesh ? new SkinStrain(skinMesh) : null;
   const gear = new GearProbe(root);
   const joints = new JointProbe(root);
   const world = game.scene ? new WorldProbe(game.scene, root) : null;
@@ -703,12 +719,17 @@ export async function runVerification(game: VerifyTarget, onProgress: (text: str
   };
 
   /** Run a scenario: step the game, sampling every fourth frame, until `done` or `maxFrames`. */
-  const scenario = async (name: string, maxFrames: number, done?: () => boolean, each?: (frame: number) => void) => {
-    const row: VerifyRow = { scenario: name, part: null, depthCm: 0, at: 0, parts: {}, into: {}, joints: {}, missed: [], takes: 0, throughShield: 0, feetWide: 0, toolJump: 0, handJump: 0, worldCm: 0, samples: 0 };
+  const wants = (name: string) => wanted.length === 0 || wanted.some((w) => name.toLowerCase().includes(w));
+  const scenario = async (name: string, maxFrames: number, done?: () => boolean, each?: (frame: number) => void, keep = false) => {
+    const row: VerifyRow = { scenario: name, part: null, depthCm: 0, at: 0, parts: {}, into: {}, joints: {}, missed: [], takes: 0, throughShield: 0, feetWide: 0, toolJump: 0, handJump: 0, worldCm: 0, skinCrushed: 0, samples: 0 };
     last.t = -1;
     plainGait = /walking|running|carrying/i.test(name) && !/blocking/i.test(name);
     const takesBefore = game.takes.length;
-    const measured = wanted.length === 0 || wanted.some((w) => name.toLowerCase().includes(w));
+    const measured = wants(name);
+    // Asked for only some, the rest are not played, which takes the check from minutes to seconds. Each sets
+    // itself up, except where `keep` says a wanted one needs what this one leaves (the log in the arms).
+    // (So a few may come out a little differently than in the whole check, which is still the judge.)
+    if (!measured && !keep) return;
     onProgress(name);
     fixChance(seedOf(name));
     await new Promise((resolve) => setTimeout(resolve)); // let the page draw the progress line
@@ -759,6 +780,10 @@ export async function runVerification(game: VerifyTarget, onProgress: (text: str
         });
       }
       if (measured && frame % 4 === 0) sample(row, frame / 60);
+      if (measured && skin && frame % 12 === 0) {
+        const crushed = skin.sample().crushed;
+        if (crushed > row.skinCrushed) [row.skinCrushed, row.skinAt] = [crushed, frame / 60];
+      }
       if (done?.() && frame > 2) break;
     }
     const took = game.takes.slice(takesBefore);
@@ -858,7 +883,7 @@ export async function runVerification(game: VerifyTarget, onProgress: (text: str
   }
 
   // ----- Using things -----
-  const use = async (name: string, find: () => { x: number; z: number } | undefined, before?: () => Promise<void>, tool?: string) => {
+  const use = async (name: string, find: () => { x: number; z: number } | undefined, before?: () => Promise<void>, tool?: string, keep = false) => {
     const thing = find();
     // A scenario for a tool the hero does not carry is left out.
     if (!thing || (tool && !equipment.carried.includes(tool))) return;
@@ -867,7 +892,7 @@ export async function runVerification(game: VerifyTarget, onProgress: (text: str
     skip(20);
     await scenario(name, 500, () => !game.task, (f) => {
       if (f === 0) tap('KeyE');
-    });
+    }, keep);
     skip(30);
   };
   const usable = (label: string) => () => game.level.usables.find((u) => u.label === label && !u.taken);
@@ -895,7 +920,10 @@ export async function runVerification(game: VerifyTarget, onProgress: (text: str
   await use('Picking up from waist height, tool in the other hand', usable('apple'), () => hold('axe'), 'axe');
   await use('Picking up from overhead', usable('jar'), () => hold(null));
   await use('Inspecting', usable('notice'));
-  await use('Lifting a log', usable('log'));
+  // Everything after the lift, to the end of the house, starts with the log taken up and put down again.
+  const afterLift = ['Carrying a log', 'Running with a log', 'Putting the log down', 'Placing a log in the wall', 'Placing a log high in the wall', 'Hanging the door', 'Climbing the ladder to lay branches', 'Putting a log on the workbench', 'Working at the bench', 'Laying a log on the fire'];
+  const lifted = wanted.length > 0 && afterLift.some((n) => wanted.some((w) => n.toLowerCase().includes(w)));
+  await use('Lifting a log', usable('log'), undefined, undefined, lifted);
   if (game.carried) {
     key('KeyW', true);
     await scenario('Carrying a log', 120);
@@ -906,10 +934,12 @@ export async function runVerification(game: VerifyTarget, onProgress: (text: str
     skip(20);
     await scenario('Putting the log down', 300, () => !game.task, (f) => {
       if (f === 0) tap('KeyE');
-    });
+    }, lifted);
     skip(20);
     // Things for the house, each brought and put in its place: at waist height, above the shoulder, at the feet, up the ladder, on the bench, and the door.
-    const bring = async (name: string, step: 'wall' | 'door' | 'bench' | 'roof' | 'fire', filled: number, from: [number, number]) => {
+    const bring = async (name: string, step: 'wall' | 'door' | 'bench' | 'roof' | 'fire', filled: number, from: [number, number], alsoFor = '') => {
+      // (It takes the thing up before its scenario: not wanted, it must not, or the next finds the arms full.)
+      if (!wants(name) && !(alsoFor && wants(alsoFor))) return;
       const slots = game.house.slots.filter((s) => s.step === step);
       const slot = slots[filled];
       if (!slot) return;
@@ -933,7 +963,7 @@ export async function runVerification(game: VerifyTarget, onProgress: (text: str
       skip(30);
       await scenario(name, 500, () => !game.task, (f) => {
         if (f === 0) tap('KeyE');
-      });
+      }, !!alsoFor && wants(alsoFor));
       skip(40);
     };
     await bring('Placing a log in the wall', 'wall', 0, [1, 0.2]);
@@ -942,7 +972,7 @@ export async function runVerification(game: VerifyTarget, onProgress: (text: str
     for (const slot of game.house.slots) if (slot.step === 'ladder') game.house.place(slot, 1, 'oak');
     skip(60);
     await bring('Climbing the ladder to lay branches', 'roof', 0, [0.1, 0.8]);
-    await bring('Putting a log on the workbench', 'bench', 1, [-0.9, 0.1]);
+    await bring('Putting a log on the workbench', 'bench', 1, [-0.9, 0.1], 'Working at the bench');
     skip(40);
     const work = game.level.usables.find((u) => u.kind === 'work');
     if (work) {
@@ -1007,6 +1037,29 @@ export async function runVerification(game: VerifyTarget, onProgress: (text: str
     skip(20);
   }
 
+  // Eating a fruit off the bush nearest home: a reach down to it, up to the mouth, and back (interaction.ts).
+  // (Last, after the wading: the scenarios before start as they always have.)
+  {
+    const home = game.level.spawn;
+    const bush = [...(game.forest?.fruitBushes ?? [])].sort((a, b) => Math.hypot(a.x - home.x, a.z - home.z) - Math.hypot(b.x - home.x, b.z - home.z))[0];
+    if (bush) {
+      await hold(null);
+      game.teleport(bush.x, 0, bush.z - 1.3);
+      game.setCamera(Math.PI, 0.2);
+      skip(20);
+      key('KeyW', true);
+      skip(15);
+      key('KeyW', false);
+      skip(25);
+      let began = false;
+      await scenario('Eating from a bush', 400, () => !game.task, (f) => {
+        if (f === 0) tap('KeyE');
+        if (f === 3) began = (game.task as { action?: string } | null)?.action === 'eat';
+      });
+      if (!began) rows.find((r) => r.scenario === 'Eating from a bush')?.missed.push('did not begin to eat');
+    }
+  }
+
   game.manual = false;
   return rows;
 }
@@ -1025,12 +1078,12 @@ export function showReport(rows: VerifyRow[], host: HTMLElement): void {
       .filter(([, deg]) => deg > JOINT_TOLERANCE_DEG)
       .map(([joint, deg]) => `${joint} ${deg.toFixed(0)}°`)
       .join(', ');
-    return `<tr class="${failed(r) ? 'bad' : 'ok'}"><td>${r.scenario}</td><td>${r.part ? `${r.part} (in ${r.into[r.part]})` : 'nothing'}</td><td>${r.depthCm.toFixed(1)}</td><td>${r.part ? r.at.toFixed(2) : ''}</td><td>${others}</td><td>${bent}</td><td>${r.throughShield > TOLERANCE_CM ? r.throughShield.toFixed(0) : ''}</td><td>${r.feetWide > FEET_TOLERANCE_CM ? r.feetWide.toFixed(0) : ''}</td><td>${r.toolJump > (/change/i.test(r.scenario) ? CHANGE_JUMP_TOLERANCE_DEG : JUMP_TOLERANCE_DEG) ? r.toolJump.toFixed(0) : ''}</td><td>${r.handJump > HAND_JUMP_TOLERANCE_CM ? r.handJump.toFixed(0) : ''}</td><td>${r.missed.join(', ')}</td><td>${r.worldCm > TOLERANCE_CM ? `${r.worldPart} ${r.worldCm.toFixed(1)} at ${(r.worldAt ?? 0).toFixed(2)} s` : ''}</td></tr>`;
+    return `<tr class="${failed(r) ? 'bad' : 'ok'}"><td>${r.scenario}</td><td>${r.part ? `${r.part} (in ${r.into[r.part]})` : 'nothing'}</td><td>${r.depthCm.toFixed(1)}</td><td>${r.part ? r.at.toFixed(2) : ''}</td><td>${others}</td><td>${bent}</td><td>${r.throughShield > TOLERANCE_CM ? r.throughShield.toFixed(0) : ''}</td><td>${r.feetWide > FEET_TOLERANCE_CM ? r.feetWide.toFixed(0) : ''}</td><td>${r.toolJump > (/change/i.test(r.scenario) ? CHANGE_JUMP_TOLERANCE_DEG : JUMP_TOLERANCE_DEG) ? r.toolJump.toFixed(0) : ''}</td><td>${r.handJump > HAND_JUMP_TOLERANCE_CM ? r.handJump.toFixed(0) : ''}</td><td>${r.missed.join(', ')}</td><td>${r.worldCm > TOLERANCE_CM ? `${r.worldPart} ${r.worldCm.toFixed(1)} at ${(r.worldAt ?? 0).toFixed(2)} s` : ''}</td><td>${r.skinCrushed > SKIN_CRUSHED_LIMIT ? `${r.skinCrushed} at ${(r.skinAt ?? 0).toFixed(2)} s` : ''}</td></tr>`;
   };
   panel.innerHTML = `
     <h2>Animation check: ${bad.length === 0 ? 'nothing wrong' : `${bad.length} of ${rows.length} scenarios have something wrong`}</h2>
     <p>Deepest point inside the body's mesh in each scenario (over ${TOLERANCE_CM} cm fails), joints more than ${JOINT_TOLERANCE_DEG}° past their range, the held tool's length inside the shield (over ${TOLERANCE_CM} cm fails), feet wider apart than the hips while moving (over ${FEET_TOLERANCE_CM} cm fails), hands that were not on what they went to take, and hands and feet that went into something solid of the world (over ${TOLERANCE_CM} cm fails).</p>
-    <table><thead><tr><th>Scenario</th><th>Deepest</th><th>cm</th><th>at (s)</th><th>Also over ${TOLERANCE_CM} cm</th><th>Joints past range</th><th>Tool through shield (cm)</th><th>Feet wider than hips (cm)</th><th>Tool jumps (° in a frame)</th><th>Hand jumps (cm in a frame)</th><th>Hand missed</th><th>Into the world (cm)</th></tr></thead>
+    <table><thead><tr><th>Scenario</th><th>Deepest</th><th>cm</th><th>at (s)</th><th>Also over ${TOLERANCE_CM} cm</th><th>Joints past range</th><th>Tool through shield (cm)</th><th>Feet wider than hips (cm)</th><th>Tool jumps (° in a frame)</th><th>Hand jumps (cm in a frame)</th><th>Hand missed</th><th>Into the world (cm)</th><th>Skin crushed (triangles)</th></tr></thead>
     <tbody>${rows.map(line).join('')}</tbody></table>`;
   host.appendChild(panel);
 }

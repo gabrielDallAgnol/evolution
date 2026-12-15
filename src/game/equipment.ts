@@ -6,6 +6,7 @@ import { loadBodyGlb, loadWearableGlb } from './assets';
 import { ARM, PART, discOf, samplePoints, type BodyCollider, type Contact } from './bodyCollider';
 import type { GearSetDef } from './gearSets';
 import { turnToward } from './ik';
+import { tidySkinWeights } from './skinWeights';
 
 /**
  * What the hero wears and carries.
@@ -300,6 +301,8 @@ interface StowedToolEntry {
  * The body the hero has with no gear on: public/assets/armour/set_<this>.glb.
  * `?body=file` keeps the body in the hero's own file instead, to compare the two.
  */
+/** `?rawweights`: the body's skin weights as Blender made them, to compare with the tidied ones. */
+const RAW_WEIGHTS = new URLSearchParams(location.search).has('rawweights');
 const BASE_BODY = new URLSearchParams(location.search).get('body') === 'file' ? 'none' : 'hero_clean';
 
 export class Equipment {
@@ -404,6 +407,8 @@ export class Equipment {
         // The bones stand in their bind pose here, so the skeleton takes its inverses from them as they are.
         const skeleton = new THREE.Skeleton(bones);
         mesh.bind(skeleton, mesh.matrixWorld);
+        // So that a crouch does not crush it (see skinWeights.ts); before the outline copies the weights. `?rawweights` leaves them as built.
+        if (!RAW_WEIGHTS) tidySkinWeights(mesh);
         // The same line as round the hero's own body (see loadAndToonifyGlb).
         attachInkOutline(mesh, 0.0095 / Math.max(size, 0.05), 0x1b1412, 0.045);
         skeletons.push(skeleton);

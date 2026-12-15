@@ -140,7 +140,12 @@ export function createWants(level: Level, food: Food): Wants {
     const [start, end] = [freeBy(from), freeBy(to)];
     if (start < 0 || end < 0) return null;
     // The shortest way over the squares (A*), with a heap.
-    const cost = new Float32Array(SIDE * SIDE).fill(Infinity);
+    // (Whole numbers of precision, as the sums are made in: kept as halves, a cost was put away a hair greater than
+    // the sum it came from, so the same way to a square looked shorter every time it was reached again, and every
+    // square was gone over once for each of the ways to it. Between an animal and the pool that is more ways than
+    // there is memory for: the game stopped for good, and then the page died. 15 December 2026, docs/error-reports.md.)
+    const cost = new Float64Array(SIDE * SIDE).fill(Infinity);
+    const done = new Uint8Array(SIDE * SIDE);
     const came = new Int32Array(SIDE * SIDE).fill(-1);
     const heap: Array<[number, number]> = [];
     const push = (f: number, n: number) => {
@@ -173,6 +178,9 @@ export function createWants(level: Level, food: Food): Wants {
     while (heap.length) {
       const n = pop();
       if (n === end) break;
+      // (A square is gone over once: it may be in the heap again from a longer way found first.)
+      if (done[n]) continue;
+      done[n] = 1;
       const [i, j] = [n % SIDE, Math.floor(n / SIDE)];
       for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) {
         const [a, b] = [i + di, j + dj];

@@ -29,7 +29,7 @@ const HELP = `npm run play -- ["?switches"] step step ...
   run=file.js         run a file in the page: g is the game, go(seconds), hold(keys, seconds), await shot(name)
   size=1280x720       the size of the picture (before the first step)
   sounds=all          measure the game's sounds (or sounds=water,hit), and save them in scratch/sounds/ with a picture
-  check=verify|moves  the hero's checks; verify:word,word for only some. With "twice", compares two runs. "?armed" adds sword and shield`;
+  check=verify|moves  the hero's checks; verify:word,word for only some. With "twice", compares two runs. "?armed" adds sword and shield, "?rawweights" the body's weights as built`;
 
 const words = process.argv.slice(2);
 if (!words.length || words.includes('--help')) {
@@ -70,6 +70,7 @@ async function open(url) {
     const socket = new WebSocket(page.webSocketDebuggerUrl);
     await new Promise((resolve, reject) => Object.assign(socket, { onopen: resolve, onerror: reject }));
     const waiting = new Map();
+    let stuck = null;
     const errors = [];
     let id = 0;
     socket.onmessage = ({ data }) => {
@@ -77,7 +78,8 @@ async function open(url) {
       if (m.id) {
         waiting.get(m.id)(m);
         waiting.delete(m.id);
-      } else if (m.method === 'Runtime.exceptionThrown') errors.push(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text);
+      } else if (m.method === 'Debugger.paused') stuck?.(m.params.callFrames);
+      else if (m.method === 'Runtime.exceptionThrown') errors.push(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text);
       else if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') {
         const said = m.params.args.map((a) => a.value ?? a.description).join(' ');
         if (!said.includes('[vite]')) errors.push(said); // (it misses its live reload, which is off on purpose)
@@ -87,13 +89,33 @@ async function open(url) {
       waiting.set(++id, resolve);
       socket.send(JSON.stringify({ id, method, params }));
     });
+    // PLAY_HANG=20: when the page does not answer for that many seconds, stop it where it is and say where that
+    // is (the functions it is in, innermost first): for a game that freezes. See docs/error-reports.md.
+    const hangAfter = Number(process.env.PLAY_HANG) || 0;
     const evaluate = async (code) => {
-      const { result, error } = await send('Runtime.evaluate', { expression: `(async () => {${code}\n})()`, awaitPromise: true, returnByValue: true });
+      const asked = send('Runtime.evaluate', { expression: `(async () => {${code}\n})()`, awaitPromise: true, returnByValue: true });
+      if (hangAfter) {
+        const late = Symbol('late');
+        let timer;
+        const first = await Promise.race([asked, new Promise((r) => (timer = setTimeout(() => r(late), hangAfter * 1000)))]);
+        clearTimeout(timer);
+        if (first === late) {
+          const frames = await new Promise((resolve) => {
+            stuck = resolve;
+            send('Debugger.pause');
+            setTimeout(() => resolve(null), 15000).unref();
+          });
+          const where = frames ? frames.slice(0, 14).map((f) => `    ${f.functionName || '(anonymous)'}  ${f.url.replace(/^https?:\/\/[^/]+/, '').replace(/\?.*$/, '')}:${f.location.lineNumber + 1}`).join('\n') : '    (it would not stop to say)';
+          throw new Error(`The page has not answered for ${hangAfter} s. It is in:\n${where}`);
+        }
+      }
+      const { result, error } = await asked;
       if (error) throw new Error(error.message);
       if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description ?? result.exceptionDetails.text);
       return result.result.value;
     };
     await send('Runtime.enable');
+    if (hangAfter) await send('Debugger.enable'); // (before anything runs: asked for only once it hangs, it waits behind what hangs)
     await send('Page.enable');
     await send('Emulation.setDeviceMetricsOverride', { width: size[0], height: size[1], deviceScaleFactor: 1, mobile: false });
     await send('Page.navigate', { url });
@@ -118,6 +140,8 @@ const HANDS = `
   window.go = (s) => { for (let i = 0; i < Math.round(s * 60); i++) g.step(1 / 60); };
   window.hold = (keys, s) => { const all = (type) => { for (const code of keys.split('+')) window.dispatchEvent(new KeyboardEvent(type, { code, key: code })); }; all('keydown'); go(s); all('keyup'); };
   window.shots = {};
+  // A run= file keeps a file with saves[path] = text: only under scratch/ and public/assets/hero/clips/.
+  window.saves = {};
   window.shot = async (name) => {
     g.step(1 / 60);
     if (window.view) {
@@ -162,7 +186,7 @@ const HANDS = `
 async function check(base, what) {
   const [name, only = ''] = what.split(':');
   if (name !== 'verify' && name !== 'moves') throw new Error(`no check called "${name}"`);
-  const page = await open(`${base}/?${name}=${encodeURIComponent(only)}${switches.includes('armed') ? '&armed' : ''}`);
+  const page = await open(`${base}/?${name}=${encodeURIComponent(only)}${['armed', 'rawweights', 'clips', 'oldposture'].filter((w) => switches.includes(w)).map((w) => `&${w}`).join('')}`);
   try {
     const at = `window.__${name.toUpperCase()}__`;
     for (let i = 0; i < 1200; i++) {
@@ -185,10 +209,13 @@ const wrong = (r) =>
     ...Object.entries(r.joints).filter(([, d]) => d > 5).map(([n, d]) => `${n} ${d.toFixed(0)}° past its range`),
     ...r.missed.map((m) => `missed ${m}`),
     r.worldCm > 2 && `${r.worldPart} ${r.worldCm.toFixed(1)} cm at ${(r.worldAt ?? 0).toFixed(2)} s`,
+    r.skinCrushed > 550 && `${r.skinCrushed} skin triangles crushed at ${(r.skinAt ?? 0).toFixed(2)} s`,
   ].filter(Boolean).join('; ');
 
 // Two sessions can play at once: give the second another PLAY_PORT (each port keeps a cache of its own).
 const playPort = Number(process.env.PLAY_PORT) || 5190;
+// The game's own error reports (src/game/errorReport.ts) from these runs go apart from those of the owner's play.
+process.env.REPORT_LOG = 'scratch/play-errors.log';
 const server = await createServer({ cacheDir: playPort === 5190 ? 'node_modules/.vite-play' : `node_modules/.vite-play-${playPort}`, server: { host: '127.0.0.1', port: playPort, strictPort: true, hmr: false, ws: false, watch: null }, logLevel: 'error' });
 let bad = false;
 let page = null;
@@ -259,6 +286,13 @@ try {
       fs.mkdirSync(path.dirname(file), { recursive: true });
       fs.writeFileSync(file, Buffer.from(data.split(',')[1], 'base64'));
       console.log(file);
+    }
+    for (const [file, text] of Object.entries(await page.evaluate('const s = window.saves; window.saves = {}; return s;'))) {
+      const to = path.normalize(file);
+      if (!/^(scratch|public\/assets\/hero\/clips)\//.test(to)) throw new Error(`a run file may not save to ${file}`);
+      fs.mkdirSync(path.dirname(to), { recursive: true });
+      fs.writeFileSync(to, text);
+      console.log(to);
     }
     if (name === 'time') console.log(`${say} ms a frame`);
     else if (say !== undefined) console.log(typeof say === 'string' ? say : JSON.stringify(say, null, 1));

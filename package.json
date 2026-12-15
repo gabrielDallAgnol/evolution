@@ -9,7 +9,9 @@
     "preview": "vite preview --host 127.0.0.1 --port 4173",
     "check:assets": "node scripts/check_assets.mjs",
     "check:creatures": "node scripts/check_creatures.mjs",
-    "play": "node scripts/play.mjs"
+    "play": "node scripts/play.mjs",
+    "stress": "node scripts/stress.mjs",
+    "fit:lift": "node scripts/play.mjs \"?trials&clips\" run=scripts/fit/lift.js"
   },
   "devDependencies": {
     "@types/three": "^0.187.0",

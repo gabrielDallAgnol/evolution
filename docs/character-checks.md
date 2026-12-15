@@ -190,6 +190,58 @@ not where the hero could walk to. The hands at the house want the reach to stop 
 3. Give it a number and put it in the report, so the next body is checked for it without anyone
    having to look.
 
+## The skin in a crouch: why eating and drinking look like clay
+
+Measured on 15 December 2026 with `npm run play -- run=scripts/runs/skin-strain.js`, on `Hero_clean_Mesh`
+(19,825 vertices, 21,148 triangles). The script skins the body on the CPU every sixth frame and counts the
+triangles whose area falls under half of the bind pose's or goes over 1.6 times, by the bone each follows most.
+
+| | crushed (< ½ area) | stretched (> 1.6×) | where, over standing still |
+|---|---|---|---|
+| standing still | 194 | 257 | armpits and shoulders (the bind pose has the arms straight out) |
+| eating from a bush | 628 | 829 | thighs +205 / +164, shins +111 / +93, right hand +105, lower spine +96, hips +53 |
+| drinking at the pool | 806 | 995 | thighs +334 / +330, lower spine +169, hips +113, shins +113 / +96 |
+
+So the clay look is the skin, not the animation's angles: every joint stays inside its range, but in a crouch
+the hips, thighs and belly fold into one another. Listing the bones each crushed triangle follows showed why:
+much of the skin round the hips followed **the left thigh, the pelvis and the right thigh at once**. The trousers
+are one closed shell across the crotch, so Blender's bone heat (`skin()` in `tools/blender/rig_for_mixamo.py`)
+let each thigh pull the far side of the body; in a squat the thighs turn apart and tear that skin between them.
+Bone heat also spreads each bone wide, and a linear blend over a wide band loses volume as the joint folds.
+
+### What was tried
+
+Scored on four poses taken from the game (standing, eating low, drinking low, drinking with the hand up), as the
+crushed and stretched triangles of the three moving poses added up. 4,419 to start with.
+
+| Tried | Total | |
+|---|---|---|
+| Dual-quaternion skinning (in the shader) | 5,585 | Crushes less, but bulges the joints out much more with weights this wide. A 25/75 mix: 4,520. Taken out again. |
+| Smoothing the weights, 5 to 60 rounds | 5,678 to 7,788 | Wider bands: worse. |
+| Half-joint helper bones at hips, knees, spine, elbows | 4,394 to 5,010 | Nothing at the hips (the crushed skin is not where hips and thigh share), worse at the knees. |
+| Sharpening the weights (each to the power 1.5, then renormalised) | 3,780 | Narrower bands. |
+| A leg's weight on the far side of the middle given to the near thigh | 4,196 | |
+| **Both: far-side legs to the near thigh, then sharpen 1.5** | **3,431** | **In use**: `tidySkinWeights` in `src/game/skinWeights.ts`, as each body loads. |
+
+The weights in the hero's own file (`?body=file`) were measured as a possible donor: they are worse (drinking:
+1,560 crushed), so there was nothing good to copy from.
+
+With the tidied weights, the most crushed at once (the animation check's measure): eating 455, drinking 397, as
+against 628 and 803. `?verify` now fails a scenario over 550 (`SKIN_CRUSHED_LIMIT`); with the weights as built
+(`?rawweights`) it fails five: picking up from the ground 816, lifting a log 704, putting it down 747, drinking
+802 and 882.
+
+The posture asked the most of the skin that any posture could: a full squat with the back bent too. How the body
+goes down to a thing now depends on its weight: see [interactions.md](interactions.md).
+
+### Still to do
+
+- The tidying belongs in the build (`build_tier.py`), with the count in the body report, so a body is checked
+  before it ever reaches the game. It runs at load for now because that could be measured on the game's own poses
+  at once.
+- The front of the hip and the back of the knee still crush in a deep squat, as skin does. Corrective shapes, or
+  helper bones with weights made for them (not moved over from the old ones, as was tried), are the next step.
+
 ## Not covered yet
 
 - **A wrist turned a long way.** All of a hand's turn about the arm is taken up at the wrist,

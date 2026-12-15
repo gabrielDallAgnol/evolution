@@ -23,6 +23,7 @@
  */
 import * as THREE from 'three';
 import { HERO_ONLY, startLook, type Look, type LookGame } from './look';
+import { SkinStrain } from './skinStrain';
 
 export interface LabGame extends LookGame {
   body: { x: number; y: number; z: number };
@@ -34,6 +35,8 @@ export interface LabGame extends LookGame {
   setCamera(yaw: number, pitch: number, distance?: number, height?: number): void;
   setScreen(next: 'playing'): void;
   readonly equipment: { readonly held: string | null; readonly bodyId: string | null } | null;
+  /** For the places with food and water, which are not among the usables. */
+  forest?: { fruitBushes: Array<{ x: number; z: number }> };
 }
 
 /** How much of the screen's width the stage keeps; the close views have the rest. */
@@ -204,6 +207,41 @@ export function startLab(game: LabGame, root: HTMLElement, joint: string): void 
   };
   button(places, 'open floor', () => goTo(open.x, open.z));
   for (const thing of game.level.usables) button(places, thing.label, () => goTo(thing.x - 0.9, thing.z));
+  // A bush with fruit, the nearest to home, and the pool's edge: then 'use' eats or drinks.
+  const walkUp = (yaw: number, seconds: number) => {
+    game.setCamera(yaw, 0.2, reach);
+    hold('KeyW', true);
+    setTimeout(() => hold('KeyW', false), seconds * 1000);
+  };
+  button(places, 'fruit bush', () => {
+    const home = game.level.spawn;
+    const bush = [...(game.forest?.fruitBushes ?? [])].sort((a, b) => Math.hypot(a.x - home.x, a.z - home.z) - Math.hypot(b.x - home.x, b.z - home.z))[0];
+    if (!bush) return;
+    goTo(bush.x, bush.z - 1.3);
+    walkUp(Math.PI, 0.25);
+  });
+  button(places, 'pool', () => {
+    goTo(-160.6, 2.2);
+    walkUp(Math.PI / 2, 0.5);
+  });
+
+  // How much of the skin is crushed now (see skinStrain.ts): over SKIN_CRUSHED_LIMIT the animation check fails.
+  const strain = document.createElement('div');
+  strain.style.cssText = 'opacity:.9;text-shadow:0 1px 2px #000';
+  bar.appendChild(strain);
+  let meter: SkinStrain | null = null;
+  let since = 0;
+  const showStrain = () => {
+    requestAnimationFrame(showStrain);
+    if (since++ % 20) return;
+    const mesh = game.heroModel ? SkinStrain.bodyOf(game.heroModel) : null;
+    if (!mesh) return;
+    if (meter?.mesh !== mesh) meter = new SkinStrain(mesh);
+    const s = meter.sample();
+    const worst = Object.entries(s.byBone).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([b, n]) => `${b} ${n}`).join(', ');
+    strain.textContent = `skin: ${s.crushed} crushed, ${s.stretched} stretched (${worst})`;
+  };
+  requestAnimationFrame(showStrain);
 
   const show = row('world');
   button(show, 'draw the world', () => {
