@@ -9,19 +9,22 @@ kept. Read [posing-without-clips.md](posing-without-clips.md) first: this builds
 
 | Move | Seconds | Cap | Most stress | Frames that break a rule | Notes |
 |---|---|---|---|---|---|
-| walk | 0.82 (loop) | 70% | 50% | 0 | 1.2 m/s, 146 steps a minute; heel strike, roll, toe-off |
-| run | 0.64 (loop) | 80% | 53% | 0 | 3.0 m/s, 188 steps a minute; on the middle of the foot |
-| idle | 8 (loop) | 40% | 26% | 0 | breathing, weight from foot to foot, a look round |
+| walk | 0.82 (loop) | 70% | 50% | 0 of 25 | 1.2 m/s, 146 steps a minute; heel strike, roll, toe-off |
+| run | 0.64 (loop) | 80% | 53% | 0 of 19 | 3.0 m/s, 188 steps a minute; on the middle of the foot |
+| idle | 8 (loop) | 40% | 26% | 0 of 240 | breathing, weight from foot to foot, a look round |
 | stretch | 4.6 | 70% | 69% | 0 | arms forward, up, onto his toes, down |
 | look at his hand | 3.1 | 70% | 18% | 0 | |
-| eat a berry (waist) | 4.9 | 70% | 54% | 0 | |
-| eat a low berry | 5.8 | 70% | see index.json | | squats, the free hand sliding down its thigh |
-| eat a high berry | 5.2 | 70% | 100% for 3 frames | 3 | reaches over his head; a wrist peak on the way down |
-| draw the axe / put it back | 2.6 each | 70% | 70% | 1 | the left thumb brushes the pelvis for a frame |
+| eat a berry (at his waist) | 4.9 | 70% | 54% | 0 | |
+| eat a low berry | 6.0 | 70% | 62% | 0 | squats, the free hand sliding down its thigh; from his chest on, the waist berry's keys |
+| eat a high berry | 5.3 | 70% | 57% | 0 | reaches over his head |
+| draw the axe / put it back | 2.6 each | 70% | 65% | 0 | the hanging axe presses 0.9 cm into his trouser leg |
 | pick up the slime / put it down | 5.2 each | 80% | 80% | 0 | a young slime, 0.33 m, 5 kg |
-| feed the rabbit | 8.9 | 70% | 70% | 0 | berry on the palm, the rabbit eats, he strokes its head |
-| sit on the floor / stand up | 5.3 each | 80% | 101% | 16 | **not clean**: see below |
+| feed the rabbit | 8.9 | 70% | 70% | 0 | berry on the palm, the rabbit eats, he strokes its head, up the way he came down |
+| sit on the floor / stand up | 5.7 each | 80% | 98% | 9 of 172 | a hip at 83–98% for a third of a second as he rocks back: see below |
 | pick up the log / put it down | 3.1 each | 80% | 74% | 0 | the lab's own; the log presses 3 cm into his shirt |
+
+Skin (the deepest a limb goes into the real skin, asked every third frame) is under 1 cm in all but sitting (3.2 cm:
+the thighs folding against the belly as he rocks back).
 
 `public/assets/hero/moves/index.json` has the numbers as they came out of the last bake, for every move.
 
@@ -102,18 +105,22 @@ The left foot comes down a quarter of the way through, as the game's footsteps e
    hips are now kept still while the hand goes to the belt.
 5. **The front-most point of the head is his fringe, not his nose** (25.8 cm out at 1.51 m, against 20.8 at
    1.40). Taken for the nose, it put his mouth at his eyes. The lips are found from the chin up.
-6. **A hand going from aimed to hanging is blended toward where it was last aimed**, through the body. Send it to
-   where it hangs as an aimed hand first.
+6. **A hand going from aimed to hanging is blended toward where it was last aimed**, through the body. Each key now
+   keeps where a free hand's palm really is, so the blend goes there.
+8. **A change of what the hands are asked to do is not a move.** Made with `move`, the rules may stop it half way,
+   and half way a hand is still aimed at its old grip; the search then bent the wrists toward it. Such a change is
+   `put`, and the rules judge the pose that comes of it.
 7. **Changing the hold on the way flips the forearm.** Keep the hold a hand has while it carries a thing between
    two places, and change it only where nothing is in the way.
 
 ## What is left
 
-- **Sitting down and standing up break rules for about half a second**: as he rocks back onto the ground the hands
-  on his shins go 2–3 cm into the thighs, and a hip and knee reach 81–85% under an 80% cap. The rock back is a moment
-  of motion: balance standing still is not asked of it (`Key.moving`). A hand flat on the ground behind him, to
-  lower himself as a person does, needs a wrist bent past its end with the forearm upright, and an arm in the lab
-  takes no weight. It wants the arm to carry load.
+- **Sitting down and standing up go over the cap for a third of a second**: as he rocks back onto the ground, a
+  hip reaches 83–98% under an 80% cap. He goes down into a squat, reaches forward with both arms to balance, rocks
+  back with the seat going back before down, and takes his shins. The rock back is a moment of motion: balance
+  standing still is not asked of it (`Key.moving`). A hand flat on the ground behind him, to lower himself as a
+  person often does, needs a wrist bent past its end with the forearm upright, and an arm in the lab takes no
+  weight. It wants the arm to carry load.
 - **The fingers do not quite reach the lips.** The rules' shape of his head is an oval much rounder than his face,
   so fingertips at the lips read as inside it. The berry is brought 6 cm before his mouth and he leans his head in to
   it. A face shape measured on the real skin would let the fingers go to the lips.

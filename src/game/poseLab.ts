@@ -1222,6 +1222,7 @@ export async function startPoseLab(): Promise<void> {
     }
     return rig.bone('Head').localToWorld(mouthLocal.clone());
   };
+  const debugSit = () => (window as unknown as { DEBUG_SIT?: boolean }).DEBUG_SIT === true;
   const MORE = ['eat a low berry', 'eat a berry', 'eat a high berry', 'draw the axe', 'sit on the floor', 'pick up the slime', 'feed the rabbit', 'stretch', 'look at his hand'];
   const BACKWARD: Record<string, string> = { 'put the axe back': 'draw the axe', 'stand up from the floor': 'sit on the floor', 'put the slime down': 'pick up the slime' };
   /** A hand's grip moved with a thing it holds, the thing going from `was` to `now` (world matrices). */
@@ -1334,6 +1335,12 @@ export async function startPoseLab(): Promise<void> {
   const none0b = 0;
   /** How far down the thigh the resting hand has slid: it only goes on toward the knee. */
   let thighAlong = 0;
+  /** Change what the pose asks, whatever the rules say of it (they judge the pose that comes of it). */
+  const put = (change: (p: Pose) => void) => {
+    const q = clonePose(pose);
+    change(q);
+    api.put(q);
+  };
   /** The fingers as they hang, open. */
   const openHand = (k: number) => move((p) => (p.fingers[k] = [...rig.standing.fingers[k]]));
   const buildMore = (name: string): Key[] => {
@@ -1432,7 +1439,10 @@ export async function startPoseLab(): Promise<void> {
       // (Held as it was picked: turned to a new way of holding on the way down, the forearm rolls over past its end.)
       // The fingers come to his lips: the hand rests against his face, as a hand on his knee rests on it.
       move((p) => (p.rests = [p.rests?.[0] ?? null, ['Head', 'Neck']]));
-      if (height > 1.2) keys.push(keyNow('brings it down', 0.4, null, none, palmShort(takeHold([null, [{ ...lastTaken[1]!, at: V(-0.2, 1.3, 0.36) }]]))));
+      if (height > 1.2) {
+        keys.push(keyNow('brings it down', 0.25, null, none, palmShort(takeHold([null, [{ ...lastTaken[1]!, at: V(-0.19, 1.42, 0.38) }]]))));
+        keys.push(keyNow('brings it down', 0.25, null, none, palmShort(takeHold([null, [{ ...lastTaken[1]!, at: V(-0.2, 1.3, 0.36) }]]))));
+      }
       keys.push(keyNow('brings it near', 0.35, null, none, palmShort(takeHold([null, toMouth.map((g) => ({ ...g, at: g.at.clone().add(V(-0.05, -0.12, 0.1)) }))]))));
       keys.push(keyNow('to his mouth', height > 1.2 ? 0.75 : 0.6, null, none, palmShort(takeHold([null, toMouth]))));
       move((p) => {
@@ -1471,6 +1481,14 @@ export async function startPoseLab(): Promise<void> {
       const hung = new THREE.Matrix4().makeBasis(edge, down, new THREE.Vector3().crossVectors(edge, down)).setPosition(grip);
       propState.axe = { to: 'world', m: hung };
       attach('axe', { bone: 'Hips' });
+      // The left hand held with the chest where it hangs, from the start, so that the search may move it as the trunk
+      // turns (hanging, it brushes the pelvis); and so that putting the axe back, the same keys the other way, ends
+      // with it held where it hangs and not switched to hanging on the last frame.
+      put((p) => {
+        rig.solve(p);
+        p.hang[0] = false;
+        p.hand[0].copy(chestBone().worldToLocal(rig.at('LeftHand')));
+      });
       keys.push(keyNow('stands', 0, null, none));
       const handle = grip.clone().addScaledVector(down, 0.055);
       const offered = [0, 0.8, 1.57, 2.4, 3.14, -2.4, -1.57, -0.8].flatMap((round) => ([1, -1] as const).map((flip) => wrapAbout(handle, down, 0.021, round, flip)));
@@ -1526,18 +1544,55 @@ export async function startPoseLab(): Promise<void> {
       knees.hips.set(0, 0.097, (squat.foot[0].z + squat.foot[1].z) / 2 - 0.4);
       knees.lean = 0.05;
       knees.heel = [0, 0];
-      // Back in steps, solved, the hands going round the front of the shins: the knees go round on an arc, and
-      // hands pressed on top of them sink into the thighs on the way.
-      move((p) => (p.rests = [['LeftUpLeg', 'LeftLeg', 'Hips', 'Spine', 'Spine1'], ['RightUpLeg', 'RightLeg', 'Hips', 'Spine', 'Spine1']]));
-      keys.push(keyNow('hands round his shins', 0.4, null, none, palmShort(takeHold([onShin(0, 0.15), onShin(1, 0.15)]))));
+      // Back in steps, solved, the arms reaching forward with the chest to balance as he goes (holding the knees,
+      // the hands go round on the knees' arc and into the thighs on the way); then round the front of his shins.
+      // (Put, not moved: a change of what the hands are asked to do is not a move the rules may stop half way, and a
+      // half-way change leaves the hands still aimed at the knees.)
+      const reach = () =>
+        api.put(clonePose(pose)) ??
+        put((p) => {
+          rig.solve(p);
+          for (const k of [0, 1]) {
+            p.aim[k] = false;
+            p.hang[k] = false;
+            p.hand[k].copy(chestBone().worldToLocal(rig.at(k ? 'RightArm' : 'LeftArm').add(V(k ? 0.05 : -0.05, -0.2, 0.3))));
+            // The hands in line with the forearms, the fingers easy: not bent at the wrist as they were on the knees.
+            p.palm[k].copy(rig.standing.palm[k]);
+            // Arms held forward have their elbows down and a little out, not back as hanging arms have.
+            p.elbow[k].set(k ? -0.4 : 0.4, -1, 0).normalize();
+            p.fingers[k] = [...rig.standing.fingers[k]];
+            p.thumbRound[k] = rig.standing.thumbRound[k];
+          }
+          p.pinned = false;
+          p.rests = undefined;
+        });
+      reach();
+      keys.push(keyNow('arms forward', 0.3, null, none));
+      // At each step the seat is held where it is and the trunk and arms settle where they are least stressed.
+      const settleSeat = () => {
+        placed.add('hips');
+        takeHold([null, null]);
+        placed.delete('hips');
+      };
       for (const share of [0.25, 0.5, 0.75]) {
-        api.put(lerpPose(squat, knees, share));
-        takeHold([onShin(0, 0.15), onShin(1, 0.15)]);
+        // The seat goes back before it goes down, on an arc, as a person rolls back: straight down first, the hips
+        // fold past their end.
+        const q = lerpPose(squat, knees, share);
+        q.hips.z = squat.hips.z + (knees.hips.z - squat.hips.z) * Math.min(1, share * 1.6);
+        q.hips.y = squat.hips.y + (knees.hips.y - squat.hips.y) * share * share;
+        api.put(q);
+        reach();
+        if (debugSit()) console.log('after reach', share, JSON.stringify(api.read().joints['left wrist']), JSON.stringify(pose.aim), JSON.stringify(pose.hang));
+        settleSeat();
+        if (debugSit()) console.log('after settle', share, JSON.stringify(api.read().joints['left wrist']));
         keys.push({ ...keyNow('rocks back', 0.15, null, none), moving: true });
       }
       api.put(knees);
-      const sat = takeHold([onShin(0, 0.2), onShin(1, 0.2)]);
-      keys.push({ ...keyNow('onto the ground', 0.2, null, none, palmShort(sat)), moving: true });
+      reach();
+      settleSeat();
+      keys.push({ ...keyNow('onto the ground', 0.2, null, none), moving: true });
+      move((p) => (p.rests = [['LeftUpLeg', 'LeftLeg', 'Hips', 'Spine', 'Spine1'], ['RightUpLeg', 'RightLeg', 'Hips', 'Spine', 'Spine1']]));
+      keys.push(keyNow('hands round his shins', 0.5, null, none, palmShort(takeHold([onShin(0, 0.2), onShin(1, 0.2)]))));
       move((p) => (p.nod -= 0.05));
       keys.push(keyNow('sits, knees up', 0.8, null, none));
       move((p) => (p.nod += 0.1));
@@ -1742,7 +1797,19 @@ export async function startPoseLab(): Promise<void> {
     const worst = [...reading.joints].sort((a, b) => b.stress - a.stress)[0];
     const short = typeof sent === 'number' ? [sent] : sent.map(([bone, to]) => rig.at(bone).distanceTo(to));
     const note = `${worst.name} ${(worst.stress * 100).toFixed(0)}%${held === 'log' ? `, carrying ${pose.load.toFixed(0)} of ${LOG.kg} kg` : ''}${reading.broken.length ? `, BROKEN ${reading.broken[0].text}` : ''}${short.length ? `, hands ${(Math.max(...short) * 100).toFixed(0)} cm short` : ''}${short.length && Math.max(...short) > 0.03 && stopped.length ? ` (stopped by ${[...new Set(stopped.map((b) => b.text))].slice(0, 3).join('; ')})` : ''}`;
-    return { name, seconds, pose: clonePose(pose), held, offset: offset.clone(), note: fingersSaid ? `${note}; ${fingersSaid}` : note, props: building ? { ...propState } : undefined };
+    // A hand that is not aimed keeps, in the key, where its palm really is: between an aimed hand and one that is
+    // not, a hand is blended as aimed (lerpPose), and toward a place left over from the last aim it goes through him.
+    const kept = clonePose(pose);
+    rig.solve(kept);
+    for (const k of [0, 1]) {
+      if (kept.aim[k]) continue;
+      const palm = rig.palm(k);
+      kept.palmAt[k].copy(palm.at);
+      kept.palmF[k].copy(palm.fingers);
+      kept.palmN[k].copy(palm.facing);
+    }
+    rig.solve(pose);
+    return { name, seconds, pose: kept, held, offset: offset.clone(), note: fingersSaid ? `${note}; ${fingersSaid}` : note, props: building ? { ...propState } : undefined };
   };
   /** What the last closing of the hands said, for the next key's note. */
   let fingersSaid = '';

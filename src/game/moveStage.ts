@@ -331,16 +331,16 @@ export async function startMoveStage(): Promise<void> {
     berries: {
       parts: [
         { move: 'eat a berry', start: 0 },
-        { move: 'eat a low berry', start: 4.9 },
-        { move: 'eat a high berry', start: 10.9 },
+        { move: 'eat a low berry', start: 4.95 },
+        { move: 'eat a high berry', start: 11.0 },
       ],
-      length: 15.3,
+      length: 16.5,
       camera: (t) =>
         t < 4.9
           ? { from: dolly(t, 0, 4.9, V(-2.2, 1.0, 2.3), V(-1.5, 1.15, 1.9)), to: V(-0.12, 0.98, 0.25), fov: 30 }
-          : t < 10.9
-            ? { from: dolly(t, 4.9, 10.9, V(-2.1, 0.55, 1.6), V(-1.6, 1.0, 2.2)), to: V(-0.12, 0.7 + 0.25 * smooth((t - 7) / 2), 0.25), fov: 32 }
-            : { from: dolly(t, 10.9, 15.3, V(-2.0, 0.75, 2.5), V(-1.5, 0.95, 2.2)), to: V(-0.1, 1.15, 0.25), fov: 32 },
+          : t < 11.0
+            ? { from: dolly(t, 4.9, 11.0, V(-2.1, 0.55, 1.6), V(-1.6, 1.0, 2.2)), to: V(-0.12, 0.7 + 0.25 * smooth((t - 7) / 2), 0.25), fov: 32 }
+            : { from: dolly(t, 11.0, 16.5, V(-2.0, 0.75, 2.5), V(-1.5, 0.95, 2.2)), to: V(-0.1, 1.15, 0.25), fov: 32 },
       set: ['bush', 'belt'],
     },
     axe: {
