@@ -400,6 +400,9 @@ export function startGame(): void {
   let animator: HeroAnimator | null = null;
   /** What the hero is carrying in both arms, and the point in front of the chest it rides at. */
   let carried: Usable | null = null;
+  /** A young slime in his arms (BAKED_USES), and one keeping still for him to take it. */
+  let carriedSlime: Slime | null = null;
+  let waitingSlime: Slime | null = null;
   const carriedMaterial = () => (carried ? (carried.material ?? 'log') : null);
   /** Something just finished at the house, told for a few seconds. */
   let news = { text: '', time: 0 };
@@ -670,15 +673,18 @@ export function startGame(): void {
           void loadBakedMove(file).then((move) => {
             if (!move) return;
             made.addClip(bakedClip(move, game, has));
-            const contact = logContact(move);
+            // The moment it takes hold of (or lets go of) whatever thing it has.
+            const contact = Object.keys(move.props ?? {}).map((prop) => logContact(move, prop)).find((c) => c !== null) ?? null;
             if (contact !== null) {
               bakedContact.set(game, contact);
               bakedLogMoves.set(game, move);
             }
-            // Where he stands for it, read from the move itself (bakedMoves.ts BAKED_USES).
-            for (const use of Object.values(BAKED_USES)) {
+            // Where he stands for it, read from the move itself (bakedMoves.ts BAKED_USES), and its last pose held for
+            // carrying what it took.
+            for (const use of BAKED_USES) {
               const spot = use.clip === game ? useSpot(move, use.prop) : null;
               if (spot) useSpots.set(game, spot);
+              if (spot && use.back) made.addClip(bakedHold(move, `${game}:held`, has));
             }
           });
         // And the moves to try where he stands, by key (TRY_KEYS), each with its last pose held.
@@ -821,13 +827,14 @@ export function startGame(): void {
   const refreshStance = () => {
     const tool = toolInHand();
     stance = downTime >= 0 ? 'down' : carried ? 'carrying' : (TOOLS[tool]?.stance ?? 'relaxed');
-    const key = `${stance}/${tool}`;
+    const key = `${stance}/${tool}/${carriedSlime ? 'slime' : ''}`;
     if (key === stanceKey || !animator) return;
     stanceKey = key;
     const has = (name: string) => animator!.has(name);
     const set = locomotionFor(stance, tool, has);
     animator.setLocomotion(set);
-    const holdClip = resolveClip(TOOLS[tool]?.hold ?? [], stance, tool, has);
+    // (A slime in his arms: the upper body keeps the pose the pick-up ends in.)
+    const holdClip = carriedSlime && has('lift_slime:held') ? 'lift_slime:held' : resolveClip(TOOLS[tool]?.hold ?? [], stance, tool, has);
     animator.setHoldClip(holdClip);
     locomotion = set;
   };
@@ -896,6 +903,26 @@ export function startGame(): void {
     return usable.tool ? `Take ${usable.label}` : `Pick up ${usable.label}`;
   };
 
+  /** Each young slime as a thing to take (one Usable each, kept up to date), and the slime of each. */
+  const slimeThings = new Map<Slime, Usable>();
+  const slimeOf = new WeakMap<Usable, Slime>();
+  const slimeUsables = (): Usable[] => {
+    if (!slimes?.hold || !useSpots.has('lift_slime')) return [];
+    const out: Usable[] = [];
+    for (const one of slimes.list as Slime[]) {
+      // (Small enough for his hands: the move was made for one 33 cm across.)
+      if (one.scale > 0.7 || one === carriedSlime || !one.object.visible) continue;
+      let usable = slimeThings.get(one);
+      if (!usable) {
+        usable = { kind: 'carry', label: 'slime', x: 0, z: 0, radius: one.body.radius, height: one.body.height / 2, object: one.object };
+        slimeThings.set(one, usable);
+        slimeOf.set(usable, one);
+      }
+      Object.assign(usable, { x: one.body.x, z: one.body.z, taken: false });
+      out.push(usable);
+    }
+    return out;
+  };
   const nearestUsable = (): Usable | null => {
     let best: Usable | null = null;
     let bestScore = Infinity;
@@ -912,6 +939,15 @@ export function startGame(): void {
         bestScore = score;
         best = usable;
       }
+    }
+    // A young slime, as a thing to pick up (BAKED_USES): only when the move for it is ready.
+    for (const usable of slimeUsables()) {
+      const dx = usable.x - body.x;
+      const dz = usable.z - body.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist > 2.6 + usable.radius) continue;
+      const score = dist - ((dx * facing.x + dz * facing.y) / (dist || 1)) * 0.8;
+      if (score < bestScore) [bestScore, best] = [score, usable];
     }
     // Fruit within reach, and then the water at one's feet.
     const fruit = food?.nearest(body.x + facing.x * 0.35, body.z + facing.y * 0.35, 1.15, 0.2, 1.35) ?? null;
@@ -1034,6 +1070,18 @@ export function startGame(): void {
     const u = f - Math.floor(f);
     return into.set(a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u);
   };
+  const _slimeAt = new THREE.Vector3();
+  /** Where a baked move has a thing (`prop`) at a time, from his feet (left, up, ahead), as `bakedLogAt` does the log. */
+  const bakedPropAt = (clip: string, prop: string, seconds: number, into: THREE.Vector3): THREE.Vector3 | null => {
+    const move = bakedLogMoves.get(clip);
+    const rows = move?.props?.[prop];
+    if (!move || !rows) return null;
+    const f = Math.min(rows.length - 1, Math.max(0, seconds * move.fps));
+    const [a, b] = [rows[Math.floor(f)], rows[Math.min(rows.length - 1, Math.floor(f) + 1)]];
+    if (!a?.length || !b?.length) return null;
+    const u = f - Math.floor(f);
+    return into.set(a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u);
+  };
   /** The baked log moves (bakedMoves.ts), by the clip's name in the game, and the share of each at which the log is taken or let go. */
   const bakedContact = new Map<string, number>();
   const BAKED = !new URLSearchParams(location.search).has('oldmoves');
@@ -1041,7 +1089,7 @@ export function startGame(): void {
   const useSpots = new Map<string, UseSpot>();
   /** The baked use for this action on this thing, and where he stands for it, if there is one ready. */
   const bakedUseFor = (action: string, usable: Usable) => {
-    const use = BAKED_USES[action];
+    const use = BAKED_USES.find((u) => u.action === action && u.prop === usable.label);
     const spot = use && useSpots.get(use.clip);
     if (!BAKED || !use || !spot || usable.label !== use.prop || !usable.object || !animator?.has(use.clip)) return null;
     return { use, spot };
@@ -1094,7 +1142,7 @@ export function startGame(): void {
     const toward = new THREE.Vector2(usable.x - body.x, usable.z - body.z);
     if (toward.lengthSq() < 1e-6) toward.copy(facing);
     toward.normalize();
-    if (action === 'lift' && usable.object) {
+    if (action === 'lift' && usable.object && bakedUse?.use.facing !== 'face') {
       // Something long is lifted from beside it, a hand under each end, whichever way the hero
       // comes to it: from the end of it they step round to the nearer side that has room.
       usable.object.updateWorldMatrix(true, false);
@@ -1126,11 +1174,18 @@ export function startGame(): void {
       time: 0,
       // Heavier is slower, past what is easy (interaction.ts).
       seconds: useSeconds(def.seconds, effort(massOf(usable))),
-      clip: action === 'eat' && has('eat_high') ? recordedName : resolveClip(def.clip, stance, tool, has),
+      // (A baked use plays its own move: the slime's, not the log's.)
+      clip: bakedUse ? bakedUse.use.clip : action === 'eat' && has('eat_high') ? recordedName : resolveClip(def.clip, stance, tool, has),
       contactDone: false,
       plan,
       baked: bakedUse?.spot,
     };
+    // A slime keeps still for him while he comes to take it.
+    const slime = slimeOf.get(usable);
+    if (slime) {
+      slimes?.hold?.(slime, 'waiting');
+      waitingSlime = slime;
+    }
   };
 
   /** Put down what is carried: no walking up to anything, the act starts where the hero stands. */
@@ -1157,6 +1212,15 @@ export function startGame(): void {
       animator.perform(clip, useClipInfo.has(clip) ? { strength: RECORDED_SQUAT } : bakedContact.has(clip) ? { fadeOut: 0.4 } : {});
       noteChest();
     }
+  };
+
+  /** Set the slime in his arms down before him, by the baked move that undoes the pick-up (BAKED_USES `back`). */
+  const startSlimeDown = () => {
+    const usable = carriedSlime && slimeThings.get(carriedSlime);
+    if (!usable || !animator?.has('put_slime')) return;
+    task = { usable, action: 'drop', stand: new THREE.Vector2(body.x, body.z), point: new THREE.Vector3(body.x, body.y, body.z), toward: facing.clone(), hand: 'right', phase: 'act', time: 0, seconds: Infinity, clip: 'put_slime', contactDone: false };
+    animator.perform('put_slime', { fadeOut: 0.4 });
+    animator.stopAt(bakedContact.get('put_slime') ?? null);
   };
 
   /** Put the log being carried into its place in the house. */
@@ -1582,7 +1646,49 @@ export function startGame(): void {
   (window as unknown as Record<string, unknown>).__PALMS_OFF__ = palmsOffEnds;
 
   /** Runs once when an action reaches its contact moment. */
+  /**
+   * How far a thing is from where the baked move has it at the moment of touch, from his feet, in metres. With him on
+   * his spot that is how far his hands are from where they close on it: the move put them there on the thing as it
+   * was made (for the slime: the lab's palms are on its skin, and a palm measured from the hand's bones read 7 cm off
+   * with the hands just so). The one touch check any baked use can have (docs/baked-uses.md).
+   */
+  const offWhereMade = (t: UseTask, prop: string, middle: THREE.Vector3): number => {
+    const move = t.clip ? bakedLogMoves.get(t.clip) : undefined;
+    const made = move && t.baked && bakedPropAt(t.clip!, prop, t.baked.contact * move.duration, new THREE.Vector3());
+    if (!made) return Infinity;
+    made.applyAxisAngle(_UP, heroYaw).add(_dir.set(body.x, drawY, body.z));
+    return made.distanceTo(middle);
+  };
+  const slimeMiddle = (slime: Slime) => slime.object.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, slime.body.height / 2, 0));
   const onContact = (t: UseTask) => {
+    const slime = slimeOf.get(t.usable);
+    if (slime && t.action === 'lift') {
+      const off = offWhereMade(t, 'slime', slimeMiddle(slime));
+      if (off > 0.05) {
+        console.warn(`not taken: the slime is ${(off * 100).toFixed(1)} cm from where his hands close (he is ${(Math.hypot(t.stand.x - body.x, t.stand.y - body.z) * 100).toFixed(1)} cm from his spot)`);
+        reportMiss('slime', { offCm: +(off * 100).toFixed(1), fromSpotCm: +(Math.hypot(t.stand.x - body.x, t.stand.y - body.z) * 100).toFixed(1) });
+        return;
+      }
+      (window as unknown as Record<string, unknown>).__TAKEN_OFF__ = off;
+      if (equipment?.held) holdTool(null);
+      carriedSlime = slime;
+      waitingSlime = null;
+      slimes?.hold?.(slime, 'carried');
+      t.usable.taken = true;
+      audio.liftOrDrop(true);
+      refreshStance();
+      return;
+    }
+    if (slime && t.action === 'drop') {
+      // On the ground where his hands have put it, facing him.
+      const at = slime.object.position;
+      slime.placeAt(at.x, at.z, heroYaw + Math.PI);
+      carriedSlime = null;
+      slimes?.hold?.(slime, null);
+      audio.liftOrDrop(false);
+      refreshStance();
+      return;
+    }
     if (t.action === 'lift' && t.usable.object && carryAnchor) {
       // Both hands must be under it. Taken up: from here it rides in front of the chest (and eases into place there).
       // (Something big can be taken hold of anywhere along it, so it need not be just there.)
@@ -2169,7 +2275,7 @@ export function startGame(): void {
       if (t.action === 'drop' && t.contactDone && !bakedContact.has(t.clip ?? '')) holdWithBothHands(t.usable.object, 1 - THREE.MathUtils.smoothstep((progress - contactAt) / (1 - contactAt), 0, t.clip ? 0.3 : 0.6), !t.clip);
     }
     // At the end of a baked lift, where each hand is on the log, in the log's own frame: carried, they stay there.
-    if (t.action === 'lift' && t.clip && bakedContact.has(t.clip) && t.contactDone && progress > 0.97 && t.usable.object) noteEndGrip(t.usable.object);
+    if (t.action === 'lift' && t.usable.label === 'log' && t.clip && bakedContact.has(t.clip) && t.contactDone && progress > 0.97 && t.usable.object) noteEndGrip(t.usable.object);
     if ((t.action === 'eat' || t.action === 'drink') && t.clip) {
       recordedUse(t, progress, contactAt);
       if (progress >= 1) finishUse(t);
@@ -2341,6 +2447,7 @@ export function startGame(): void {
       const site = carried ? house.siteFor(body.x, body.z, carriedMaterial()!) : null;
       if (site) startPlace(site);
       else if (carried) startDrop();
+      else if (carriedSlime) startSlimeDown();
       else startUse();
     }
     if (liftNext && !toolSwitch) {
@@ -3144,6 +3251,22 @@ export function startGame(): void {
       holdStyle,
       onFootstep: onHeroFootstep,
     });
+    // A slime in his arms is where the baked move has it: as the pick-up or set-down goes, and after, where the
+    // pick-up ended (the upper body holds that pose: refreshStance).
+    if (carriedSlime) {
+      const clip = task?.clip === 'lift_slime' || task?.clip === 'put_slime' ? task.clip : 'lift_slime';
+      const move = bakedLogMoves.get(clip);
+      const at = move && bakedPropAt(clip, 'slime', task?.clip === clip ? (animator.performing ?? 1) * move.duration : move.duration, _slimeAt);
+      if (at) {
+        at.applyAxisAngle(_UP, heroYaw).add(_dir.set(body.x, drawY, body.z));
+        carriedSlime.object.position.set(at.x, at.y - carriedSlime.body.height / 2, at.z);
+        carriedSlime.object.rotation.y = heroYaw + Math.PI;
+      }
+    }
+    if (waitingSlime && (!task || slimeOf.get(task.usable) !== waitingSlime) && waitingSlime !== carriedSlime) {
+      slimes?.hold?.(waitingSlime, null);
+      waitingSlime = null;
+    }
     // With the hero posed, the things hanging on it rest against the body as it now is.
     equipment?.settle(animator.collider, dt);
     equipment?.updateCloakSway(speed, dt);
@@ -3431,6 +3554,35 @@ export function startGame(): void {
     },
     /** The uses played as baked moves (bakedMoves.ts), for the checks: scripts/runs/use-check.js tries each. */
     bakedUses: BAKED_USES,
+    /**
+     * For the checks: the things a baked use is for, by their label: where each is, whether he has it, and a way to put
+     * it somewhere (turned some way) to begin a try from.
+     */
+    useThings: (label: string) => {
+      if (label === 'slime')
+        return slimeUsables().map((u) => {
+          const one = slimeOf.get(u)!;
+          return { get x() { return one.body.x; }, get z() { return one.body.z; }, get taken() { return carriedSlime === one; }, place: (x: number, z: number, yaw: number) => one.placeAt(x, z, yaw) };
+        });
+      return level.usables
+        .filter((u) => u.label === label && u.object)
+        .map((u) => {
+          const home = { p: u.object!.position.clone(), q: u.object!.quaternion.clone() };
+          return {
+            get x() { return u.x; },
+            get z() { return u.z; },
+            get taken() { return !!u.taken; },
+            place: (x: number, z: number, yaw: number) => {
+              level.group.attach(u.object!);
+              u.object!.position.set(x, home.p.y, z);
+              u.object!.quaternion.copy(home.q);
+              u.object!.rotateY(yaw);
+              u.object!.visible = true;
+              Object.assign(u, { x, z, taken: false });
+            },
+          };
+        });
+    },
     /** Which way he faces, in radians (for the checks). */
     get heroYaw() {
       return heroYaw;

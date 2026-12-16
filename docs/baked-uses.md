@@ -26,10 +26,32 @@ a hand that misses. So for every baked use:
 1. Make and bake the move in the pose lab (docs/making-hero-moves.md), with the thing as a prop.
 2. Add one line to `BAKED_USES` in `src/game/bakedMoves.ts`: the action, the move's clip, the prop's name (the
    thing's label in the game), and how he faces it (`square` for a long thing across his front, `face` otherwise).
-3. Give the thing its own touch check in `onContact` (the log has `palmsOffEnds`).
+3. Give the thing its touch check in `onContact`. The simple one that fits any thing is `offWhereMade`: is the thing
+   where the move has it, from his feet, at the moment of touch (within 5 cm)? He is on his spot, so his hands are on
+   it as they were made. (Do not measure the palm from the hand's bones and compare it with the lab's palm: the lab's
+   palm is a point on the skin, and turned up under the slime the two are 7 cm apart with the hands just so.)
 4. Run **`npm run check:uses`**. It tries every baked use the way a player does: walked or run up from random places,
    the thing turned any way, E pressed on the way, frames of 16 to 50 ms. Every try must be taken.
 5. Then try it yourself in play, and read `scratch/browser-errors.log` for `use missed`.
+
+## The uses that follow it
+
+| Use | Thing | Faces it | Touch check | Put down |
+|---|---|---|---|---|
+| Lift a log | the log (`?trials`, and the woods) | square, either side | both palms within 4 cm of its end faces (`palmsOffEnds`) | E: `put_down` |
+| Pick up a slime | a young slime only (scale 0.6, by the house): the move was made for one 33 cm across | facing it | its middle within 5 cm of where the move has it (`offWhereMade`) | E: `put_slime` where he stands; it is glad after |
+
+**The slime**, 16 December 2026. A slime keeps its distance from him (1.35 m), so press E from a little further off;
+once E is pressed it keeps still and watches him come (`Herd.hold`, `waiting`), and in his arms the game places it
+where the move has it (`carried`), his upper body keeping the pose the pick-up ends in (`lift_slime:held`). The move
+was made shorter and smoother on the way up (5.2 s to 3.6 s: one bounce in his hands, not two); a curve through the
+half-way key on the way down took his right hip to 81%, over the cap, so that key is still a stop.
+
+Two faults found on the way, both in the pose lab's bookkeeping, not the body:
+- **A thing changed hands half way between two keys** (`poseAt`'s props): the slime was still on the ground by the
+  bake while his hands were already 20 cm up, and the game took that as the moment of touch. A thing taken now goes
+  with the hand from the key where the hand closes on it, and one set down stays with it to the key where it lets go.
+- **The game played the log's lift for the slime**: a baked use now plays its own clip (`BAKED_USES` `clip`).
 
 ## The checks
 
@@ -45,7 +67,8 @@ a hand that misses. So for every baked use:
 - `npm run check:uses` was built after the last failure the owner saw, and does not reproduce it: with the two fixes
   that ended it switched off, the check still passed. It plays like a player as far as can be told from a script; the
   owner's browser is the final judge, and every miss there now reaches the error log with its numbers.
-- Only the log lift goes through this so far. Berries, the axe, sitting, the slime and the rabbit are still tried by
-  key where he stands; each needs its line in `BAKED_USES`, its touch check and its thing in the trials.
+- The log and the slime go through this so far. Berries, the axe, sitting and the rabbit are still tried by key where
+  he stands; each needs its line in `BAKED_USES`, its touch check, and its thing in `useThings` (game.ts) for the check.
+- While carried, the slime does not breathe or blink (its own update is off): it is placed, not alive.
 - `aside` (a thing to his side) is read from the bake but no use has one yet: its sign is not tried.
 - The shuffle slides his feet; a small step made in the pose lab would be better.

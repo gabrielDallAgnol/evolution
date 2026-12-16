@@ -44,6 +44,11 @@ export interface Herd<T extends Critter = Critter> {
   strike: (one: T, direction: THREE.Vector2, strength: number) => void;
   /** The thirst and hunger of one of these, if it has any. */
   needsOf?: (one: Critter) => Needs | null;
+  /**
+   * Held for the hero: `waiting`, it keeps still and watches him while he comes to take it; `carried`, it is in his
+   * arms and the game places it; null, it is itself again.
+   */
+  hold?: (one: T, state: 'waiting' | 'carried' | null) => void;
 }
 
 /** The shortest turn from one heading to another, in radians. */

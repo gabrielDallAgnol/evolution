@@ -16,20 +16,17 @@ let hips = null;
 g.heroModel.traverse((o) => { if (!hips && o.isBone && /Hips$/.test(o.name)) hips = o; });
 const at = () => hips.getWorldPosition(g.camera.position.clone());
 const report = {};
-for (const [action, use] of Object.entries(g.bakedUses)) {
-  const thing = g.level.usables.find((u) => u.label === use.prop);
-  if (!thing?.object) { report[action] = `no ${use.prop} in this level (run with "?trials")`; continue; }
-  const home = { x: thing.x, z: thing.z, p: thing.object.position.clone(), q: thing.object.quaternion.clone() };
+for (const use of g.bakedUses) {
+  const action = `${use.action} ${use.prop}`;
+  for (let i = 0; i < 300 && !g.useThings(use.prop).length; i++) g.step(1 / 30); // (a slime comes in its own time)
+  const thing = g.useThings(use.prop)[0];
+  if (!thing) { report[action] = `no ${use.prop} here (the log is in "?trials"; a young slime lives by the house)`; continue; }
+  const home = { x: thing.x, z: thing.z };
   const failed = [];
   let taken = 0, other = 0;
   for (let n = 0; n < tries; n++) {
     // The thing back where it was, turned some way.
-    g.level.group.attach(thing.object);
-    thing.object.position.copy(home.p);
-    thing.object.quaternion.copy(home.q);
-    thing.object.rotateY(rand() * Math.PI * 2);
-    thing.object.visible = true;
-    Object.assign(thing, { x: home.x, z: home.z, taken: false });
+    thing.place(home.x, home.z, rand() * Math.PI * 2);
     // Somewhere round it, walked or run toward it, E pressed on the way.
     const [angle, far, run] = [rand() * Math.PI * 2, 1.2 + rand() * 2, rand() < 0.5];
     const pressAt = 0.6 + rand() * Math.min(1.8, far - 0.5);
@@ -46,12 +43,14 @@ for (const [action, use] of Object.entries(g.bakedUses)) {
     for (let i = 0; i < 600; i++) { frame(); if (!g.task && i > 3) break; }
     const said = `${run ? 'ran' : 'walked'} from ${far.toFixed(1)} m, E at ${pressAt.toFixed(1)} m`;
     if (what && what !== use.prop) other++;
+    else if (!what && use.prop === 'slime' && Math.hypot(thing.x - home.x, thing.z - home.z) > 0.3) other++; // (it hopped away before E: a slime keeps its distance)
     else if (thing.taken) taken++;
     else failed.push(`${said}: ${what ? warns.slice(w0).join(' | ') || 'not taken, and nothing said why' : 'E started nothing'}`);
     // Put it down again.
-    if (g.carried) { key('KeyE', true); frame(); key('KeyE', false); for (let i = 0; i < 400 && (g.task || g.carried); i++) frame(); }
+    if (g.carried || thing.taken) { key('KeyE', true); frame(); key('KeyE', false); for (let i = 0; i < 400 && (g.task || g.carried || thing.taken); i++) frame(); }
+    if (thing.taken) failed.push(`${said}: taken, but could not be put down again`);
   }
-  report[action] = { thing: use.prop, tried: tries - other, taken, wentToSomethingNearer: other, failed };
+  report[action] = { thing: use.prop, tried: tries - other, taken, wentToSomethingElse: other, failed };
 }
 console.warn = warn;
 return report;

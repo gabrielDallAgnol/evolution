@@ -23,7 +23,7 @@ export interface BakedMove {
 }
 
 /** Moves the game plays in place of the clips in the hero's file, by the name the game knows them by. */
-export const GAME_MOVES: Record<string, string> = { walk: 'walk', run: 'run', stand: 'idle', lift: 'pick up the log', put_down: 'put the log down' };
+export const GAME_MOVES: Record<string, string> = { walk: 'walk', run: 'run', stand: 'idle', lift: 'pick up the log', put_down: 'put the log down', lift_slime: 'pick up the slime', put_slime: 'put the slime down' };
 
 /**
  * A use the game plays as a baked move, and how it is begun: **he is put where and how the move was made, then the
@@ -38,14 +38,20 @@ export const GAME_MOVES: Record<string, string> = { walk: 'walk', run: 'run', st
  *   room); `face` for a thing he turns to face.
  */
 export interface BakedUse {
+  /** The game's action it is (what E does to such a thing). */
+  action: string;
   clip: string;
   prop: string;
   facing: 'square' | 'face';
+  /** The move that undoes it (putting it down), played where he stands, and the held last pose for carrying. */
+  back?: string;
 }
-/** The baked uses, by the game's action. A new one is a line here, a move baked in the pose lab, and its check. */
-export const BAKED_USES: Record<string, BakedUse> = {
-  lift: { clip: 'lift', prop: 'log', facing: 'square' },
-};
+/** The baked uses. A new one is a line here, a move baked in the pose lab, and its check (npm run check:uses). */
+export const BAKED_USES: BakedUse[] = [
+  { action: 'lift', clip: 'lift', prop: 'log', facing: 'square' },
+  // A young slime only: the move was made for one 33 cm across (a grown one is 54).
+  { action: 'lift', clip: 'lift_slime', prop: 'slime', facing: 'face', back: 'put_slime' },
+];
 
 /** Where he stands for a baked use, read from the move: the thing's middle at contact, ahead of his feet and aside (to his left). */
 export interface UseSpot {

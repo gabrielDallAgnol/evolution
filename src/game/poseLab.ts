@@ -1628,7 +1628,8 @@ export async function startPoseLab(): Promise<void> {
       };
       keys.push(keyNow('stands', 0, null, none));
       const first = [0, 1].map((k) => choose(k, sides(at, k)));
-      keys.push(keyNow('goes down to it', 0.8, null, none, palmShort(takeHold(first.map((g, k) => [{ ...g, at: rig.palm(k).at.lerp(g.at, 0.5) }]) as [Grip[], Grip[]]))));
+      keys.push({ ...keyNow('goes down to it', 0.7, null, none, palmShort(takeHold(first.map((g, k) => [{ ...g, at: rig.palm(k).at.lerp(g.at, 0.5) }]) as [Grip[], Grip[]]))) });
+      // (Not `through`: a curve through it took his right hip to 81% as his hands came under it, over the cap.)
       keys.push(keyNow('hands under it', 0.6, null, none, palmShort(takeHold([sides(at, 0), sides(at, 1)]))));
       fingersSaid = grasp(shape(at));
       api.enforce(false);
@@ -1648,16 +1649,15 @@ export async function startPoseLab(): Promise<void> {
             const m = there.clone().multiply(held.clone().invert());
             return { at: g.at.clone().applyMatrix4(m), fingers: g.fingers, facing: g.facing };
           });
-          keys.push(keyNow(n === steps ? keyName : `toward ${keyName}`, seconds / steps, null, none, palmShort(takeHold([[moved[0]], [moved[1]]]))));
+          // (On through the places on the way, and through where it is lifted to the chest: one movement up.)
+          keys.push({ ...keyNow(n === steps ? keyName : `toward ${keyName}`, seconds / steps, null, none, palmShort(takeHold([[moved[0]], [moved[1]]]))), through: n < steps || keyName === 'lifts it' });
         }
       };
-      carry(V(0, 0.45, 0.34), 'lifts it', 0.7, 2);
-      carry(V(0, 0.92, 0.3), 'holds it to him', 0.8, 2);
-      // A small lift of it, twice: it is alive in his hands.
-      carry(V(0, 0.96, 0.31), 'lifts it a little', 0.45, 1);
-      carry(V(0, 0.92, 0.3), 'holds it to him', 0.45, 1);
-      carry(V(0, 0.96, 0.31), 'lifts it a little', 0.45, 1);
-      carry(V(0, 0.92, 0.3), 'holds it to him', 0.6, 1);
+      carry(V(0, 0.45, 0.34), 'lifts it', 0.5, 2);
+      carry(V(0, 0.92, 0.3), 'holds it to him', 0.6, 2);
+      // A small lift of it: it is alive in his hands. (Once: twice made the pick-up 5.2 s before he could walk on.)
+      carry(V(0, 0.96, 0.31), 'lifts it a little', 0.4, 1);
+      carry(V(0, 0.92, 0.3), 'holds it to him', 0.5, 1);
     } else if (name === 'feed the rabbit') {
       // A berry on his open right palm; he goes down slowly before a rabbit and holds it out low and still; it is
       // eaten; his left hand strokes the rabbit's back; he stands.
@@ -1982,6 +1982,19 @@ export async function startPoseLab(): Promise<void> {
     const u = Math.min(1, Math.max(0, (t - from) / Math.max(b.seconds, 1e-3)));
     const ease = u * u * u * (10 - 15 * u + 6 * u * u);
     propsNow = ease > 0.5 ? b.props : a.props;
+    // A thing taken up goes with the hand from the key where the hand closed on it, and one set down stays with it
+    // to the key where it lets go: not swapped half way between (the slime was still on the ground, by the bake,
+    // with his hands already 20 cm up, and the game judged them there).
+    if (a.props || b.props) {
+      const held = (x?: Attach) => !!x && (x.to === 'palm' || x.to === 'bone');
+      const out: Record<string, Attach> = { ...(propsNow ?? {}) };
+      for (const name of new Set([...Object.keys(a.props ?? {}), ...Object.keys(b.props ?? {})])) {
+        const [was, will] = [a.props?.[name], b.props?.[name]];
+        if (!held(was) && held(will)) out[name] = (u > 0 ? will : was)!;
+        else if (held(was) && !held(will)) out[name] = (u < 1 ? was : will)!;
+      }
+      propsNow = out;
+    }
     movingNow = b.moving === true;
     if (!goesOn(i - 1) && !goesOn(i)) return { q: lerpPose(a.pose, b.pose, ease), held: ease > 0.5 ? b.held : a.held, offset: a.offset.clone().lerp(b.offset, ease), key: b.name };
     // Through a key he goes on through: a curve that passes the key at the speed of the way from the key before it to

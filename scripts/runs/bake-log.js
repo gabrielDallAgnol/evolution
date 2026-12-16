@@ -1,10 +1,11 @@
-// Bake only the log's two moves (pick up, put down) into public/assets/hero/moves, keeping the others' entries:
+// Bake some moves into public/assets/hero/moves, keeping the others' entries: by default the log's two (pick up, put
+// down); "?pose&moves=pick up the slime,put the slime down" any others.
 // npm run play -- "?pose" run=scripts/runs/bake-log.js   (bake-moves.js bakes them all, in about six minutes)
 for (let i = 0; i < 100 && !window.__POSE__; i++) await new Promise((r) => setTimeout(r, 100));
 const P = window.__POSE__;
 const index = await (await fetch('/assets/hero/moves/index.json')).json();
 const out = [];
-for (const name of ['pick up the log', 'put the log down']) {
+for (const name of (new URLSearchParams(location.search).get('moves') ?? 'pick up the log,put the log down').split(',')) {
   const b = P.bake(name);
   const c = b.check;
   const file = name.replace(/ /g, '_');

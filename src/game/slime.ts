@@ -413,6 +413,8 @@ const HOMES = [
   { x: 9, z: 3.6, scale: 1, asleep: false },
   { x: 17, z: -3.2, scale: 0.8, asleep: false },
   { x: 21, z: 1.4, scale: 1.12, asleep: true },
+  // A young one, small enough to be picked up (the baked move was made for one 33 cm across: docs/baked-uses.md).
+  { x: 12, z: 0.6, scale: 0.6, asleep: false },
 ];
 const NOTICE = 5.5;
 const FORGET = 9.5;
@@ -435,6 +437,8 @@ interface Mind {
   goal: THREE.Vector2 | null;
   hops: number;
   needs: Needs | null;
+  /** Held for the hero (Herd.hold). */
+  held: 'waiting' | 'carried' | null;
 }
 
 export function createSlimes(level: Level, middle: { x: number; z: number }, events: SlimeEvents, wants?: Wants): Herd<Slime> {
@@ -453,7 +457,7 @@ export function createSlimes(level: Level, middle: { x: number; z: number }, eve
       if (home.asleep) slime.play('sleep');
       level.group.add(slime.object);
       list.push(slime);
-      minds.push({ slime, home: at, wait: 1 + Math.random() * 2, aware: false, wary: 0, trust: 0, goal: null, hops: 0, needs: wants ? new Needs(wants, { reach: 0.3 * home.scale, radius: 0.27, low: 0.1, high: 0.3 }) : null });
+      minds.push({ slime, home: at, wait: 1 + Math.random() * 2, aware: false, wary: 0, trust: 0, goal: null, hops: 0, held: null, needs: wants ? new Needs(wants, { reach: 0.3 * home.scale, radius: 0.27, low: 0.1, high: 0.3 }) : null });
     }
   })();
 
@@ -577,6 +581,16 @@ export function createSlimes(level: Level, middle: { x: number; z: number }, eve
         // Far off among the trees it is neither seen nor missed.
         slime.object.visible = Math.hypot(slime.body.x - hero.x, slime.body.z - hero.z) < 45;
         if (!slime.object.visible) continue;
+        if (m.held === 'carried') continue; // (in his arms: the game places it)
+        if (m.held === 'waiting') {
+          // Still, and watching him come.
+          slime.heading = Math.atan2(hero.x - slime.body.x, hero.z - slime.body.z);
+          slime.mood = 'curious';
+          slime.gaze = eyesOn.set(hero.x, hero.y + 1.4, hero.z).clone();
+          if (slime.act === 'hop' || slime.act === 'lunge') slime.play('idle');
+          slime.update(dt, level);
+          continue;
+        }
         think(m, dt, hero);
         slime.update(dt, level);
         giveWay(slime, hero, level, dt);
@@ -584,6 +598,19 @@ export function createSlimes(level: Level, middle: { x: number; z: number }, eve
       placesOf(list, hero, inSight);
     },
     find: (x, z, facing, reach) => meet(list, x, z, facing, reach),
+    hold: (slime, state) => {
+      const m = minds.find((one) => one.slime === slime);
+      if (!m) return;
+      const was = m.held;
+      m.held = state;
+      m.goal = null;
+      m.needs?.cancel();
+      // Set down again: it knows him now, and is glad of it.
+      if (was === 'carried' && !state) {
+        Object.assign(m, { aware: true, wary: 0, trust: 0, wait: 1.6 });
+        slime.play('happy');
+      }
+    },
     strike: (slime, direction, strength) => {
       slime.struck(direction.x, direction.y, strength);
       const m = minds.find((one) => one.slime === slime)!;
