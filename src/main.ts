@@ -599,6 +599,8 @@ if (new URLSearchParams(location.search).has('studio')) {
   bootstrap3D();
 } else if (new URLSearchParams(location.search).has('sounds')) {
   void import('./game/soundLab').then((m) => m.startSoundLab());
+} else if (new URLSearchParams(location.search).has('stage')) {
+  void import('./game/moveStage').then((m) => m.startMoveStage());
 } else if (new URLSearchParams(location.search).has('pose')) {
   void import('./game/poseLab').then((m) => m.startPoseLab());
 } else if (new URLSearchParams(location.search).has('creature')) {

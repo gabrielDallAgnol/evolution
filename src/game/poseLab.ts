@@ -20,6 +20,7 @@ import { loadBodyGlb } from './assets';
 import { tidySkinWeights } from './skinWeights';
 import { SkinStrain } from './skinStrain';
 import { BODY_LIMITS, TWO_HAND_HOLD } from './bodyModel';
+import { PLACEHOLDER_TOOLS } from './equipment';
 import { PoseRig, SEAT_FRONT, badness, clonePose, lerpPose, type Broken, type Pose, type Reading } from './poseRig';
 import { SkinInside } from './poseSkin';
 
@@ -404,6 +405,18 @@ export async function startPoseLab(): Promise<void> {
         step: 0.15,
         get: () => 0,
         set: (p: Pose, v: number) => void p.palm[k].applyAxisAngle(axis, v).normalize(),
+      }))
+    ),
+    // A hand that holds nothing and is held with the chest (not hanging, not aimed) goes where it is least in the way:
+    // left where it was put, it ends inside a thigh as he gets low, and then no move is allowed at all.
+    ...[0, 1].flatMap((k) =>
+      (['x', 'y', 'z'] as const).map((axis) => ({
+        of: k ? 'right free hand' : 'left free hand',
+        step: 0.03,
+        get: (p: Pose) => p.hand[k][axis],
+        set: (p: Pose, v: number) => {
+          if (!p.aim[k] && !p.hang[k]) p.hand[k][axis] = v;
+        },
       }))
     ),
     // Each heel off the ground (never under it).
@@ -949,6 +962,13 @@ export async function startPoseLab(): Promise<void> {
     const out = up.multiplyScalar(Math.cos(round)).addScaledVector(side, Math.sin(round));
     return { at: middle.clone().addScaledVector(axis, along).addScaledVector(out, radius + PALM_OFF), facing: out.clone().negate(), fingers: new THREE.Vector3().crossVectors(axis, out).multiplyScalar(flip) };
   };
+  /** Round a cylinder whose axis may go any way (a handle hanging down): `round` turns the palm about the axis. */
+  const wrapAbout = (middle: THREE.Vector3, axis: THREE.Vector3, radius: number, round: number, flip: 1 | -1): Grip => {
+    const a = axis.clone().normalize();
+    const start = Math.abs(a.z) < 0.9 ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(1, 0, 0);
+    const out = start.addScaledVector(a, -start.dot(a)).normalize().applyAxisAngle(a, round);
+    return { at: middle.clone().addScaledVector(out, radius + PALM_OFF), facing: out.clone().negate(), fingers: new THREE.Vector3().crossVectors(a, out).multiplyScalar(flip) };
+  };
   /** On a small round thing (a mushroom, an apple): the palm on it from `from`'s side, the fingers `turn` round. */
   const cup = (middle: THREE.Vector3, radius: number, from: THREE.Vector3, turn: number): Grip => {
     const out = from.clone().normalize();
@@ -1102,8 +1122,562 @@ export async function startPoseLab(): Promise<void> {
     offset: THREE.Vector3;
     /** What the solver left: the most stressed joint, rules broken, and how far the hands are from where they were sent. */
     note: string;
+    /** Where each of the other things is (moveBook actions): in the world, on a bone, in a palm, or gone. */
+    props?: Record<string, Attach>;
+    /** The way to this key is a moment of motion (rocking back onto the ground): balance standing still is not asked of it. */
+    moving?: boolean;
   }
   let holding: Thing = null;
+  // ----- Other things, and the actions made with them (docs/hero-moves.md) -----
+  // A thing is somewhere in the world, on a bone (the axe on his belt), in a palm (taken there by the hand that
+  // closed on it, and kept as the hand held it), or gone (eaten).
+  type Attach = { to: 'world'; m: THREE.Matrix4 } | { to: 'palm'; k: number; rel: THREE.Matrix4 } | { to: 'bone'; bone: string; rel: THREE.Matrix4 } | { to: 'gone' };
+  let propState: Record<string, Attach> = {};
+  let propsNow: Record<string, Attach> | undefined;
+  let movingNow = false;
+  let building = false;
+  const palmMatrix = (k: number) => {
+    const p = rig.palm(k);
+    const f = p.fingers.clone().normalize();
+    const n = p.facing.clone().addScaledVector(f, -p.facing.dot(f)).normalize();
+    return new THREE.Matrix4().makeBasis(f, n, new THREE.Vector3().crossVectors(f, n)).setPosition(p.at);
+  };
+  const worldOf = (a: Attach): THREE.Matrix4 | null => {
+    if (a.to === 'gone') return null;
+    if (a.to === 'world') return a.m.clone();
+    if (a.to === 'palm') return palmMatrix(a.k).multiply(a.rel);
+    rig.bone(a.bone).updateWorldMatrix(true, false);
+    return rig.bone(a.bone).matrixWorld.clone().multiply(a.rel);
+  };
+  /** Hand a thing to a palm or a bone where it is now, or leave it in the world where it is. */
+  const attach = (name: string, to: 'world' | 'gone' | { palm: number } | { bone: string }) => {
+    const now = worldOf(propState[name]) ?? new THREE.Matrix4();
+    if (to === 'gone') propState[name] = { to: 'gone' };
+    else if (to === 'world') propState[name] = { to: 'world', m: now };
+    else if ('palm' in to) propState[name] = { to: 'palm', k: to.palm, rel: palmMatrix(to.palm).invert().multiply(now) };
+    else {
+      rig.bone(to.bone).updateWorldMatrix(true, false);
+      propState[name] = { to: 'bone', bone: to.bone, rel: rig.bone(to.bone).matrixWorld.clone().invert().multiply(now) };
+    }
+  };
+  const placed4 = (at: THREE.Vector3, q = new THREE.Quaternion()) => new THREE.Matrix4().compose(at, q, new THREE.Vector3(1, 1, 1));
+  const extras: Record<string, THREE.Object3D> = {};
+  const addExtra = (name: string, object: THREE.Object3D) => {
+    object.matrixAutoUpdate = false;
+    object.visible = false;
+    object.traverse((o) => (o.castShadow = true));
+    scene.add(object);
+    extras[name] = object;
+  };
+  addExtra('berry', new THREE.Mesh(new THREE.SphereGeometry(0.013, 12, 8), new THREE.MeshStandardMaterial({ color: 0x5a1f6e, roughness: 0.35 })));
+  addExtra('bush', new THREE.Mesh(new THREE.IcosahedronGeometry(1, 2), new THREE.MeshStandardMaterial({ color: 0x3f6b35, roughness: 0.9, flatShading: true })));
+  addExtra('axe', PLACEHOLDER_TOOLS.find((t) => t.id === 'axe')!.build!());
+  addExtra('slime', new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), new THREE.MeshStandardMaterial({ color: 0x3fa9f8, roughness: 0.2, transparent: true, opacity: 0.85 })));
+  addExtra('rabbit', new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), new THREE.MeshStandardMaterial({ color: 0xc9b9a0, roughness: 0.9 })));
+  /** The young slime: half the size of the one in the woods (0.33 m across, 0.23 m tall) and light enough to carry. */
+  const SLIME = { across: 0.33, tall: 0.23, kg: 5 };
+  const RABBIT = { length: 0.3, tall: 0.2 };
+  const placeProps = (props: Record<string, Attach> | undefined) => {
+    for (const m of [logMesh, mushroomMesh, appleMesh, shelf]) m.visible = !props;
+    for (const [name, object] of Object.entries(extras)) {
+      const a = props?.[name];
+      const m = a ? worldOf(a) : null;
+      object.visible = m !== null;
+      if (!m) continue;
+      if (name === 'slime') m.multiply(new THREE.Matrix4().makeScale(SLIME.across / 2, SLIME.tall / 2, SLIME.across / 2));
+      if (name === 'rabbit') m.multiply(new THREE.Matrix4().makeScale(RABBIT.tall / 2, RABBIT.tall / 2, RABBIT.length / 2));
+      object.matrix.copy(m);
+      object.matrixWorldNeedsUpdate = true;
+    }
+  };
+  /** The middle of his mouth, on the skin, in the head's own frame: found on the mesh, as the front of the lips under the nose. */
+  let mouthLocal: THREE.Vector3 | null = null;
+  const mouth = (): THREE.Vector3 => {
+    if (!mouthLocal) {
+      const was = clonePose(pose);
+      rig.solve(rig.standing);
+      const mesh = rig.mesh;
+      const pos = mesh.geometry.attributes.position;
+      const si = mesh.geometry.attributes.skinIndex;
+      const sw = mesh.geometry.attributes.skinWeight;
+      const head = mesh.skeleton.bones.findIndex((b) => /Head$/.test(b.name));
+      const face: THREE.Vector3[] = [];
+      for (let i = 0; i < pos.count; i++) {
+        let [best, most] = [0, -1];
+        for (let c = 0; c < 4; c++) if (sw.getComponent(i, c) > most) [most, best] = [sw.getComponent(i, c), si.getComponent(i, c)];
+        if (best !== head) continue;
+        const v = new THREE.Vector3().fromBufferAttribute(pos, i);
+        mesh.applyBoneTransform(i, v);
+        face.push(v.applyMatrix4(mesh.matrixWorld));
+      }
+      const nose = face.filter((v) => Math.abs(v.x) < 0.02).reduce((a, b) => (b.z > a.z ? b : a));
+      const lips = face.filter((v) => Math.abs(v.x) < 0.015 && v.y < nose.y - 0.025 && v.y > nose.y - 0.075).reduce((a, b) => (b.z > a.z ? b : a), nose.clone().add(new THREE.Vector3(0, -0.045, -0.015)));
+      mouthLocal = rig.bone('Head').worldToLocal(lips.clone());
+      rig.solve(was);
+    }
+    return rig.bone('Head').localToWorld(mouthLocal.clone());
+  };
+  const MORE = ['eat a low berry', 'eat a berry', 'eat a high berry', 'draw the axe', 'sit on the floor', 'pick up the slime', 'feed the rabbit', 'stretch', 'look at his hand'];
+  const BACKWARD: Record<string, string> = { 'put the axe back': 'draw the axe', 'stand up from the floor': 'sit on the floor', 'put the slime down': 'pick up the slime' };
+  /** A hand's grip moved with a thing it holds, the thing going from `was` to `now` (world matrices). */
+  const carriedGrip = (k: number, was: THREE.Matrix4, now: THREE.Matrix4): Grip => {
+    const m = now.clone().multiply(was.clone().invert()).multiply(palmMatrix(k));
+    const at = new THREE.Vector3().setFromMatrixPosition(m);
+    const f = new THREE.Vector3().setFromMatrixColumn(m, 0).normalize();
+    const n = new THREE.Vector3().setFromMatrixColumn(m, 1).normalize();
+    return { at, fingers: f, facing: n };
+  };
+  /** A free hand laid on the top of its knee, wherever the knee now is: on the skin of the thigh just above the knee. */
+  const onKnee = (k: number): Grip[] => onThighOf(k, 0.88);
+  /** A hand round the front of its own shin, `along` of the way down from the knee, the fingers toward the middle. */
+  const onShin = (k: number, along: number): Grip[] => {
+    const s = k ? 'Right' : 'Left';
+    const shin = rig.at(`${s}Foot`).sub(rig.at(`${s}Leg`)).normalize();
+    const forward = V(0, 0, 1).addScaledVector(shin, -shin.z).normalize();
+    const at = rig.onSurface(`${s}Leg`, along, forward).addScaledVector(forward, PALM_OFF + 0.004);
+    const inward = V(k ? 1 : -1, 0, 0);
+    return [0, 0.4, -0.4].map((turn) => ({ at, facing: forward.clone().negate(), fingers: inward.clone().applyAxisAngle(forward, turn).addScaledVector(forward, -inward.dot(forward)).normalize() }));
+  };
+  /** A hand on the top of its own thigh, `along` of the way from hip to knee, on the thigh's skin as the rig has it. */
+  const onThighOf = (k: number, along: number): Grip[] => {
+    const s = k ? 'Right' : 'Left';
+    const thigh = rig.at(`${s}Leg`).sub(rig.at(`${s}UpLeg`)).normalize();
+    const side = new THREE.Vector3().crossVectors(thigh, V(1, 0, 0)).normalize();
+    const up = side.y < 0 ? side.negate() : side;
+    const at = rig.onSurface(`${s}UpLeg`, along, up).addScaledVector(up, PALM_OFF + 0.004);
+    return [0, 0.4, -0.4].map((turn) => ({ at, facing: up.clone().negate(), fingers: thigh.clone().applyAxisAngle(up, turn).addScaledVector(up, -thigh.dot(up)).normalize() }));
+  };
+  /** The right hand to what it is offered, the body following; then the left laid on its knee, where the knee has come to. */
+  const withKnee = (offered: Grip[]): Array<Grip | null> => {
+    takeHold([pose.aim[0] && lastTaken[0] ? [lastTaken[0]] : null, offered]);
+    const right = lastTaken[1]!;
+    move((p) => (p.rests = [['LeftUpLeg', 'LeftLeg'], null]));
+    return takeHold([onKnee(0), [right]]);
+  };
+  /** The free left hand held a little forward, going with the chest: hanging, it goes into the thigh as he gets low. */
+  const leftForward = () =>
+    move((p) => {
+      rig.solve(p);
+      p.hang[0] = false;
+      p.aim[0] = false;
+      p.pinned = false;
+      // Where it hangs standing, out from the thigh, and a little forward and up: clear of the body.
+      p.hand[0].copy(chestBone().worldToLocal(rig.standing.handWorld[0].clone().add(V(0.04, 0.1, 0.14))));
+    });
+  /** A free left hand on the top of its thigh, toward the knee by `along` (0 at the hip, 1 at the knee). */
+  const onThigh = (along: number): Grip[] => onThighOf(0, along);
+  /**
+   * Down to a place in steps, the right hand going to it and the left sliding down the thigh to the knee: each step
+   * the right hand first, the left after it, onto the thigh where it has come to. A key at each step.
+   */
+  const goDown = (keys: Key[], target: Grip[], keyName: string, seconds: number, steps = 3) => {
+    const from = rig.palm(1).at;
+    const end = choose(1, target);
+    // A hand laid on the body lies flat, the thumb along the fingers: curled, it goes round into the thigh.
+    const flatHand = () =>
+      move((p) => {
+        p.fingers[0] = p.fingers[0].map((x, i) => (i < 3 ? 0.05 : Math.min(x, 0.12)));
+        p.thumbRound[0] = 0;
+        p.rests = [['LeftUpLeg', 'LeftLeg', 'Hips', 'Spine', 'Spine1'], p.rests?.[1] ?? null];
+      });
+    if (!pose.aim[0]) {
+      flatHand();
+      takeHold([onThigh(0.35), pose.aim[1] && lastTaken[1] ? [lastTaken[1]] : null]);
+    }
+    for (let n = 1; n <= steps; n++) {
+      const share = n / steps;
+      const toward = n === steps ? target : [{ ...end, at: from.clone().lerp(end.at, share) }];
+      takeHold([lastTaken[0] ? [lastTaken[0]] : null, toward]);
+      const right = lastTaken[1]!;
+      flatHand();
+      thighAlong = Math.max(thighAlong, 0.35 + 0.53 * share);
+      const short = palmShort(takeHold([onThigh(thighAlong), [right]]));
+      keys.push(keyNow(n === steps ? keyName : `toward ${keyName}`, seconds / steps, null, none0, short));
+    }
+  };
+  const none0 = new THREE.Vector3();
+  /**
+   * Up from a crouch as a person gets up: both hands flat on the thighs, pushing, the hips raised a step at a time
+   * and the body solved at each (straight up from the crouch the ankles go past their ease).
+   */
+  const riseUp = (keys: Key[], seconds: number, steps = 3) => {
+    const flat = (k: number) =>
+      move((p) => {
+        p.fingers[k] = p.fingers[k].map((x, i) => (i < 3 ? 0.05 : Math.min(x, 0.12)));
+        p.thumbRound[k] = 0;
+      });
+    flat(0);
+    flat(1);
+    move((p) => (p.rests = [['LeftUpLeg', 'LeftLeg', 'Hips', 'Spine', 'Spine1'], ['RightUpLeg', 'RightLeg', 'Hips', 'Spine', 'Spine1']]));
+    const from = pose.hips.clone();
+    takeHold([onThighOf(0, 0.8), onThighOf(1, 0.8)]);
+    keys.push(keyNow('hands on his thighs', seconds / (steps + 1), null, none0));
+    for (let n = 1; n <= steps; n++) {
+      const to = from.clone().lerp(rig.standing.hips, n / steps);
+      api.pull('hips', to.x, to.y, to.z);
+      const along = 0.8 - 0.45 * (n / steps);
+      keys.push(keyNow('rises', seconds / (steps + 1), null, none0, palmShort(takeHold([onThighOf(0, along), onThighOf(1, along)]))));
+    }
+    api.letGo();
+    move((p) => {
+      p.aim = [false, false];
+      p.rests = undefined;
+    });
+    openHand(0);
+    openHand(1);
+  };
+  const none0b = 0;
+  /** How far down the thigh the resting hand has slid: it only goes on toward the knee. */
+  let thighAlong = 0;
+  /** The fingers as they hang, open. */
+  const openHand = (k: number) => move((p) => (p.fingers[k] = [...rig.standing.fingers[k]]));
+  const buildMore = (name: string): Key[] => {
+    building = true;
+    propState = {};
+    thighAlong = 0;
+    const none = V(0, 0, 0);
+    // Lifting from the ground is held to the log's cap (docs/pose-lab.md, eighth round); the rest to 70%.
+    api.cap(name === 'pick up the slime' || name === 'sit on the floor' ? 0.8 : 0.7);
+    api.preset('stand');
+    move((p) => (p.load = 0));
+    const keys: Key[] = [];
+    const stand = () => {
+      const q = clonePose(rig.standing);
+      q.fingers = [[...pose.fingers[0]], [...pose.fingers[1]]];
+      q.load = pose.load;
+      q.rests = undefined;
+      move((p) => Object.assign(p, q));
+    };
+    if (name === 'eat a low berry' || name === 'eat a berry' || name === 'eat a high berry') {
+      // A berry on a bush ahead of him and to his right, low, at his waist, or up over his head; the right hand takes it
+      // in the fingertips and brings it to his mouth.
+      const height = { 'eat a low berry': 0.24, 'eat a berry': 0.82, 'eat a high berry': 1.5 }[name];
+      // (At his waist it hangs a little further out: nearer, the forearm brushes his belly on the way.)
+      const berry = height < 1.2 ? V(-0.22, height, 0.42) : V(-0.13, height, 0.36);
+      const bush = berry.clone().add(V(-0.02, 0.02, 0.2));
+      propState.bush = { to: 'world', m: placed4(bush).multiply(new THREE.Matrix4().makeScale(0.2, 0.2, 0.2)) };
+      propState.berry = { to: 'world', m: placed4(berry) };
+      inTheWay = roundThing(bush, 0.19);
+      keys.push(keyNow('stands', 0, null, none));
+      const from = [V(0, 0, -1), V(0, 0.5, -1), V(0, -0.6, -1), V(0.5, 0.2, -1), V(0, 1, -0.4), V(-0.5, 0, -1), V(-0.4, -0.5, -1), V(0.3, -0.4, -1)];
+      const offered = [0, 1.57, 3.14, -1.57].flatMap((turn) => from.map((f) => pinch(1, berry, 0.013, f, turn)));
+      // Low, the left hand slides down its thigh as he goes down (hanging, it goes into the thigh).
+      if (height < 0.5) goDown(keys, offered, 'reaches it', 1.1, 3);
+      else reachTo(keys, 1, offered, 'reaches it', height > 1.2 ? 0.9 : 0.75);
+      fingersSaid = grasp(roundThing(berry, 0.013));
+      keys.push(keyNow('closes on it', 0.18, null, none));
+      attach('berry', { palm: 1 });
+      fingersSaid = '';
+      // Picked: the hand comes back a little, and the berry leaves the bush.
+      const g = lastTaken[1]!;
+      // (Out and up a little, away from the bush: straight back toward him the forearm meets his thigh when low.)
+      const back = { ...g, at: g.at.clone().add(V(-0.03, 0.03, -0.035)) };
+      keys.push(keyNow('picks it', 0.22, null, none, palmShort(takeHold([null, [back]]))));
+      inTheWay = null;
+      // The hand comes away from the bush and up before his chest by places out in front of him: straight to the
+      // mouth from the bush, the forearm goes through the thigh or the chest.
+      if (height < 0.5) keys.push(keyNow('comes up with it', 0.55, null, none, palmShort(takeHold([null, holdAt(1, V(-0.2, 0.45, 0.44))]))));
+      if (height < 0.5) {
+        // Up again, the left hand going from the thigh to where it hangs when he stands, as an aimed hand: let go
+        // to hang at once, a hand is blended toward where it was last aimed, and through the waist.
+        const was = clonePose(pose);
+        rig.solve(rig.standing);
+        const hangs = rig.palm(0);
+        rig.solve(was);
+        move((p) => (p.rests = undefined));
+        openHand(0);
+        keys.push(keyNow('brings it up', 0.6, null, none, palmShort(takeHold([[{ at: hangs.at, fingers: hangs.fingers, facing: hangs.facing }], holdAt(1, V(-0.18, 0.98, 0.34))]))));
+        move((p) => {
+          p.aim[0] = false;
+          p.hang[0] = true;
+        });
+      } else if (height < 1.2) keys.push(keyNow('brings it up', 0.45, null, none, palmShort(takeHold([null, holdAt(1, V(-0.18, 0.98, 0.34))]))));
+      // To the mouth: held in the fingertips, the fingers coming from below and to the side.
+      const lips = mouth();
+      const at = lips.clone().add(V(0, -0.004, 0.016));
+      // Every way the fingers can come at it from in front, below or his right side, turned every way: the one that costs the arm least is taken.
+      const ways: THREE.Vector3[] = [];
+      for (const x of [-1, -0.5, 0, 0.4]) for (const y of [-1, -0.5, 0, 0.5]) for (const z of [0, 0.5, 1]) if (x || y || z) ways.push(V(x, y, z).normalize());
+      const toMouth = [0, 0.8, 1.57, 2.4, 3.14, -2.4, -1.57, -0.8].flatMap((turn) => ways.map((f) => pinch(1, at, 0.013, f, turn)));
+      // From over his head, down in front of his face first: straight to the mouth the elbow swings out past its range.
+      // (Held as it was picked: turned to a new way of holding on the way down, the forearm rolls over past its end.)
+      if (height > 1.2) keys.push(keyNow('brings it down', 0.4, null, none, palmShort(takeHold([null, [{ ...lastTaken[1]!, at: V(-0.2, 1.3, 0.36) }]]))));
+      keys.push(keyNow('brings it near', 0.35, null, none, palmShort(takeHold([null, toMouth.map((g) => ({ ...g, at: g.at.clone().add(V(-0.05, -0.12, 0.1)) }))]))));
+      keys.push(keyNow('to his mouth', height > 1.2 ? 0.75 : 0.6, null, none, palmShort(takeHold([null, toMouth]))));
+      attach('berry', 'gone');
+      keys.push(keyNow('eats it', 0.22, null, none));
+      // The hand goes away from the face and down in front of him, and then hangs, as he chews: the head nods a little, twice.
+      keys.push(keyNow('lowers his hand', 0.4, null, none, palmShort(takeHold([null, holdAt(1, V(-0.27, 0.86, 0.3))]))));
+      move((p) => {
+        p.aim[1] = false;
+        p.hang[1] = true;
+      });
+      openHand(1);
+      stand();
+      move((p) => (p.nod += 0.07));
+      keys.push(keyNow('chews', 0.55, null, none));
+      move((p) => (p.nod -= 0.09));
+      keys.push(keyNow('chews', 0.3, null, none));
+      move((p) => (p.nod += 0.06));
+      keys.push(keyNow('chews', 0.3, null, none));
+      stand();
+      keys.push(keyNow('swallows', 0.4, null, none));
+    } else if (name === 'draw the axe') {
+      // The hand axe hangs head down from his belt at the right hip, as the game carries it (equipment.ts, hip_right):
+      // the hand closes on the top of the handle, lifts it out of the loop along its own line, and turns it up before him.
+      // (2 cm further out than the game's loop, clear of the thigh as it comes forward under it.)
+      const grip = V(-0.225, 0.74, -0.06);
+      const down = V(0.04, -1, -0.12).normalize();
+      const edge = V(-0.8, 0, -0.6);
+      edge.addScaledVector(down, -edge.dot(down)).normalize();
+      const hung = new THREE.Matrix4().makeBasis(edge, down, new THREE.Vector3().crossVectors(edge, down)).setPosition(grip);
+      propState.axe = { to: 'world', m: hung };
+      attach('axe', { bone: 'Hips' });
+      keys.push(keyNow('stands', 0, null, none));
+      const handle = grip.clone().addScaledVector(down, 0.055);
+      const offered = [0, 0.8, 1.57, 2.4, 3.14, -2.4, -1.57, -0.8].flatMap((round) => ([1, -1] as const).map((flip) => wrapAbout(handle, down, 0.021, round, flip)));
+      inTheWay = cylinder(handle.clone().addScaledVector(down, 0.17), down, 0.02, 0.4);
+      // The hips stay as they stand while the arm goes to it (the trunk may lean over it): the axe hangs from his own
+      // hips, so getting low to reach it takes it down with him.
+      placed.add('hips');
+      reachTo(keys, 1, offered, 'hand on the handle', 0.7);
+      fingersSaid = grasp(cylinder(handle, down, 0.021, 0.12));
+      keys.push(keyNow('closes on it', 0.2, null, none));
+      inTheWay = null;
+      fingersSaid = '';
+      attach('axe', { palm: 1 });
+      const held = worldOf(propState.axe)!;
+      // Out of the loop: up along the handle's own line, until the head is clear of the belt.
+      const out = held.clone().premultiply(new THREE.Matrix4().makeTranslation(...down.clone().multiplyScalar(-0.34).add(V(-0.08, 0, 0.06)).toArray()));
+      keys.push(keyNow('lifts it out', 0.4, null, none, palmShort(takeHold([null, [carriedGrip(1, held, out)]]))));
+      // Before him, the head up and a little forward, the edge ahead: the grip at his right hip's height.
+      const ready: Grip[] = [];
+      // Head up, forward, or still down and ahead of him, whichever the hand that took it can most easily hold.
+      for (const tilt of [0.15, 0.35, 0.55, 0.8, 1.1, 1.4, 2.2, 2.6]) for (const yaw of [-0.8, -0.5, -0.2, 0.1]) {
+        const upWay = V(Math.sin(yaw) * Math.sin(tilt), Math.cos(tilt), Math.cos(yaw) * Math.sin(tilt));
+        const edgeWay = V(Math.sin(yaw), 0, Math.cos(yaw)).addScaledVector(upWay, -Math.cos(yaw) * Math.sin(tilt)).normalize();
+        for (const at of [V(-0.27, 0.7, 0.18), V(-0.25, 0.76, 0.22), V(-0.24, 0.66, 0.24)]) {
+          const m = new THREE.Matrix4().makeBasis(edgeWay, upWay, new THREE.Vector3().crossVectors(edgeWay, upWay)).setPosition(at);
+          ready.push(carriedGrip(1, held, m));
+        }
+      }
+      // Round by a place out at his side and forward, the head turning up: straight from where it came out of the
+      // loop, the forearm goes across his waist.
+      const side = ready.map((g) => ({ ...g, at: rig.palm(1).at.lerp(g.at, 0.5).add(V(-0.13, 0.04, 0.05)) }));
+      placed.clear();
+      const mid = takeHold([null, side]);
+      keys.push(keyNow('brings it round', 0.35, null, none, palmShort(mid)));
+      keys.push(keyNow('holds it ready', 0.4, null, none, palmShort(takeHold([null, ready]))));
+      keys.push(keyNow('holds it ready', 0.6, null, none));
+    } else if (name === 'sit on the floor') {
+      // Down into a squat, the right hand going toward the ground ahead and the left held with the chest; the hands
+      // to the knees; then he rocks back onto his seat, the feet staying where they are, and sits with his knees up
+      // and his hands on them. (A hand flat on the ground behind him to lower himself is a wrist bent past its end
+      // with the forearm upright, and an arm in the lab takes no weight: docs/posing-without-clips.md.)
+      keys.push(keyNow('stands', 0, null, none));
+      const low = [0, 0.6, -0.6].map((turn) => ({ at: V(-0.26, 0.24, 0.36), fingers: V(Math.sin(turn) * -0.4, -0.6, 1).normalize(), facing: V(0.3, -1, 0).normalize() }));
+      goDown(keys, low, 'squats', 1.1);
+      move((p) => (p.rests = [['LeftUpLeg', 'LeftLeg', 'Hips', 'Spine', 'Spine1'], ['RightUpLeg', 'RightLeg', 'Hips', 'Spine', 'Spine1']]));
+      // The right hand up off the ground and out over its knee first: straight there, it goes through the thigh.
+      const over = onKnee(1).map((g) => ({ ...g, at: g.at.clone().add(V(-0.06, 0.12, 0.06)) }));
+      takeHold([[lastTaken[0]!], over]);
+      keys.push(keyNow('a hand up off the ground', 0.35, null, none));
+      keys.push(keyNow('hands to his knees', 0.4, null, none, palmShort(takeHold([onKnee(0), onKnee(1)]))));
+      const squat = clonePose(pose);
+      const knees = clonePose(squat);
+      knees.hips.set(0, 0.097, (squat.foot[0].z + squat.foot[1].z) / 2 - 0.4);
+      knees.lean = 0.05;
+      knees.heel = [0, 0];
+      // Back in steps, solved, the hands going round the front of the shins: the knees go round on an arc, and
+      // hands pressed on top of them sink into the thighs on the way.
+      move((p) => (p.rests = [['LeftUpLeg', 'LeftLeg', 'Hips', 'Spine', 'Spine1'], ['RightUpLeg', 'RightLeg', 'Hips', 'Spine', 'Spine1']]));
+      keys.push(keyNow('hands round his shins', 0.4, null, none, palmShort(takeHold([onShin(0, 0.15), onShin(1, 0.15)]))));
+      for (const share of [0.25, 0.5, 0.75]) {
+        api.put(lerpPose(squat, knees, share));
+        takeHold([onShin(0, 0.15), onShin(1, 0.15)]);
+        keys.push({ ...keyNow('rocks back', 0.15, null, none), moving: true });
+      }
+      api.put(knees);
+      const sat = takeHold([onShin(0, 0.2), onShin(1, 0.2)]);
+      keys.push({ ...keyNow('onto the ground', 0.2, null, none, palmShort(sat)), moving: true });
+      move((p) => (p.nod -= 0.05));
+      keys.push(keyNow('sits, knees up', 0.8, null, none));
+      move((p) => (p.nod += 0.1));
+      keys.push(keyNow('sits, knees up', 1.6, null, none));
+    } else if (name === 'pick up the slime') {
+      // A young slime before him on the ground: both hands under its sides, the body going down to it, and up to
+      // his chest, where he holds it.
+      const at = V(0, SLIME.tall / 2, 0.4);
+      propState.slime = { to: 'world', m: placed4(at) };
+      const shape = (c: THREE.Vector3) => (q: THREE.Vector3) => {
+        const d = q.clone().sub(c);
+        return Math.hypot(d.x / (SLIME.across / 2), d.y / (SLIME.tall / 2), d.z / (SLIME.across / 2)) * Math.min(SLIME.across, SLIME.tall) / 2 - Math.min(SLIME.across, SLIME.tall) / 2;
+      };
+      const sides = (c: THREE.Vector3, k: number): Grip[] => {
+        const side = k ? -1 : 1;
+        return [-0.25, -0.1, 0.1].flatMap((under) =>
+          [-0.4, 0, 0.4].map((round) => {
+            const out = V(side * Math.cos(round), under, Math.sin(round)).normalize();
+            const on = c.clone().add(V(out.x * SLIME.across / 2, out.y * SLIME.tall / 2, out.z * SLIME.across / 2)).addScaledVector(out, PALM_OFF);
+            return { at: on, facing: out.clone().negate(), fingers: V(0, -0.2, 1).addScaledVector(out, -V(0, -0.2, 1).dot(out)).normalize() };
+          })
+        );
+      };
+      keys.push(keyNow('stands', 0, null, none));
+      const first = [0, 1].map((k) => choose(k, sides(at, k)));
+      keys.push(keyNow('goes down to it', 0.8, null, none, palmShort(takeHold(first.map((g, k) => [{ ...g, at: rig.palm(k).at.lerp(g.at, 0.5) }]) as [Grip[], Grip[]]))));
+      keys.push(keyNow('hands under it', 0.6, null, none, palmShort(takeHold([sides(at, 0), sides(at, 1)]))));
+      fingersSaid = grasp(shape(at));
+      api.enforce(false);
+      move((p) => (p.load = SLIME.kg));
+      api.enforce(true);
+      keys.push(keyNow('takes its weight', 0.35, null, none));
+      fingersSaid = '';
+      attach('slime', { palm: 0 });
+      const held = worldOf(propState.slime)!;
+      const grips = [carriedGrip(0, held, held), carriedGrip(1, held, held)];
+      const carry = (to: THREE.Vector3, keyName: string, seconds: number, steps: number) => {
+        const from = new THREE.Vector3().setFromMatrixPosition(worldOf(propState.slime)!);
+        for (let n = 1; n <= steps; n++) {
+          const there = placed4(from.clone().lerp(to, n / steps));
+          const moved = [0, 1].map((k) => {
+            const g = grips[k];
+            const m = there.clone().multiply(held.clone().invert());
+            return { at: g.at.clone().applyMatrix4(m), fingers: g.fingers, facing: g.facing };
+          });
+          keys.push(keyNow(n === steps ? keyName : `toward ${keyName}`, seconds / steps, null, none, palmShort(takeHold([[moved[0]], [moved[1]]]))));
+        }
+      };
+      carry(V(0, 0.45, 0.34), 'lifts it', 0.7, 2);
+      carry(V(0, 0.92, 0.3), 'holds it to him', 0.8, 2);
+      // A small lift of it, twice: it is alive in his hands.
+      carry(V(0, 0.96, 0.31), 'lifts it a little', 0.45, 1);
+      carry(V(0, 0.92, 0.3), 'holds it to him', 0.45, 1);
+      carry(V(0, 0.96, 0.31), 'lifts it a little', 0.45, 1);
+      carry(V(0, 0.92, 0.3), 'holds it to him', 0.6, 1);
+    } else if (name === 'feed the rabbit') {
+      // A berry on his open right palm; he goes down slowly before a rabbit and holds it out low and still; it is
+      // eaten; his left hand strokes the rabbit's back; he stands.
+      const bunny = V(-0.14, RABBIT.tall / 2, 0.62);
+      propState.rabbit = { to: 'world', m: placed4(bunny, new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), Math.PI)) };
+      // Held out flat, palm up, or turned up toward his middle as a hand most easily is low down.
+      const startDown = keys.length;
+      const offer = (at: THREE.Vector3): Grip[] =>
+        [0, 0.3, -0.3, 0.6].flatMap((turn) =>
+          [V(0, 1, 0), V(0.4, 1, 0), V(0.8, 1, 0), V(1, 0.6, 0)].map((up) => {
+            const facing = up.clone().normalize();
+            const f = V(Math.sin(turn) * 0.5, -0.25, 1);
+            return { at, fingers: f.addScaledVector(facing, -f.dot(facing)).normalize(), facing };
+          })
+        );
+      takeHold([null, offer(V(-0.17, 0.82, 0.24))]);
+      move((p) => (p.fingers[1] = p.fingers[1].map((x, i) => (i < 3 ? x * 0.5 : x * 0.4))));
+      const palm = rig.palm(1);
+      propState.berry = { to: 'world', m: placed4(palm.at.clone().addScaledVector(palm.facing, 0.016)) };
+      attach('berry', { palm: 1 });
+      keys.push(keyNow('stands, a berry in his hand', 0, null, none));
+      const firstDown = keys.length;
+      const low = V(-0.18, 0.26, 0.43);
+      goDown(keys, offer(low.clone().add(V(-0.04, 0.16, -0.06))), 'crouches slowly', 1.0);
+      goDown(keys, offer(low), 'holds it out', 0.9, 2);
+      const heldOut = keys.length - 1;
+      keys.push(keyNow('waits', 1.4, null, none));
+      attach('berry', 'gone');
+      keys.push(keyNow('it is eaten', 0.3, null, none));
+      // Having eaten, it comes a hop nearer, to his hand.
+      bunny.z -= 0.16;
+      propState.rabbit = { to: 'world', m: placed4(bunny, new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), Math.PI)) };
+      // The same hand, empty now, over its back and along it toward its tail, twice; the left stays on its knee.
+      // (Its head, which is at his hand: stroking along its back is at the very end of his reach, crouched.)
+      const back = bunny.clone().add(V(0, RABBIT.tall / 2 - 0.03, -0.09));
+      const down = keys.length;
+      const stroke = (at: THREE.Vector3): Grip[] => [0, 0.4, -0.4].map((turn) => ({ at: at.clone().add(V(0, PALM_OFF + 0.02, 0)), fingers: V(Math.sin(turn), -0.1, Math.cos(turn)).normalize(), facing: V(0, -1, 0) }));
+      inTheWay = (q: THREE.Vector3) => {
+        const d = q.clone().sub(bunny);
+        return Math.hypot(d.x / (RABBIT.tall / 2), d.y / (RABBIT.tall / 2), d.z / (RABBIT.length / 2)) * (RABBIT.tall / 2) - RABBIT.tall / 2;
+      };
+      openHand(1);
+      // It comes to his hand: where the hand gets to, reaching for its head, is where its head is.
+      const before = clonePose(pose);
+      goDown([], stroke(back.clone().add(V(0, 0.03, -0.06))), 'reach', 0.7, 2);
+      const reached = rig.palm(1).at.sub(V(0, PALM_OFF + 0.05, 0));
+      api.put(before);
+      bunny.add(reached.clone().sub(back));
+      back.copy(reached);
+      propState.rabbit = { to: 'world', m: placed4(bunny, new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), Math.PI)) };
+      goDown(keys, stroke(back.clone().add(V(0, 0.03, -0.06))), 'reaches to stroke it', 0.7, 2);
+      for (const [z, sec] of [[0.05, 0.6], [-0.04, 0.4], [0.05, 0.6]] as const) goDown(keys, stroke(back.clone().add(V(0, 0, z))), 'strokes it', sec, 1);
+      inTheWay = null;
+      move((p) => {
+        p.aim = [false, false];
+        p.hang = [true, true];
+      });
+      openHand(0);
+      openHand(1);
+      // Up the way he came down, the hand empty now: each of those poses was solved going down.
+      void down;
+      void startDown;
+      const now = { ...propState };
+      keys.push({ ...keys[heldOut], name: 'draws his hand back', seconds: 0.5, props: now });
+      for (let i = heldOut - 1; i >= firstDown - 1; i--) keys.push({ ...keys[i], name: 'gets up', seconds: keys[i + 1].seconds, props: now });
+      api.put(keys[keys.length - 1].pose);
+      move((p) => {
+        p.aim = [false, false];
+        p.hang = [true, true];
+        p.rests = undefined;
+      });
+      openHand(0);
+      openHand(1);
+      stand();
+      keys.push(keyNow('stands', 0.6, null, none));
+    } else if (name === 'stretch') {
+      keys.push(keyNow('stands', 0, null, none));
+      // Forward first, then up: straight up from hanging folds the elbows hard on the way.
+      api.pullBoth([0.2, 1.05, 0.42], [-0.2, 1.05, 0.42]);
+      keys.push(keyNow('arms forward', 0.6, null, none));
+      api.pullBoth([0.27, 1.62, 0.06], [-0.27, 1.62, 0.06]);
+      move((p) => (p.nod -= 0.2));
+      keys.push(keyNow('reaches up', 0.8, null, none));
+      move((p) => (p.heel = [0.25, 0.25]));
+      keys.push(keyNow('on his toes', 0.7, null, none));
+      keys.push(keyNow('holds it', 0.6, null, none));
+      move((p) => (p.heel = [0, 0]));
+      keys.push(keyNow('down off his toes', 0.5, null, none));
+      api.pullBoth([0.3, 1.1, 0.3], [-0.3, 1.1, 0.3]);
+      keys.push(keyNow('brings his arms down', 0.7, null, none));
+      move((p) => {
+        p.aim = [false, false];
+        p.hang = [true, true];
+      });
+      stand();
+      keys.push(keyNow('lets his arms fall', 0.7, null, none));
+    } else if (name === 'look at his hand') {
+      keys.push(keyNow('stands', 0, null, none));
+      const look = V(-0.12, 1.05, 0.3);
+      takeHold([null, [0, 0.4, 0.8].map((turn) => ({ at: look, fingers: V(-0.2 + turn * 0.3, 0.3, 1).normalize(), facing: V(0.2, 1, -0.3 + turn * 0.2).normalize() }))]);
+      move((p) => {
+        p.nod += 0.35;
+        p.turn -= 0.25;
+      });
+      keys.push(keyNow('looks at his hand', 1.0, null, none));
+      move((p) => (p.fingers[1] = p.fingers[1].map((x) => x + 0.5)));
+      keys.push(keyNow('closes it', 0.6, null, none));
+      openHand(1);
+      keys.push(keyNow('opens it', 0.6, null, none));
+      move((p) => {
+        p.aim[1] = false;
+        p.hang[1] = true;
+      });
+      stand();
+      keys.push(keyNow('lets it fall', 0.9, null, none));
+    }
+    fingersSaid = '';
+    inTheWay = null;
+    building = false;
+    gripFaults.set(name, { ...faults });
+    acts.set(name, keys);
+    return keys;
+  };
   const heldOffset = new THREE.Vector3();
   let playing: { keys: Key[]; t: number; name: string } | null = null;
   const acts = new Map<string, Key[]>();
@@ -1124,12 +1698,13 @@ export async function startPoseLab(): Promise<void> {
     };
     mushroomMesh.position.copy(held === 'mushroom' ? inPalm(0) : MUSHROOM);
     appleMesh.position.copy(held === 'apple' ? inPalm(1) : APPLE);
+    placeProps(propsNow);
   };
   const keyNow = (name: string, seconds: number, held: Thing, offset: THREE.Vector3, sent: Array<[string, THREE.Vector3]> | number = []): Key => {
     const worst = [...reading.joints].sort((a, b) => b.stress - a.stress)[0];
     const short = typeof sent === 'number' ? [sent] : sent.map(([bone, to]) => rig.at(bone).distanceTo(to));
-    const note = `${worst.name} ${(worst.stress * 100).toFixed(0)}%${held === 'log' ? `, carrying ${pose.load.toFixed(0)} of ${LOG.kg} kg` : ''}${reading.broken.length ? `, BROKEN ${reading.broken[0].text}` : ''}${short.length ? `, hands ${(Math.max(...short) * 100).toFixed(0)} cm short` : ''}`;
-    return { name, seconds, pose: clonePose(pose), held, offset: offset.clone(), note: fingersSaid ? `${note}; ${fingersSaid}` : note };
+    const note = `${worst.name} ${(worst.stress * 100).toFixed(0)}%${held === 'log' ? `, carrying ${pose.load.toFixed(0)} of ${LOG.kg} kg` : ''}${reading.broken.length ? `, BROKEN ${reading.broken[0].text}` : ''}${short.length ? `, hands ${(Math.max(...short) * 100).toFixed(0)} cm short` : ''}${short.length && Math.max(...short) > 0.03 && stopped.length ? ` (stopped by ${[...new Set(stopped.map((b) => b.text))].slice(0, 3).join('; ')})` : ''}`;
+    return { name, seconds, pose: clonePose(pose), held, offset: offset.clone(), note: fingersSaid ? `${note}; ${fingersSaid}` : note, props: building ? { ...propState } : undefined };
   };
   /** What the last closing of the hands said, for the next key's note. */
   let fingersSaid = '';
@@ -1145,6 +1720,7 @@ export async function startPoseLab(): Promise<void> {
     if (name === 'pick up the log' && rig.cap < 0.8) api.cap(0.8);
     api.preset('stand');
     move((p) => (p.load = 0));
+    if (MORE.includes(name)) return buildMore(name);
     const keys: Key[] = [keyNow('stands', 0, null, none)];
     if (name === 'pick up the log') {
       // Where a hand can take a log lying across in front of him: wrapped round it near an end (over it while it
@@ -1227,11 +1803,18 @@ export async function startPoseLab(): Promise<void> {
     const [a, b] = [keys[i - 1], keys[i]];
     const u = Math.min(1, Math.max(0, (t - from) / Math.max(b.seconds, 1e-3)));
     const ease = u * u * u * (10 - 15 * u + 6 * u * u);
+    propsNow = ease > 0.5 ? b.props : a.props;
+    movingNow = b.moving === true;
     return { q: lerpPose(a.pose, b.pose, ease), held: ease > 0.5 ? b.held : a.held, offset: a.offset.clone().lerp(b.offset, ease), key: b.name };
   };
   const lengthOf = (keys: Key[]) => keys.reduce((sum, k) => sum + k.seconds, 0);
   /** An action's keys, built if they are not yet; putting the log down is picking it up gone through backwards. */
   const keysOf = (name: string): Key[] => {
+    const backward = BACKWARD[name];
+    if (backward) {
+      const up = acts.get(backward) ?? build(backward);
+      return up.map((k, i) => ({ ...up[up.length - 1 - i], seconds: i === 0 ? 0 : up[up.length - i].seconds }));
+    }
     if (name === 'put the log down') {
       const up = acts.get('pick up the log') ?? build('pick up the log');
       if (rig.cap < 0.8) api.cap(0.8);
@@ -1266,6 +1849,21 @@ export async function startPoseLab(): Promise<void> {
   };
   /** The props drawn in the lab, by name, for the bake to say where each is in every frame. */
   const propMeshes: Record<string, THREE.Object3D> = { log: logMesh, mushroom: mushroomMesh, apple: appleMesh };
+  /** Points along the things that are out and rigid, each with a radius: what is held must not go through him either. */
+  const thingPoints = (): Array<[string, Array<[THREE.Vector3, number]>]> => {
+    const out: Array<[string, Array<[THREE.Vector3, number]>]> = [];
+    const axe = extras.axe;
+    if (axe.visible) {
+      axe.updateMatrixWorld();
+      const along = [0.05, 0.12, 0.2, 0.28].map((y): [THREE.Vector3, number] => [V(0, y, 0).applyMatrix4(axe.matrixWorld), 0.02]);
+      out.push(['axe', [...along, [V(0.04, 0.335, 0).applyMatrix4(axe.matrixWorld), 0.035], [V(0.11, 0.335, 0).applyMatrix4(axe.matrixWorld), 0.03]]]);
+    }
+    if (logMesh.visible) {
+      logMesh.updateMatrixWorld();
+      out.push(['log', [-0.25, -0.1, 0, 0.1, 0.25].map((y): [THREE.Vector3, number] => [V(0, y, 0).applyMatrix4(logMesh.matrixWorld), 0.1])]);
+    }
+    return out;
+  };
   const bake = (name: string, fps = 30) => {
     const m = motionOf(name);
     const was = rig.cap;
@@ -1274,14 +1872,15 @@ export async function startPoseLab(): Promise<void> {
     const count = m.loop ? Math.round(m.duration * fps) : Math.round(m.duration * fps) + 1;
     const frames: number[][] = [];
     const props: Record<string, number[][]> = {};
-    const check = { frames: count, brokeIn: 0, first: '', byRule: {} as Record<string, number>, mostStress: 0, mostAt: '', skinCm: 0, peaks: [] as string[], kinds: [] as string[] };
+    const check = { frames: count, brokeIn: 0, first: '', byRule: {} as Record<string, number>, mostStress: 0, mostAt: '', skinCm: 0, peaks: [] as string[], kinds: [] as string[], thingCm: 0, thingIn: '' };
     const peaks = new Map<string, { stress: number; at: string }>();
     const rules = new Map<string, string>();
     for (let n = 0; n < count; n++) {
       const t = m.loop ? (n / count) * m.duration : Math.min(m.duration, n / fps);
+      movingNow = false;
       const at = m.at(t);
       const r = rig.read(at.q);
-      const broken = r.broken.filter((b) => !m.skip.includes(b.rule));
+      const broken = r.broken.filter((b) => !m.skip.includes(b.rule) && !(movingNow && b.rule === 'balance'));
       if (broken.length) {
         check.brokeIn++;
         if (!check.first) check.first = `${t.toFixed(2)} s (${at.key}): ${broken[0].text}`;
@@ -1292,14 +1891,28 @@ export async function startPoseLab(): Promise<void> {
       for (const j of r.joints) if (j.stress > (peaks.get(j.name)?.stress ?? 0)) peaks.set(j.name, { stress: j.stress, at: `${t.toFixed(2)} s: ${j.note}` });
       for (const b of broken) if (!rules.has(b.text.replace(/[\d.-]+/g, '#'))) rules.set(b.text.replace(/[\d.-]+/g, '#'), `${t.toFixed(2)} s: ${b.text}`);
       if (n % 3 === 0) for (const h of skin.measure()) check.skinCm = Math.max(check.skinCm, Number(h.cm.toFixed(1)));
+      // And what he holds: the axe along its handle and its head, the log along its length; how deep in his body.
+      placeThings(at.held, at.offset);
+      for (const [thing, points] of thingPoints()) {
+        for (const [point, radius] of points) {
+          const hit = rig.inBody(point, radius);
+          if (hit.depth > check.thingCm / 100) {
+            check.thingCm = Number((hit.depth * 100).toFixed(1));
+            check.thingIn = `the ${thing} in the ${hit.into} at ${t.toFixed(2)} s (${at.key})`;
+          }
+        }
+      }
       const hips = bones.find((b) => /Hips$/.test(b.name))!;
       frames.push([...hips.position.toArray().map((v) => Number(v.toFixed(5))), ...bones.flatMap((b) => b.quaternion.toArray().map((v) => Number(v.toFixed(5))))]);
       placeThings(at.held, at.offset);
-      for (const [prop, mesh] of Object.entries(propMeshes)) {
-        if (!mesh.visible) continue;
+      for (const [prop, mesh] of [...Object.entries(propMeshes), ...Object.entries(extras)]) {
+        if (!mesh.visible) {
+          if (props[prop]) props[prop].push([]);
+          continue;
+        }
         mesh.updateMatrixWorld();
         const q = mesh.getWorldQuaternion(new THREE.Quaternion());
-        (props[prop] ??= []).push([...mesh.getWorldPosition(new THREE.Vector3()).toArray(), ...q.toArray()].map((v) => Number(v.toFixed(4))));
+        (props[prop] ??= Array.from({ length: n }, () => [] as number[])).push([...mesh.getWorldPosition(new THREE.Vector3()).toArray(), ...q.toArray()].map((v) => Number(v.toFixed(4))));
       }
     }
     rig.cap = was;

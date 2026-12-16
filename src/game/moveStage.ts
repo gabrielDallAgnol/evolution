@@ -1,0 +1,606 @@
+/**
+ * The move stage: the hero's baked moves (public/assets/hero/moves, made in the pose lab: moveBook.ts) played on his
+ * real body in the game's daylight, with the real slime and rabbit, and filmed. http://localhost:5173/?stage
+ *
+ * Nothing here works out a pose: every bone's turn in every frame is what the pose lab baked, after its rules judged
+ * that frame. The stage only places things and moves the camera.
+ *
+ * From a script: `__STAGE__.film('berries')` records a scene to a video and returns it as a data address;
+ * `__STAGE__.at('berries', 3.2)` shows one moment of it, to take a still. See docs/hero-moves.md.
+ */
+import * as THREE from 'three';
+import { addDaylight, setPicture, SUN_OFFSET } from './daylight';
+import { loadBodyGlb } from './assets';
+import { tidySkinWeights } from './skinWeights';
+import { PoseRig } from './poseRig';
+import { PLACEHOLDER_TOOLS } from './equipment';
+import { Slime } from './slime';
+import { Rabbit } from './rabbit';
+import type { Level } from './level';
+
+interface Baked {
+  name: string;
+  fps: number;
+  duration: number;
+  loop: boolean;
+  speed: number;
+  bones: string[];
+  frames: number[][];
+  props: Record<string, number[][]>;
+}
+
+/** One move in a scene: from `start` seconds, played at `rate`, as many seconds as `hold` (a loop goes round). */
+interface Part {
+  move: string;
+  start: number;
+  hold?: number;
+  /** Walking or running: he goes forward along +z at the move's own speed. */
+  travel?: boolean;
+  /** A second move it blends toward over its length (walk into run), at the same point of the stride. */
+  into?: string;
+}
+interface Scene {
+  parts: Part[];
+  length: number;
+  /** Where the camera is and looks, at a time (the hero's place given, for a scene where he travels). */
+  camera: (t: number, hero: THREE.Vector3) => { from: THREE.Vector3; to: THREE.Vector3; fov: number };
+  /** Which of the stage's things are out for it. */
+  set: Array<'bush' | 'log' | 'slime' | 'rabbit' | 'belt'>;
+  /** What the animals do, by time. */
+  animals?: (t: number, dt: number) => void;
+}
+
+const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+const smooth = (u: number) => {
+  const x = Math.min(1, Math.max(0, u));
+  return x * x * (3 - 2 * x);
+};
+/** A camera that goes from one place to another over a time, easing in and out. */
+const dolly = (t: number, t0: number, t1: number, a: THREE.Vector3, b: THREE.Vector3) => a.clone().lerp(b, smooth((t - t0) / (t1 - t0)));
+/** Round him at a height and distance, from one angle to another over the time, looking at a point. */
+const orbit = (t: number, t0: number, t1: number, from: number, to: number, far: number, up: number, at: THREE.Vector3) => {
+  const a = from + (to - from) * smooth((t - t0) / (t1 - t0));
+  return at.clone().add(V(Math.sin(a) * far, up, Math.cos(a) * far));
+};
+
+export async function startMoveStage(): Promise<void> {
+  document.getElementById('app')?.remove();
+  document.getElementById('toast')?.remove();
+  document.title = 'Move stage';
+  document.body.style.cssText = 'margin:0;overflow:hidden;background:#000';
+  const said = document.createElement('div');
+  said.style.cssText = 'position:fixed;left:8px;top:8px;font:13px ui-monospace,Menlo,monospace;color:#fff;z-index:2;text-shadow:0 1px 2px #000';
+  document.body.appendChild(said);
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  setPicture(renderer);
+  renderer.domElement.style.cssText = 'display:block';
+  document.body.appendChild(renderer.domElement);
+  const scene = new THREE.Scene();
+  const sky = new THREE.Color(0xa9c3d8);
+  scene.background = sky;
+  scene.fog = new THREE.Fog(sky, 14, 46);
+  const sun = addDaylight(scene);
+  const camera = new THREE.PerspectiveCamera(35, 16 / 9, 0.05, 120);
+
+  // ----- The ground: a meadow with grass that shows the ground going by -----
+  const grassTexture = (() => {
+    const c = document.createElement('canvas');
+    c.width = c.height = 512;
+    const g = c.getContext('2d')!;
+    g.fillStyle = '#5f7a3f';
+    g.fillRect(0, 0, 512, 512);
+    let luck = 7;
+    const chance = () => (luck = (Math.imul(luck, 1664525) + 1013904223) >>> 0) / 4294967296;
+    for (let i = 0; i < 9000; i++) {
+      const [x, y] = [chance() * 512, chance() * 512];
+      const shade = 70 + chance() * 60;
+      g.strokeStyle = `rgba(${shade * 0.8},${shade * 1.15},${shade * 0.45},${0.35 + chance() * 0.4})`;
+      g.lineWidth = 1 + chance() * 1.5;
+      g.beginPath();
+      g.moveTo(x, y);
+      g.lineTo(x + (chance() - 0.5) * 6, y - 4 - chance() * 8);
+      g.stroke();
+    }
+    for (let i = 0; i < 140; i++) {
+      g.fillStyle = `rgba(${90 + chance() * 30},${80 + chance() * 20},${50},0.35)`;
+      g.beginPath();
+      g.arc(chance() * 512, chance() * 512, 3 + chance() * 9, 0, Math.PI * 2);
+      g.fill();
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(60, 60);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 8;
+    return t;
+  })();
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(160, 160), new THREE.MeshStandardMaterial({ map: grassTexture, roughness: 1 }));
+  ground.rotation.x = -Math.PI / 2;
+  ground.receiveShadow = true;
+  scene.add(ground);
+  // Tufts, stones and trees round about, for depth and for the ground to be seen going by.
+  {
+    let luck = 3;
+    const chance = () => (luck = (Math.imul(luck, 1664525) + 1013904223) >>> 0) / 4294967296;
+    const tuft = new THREE.ConeGeometry(0.05, 0.16, 5);
+    const leaf = new THREE.MeshStandardMaterial({ color: 0x55743a, roughness: 0.9, flatShading: true });
+    const stone = new THREE.MeshStandardMaterial({ color: 0x8b877c, roughness: 0.95, flatShading: true });
+    const bark = new THREE.MeshStandardMaterial({ color: 0x5b4632, roughness: 1 });
+    const crown = new THREE.MeshStandardMaterial({ color: 0x3d5e2e, roughness: 0.9, flatShading: true });
+    for (let i = 0; i < 900; i++) {
+      const [x, z] = [(chance() - 0.5) * 40, (chance() - 0.5) * 70 + 12];
+      if (Math.hypot(x, z) < 1.4 || (Math.abs(x) < 0.7 && z > 0 && z < 30)) continue;
+      const m = new THREE.Mesh(tuft, leaf);
+      m.position.set(x, 0.07, z);
+      m.scale.setScalar(0.6 + chance() * 1.2);
+      m.castShadow = true;
+      scene.add(m);
+    }
+    for (let i = 0; i < 40; i++) {
+      const [x, z] = [(chance() - 0.5) * 30, (chance() - 0.5) * 60 + 12];
+      if (Math.hypot(x, z) < 2 || Math.abs(x) < 1) continue;
+      const m = new THREE.Mesh(new THREE.DodecahedronGeometry(0.1 + chance() * 0.25, 0), stone);
+      m.position.set(x, 0.04, z);
+      m.rotation.set(chance() * 3, chance() * 3, 0);
+      m.castShadow = m.receiveShadow = true;
+      scene.add(m);
+    }
+    for (let i = 0; i < 70; i++) {
+      const a = chance() * Math.PI * 2;
+      const r = 9 + chance() * 26;
+      const [x, z] = [Math.sin(a) * r, Math.cos(a) * r + 12];
+      if (Math.abs(x) < 3) continue;
+      const h = 3 + chance() * 4;
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.2, h, 7), bark);
+      trunk.position.set(x, h / 2, z);
+      const top = new THREE.Mesh(new THREE.IcosahedronGeometry(1.2 + chance() * 1.2, 1), crown);
+      top.position.set(x, h + 0.6, z);
+      for (const m of [trunk, top]) {
+        m.castShadow = true;
+        scene.add(m);
+      }
+    }
+  }
+
+  // ----- The hero: his real body, placed on the ground as the pose lab places it -----
+  const body = await loadBodyGlb('armour/set_hero_clean.glb');
+  if (!body) {
+    said.textContent = 'The hero body could not be loaded.';
+    return;
+  }
+  body.traverse((o) => {
+    const m = o as THREE.SkinnedMesh;
+    if (!m.isSkinnedMesh) return;
+    tidySkinWeights(m);
+    m.castShadow = true;
+    m.frustumCulled = false;
+  });
+  const hero = new THREE.Group();
+  hero.add(body);
+  scene.add(hero);
+  const rig = new PoseRig(body);
+  const bones = new Map<string, THREE.Bone>();
+  body.traverse((o) => {
+    if ((o as THREE.Bone).isBone) bones.set(o.name, o as THREE.Bone);
+  });
+  const hipsBone = [...bones.values()].find((b) => /Hips$/.test(b.name))!;
+
+  // A belt, round the top of the hips as his body is there, that the axe hangs from.
+  const belt = (() => {
+    rig.solve(rig.standing);
+    const points: THREE.Vector3[] = [];
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * Math.PI * 2;
+      points.push(rig.onSurface('Hips', 0.85, V(Math.sin(a), 0, Math.cos(a))).add(V(Math.sin(a), 0, Math.cos(a)).multiplyScalar(0.006)));
+    }
+    const curve = new THREE.CatmullRomCurve3(points, true);
+    const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 96, 0.011, 6, true), new THREE.MeshStandardMaterial({ color: 0x4a3020, roughness: 0.8 }));
+    mesh.castShadow = true;
+    hipsBone.updateWorldMatrix(true, false);
+    mesh.applyMatrix4(hipsBone.matrixWorld.clone().invert());
+    hipsBone.add(mesh);
+    return mesh;
+  })();
+
+  // ----- Things -----
+  const axe = PLACEHOLDER_TOOLS.find((t) => t.id === 'axe')!.build!();
+  axe.traverse((o) => (o.castShadow = true));
+  const berry = new THREE.Mesh(new THREE.SphereGeometry(0.013, 12, 8), new THREE.MeshStandardMaterial({ color: 0x4b1a63, roughness: 0.3 }));
+  const log = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.62, 18), new THREE.MeshStandardMaterial({ color: 0x6e5236, roughness: 0.95 }));
+  log.castShadow = true;
+  const logTurn = new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), Math.PI / 2);
+  const bush = (() => {
+    const g = new THREE.Group();
+    const leaves = new THREE.MeshStandardMaterial({ color: 0x3f6b32, roughness: 0.85, flatShading: true });
+    let luck = 11;
+    const chance = () => (luck = (Math.imul(luck, 1664525) + 1013904223) >>> 0) / 4294967296;
+    for (let i = 0; i < 9; i++) {
+      const m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.55 + chance() * 0.35, 1), leaves);
+      m.position.set((chance() - 0.5) * 0.7, (chance() - 0.3) * 0.6, (chance() - 0.2) * 0.6);
+      m.castShadow = m.receiveShadow = true;
+      g.add(m);
+    }
+    const fruit = new THREE.MeshStandardMaterial({ color: 0x4b1a63, roughness: 0.3 });
+    for (let i = 0; i < 26; i++) {
+      const a = chance() * Math.PI * 2;
+      const b = (chance() - 0.3) * 1.6;
+      const m = new THREE.Mesh(new THREE.SphereGeometry(0.065, 8, 6), fruit);
+      m.position.set(Math.sin(a) * Math.cos(b) * 0.95, Math.sin(b) * 0.8, Math.cos(a) * Math.cos(b) * 0.95 - 0.1);
+      if (m.position.z < -0.3) continue;
+      g.add(m);
+    }
+    return g;
+  })();
+  const bushes: THREE.Object3D[] = [];
+  for (const thing of [axe, berry, log]) {
+    thing.visible = false;
+    scene.add(thing);
+  }
+  const level: Level = {
+    group: new THREE.Group(),
+    surfaces: [{ x0: -80, x1: 80, z0: -80, z1: 80, y0: 0, y1: 0 }],
+    blockers: [],
+    spawn: { x: 0, y: 0, z: 0 },
+    cameraSolids: [],
+    usables: [],
+    trees: [],
+    placeName: () => '',
+  } as unknown as Level;
+  /** The young slime he holds: the woods' slime at 0.55 of its size, 0.33 m across. */
+  const slime = await Slime.make(0.55);
+  const rabbit = await Rabbit.make(1);
+  for (const c of [slime, rabbit]) if (c) scene.add(c.object);
+
+  // ----- Moves -----
+  const baked = new Map<string, Baked>();
+  const load = async (name: string) => {
+    if (!baked.has(name)) baked.set(name, await (await fetch(`/assets/hero/moves/${name.replace(/ /g, '_')}.json`)).json());
+    return baked.get(name)!;
+  };
+  /** Where each bone is turned at a time through a move: between the two frames either side, turned smoothly. */
+  const sample = (b: Baked, t: number) => {
+    const n = b.frames.length;
+    const f = b.loop ? ((((t * b.fps) % n) + n) % n) : Math.min(n - 1, Math.max(0, t * b.fps));
+    const i = Math.floor(f);
+    const j = b.loop ? (i + 1) % n : Math.min(n - 1, i + 1);
+    return { a: b.frames[i], b: b.frames[j], u: f - i, i, j };
+  };
+  const qa = new THREE.Quaternion();
+  const qb = new THREE.Quaternion();
+  /** Put his bones as a move has them at a time; with `other`, blended toward that move at the same share of its loop. */
+  const pose = (b: Baked, t: number, other?: Baked, share = 0) => {
+    const s = sample(b, t);
+    const o = other ? sample(other, (t / b.duration) * other.duration) : null;
+    b.bones.forEach((name, k) => {
+      const bone = bones.get(name);
+      if (!bone) return;
+      qa.fromArray(s.a, 3 + k * 4).slerp(qb.fromArray(s.b, 3 + k * 4), s.u);
+      if (o) {
+        const qc = new THREE.Quaternion().fromArray(o.a, 3 + k * 4).slerp(new THREE.Quaternion().fromArray(o.b, 3 + k * 4), o.u);
+        qa.slerp(qc, share);
+      }
+      bone.quaternion.copy(qa);
+    });
+    const hips = V(s.a[0], s.a[1], s.a[2]).lerp(V(s.b[0], s.b[1], s.b[2]), s.u);
+    if (o) hips.lerp(V(o.a[0], o.a[1], o.a[2]).lerp(V(o.b[0], o.b[1], o.b[2]), o.u), share);
+    hipsBone.position.copy(hips);
+    return s;
+  };
+  /** Where a thing is in a move at a time, in the hero's own frame; null when it is not out. */
+  const propAt = (b: Baked, name: string, t: number): THREE.Matrix4 | null => {
+    const rows = b.props[name];
+    if (!rows) return null;
+    const s = sample(b, t);
+    const [ra, rb] = [rows[s.i], rows[s.j]];
+    if (!ra?.length) return null;
+    const r = rb?.length ? rb : ra;
+    const at = V(ra[0], ra[1], ra[2]).lerp(V(r[0], r[1], r[2]), s.u);
+    const q = new THREE.Quaternion().fromArray(ra, 3).slerp(new THREE.Quaternion().fromArray(r, 3), s.u);
+    return new THREE.Matrix4().compose(at, q, V(1, 1, 1));
+  };
+
+  // ----- Scenes -----
+  const SCENES: Record<string, Scene> = {
+    walk: {
+      // He walks toward and past the camera, which goes along beside him; then into a run.
+      parts: [
+        { move: 'walk', start: 0, hold: 3.5, travel: true },
+        { move: 'walk', start: 3.5, hold: 1.2, travel: true, into: 'run' },
+        { move: 'run', start: 4.7, hold: 3.3, travel: true },
+      ],
+      length: 8,
+      camera: (t, h) => {
+        const side = V(2.2, 0.75, 1.2).lerp(V(2.6, 0.9, -1.4), smooth(t / 8));
+        return { from: h.clone().add(side), to: h.clone().add(V(0, 0.75, 0.4)), fov: 34 };
+      },
+      set: [],
+    },
+    idle: {
+      parts: [
+        { move: 'idle', start: 0, hold: 8 },
+        { move: 'stretch', start: 8 },
+        { move: 'look at his hand', start: 12.6 },
+        { move: 'idle', start: 15.7, hold: 3 },
+      ],
+      length: 18.5,
+      camera: (t) => ({ from: t < 8 ? orbit(t, 0, 8, 0.5, -0.6, 2.6, 0.45, V(0, 0.85, 0)) : t < 12.6 ? dolly(t, 8, 12.6, V(1.6, 1.0, 2.6), V(-1.2, 0.8, 2.8)) : dolly(t, 12.6, 18.5, V(-0.9, 1.3, 1.1), V(-0.6, 1.25, 1.4)), to: t < 12.6 ? V(0, t < 8 ? 0.85 : 1.0, 0) : V(-0.1, 1.15, 0.2), fov: t < 12.6 ? 32 : 30 }),
+      set: ['belt'],
+    },
+    berries: {
+      parts: [
+        { move: 'eat a berry', start: 0 },
+        { move: 'eat a low berry', start: 4.9 },
+        { move: 'eat a high berry', start: 10.9 },
+      ],
+      length: 15.3,
+      camera: (t) =>
+        t < 4.9
+          ? { from: dolly(t, 0, 4.9, V(-1.9, 1.05, 2.0), V(-1.2, 1.25, 1.6)), to: V(-0.1, 1.0, 0.25), fov: 30 }
+          : t < 10.9
+            ? { from: dolly(t, 4.9, 10.9, V(-1.8, 0.55, 1.4), V(-1.3, 1.1, 1.9)), to: V(-0.1, 0.65, 0.25), fov: 32 }
+            : { from: dolly(t, 10.9, 15.3, V(-1.6, 0.8, 2.2), V(-1.1, 1.0, 1.9)), to: V(-0.1, 1.25, 0.25), fov: 32 },
+      set: ['bush', 'belt'],
+    },
+    axe: {
+      parts: [
+        { move: 'idle', start: 0, hold: 1 },
+        { move: 'draw the axe', start: 1 },
+        { move: 'put the axe back', start: 4.4 },
+        { move: 'idle', start: 7.0, hold: 1.5 },
+      ],
+      length: 8.4,
+      camera: (t) => ({ from: dolly(t, 0, 8.6, V(-1.5, 0.95, 1.6), V(-1.0, 0.85, 1.4)), to: V(-0.12, 0.75, 0.05), fov: 30 }),
+      set: ['belt'],
+    },
+    log: {
+      parts: [
+        { move: 'pick up the log', start: 0.6 },
+        { move: 'put the log down', start: 5.2 },
+      ],
+      length: 9.2,
+      camera: (t) => ({ from: orbit(t, 0, 9.2, 0.9, 0.3, 2.6, 0.5, V(0, 0.6, 0.2)), to: V(0, 0.6, 0.2), fov: 32 }),
+      set: ['log', 'belt'],
+    },
+    sit: {
+      parts: [
+        { move: 'idle', start: 0, hold: 1 },
+        { move: 'sit on the floor', start: 1 },
+        { move: 'stand up from the floor', start: 8.2 },
+      ],
+      length: 14.2,
+      camera: (t) => ({ from: orbit(t, 0, 14.2, 0.8, 1.6, 2.9, 0.35, V(0, 0.55, -0.1)), to: V(0, 0.5 - 0.15 * smooth((t - 2) / 3) + 0.15 * smooth((t - 9) / 3), -0.15), fov: 34 }),
+      set: ['belt'],
+    },
+    slime: {
+      parts: [
+        { move: 'pick up the slime', start: 0.8 },
+        { move: 'put the slime down', start: 7.5 },
+      ],
+      length: 13.5,
+      camera: (t) => ({ from: t < 6 ? dolly(t, 0, 6, V(1.7, 0.6, 2.2), V(1.2, 1.1, 1.6)) : dolly(t, 6, 13.5, V(1.0, 1.15, 1.4), V(1.8, 0.7, 2.0)), to: V(0, t < 6 ? 0.55 + 0.35 * smooth((t - 2) / 4) : 0.9 - 0.35 * smooth((t - 8) / 4), 0.3), fov: 32 }),
+      set: ['slime', 'belt'],
+    },
+    rabbit: {
+      parts: [
+        { move: 'idle', start: 0, hold: 2.2 },
+        { move: 'feed the rabbit', start: 2.2 },
+        { move: 'idle', start: 11.1, hold: 2 },
+      ],
+      length: 13,
+      camera: (t) => ({ from: t < 5 ? dolly(t, 0, 5, V(2.0, 0.8, 2.6), V(1.3, 0.55, 1.6)) : dolly(t, 5, 13, V(1.3, 0.55, 1.6), V(1.6, 0.9, 1.0)), to: V(-0.08, t < 5 ? 0.6 - 0.25 * smooth((t - 2) / 3) : 0.35 + 0.35 * smooth((t - 10) / 2.5), 0.4), fov: 32 }),
+      set: ['rabbit', 'belt'],
+    },
+  };
+
+  /** Which part of a scene is on at a time, and how far into it. */
+  const partAt = (sc: Scene, t: number) => {
+    let part = sc.parts[0];
+    for (const p of sc.parts) if (t >= p.start) part = p;
+    return part;
+  };
+  let travelled = 0;
+  let lastT = 0;
+  /** The stage as a scene has it at a time; `dt` is how long since the last frame shown (for the animals). */
+  const show = async (name: string, t: number, dt: number) => {
+    const sc = SCENES[name];
+    for (const p of sc.parts) await load(p.move);
+    if (p_into(sc)) await load(p_into(sc)!);
+    const part = partAt(sc, t);
+    const b = baked.get(part.move)!;
+    const local = t - part.start;
+    const into = part.into ? baked.get(part.into)! : undefined;
+    const share = part.into ? smooth(local / (part.hold ?? 1)) : 0;
+    // From one move into the next over a fraction of a second: the one before held where it ended (or going on, if
+    // it loops) and the new one coming in, turn by turn. (Each move begins from his standing pose, the rest does not.)
+    const index = sc.parts.indexOf(part);
+    const before = index > 0 && !sc.parts[index - 1].into ? sc.parts[index - 1] : null;
+    const BLEND = 0.35;
+    let held: Map<THREE.Bone, THREE.Quaternion> | null = null;
+    let heldHips: THREE.Vector3 | null = null;
+    if (before && local < BLEND && before.move !== part.move) {
+      const pb = baked.get(before.move)!;
+      pose(pb, pb.loop ? t : Math.min(pb.duration, t - before.start));
+      held = new Map([...bones.values()].map((bone) => [bone, bone.quaternion.clone()]));
+      heldHips = hipsBone.position.clone();
+    }
+    // A loop is played from the scene's own clock so that a stride goes on through the change from walk to run.
+    pose(b, b.loop ? t : local, into, share);
+    if (held && heldHips) {
+      const w = smooth(local / BLEND);
+      for (const [bone, q] of held) bone.quaternion.copy(q.slerp(bone.quaternion, w));
+      hipsBone.position.copy(heldHips.lerp(hipsBone.position, w));
+    }
+    // Going along: the ground goes by at the move's own speed (the feet stand still on it).
+    if (part.travel) {
+      const speed = b.speed + ((into?.speed ?? b.speed) - b.speed) * share;
+      travelled += speed * Math.max(0, t - lastT);
+    }
+    lastT = t;
+    hero.position.set(0, 0, travelled);
+    // Things.
+    belt.visible = sc.set.includes('belt');
+    const holder = (m: THREE.Matrix4 | null, thing: THREE.Object3D, extra?: THREE.Quaternion) => {
+      thing.visible = !!m;
+      if (!m) return;
+      m.decompose(thing.position, thing.quaternion, new THREE.Vector3());
+      if (extra) thing.quaternion.multiply(extra);
+      thing.position.add(hero.position);
+    };
+    holder(sc.set.includes('belt') ? propAt(b, 'axe', local) ?? axeOnBelt() : null, axe);
+    holder(propAt(b, 'berry', local), berry);
+    holder(sc.set.includes('log') ? propAt(b, 'log', local) : null, log, logTurn);
+    for (const old of bushes) old.removeFromParent();
+    bushes.length = 0;
+    if (sc.set.includes('bush')) {
+      const m = propAt(b, 'bush', local);
+      if (m) {
+        const at = new THREE.Vector3().setFromMatrixPosition(m);
+        const one = bush.clone();
+        // The berry hangs on the front of it.
+        one.position.copy(at).add(V(-0.02, 0.02, 0.17));
+        one.scale.setScalar(0.17);
+        scene.add(one);
+        bushes.push(one);
+        if (at.y > 0.6) {
+          // Up off the ground it is a small tree, or a tall bush, on a stem.
+          const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.05, at.y, 7), new THREE.MeshStandardMaterial({ color: 0x5b4632, roughness: 1 }));
+          stem.position.set(at.x - 0.02, at.y / 2, at.z + 0.24);
+          stem.castShadow = true;
+          scene.add(stem);
+          bushes.push(stem);
+        }
+      }
+    }
+    // The slime: on the ground where the move has it, or in his hands as it is held.
+    if (slime) {
+      slime.object.visible = sc.set.includes('slime');
+      if (slime.object.visible) {
+        const m = propAt(b, 'slime', local);
+        const centre = m ? new THREE.Vector3().setFromMatrixPosition(m) : V(0, 0.115, 0.4);
+        const held = centre.y > 0.13;
+        if (!held) {
+          slime.placeAt(centre.x, centre.z, Math.PI);
+          slime.update(dt, level);
+        } else {
+          slime.update(dt, level);
+          slime.object.position.copy(centre).add(V(0, -0.115, 0));
+          slime.object.rotation.set(0, Math.PI, 0);
+        }
+        slime.forcedFace = held ? 'happy' : null;
+      }
+    }
+    if (rabbit) {
+      rabbit.object.visible = sc.set.includes('rabbit');
+      if (rabbit.object.visible) sc.animals?.(t, dt);
+    }
+    sun.target.position.copy(hero.position).add(V(0, 0.8, 0));
+    sun.position.copy(sun.target.position).add(SUN_OFFSET);
+    const c = sc.camera(t, hero.position.clone());
+    camera.position.copy(c.from);
+    camera.fov = c.fov;
+    camera.updateProjectionMatrix();
+    camera.lookAt(c.to);
+    renderer.render(scene, camera);
+    said.textContent = '';
+  };
+  const p_into = (sc: Scene) => sc.parts.find((p) => p.into)?.into;
+  /**
+   * Where the axe hangs on the belt when no move has it: as the axe's own moves start, kept in the hips' frame so
+   * that it goes with them (in the hero's own frame, as the moves' things are).
+   */
+  let beltRel: THREE.Matrix4 | null = null;
+  const axeOnBelt = (): THREE.Matrix4 | null => {
+    if (!beltRel) return null;
+    hero.updateMatrixWorld(true);
+    return hero.matrixWorld.clone().invert().multiply(hipsBone.matrixWorld).multiply(beltRel);
+  };
+  {
+    const draw = await load('draw the axe');
+    pose(draw, 0);
+    hero.updateMatrixWorld(true);
+    const m = propAt(draw, 'axe', 0);
+    if (m) beltRel = hipsBone.matrixWorld.clone().invert().multiply(m);
+  }
+
+  // The rabbit in its scene: it hops in toward his hand, waits, eats when the berry goes, is stroked, and stays.
+  SCENES.rabbit.animals = (t, dt) => {
+    if (!rabbit) return;
+    const feed = baked.get('feed the rabbit')!;
+    const head = propAt(feed, 'rabbit', Math.max(0, Math.min(feed.duration, t - 2.2)));
+    const spot = head ? new THREE.Vector3().setFromMatrixPosition(head) : V(-0.14, 0, 0.62);
+    if (t < 0.05) rabbit.placeAt(spot.x + 0.4, spot.z + 1.6, Math.PI + 0.25);
+    const away = Math.hypot(rabbit.body.x - spot.x, rabbit.body.z - spot.z);
+    rabbit.heading = Math.atan2(spot.x - rabbit.body.x, spot.z - rabbit.body.z);
+    if (t > 1.0 && away > 0.12 && rabbit.act !== 'hop') rabbit.play('hop', 0.6);
+    if (away <= 0.12 && rabbit.act === 'hop') {
+      rabbit.play('idle');
+      rabbit.heading = Math.PI;
+    }
+    const eaten = 2.2 + 4.55;
+    if (t > eaten - 0.4 && t < eaten + 0.1 && rabbit.act !== 'eat') rabbit.play('eat');
+    rabbit.forcedFace = t > eaten + 0.8 && t < eaten + 4 ? 'happy' : null;
+    rabbit.update(dt, level);
+  };
+
+  const resize = (w: number, h: number) => {
+    renderer.setPixelRatio(1);
+    renderer.setSize(w, h);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  };
+  resize(window.innerWidth, window.innerHeight);
+
+  const api = {
+    scenes: Object.keys(SCENES),
+    /** Show a scene at one moment, from its start (the animals and the ground going by are run up to it). */
+    at: async (name: string, t: number) => {
+      travelled = 0;
+      lastT = 0;
+      for (let s = 0; s < t; s += 1 / 30) await show(name, s, 1 / 30);
+      await show(name, t, 1 / 30);
+    },
+    /**
+     * Film a scene: it is played in real time at 30 frames a second onto the page and recorded from it. Returns the
+     * film as a data address (mp4 where the browser can make one, else webm), and how many frames came late.
+     */
+    film: async (name: string, w = 1280, h = 720, fps = 30) => {
+      resize(w, h);
+      travelled = 0;
+      lastT = 0;
+      const sc = SCENES[name];
+      for (const p of sc.parts) await load(p.move);
+      await show(name, 0, 1 / fps);
+      const type = ['video/mp4;codecs=avc1.640028', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find((m) => MediaRecorder.isTypeSupported(m))!;
+      const stream = renderer.domElement.captureStream(0);
+      const track = stream.getVideoTracks()[0] as MediaStreamTrack & { requestFrame?: () => void };
+      const recorder = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 12_000_000 });
+      const chunks: Blob[] = [];
+      recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+      const done = new Promise((r) => (recorder.onstop = r));
+      recorder.start();
+      const begun = performance.now();
+      let late = 0;
+      const count = Math.round(sc.length * fps);
+      for (let n = 0; n <= count; n++) {
+        const due = begun + (n * 1000) / fps;
+        const wait = due - performance.now();
+        if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+        else if (wait < -1000 / fps) late++;
+        await show(name, n / fps, 1 / fps);
+        track.requestFrame?.();
+      }
+      await new Promise((r) => setTimeout(r, 200));
+      recorder.stop();
+      await done;
+      const blob = new Blob(chunks, { type });
+      const data = await new Promise<string>((r) => {
+        const reader = new FileReader();
+        reader.onload = () => r(reader.result as string);
+        reader.readAsDataURL(blob);
+      });
+      return { type, late, frames: count + 1, data };
+    },
+  };
+  (window as unknown as { __STAGE__: typeof api }).__STAGE__ = api;
+}

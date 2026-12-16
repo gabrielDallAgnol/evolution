@@ -1,5 +1,6 @@
 import './game.css';
 import * as THREE from 'three';
+import { bakedClip, GAME_MOVES, loadBakedMove } from './bakedMoves';
 import { HeroController3D } from '../engine3d/animator3d';
 import { Particles3D, SlashRibbon3D } from '../engine3d/fx3d';
 import { GearMount } from '../engine3d/gearMount';
@@ -657,6 +658,14 @@ export function startGame(): void {
       if (NO_CLEAR) animator.keepClearOfBody = false;
       // A calm standing pose made in code; a recorded `idle_calm` in the hero's file replaces it.
       animator.addClip(animator.makeStandClip('stand'));
+      // The walk, the run and the rest made in the pose lab take the place of the file's own (bakedMoves.ts);
+      // `?oldmoves` keeps the file's, to compare.
+      if (!new URLSearchParams(location.search).has('oldmoves')) {
+        const made = animator;
+        const has = (bone: string) => !!loaded.root.getObjectByName(bone);
+        for (const [game, file] of Object.entries(GAME_MOVES))
+          void loadBakedMove(file).then((move) => move && made.addClip(bakedClip(move, game, has)));
+      }
       // `?clips`: the tryout of recorded motion for taking and using things (clipLibrary.ts).
       if (CLIPS_WANTED) {
         const made = animator;
