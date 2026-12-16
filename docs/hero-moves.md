@@ -131,3 +131,26 @@ The left foot comes down a quarter of the way through, as the game's footsteps e
   the rabbit and sitting play on the stage. Each needs its hook in `heroBehaviour.ts` and `interaction.ts`.
 - **No one has watched these at full size and speed.** The films are for that.
 - **His face cannot move.** It is painted on the one mesh, with no bones and no shape keys.
+
+## His face: a proposal
+
+His face is painted into the body's one texture (`hero_clean_multiview_painted`), on a mesh with no face bones and no
+shape keys. Nothing can move it: no blink, no smile, no mouth that opens to eat. Faking it (painting lids over the
+texture at run time) would look like a trick close up, which is where a face is seen.
+
+What the slime and the rabbit already do is the way: **eyes and mouth as a mesh of their own on the head, with
+shape keys** (the slime's `slime_face` has `blink wide happy hurt angry open grin frown small look_side look_up`).
+For the hero:
+
+1. Draw the face's parts apart from the head (eyes with lids, brows, mouth) in the hero's style, front and three-
+   quarter: the drawings `docs/creature-art.md` asks of a creature, for a face.
+2. In `build_tier.py`, a thin face mesh fitted to the head's front (the profile is measured: chin at 1.25 m, lips at
+   1.33 m, nose 20.8 cm ahead of the head bone at 1.40 m), weighted to `Head`, with shape keys: blink (each eye), look
+   (four ways), brows up and down, smile, open (to eat), chew, effort (a log, a squat), wince.
+3. The head's painted eyes and mouth painted out under it, once, in the texture.
+4. In the moves: a face track beside the bones. Effort follows the most stressed joint (a log at 74% shows in his
+   face); eating opens and chews at the keys `leans in to it` and `chews`; looking follows what the hands go to;
+   blinking by chance, more often after effort.
+
+Cost: a drawing session, a day of Blender work on the build script, an afternoon to play the keys. The body report
+should then check the face mesh stays on the head through every move (no gap at the cheek when he turns his head).
