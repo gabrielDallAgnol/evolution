@@ -118,7 +118,7 @@ does not happen again. The full guide is [docs/character-checks.md](docs/charact
 | **Turnaround check** | `python3 tools/check_turnaround_sheet.py <sheet> --strict` | Checks a 2×2 creature model sheet for `#FFFFFF` margins, height/width parity, front/back symmetry and mirrored opposite side views; `--slice` outputs centered `front/back/left/right` PNGs for `image_to_3d.sh`. |
 
 Useful switches: `?oldposture` plans the squat and bend for lifting and picking up as before 15 December 2026, to set beside the new (`npm run play -- "?oldposture" check=verify`); `?hour=21` starts the game at that hour (the checks stay at noon); `?trials` lays out the things to try (mushroom, apple, jar, log) as `?lab` and `?verify` do; `?lab=elbows` starts on another joint; `?lab&body=file` and `?verify&body=file`
-use the body in the hero's own file, to compare; `?lab&gear=scavenger` shows a gear tier; `?oldmoves` plays the walk, run and stand from the hero's file instead of the baked ones.
+use the body in the hero's own file, to compare; `?lab&gear=scavenger` shows a gear tier; `?oldmoves` plays the walk, run and stand from the hero's file instead of the baked ones, and the old log lift. In play, keys 6 to 0 and Y, U, I, O try the baked moves where he stands (docs/hero-moves.md).
 
 In the lab, `go to` also has `fruit bush` and `pool`, and `use` then eats or drinks.
 

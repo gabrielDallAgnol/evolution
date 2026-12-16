@@ -37,8 +37,8 @@ export const MASS: Record<string, number> = {
   item: 0.4,
   notice: 0,
   work: 0,
-  /** An oak log 0.62 m long and 0.22 across: 0.024 m³ at 700 kg/m³. */
-  log: 16,
+  /** A dry pine log 0.62 m long and 0.22 across: 0.024 m³ at about 340 kg/m³ (the owner's 5 to 10 kg; it was oak, 16). */
+  log: 8,
   branch: 3,
   door: 18,
   ladder: 9,

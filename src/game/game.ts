@@ -1,6 +1,7 @@
 import './game.css';
 import * as THREE from 'three';
-import { bakedClip, GAME_MOVES, loadBakedMove } from './bakedMoves';
+import { BAKED_LOG_AHEAD, bakedClip, bakedHold, GAME_MOVES, loadBakedMove, logContact, TRY_KEYS, type BakedMove } from './bakedMoves';
+import { Slime } from './slime';
 import { HeroController3D } from '../engine3d/animator3d';
 import { Particles3D, SlashRibbon3D } from '../engine3d/fx3d';
 import { GearMount } from '../engine3d/gearMount';
@@ -54,7 +55,7 @@ import { createBoars } from './boar';
 import { createFish } from './fish';
 import { createFood, type Fruit } from './food';
 import { createWants } from './needs';
-import { createRabbits } from './rabbit';
+import { createRabbits, Rabbit } from './rabbit';
 import { createSlimes } from './slime';
 import { createSmallLife } from './smallLife';
 import { createWoodcutting, makeLog, type WoodHit } from './woodcutting';
@@ -664,7 +665,23 @@ export function startGame(): void {
         const made = animator;
         const has = (bone: string) => !!loaded.root.getObjectByName(bone);
         for (const [game, file] of Object.entries(GAME_MOVES))
-          void loadBakedMove(file).then((move) => move && made.addClip(bakedClip(move, game, has)));
+          void loadBakedMove(file).then((move) => {
+            if (!move) return;
+            made.addClip(bakedClip(move, game, has));
+            const contact = logContact(move);
+            if (contact !== null) bakedContact.set(game, contact);
+          });
+        // And the moves to try where he stands, by key (TRY_KEYS), each with its last pose held.
+        for (const { move: name, back } of Object.values(TRY_KEYS))
+          for (const one of back ? [name, back] : [name])
+            void loadBakedMove(one).then((move) => {
+              if (!move) return;
+              made.addClip(bakedClip(move, `try:${one}`, has));
+              made.addClip(bakedHold(move, `try:${one}:held`, has));
+              tryMoves.set(one, move);
+              // (The slime and the rabbit are loaded now: made at the first key, they were not there for its first seconds.)
+              makeTryThings();
+            });
       }
       // `?clips`: the tryout of recorded motion for taking and using things (clipLibrary.ts).
       if (CLIPS_WANTED) {
@@ -902,6 +919,90 @@ export function startGame(): void {
 
   /** A lift waiting for the hands to be free. */
   let liftNext = false;
+  // ----- Trying the baked moves where he stands (bakedMoves.ts TRY_KEYS; docs/hero-moves.md) -----
+  const tryMoves = new Map<string, BakedMove>();
+  /** The move being tried: how long it has played, and whether it now holds its last pose. */
+  let trying: { name: string; move: BakedMove; time: number; held: boolean; stay: boolean } | null = null;
+  /** Moves left in their last pose (sitting, the axe drawn, the slime held), by key: the key again comes out. */
+  const heldBy = new Map<string, string>();
+  const tryThings: Record<string, THREE.Object3D> = {};
+  const makeTryThings = () => {
+    if (tryThings.berry) return;
+    const add = (name: string, object: THREE.Object3D) => {
+      object.visible = false;
+      object.traverse((o) => (o.castShadow = true));
+      scene.add(object);
+      tryThings[name] = object;
+    };
+    add('berry', new THREE.Mesh(new THREE.SphereGeometry(0.013, 10, 8), new THREE.MeshStandardMaterial({ color: 0x4b1a63, roughness: 0.3 })));
+    // A bush on a stem that goes down into the ground (the moves put it at the height of its berry).
+    const bushThing = new THREE.Group();
+    bushThing.add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.17, 1), new THREE.MeshStandardMaterial({ color: 0x3f6b32, roughness: 0.85, flatShading: true })));
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.04, 2, 7), new THREE.MeshStandardMaterial({ color: 0x5b4632, roughness: 1 }));
+    stem.position.set(0, -1, 0.05);
+    bushThing.add(stem);
+    add('bush', bushThing);
+    add('axe', PLACEHOLDER_TOOLS.find((d) => d.id === 'axe')!.build!());
+    add('rabbit', new THREE.Group());
+    add('slime', new THREE.Group());
+    void Slime.make(0.55).then((young) => young && tryThings.slime.add(young.object));
+    void Rabbit.make(1).then((one) => one && tryThings.rabbit.add(one.object));
+  };
+  const tryKey = (code: string) => {
+    const keyed = TRY_KEYS[code];
+    if (!keyed || !animator || task || carried || toolSwitch) return;
+    const back = heldBy.get(code);
+    const name = back ?? keyed.move;
+    const move = tryMoves.get(name);
+    if (!move || !animator.perform(`try:${name}`, { keep: true, fadeOut: 0.4 })) return;
+    makeTryThings();
+    if (back) heldBy.delete(code);
+    else if (keyed.back) heldBy.set(code, keyed.back);
+    trying = { name, move, time: 0, held: false, stay: !back && !!keyed.back };
+  };
+  window.addEventListener('keydown', (e) => {
+    if (!e.repeat && TRY_KEYS[e.code] && BAKED) tryKey(e.code);
+  });
+  const _tryAt = new THREE.Vector3();
+  const _tryTurn = new THREE.Quaternion();
+  const _tryYaw = new THREE.Quaternion();
+  /** Each frame: a move tried goes on, or holds its last pose; its things are put where the move has them, round him. */
+  const updateTry = (dt: number) => {
+    for (const thing of Object.values(tryThings)) thing.visible = false;
+    if (!trying || !animator) return;
+    trying.time += dt;
+    const { move } = trying;
+    if (!trying.held && trying.time >= move.duration) {
+      const stays = trying.stay;
+      if (stays) {
+        animator.perform(`try:${trying.name}:held`, { keep: true, seconds: 3600 });
+        trying.held = true;
+      } else {
+        trying = null;
+        return;
+      }
+    }
+    const frame = Math.min(move.frames.length - 1, Math.round(Math.min(trying.time, move.duration) * move.fps));
+    _tryYaw.setFromAxisAngle(_UP, heroYaw);
+    for (const [name, rows] of Object.entries(move.props ?? {})) {
+      const thing = tryThings[name];
+      const row = rows[frame];
+      if (!thing || !row?.length) continue;
+      thing.visible = true;
+      thing.position.set(row[0], row[1], row[2]).applyQuaternion(_tryYaw).add(_tryAt.set(body.x, body.y, body.z));
+      thing.quaternion.copy(_tryYaw).multiply(_tryTurn.fromArray(row, 3));
+      if (name === 'slime') thing.position.y -= 0.115; // (the young slime stands on its base; the move has its middle)
+      if (name === 'rabbit') {
+        thing.position.y = body.y;
+        thing.quaternion.copy(_tryYaw).multiply(_tryTurn.setFromAxisAngle(_UP, Math.PI));
+      }
+    }
+  };
+
+  /** The baked log moves (bakedMoves.ts), by the clip's name in the game, and the share of each at which the log is taken or let go. */
+  const bakedContact = new Map<string, number>();
+  const BAKED = !new URLSearchParams(location.search).has('oldmoves');
+  const bakedLog = (usable: Usable) => BAKED && usable.label === 'log' && !!usable.object && !!animator?.has('lift');
   const startUse = () => {
     const usable = nearestUsable();
     if (!usable || !animator) return;
@@ -935,15 +1036,17 @@ export function startGame(): void {
     const work = effort(massOf(usable));
     const usesClip = !!recorded && !!animator?.has(recordedName);
     const reachOff = action === 'reach' ? THREE.MathUtils.lerp(reachStandOff(usable.height), LOW_REACH_AHEAD, low) : 0;
+    // A log is taken by the baked lift, made in the pose lab with the log just so far ahead of his feet.
+    const baked = action === 'lift' && bakedLog(usable);
     const plan =
-      usesClip || OLD_POSTURE || usable.material === 'ladder' || usable.material === 'door'
+      baked || usesClip || OLD_POSTURE || usable.material === 'ladder' || usable.material === 'door'
         ? undefined
         : action === 'lift' && usable.object
           ? planReach(usable.height - 0.02, 0.11, work, { wristBeyond: 0.02, aside: 0.08 })
           : action === 'reach' && usable.height <= 1.2 // (above the shoulders there is nothing to plan: planned, he leant in under a shelf and missed by 12 cm)
             ? planReach(usable.height + 0.05, usable.radius, work, { ahead: usable.radius + reachOff, wristBeyond: -REACH_WRIST_BACK, aside: Math.abs(low * LOW_REACH_ASIDE - 0.155), kneesFree: low > 0.3 })
             : undefined;
-    const standOff = plan && action === 'lift' ? plan.ahead - usable.radius : recorded && animator?.has(recordedName) && action === 'lift' ? LIFT_STAND_RECORDED : recorded && animator?.has(recordedName) ? Math.max(0.12, recorded.reach) : action === 'eat' ? reachStandOff(usable.height) : action === 'reach' ? THREE.MathUtils.lerp(reachStandOff(usable.height), LOW_REACH_AHEAD, low) : def.standOff;
+    const standOff = baked ? BAKED_LOG_AHEAD - usable.radius : plan && action === 'lift' ? plan.ahead - usable.radius : recorded && animator?.has(recordedName) && action === 'lift' ? LIFT_STAND_RECORDED : recorded && animator?.has(recordedName) ? Math.max(0.12, recorded.reach) : action === 'eat' ? reachStandOff(usable.height) : action === 'reach' ? THREE.MathUtils.lerp(reachStandOff(usable.height), LOW_REACH_AHEAD, low) : def.standOff;
     const toward = new THREE.Vector2(usable.x - body.x, usable.z - body.z);
     if (toward.lengthSq() < 1e-6) toward.copy(facing);
     toward.normalize();
@@ -1005,7 +1108,7 @@ export function startGame(): void {
       plan: clip || OLD_POSTURE || carried.material === 'ladder' || carried.material === 'door' ? undefined : planReach(0.09, 0.11, effort(massOf(carried)), { wristBeyond: 0.02, aside: 0.08, ahead: 0.45 }),
     };
     if (clip) {
-      animator.perform(clip, useClipInfo.has(clip) ? { strength: RECORDED_SQUAT } : {});
+      animator.perform(clip, useClipInfo.has(clip) ? { strength: RECORDED_SQUAT } : bakedContact.has(clip) ? { fadeOut: 0.4 } : {});
       noteChest();
     }
   };
@@ -1259,9 +1362,28 @@ export function startGame(): void {
       if (wide) target.addScaledVector(axis, wide * out);
       const palm = holdPalms[hand].copy(near).multiplyScalar(-0.12).addScaledVector(axis, -THREE.MathUtils.lerp(0.75, 0.22, up) * out);
       palm.y += THREE.MathUtils.lerp(0.7, 1, up);
-      reaches.push({ hand, target, weight, follow, palm: palm.normalize() });
+      palm.normalize();
+      // A log carried as the baked lift leaves it (bakedMoves.ts) is held by its ends: a palm flat on each end face,
+      // the fingers ahead, the wrist a hand's length back from the palm. Blended in and out over a moment (`endsHold`),
+      // since putting it into a wall still takes it with the hands under it.
+      let fingers: THREE.Vector3 | undefined;
+      const ends = carried?.object === object && !rising ? endsHold : 0;
+      if (ends > 0.001) {
+        const endTarget = _endAt.copy(centre).addScaledVector(axis, (0.31 + 0.016) * out).addScaledVector(near, 0.07);
+        endTarget.y -= 0.01;
+        target.lerp(endTarget, ends);
+        palm.lerp(_endPalm.copy(axis).multiplyScalar(-out), ends).normalize();
+        if (ends > 0.5) fingers = near.clone().negate().addScaledVector(_UP, 0.3).normalize();
+      }
+      reaches.push({ hand, target, weight, follow, palm, fingers });
     }
   };
+  const _endAt = new THREE.Vector3();
+  const _endPalm = new THREE.Vector3();
+  /** How far a carried log is held by its ends rather than with the hands under it, 0..1, eased (see holdWithBothHands). */
+  let endsHold = 0;
+  /** How much the game draws the hands onto a carried thing, 0..1: none while a baked move has them, eased in and out. */
+  let drawHands = 1;
   const _near = new THREE.Vector3();
   const _axis = new THREE.Vector3();
 
@@ -1277,8 +1399,11 @@ export function startGame(): void {
       // Both hands must be under it. Taken up: from here it rides in front of the chest (and eases into place there).
       // (Something big can be taken hold of anywhere along it, so it need not be just there.)
       const near = t.usable.material === 'ladder' || t.usable.material === 'door' ? 0.25 : 0.12;
-      const under = arrived(`lift ${t.usable.label}, left`, 'left', holdTargets.left, near);
-      if (!arrived(`lift ${t.usable.label}, right`, 'right', holdTargets.right, near) || !under) return;
+      // (A baked lift has the hands on its ends by the move itself, and nothing drew them to targets.)
+      if (!bakedContact.has(t.clip ?? '')) {
+        const under = arrived(`lift ${t.usable.label}, left`, 'left', holdTargets.left, near);
+        if (!arrived(`lift ${t.usable.label}, right`, 'right', holdTargets.right, near) || !under) return;
+      }
       if (equipment?.held) holdTool(null);
       carryAnchor.attach(t.usable.object);
       t.usable.taken = true;
@@ -1314,7 +1439,7 @@ export function startGame(): void {
       level.group.attach(object);
       // Set down by a recording, it goes down where the hands have it, not 45 cm ahead: sent there, it took the
       // hands and the chest after it (41 cm from the wrists, measured).
-      if (t.clip && useClipInfo.has(t.clip)) {
+      if (t.clip && (useClipInfo.has(t.clip) || bakedContact.has(t.clip))) {
         object.getWorldPosition(_dir);
         t.point.set(_dir.x, t.point.y, _dir.z);
       }
@@ -1731,7 +1856,10 @@ export function startGame(): void {
         sips = 0;
         if (t.clip) {
           // (A recorded clip eases out over half a second: the lift ends half down, and the carry stands him up.)
-          animator?.perform(t.clip, { strength: t.action === 'lift' ? RECORDED_SQUAT : recordedStrength(t), fadeOut: useClipInfo.has(t.clip) ? 0.5 : undefined });
+          const isBaked = bakedContact.has(t.clip);
+          // (The move has the hands from its first frame: nothing is drawing them, and they are on the ends.)
+          if (isBaked) [drawHands, endsHold] = [0, 1];
+          animator?.perform(t.clip, { strength: isBaked ? 1 : t.action === 'lift' ? RECORDED_SQUAT : recordedStrength(t), fadeOut: useClipInfo.has(t.clip) ? 0.5 : isBaked ? 0.4 : undefined });
           noteChest();
           t.seconds = Infinity; // the clip decides when it is over
         }
@@ -1746,7 +1874,7 @@ export function startGame(): void {
 
     const def = ACTIONS[t.action];
     // A recorded clip says itself when the hand takes (clipLibrary.ts).
-    const contactAt = (t.clip && useClipInfo.get(t.clip)?.contact) || def.contact;
+    const contactAt = (t.clip && (useClipInfo.get(t.clip)?.contact ?? bakedContact.get(t.clip))) || def.contact;
     if (!t.contactDone && progress >= contactAt) {
       t.contactDone = true;
       onContact(t);
@@ -1758,7 +1886,7 @@ export function startGame(): void {
       // Lifting: the hands go under it before it leaves the ground. Putting down: they let go after.
       // (With a recorded clip the hands are drawn to the ends from early on and are there before it takes: the
       // actor held a box with his hands together, and drawn late they went to one end and parted at the last moment.)
-      if (t.action === 'lift' && !t.contactDone) {
+      if (t.action === 'lift' && !t.contactDone && !bakedContact.has(t.clip ?? '')) {
         const u = progress / contactAt;
         if (t.plan) {
           // The hands set off at once and go out wide of the knees on their way down, coming in onto the ends at the
@@ -1778,7 +1906,7 @@ export function startGame(): void {
       // way down to a log he takes at 33°.)
       // (Let go of at once when a recording sets it down: the actor's hands come away as he rises, and hands kept on
       // it, with the chest following them, folded him double over it.)
-      if (t.action === 'drop' && t.contactDone) holdWithBothHands(t.usable.object, 1 - THREE.MathUtils.smoothstep((progress - contactAt) / (1 - contactAt), 0, t.clip ? 0.3 : 0.6), !t.clip);
+      if (t.action === 'drop' && t.contactDone && !bakedContact.has(t.clip ?? '')) holdWithBothHands(t.usable.object, 1 - THREE.MathUtils.smoothstep((progress - contactAt) / (1 - contactAt), 0, t.clip ? 0.3 : 0.6), !t.clip);
     }
     if ((t.action === 'eat' || t.action === 'drink') && t.clip) {
       recordedUse(t, progress, contactAt);
@@ -1973,6 +2101,7 @@ export function startGame(): void {
         settling = null;
       }
     }
+    updateTry(dt);
     if (carried?.object && !task?.from) {
       // It is the arms that hold it, not the chest: it stays level and square ahead however the body
       // rolls in its stride, and only its weight shows, sinking a little after each step.
@@ -2002,7 +2131,8 @@ export function startGame(): void {
         animator!.torsoToWorld(animator!.clipHand('left', _spot), _spot);
         animator!.torsoToWorld(animator!.clipHand('right', _load), _load);
         _spot.add(_load).multiplyScalar(0.5).sub(_load.set(body.x, drawY, body.z)).applyAxisAngle(_UP, -heroYaw);
-        _spot.y += 0.06; // the hands are under it
+        // The hands are under it (a recording's); in a baked lift they are on its ends, at its height.
+        if (!bakedContact.has(task!.clip!)) _spot.y += 0.06;
         // (Gently at first: the recording's hands are a hand's depth over its ends, and taken up to them at once
         // it jumped, and the hands with it, 15 cm in a frame.)
         // Once it is up, it is held off the chest as it is carried, and goes with the chest as he stands up or bends:
@@ -2039,7 +2169,13 @@ export function startGame(): void {
       // (Nor does the chest go after the hands in a recorded lift: the log goes with the chest there, and each
       // following the other, they sank together to his knees and off to one side.)
       // In the moment after it is taken the chest lets go of them, not in a frame (the hands then jumped 15 cm).
-      holdWithBothHands(carried.object, 1, recorded ? 1 - THREE.MathUtils.smoothstep(load.settled, 0.1, 0.6) : lifting);
+      // (In a baked lift or set-down the move has the hands on its ends already: drawn as well, the two fight. The
+      // drawing comes back, and goes, over a moment, or the hands jump where one hands over to the other.)
+      const bakedNow = recorded && bakedContact.has(task!.clip!);
+      drawHands = THREE.MathUtils.clamp(drawHands + (bakedNow ? -dt / 0.3 : dt / 0.45), 0, 1);
+      const endsWanted = BAKED && carried.label === 'log' && (!task || task.action === 'lift' || task.action === 'drop');
+      endsHold = THREE.MathUtils.clamp(endsHold + (endsWanted ? dt : -dt) / 0.45, 0, 1);
+      holdWithBothHands(carried.object, THREE.MathUtils.smoothstep(drawHands, 0, 1), recorded ? 1 - THREE.MathUtils.smoothstep(load.settled, 0.1, 0.6) : lifting);
     } else if (!carried) load.object = null;
 
     if (toolSwitch && equipment && animator) {

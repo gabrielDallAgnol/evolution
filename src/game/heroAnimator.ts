@@ -758,10 +758,12 @@ export class HeroAnimator {
   }
 
   /** Play a clip once by name, over movement. Returns false when no such clip exists. */
-  perform(name: string, opts: { upperOnly?: boolean; seconds?: number; strength?: number; fadeOut?: number } = {}): boolean {
+  perform(name: string, opts: { upperOnly?: boolean; seconds?: number; strength?: number; fadeOut?: number; keep?: boolean } = {}): boolean {
     const clip = this.clips.get(name);
     if (!clip) return false;
-    this.performance = { name, t: 0, duration: opts.seconds ?? clip.duration, upperOnly: opts.upperOnly ?? false, weight: 0, strength: opts.strength ?? 1, fadeOut: opts.fadeOut };
+    // `keep`: a clip that goes on from where the one playing ends takes its weight over, with no dip to the stance between.
+    const weight = opts.keep && this.performance ? this.performance.weight : 0;
+    this.performance = { name, t: 0, duration: opts.seconds ?? clip.duration, upperOnly: opts.upperOnly ?? false, weight, strength: opts.strength ?? 1, fadeOut: opts.fadeOut };
     return true;
   }
 

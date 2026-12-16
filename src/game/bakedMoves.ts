@@ -18,10 +18,29 @@ export interface BakedMove {
   bones: string[];
   /** Each frame: the hips' place (x, y, z), then each bone's turn (x, y, z, w). */
   frames: number[][];
+  /** Where each thing is in each frame (x, y, z, then its turn), in his own frame; an empty row when it is not out. */
+  props?: Record<string, number[][]>;
 }
 
 /** Moves the game plays in place of the clips in the hero's file, by the name the game knows them by. */
-export const GAME_MOVES: Record<string, string> = { walk: 'walk', run: 'run', stand: 'idle' };
+export const GAME_MOVES: Record<string, string> = { walk: 'walk', run: 'run', stand: 'idle', lift: 'pick up the log', put_down: 'put the log down' };
+
+/** The log in the baked lift and set-down lies this far ahead of his feet, in metres: he stands there to take it. */
+export const BAKED_LOG_AHEAD = 0.36;
+
+/**
+ * When in a baked lift or set-down the log leaves the ground or comes to rest on it, as a share of the move: the
+ * game's moment of contact (it is taken, or let go of).
+ */
+export function logContact(move: BakedMove): number | null {
+  const rows = move.props?.log;
+  if (!rows?.length || !rows[0].length) return null;
+  const ground = Math.min(...rows.filter((r) => r.length).map((r) => r[1]));
+  const off = (r: number[]) => r.length > 0 && r[1] > ground + 0.004;
+  const lifting = !off(rows[0]);
+  const at = lifting ? rows.findIndex(off) : rows.findIndex((r) => !off(r));
+  return at < 0 ? null : at / (rows.length - 1);
+}
 
 /** Through the game's own asset fetch, so that the checks wait for it as for any model (repeatable.ts). */
 export async function loadBakedMove(file: string): Promise<BakedMove | null> {
@@ -59,3 +78,25 @@ export function bakedClip(move: BakedMove, name: string, has: (bone: string) => 
   });
   return new THREE.AnimationClip(name, move.loop ? count / move.fps : (count - 1) / move.fps, tracks);
 }
+
+/** A move's last pose held for as long as is wanted, as a clip: to stay sitting, or holding the slime, until asked to stop. */
+export function bakedHold(move: BakedMove, name: string, has: (bone: string) => boolean, seconds = 3600): THREE.AnimationClip {
+  const last = move.frames[move.frames.length - 1];
+  return bakedClip({ ...move, loop: false, fps: 1 / seconds, frames: [last, last] }, name, has);
+}
+
+/**
+ * The moves that can be tried in the game where he stands, by key (docs/hero-moves.md): a key plays its move; a
+ * move with `back` stays in its last pose, and the same key again plays `back` to come out of it.
+ */
+export const TRY_KEYS: Record<string, { move: string; back?: string }> = {
+  Digit6: { move: 'eat a berry' },
+  Digit7: { move: 'eat a low berry' },
+  Digit8: { move: 'eat a high berry' },
+  Digit9: { move: 'draw the axe', back: 'put the axe back' },
+  Digit0: { move: 'sit on the floor', back: 'stand up from the floor' },
+  KeyY: { move: 'pick up the slime', back: 'put the slime down' },
+  KeyU: { move: 'feed the rabbit' },
+  KeyI: { move: 'stretch' },
+  KeyO: { move: 'look at his hand' },
+};

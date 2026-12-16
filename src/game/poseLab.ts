@@ -1097,7 +1097,8 @@ export async function startPoseLab(): Promise<void> {
   // An action is a few key poses, each worked out by the solver from where the thing is (no pose is written down
   // and no clip is played), gone through in time with the ease of a hand's own movement. `rehearse` goes through
   // one frame by frame and says where a rule broke on the way.
-  const LOG = { kg: 17, length: 0.62, across: 0.22, at: new THREE.Vector3(0, 0.11, 0.36) };
+  // (8 kg: the owner wants a log one carries easily, 5 to 10 kg, 16 December 2026; it was 17.)
+  const LOG = { kg: 8, length: 0.62, across: 0.22, at: new THREE.Vector3(0, 0.11, 0.36) };
   const MUSHROOM = new THREE.Vector3(0.43, 0.05, 0.3);
   const APPLE = new THREE.Vector3(-0.16, 1.47, 0.42);
   const wood = new THREE.MeshStandardMaterial({ color: 0x7a5a3a, roughness: 0.9 });
@@ -1822,22 +1823,25 @@ export async function startPoseLab(): Promise<void> {
     api.seat(name === 'sit down' ? 0.28 : null);
     // Taking a log from the ground asks more of him than 70%: under that he reaches it and cannot bring his weight
     // back far enough to balance it (docs/pose-lab.md, eighth round).
-    if (name === 'pick up the log' && rig.cap < 0.8) api.cap(0.8);
+    if (name === 'pick up the log') api.cap(0.7);
     api.preset('stand');
     move((p) => (p.load = 0));
     if (MORE.includes(name)) return buildMore(name);
     const keys: Key[] = [keyNow('stands', 0, null, none)];
     if (name === 'pick up the log') {
-      // Where a hand can take a log lying across in front of him: wrapped round it near an end (over it while it
-      // is low, under it once it is at the chest, where a weight wants a hand beneath it), or flat on an end face.
+      // A log lying across in front of him is taken by its two ends, a palm flat on each end face and the fingers
+      // over its rim, and carried so (the owner's choice, 16 December 2026: a hand under a log lying on the ground
+      // has to go through the ground). How the fingers lie on the face, up, ahead or down, is the arm's to choose.
       const AXIS = V(1, 0, 0);
       const offered = (at: THREE.Vector3, high: boolean) => (k: number): Grip[] => {
         const side = k ? -1 : 1;
-        const rounds = high ? [Math.PI, 2.5, -2.5, -2.0] : [-1.3, -0.7, 0, 0.5];
-        const wraps = rounds.flatMap((round) => ([1, -1] as const).map((flip) => wrap(at, AXIS, LOG.across / 2, side * 0.2, round, flip)));
         const end = at.clone().addScaledVector(AXIS, side * (LOG.length / 2 + PALM_OFF));
-        const ends = (high ? [0.3, 1.0] : [-1.57, -0.8, 0]).map((tilt) => ({ at: end.clone(), facing: AXIS.clone().multiplyScalar(-side), fingers: V(0, Math.sin(tilt), Math.cos(tilt)) }));
-        return [...wraps, ...ends];
+        const tilts = high ? [-0.4, 0, 0.4, 0.8, 1.2, 1.57] : [-1.57, -1.2, -0.8, -0.4, 0, 0.4];
+        // (The palm a little below the middle of the face low down, and a little above it at his chest.)
+        const along = (tilt: number) => V(0, Math.sin(tilt), Math.cos(tilt));
+        return tilts.flatMap((tilt) =>
+          [0, high ? 0.03 : -0.03].map((dy) => ({ at: end.clone().add(V(0, dy, 0)), facing: AXIS.clone().multiplyScalar(-side), fingers: along(tilt) }))
+        );
       };
       const hold = (at: THREE.Vector3, high: boolean) => takeHold([offered(at, high)(0), offered(at, high)(1)]);
       /** The log carried somewhere by way of places between, so that the way there is solved too and not only its end. */
@@ -1858,13 +1862,17 @@ export async function startPoseLab(): Promise<void> {
       keys.push(keyNow('hands on the log', 0.6, null, LOG.at, palmShort(hold(LOG.at, false))));
       // Its weight comes into the hands whether he is ready or not; the body then finds how to carry it (the hips go
       // back to bring the centre of mass over the feet again).
-      api.enforce(false);
-      move((p) => (p.load = LOG.kg));
-      api.enforce(true);
-      const short = palmShort(hold(LOG.at, false));
+      // (Taken in two goes, the legs and hips settling under half of it first: all at once, his back read 85%.)
       const logShape = (at: THREE.Vector3) => cylinder(at, AXIS, LOG.across / 2, LOG.length);
-      fingersSaid = grasp(logShape(LOG.at));
-      keys.push(keyNow('takes its weight', 0.35, 'log', LOG.at, short));
+      let short = 0;
+      for (const [kg, keyName] of [[LOG.kg / 2, 'begins to take its weight'], [LOG.kg, 'takes its weight']] as const) {
+        api.enforce(false);
+        move((p) => (p.load = kg));
+        api.enforce(true);
+        short = palmShort(hold(LOG.at, false));
+        fingersSaid = grasp(logShape(LOG.at));
+        keys.push(keyNow(keyName, 0.25, 'log', LOG.at, short));
+      }
       // Up close to the shins and knees, the arms long, before it goes to the chest.
       carry('to the knees', 0.7, V(0, 0.5, 0.32), false, 1);
       carry('to the chest', 0.9, TWO_HAND_HOLD.carried.clone(), true, 3);
@@ -1922,7 +1930,7 @@ export async function startPoseLab(): Promise<void> {
     }
     if (name === 'put the log down') {
       const up = acts.get('pick up the log') ?? build('pick up the log');
-      if (rig.cap < 0.8) api.cap(0.8);
+      api.cap(0.7);
       return up.map((k, i) => ({ ...up[up.length - 1 - i], seconds: i === 0 ? 0 : up[up.length - i].seconds }));
     }
     return build(name);

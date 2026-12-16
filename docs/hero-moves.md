@@ -91,6 +91,21 @@ The left foot comes down a quarter of the way through, as the game's footsteps e
   to the knee (`goDown`), as a person's does.
 - *Held things.* The bake now asks of the axe and the log what it asks of limbs: how deep in his body each goes.
 
+## The log in the game
+
+On 16 December 2026 the owner asked for the log to be taken from its sides, since getting a hand under a log lying on
+the ground is the hard part, and for it to weigh 5 to 10 kg. It is now 8 kg (a dry pine log, in the lab and in
+`interaction.ts`), taken with a palm flat on each end face, the fingers over the rim, and carried so. At 8 kg both
+moves keep every rule under the 70% cap the lab uses for small things (the back is at 70% as it takes the weight,
+in two goes); at 17 kg they needed 80%.
+
+In the game, `E` at a log stands him 0.36 m from its middle (where it lies in the baked move) and plays the baked
+lift at full strength; the log goes with his hands from the moment it leaves the ground; while he carries it the
+game holds his hands on its ends; setting it down plays the baked move and leaves it where his hands put it. The
+game's own drawing of the hands onto the log is eased out while a baked move has them and back in after (in one
+frame, the hands jumped 7 to 20 cm). Putting a log into the wall still takes it with the hands under it, as before.
+`check=verify:log`: 3 of 7 scenarios with something wrong, the same three placings as with `?oldmoves` (which has 4).
+
 ## What was learned
 
 1. **His proportions decide every number.** The first walk used a man's stride and asked 36–44° of hip extension:
@@ -134,8 +149,12 @@ The left foot comes down a quarter of the way through, as the game's footsteps e
   `?oldmoves`. New with these moves: drawing the axe turns it 27° in a frame; running with the axe a shin touches a
   forest mesh (3 cm); putting the log down a forearm touches the thigh (2.1 cm). Gone: running with a log, and the
   hand jumps drinking at the pool. The others are the same in both.
-- **The actions are not yet wired into play.** The game plays the walk, run and stand; eating, the axe, the slime,
-  the rabbit and sitting play on the stage. Each needs its hook in `heroBehaviour.ts` and `interaction.ts`.
+- **Most actions are tried, not yet part of play.** In the game, `E` at a log lifts it with the baked move (below);
+  the others play where he stands, by key, with their things (TRY_KEYS in `bakedMoves.ts`): **6** a berry at his
+  waist, **7** low, **8** overhead, **9** draw the axe (9 again puts it back), **0** sit on the floor (0 again stands
+  up), **Y** pick up the young slime (Y again puts it down), **U** feed the rabbit, **I** stretch, **O** look at his
+  hand. They do not yet go to a real bush, a real rabbit or the axe he carries: each needs its hook in
+  `heroBehaviour.ts` and `interaction.ts`.
 - **No one has watched these at full size and speed.** The films are for that.
 - **His face cannot move.** It is painted on the one mesh, with no bones and no shape keys.
 
