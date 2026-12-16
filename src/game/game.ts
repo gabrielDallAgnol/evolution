@@ -19,7 +19,7 @@ import { failed, runVerification, showReport } from './verify';
 import { startLab } from './lab';
 import { allLoaded, fixChance, seedOf } from './repeatable';
 import { startLook } from './look';
-import { HeroAnimator, type Hand, type HandPoseName, type HoldStyle, type ReachSpec } from './heroAnimator';
+import { HeroAnimator, setClipSpeed, type Hand, type HandPoseName, type HoldStyle, type ReachSpec } from './heroAnimator';
 import { beat, reportMiss, setReportState } from './errorReport';
 import { CLIPS_WANTED, handsByKeys, keysAfterContact, loadUseClips, useClipInfo } from './clipLibrary';
 import { DRINK, EAT, effort, eventsBetween, massOf, newPose, planPosture, planReach, poseAt, useSeconds, type Anchors, type InteractionDef, type ReachPlan } from './interaction';
@@ -673,6 +673,7 @@ export function startGame(): void {
           void loadBakedMove(file).then((move) => {
             if (!move) return;
             made.addClip(bakedClip(move, game, has));
+            if (move.loop) setClipSpeed(game, move.speed);
             // The moment it takes hold of (or lets go of) whatever thing it has.
             const contact = Object.keys(move.props ?? {}).map((prop) => logContact(move, prop)).find((c) => c !== null) ?? null;
             if (contact !== null) {

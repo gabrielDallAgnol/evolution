@@ -41,8 +41,39 @@ The run: thighs and knees swing far more than theirs (thigh range 82° against 6
 where runners hold them back and bent (mean -26°), shoulders and pelvis turn twice as much, little lean (7° against
 19°), the foot down 18% of the step against 35%.
 
+## The walk made from real people (16 December 2026)
+
+The owner chose to build the walk from real people's average rather than tune the stride generator, and to slow the
+game's walk from 1.6 to 1.25 m/s (1.1 carrying). `npm run play -- "?pose" run=scripts/runs/gait-from-real.js`:
+
+1. The 34 steps above are posed on his skeleton, each turned to face the way he does, and every bone's turn averaged
+   (`averageGait`), 60 frames to the step.
+2. **The twist along the thigh, shin and foot is taken out**, measured from his rest pose. Converted from other bodies
+   the average turned his feet 25° out from his knees (57° running), past what a knee does; the lab refused it at up
+   to 367%. (Taken from no turn at all instead of his rest pose, it turned his feet 160°: his thigh at rest is itself
+   turned half round.)
+3. **Set on the ground**: the hips put so that the lowest of his ankles and toe joints is where it is when he stands.
+4. **The planted foot kept still**: averaged, it crept within each step (5.5 cm a step in `check=moves`); the hips
+   are moved along a little so that the foot he stands on goes back at an even speed. 3.8 cm now, the old walk 4.0.
+5. **His size in time, at the game's pace**: a stride of 0.79 s, 151 steps a minute, at 1.25 m/s; their own pace at
+   his size would be 0.90 s and 1.10 m/s, and the game stretching that slid the feet more.
+6. **Baked through the lab's rules** (`__POSE__.bakeFrom`, which judges a move given as the bones' turns). What the
+   recordings do not move (fingers, toes) is kept from his old stride. The arms 3° out from his sides.
+
+Against real people now: every measure within about one standard deviation of theirs (the hips' bob 3.1% of the leg,
+theirs 3.1; the pelvis tilting 10°, theirs 11; the knee 55° of range, theirs 57), where before five were past two.
+
+What the rules still say of it: the ankle at 78 to 85% as each heel comes down, over the walk's 70% cap (the lab
+judges a body standing still, and a heel strike is a moment of motion); a forearm 0.1 to 0.3 cm into the waist as the
+hand passes the hip, not mended by turning the arms out even 10°. `check=verify`: 12 of 29 scenarios with something,
+against 13 before; new are a hand jumping 8.8 cm as he starts to run and 7.1 cm at the end of the log lift, both where
+the new walk meets the old run or the carry.
+
+The run is not made so yet: its reference is 8 steps, and in them his feet stay turned out 37° even with the twist
+taken out. More and longer run recordings first.
+
 ## What it does not do yet
 
 - The run's reference is thin (8 steps). More run recordings would help (subject 9 has eleven short ones).
 - It measures the bake, not the game playing it: `scripts/runs/gait-fidelity.js` measures the game.
-- No film of a real walk beside his yet: the charts are the comparison.
+- No film of a real walk beside his yet: the charts are the comparison (the stage films his: `__STAGE__.film('walk')`).

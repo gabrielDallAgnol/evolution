@@ -35,7 +35,11 @@ const STANCE_FADE_SECONDS = 0.3;
  * on the planted foot). The hero moves faster than either: the stride is drawn out and the
  * steps quickened, between them by exactly as much as it takes for a planted foot not to slide.
  */
-const CLIP_SPEED: Record<string, number> = new URLSearchParams(typeof location === 'undefined' ? '' : location.search).has('oldmoves') ? { walk: 1.1, run: 3.0 } : { walk: 1.5, run: 3.0 };
+const CLIP_SPEED: Record<string, number> = new URLSearchParams(typeof location === 'undefined' ? '' : location.search).has('oldmoves') ? { walk: 1.1, run: 3.0 } : { walk: 1.1, run: 3.0 };
+/** A baked stride says itself how fast it goes (its file's `speed`): the game plays it faster or slower from there. */
+export function setClipSpeed(name: string, speed: number): void {
+  if (speed > 0) CLIP_SPEED[name] = speed;
+}
 /** How much of that comes from longer strides rather than quicker steps, 0..1. Runners lengthen; walkers quicken. */
 const STRIDE_SHARE = { walk: 0.42, run: 0.62 };
 /** Fastest the elbow swings round the shoulder-wrist line, in radians per second. */

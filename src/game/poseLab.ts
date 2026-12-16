@@ -779,6 +779,39 @@ export async function startPoseLab(): Promise<void> {
     gaits: { walk: WALK, run: RUN },
     /** A move baked into a clip, every frame judged by the rules: `__POSE__.bake('walk')` (see moveBook.ts). */
     bake: (name: string, fps = 30) => bake(name, fps),
+    /**
+     * Bake a move given as the bones' turns (frames as the bake keeps them: the hips' place, then each named bone's
+     * turn), one loop of `duration` seconds: the rules judge every frame of it as of any move (docs/gait-reference.md).
+     */
+    bakeFrom: (name: string, move: { bones: string[]; frames: number[][]; duration: number; speed: number; cap: number; skip?: string[] }, fps = 30) => {
+      const skeleton = rig.mesh.skeleton.bones;
+      const slot = move.bones.map((n) => skeleton.find((b) => b.name === n) ?? null);
+      const hips = skeleton.find((b) => /Hips$/.test(b.name))!;
+      const qa = new THREE.Quaternion();
+      const qb = new THREE.Quaternion();
+      posedMoves.set(name, () => ({
+        duration: move.duration,
+        loop: true,
+        cap: move.cap,
+        skip: move.skip ?? ['balance'],
+        speed: move.speed,
+        at: () => ({ q: clonePose(rig.standing), held: null, offset: new THREE.Vector3(), key: name }),
+        posed: (t: number) => {
+          const f = (((t / move.duration) % 1) + 1) % 1 * move.frames.length;
+          const [a, b] = [move.frames[Math.floor(f) % move.frames.length], move.frames[(Math.floor(f) + 1) % move.frames.length]];
+          const u = f - Math.floor(f);
+          hips.position.set(a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u);
+          slot.forEach((bone, k) => {
+            if (!bone) return;
+            qa.fromArray(a, 3 + k * 4);
+            qb.fromArray(b, 3 + k * 4);
+            bone.quaternion.copy(qa).slerp(qb, u);
+          });
+          rig.root.updateMatrixWorld(true);
+        },
+      }));
+      return bake(name, fps);
+    },
     /** Show a move at a time through it, loops included: `__POSE__.show('walk', 0.3)`. */
     showAt: (name: string, t: number) => {
       const at = motionOf(name).at(t);
@@ -2047,13 +2080,18 @@ export async function startPoseLab(): Promise<void> {
     cap: number;
     /** Metres a second the ground goes by under him, for a stride. */
     speed?: number;
+    /** A move given as the bones' turns (bakeFrom): it sets them for a time, and the rules judge the body as it is. */
+    posed?: (t: number) => void;
   }
+  /** Moves given as the bones' turns, by name (api.bakeFrom). */
+  const posedMoves = new Map<string, () => Motion>();
   const loops: Record<string, () => Motion> = {
     walk: () => ({ duration: WALK.period, loop: true, at: (t) => ({ q: stride(rig, WALK, t), held: null, offset: new THREE.Vector3(), key: 'walk' }), skip: ['balance'], cap: 0.7, speed: WALK.speed }),
     run: () => ({ duration: RUN.period, loop: true, at: (t) => ({ q: stride(rig, RUN, t), held: null, offset: new THREE.Vector3(), key: 'run' }), skip: ['balance'], cap: 0.8, speed: RUN.speed }),
     idle: () => ({ duration: 8, loop: true, at: (t) => ({ q: rest(rig, t), held: null, offset: new THREE.Vector3(), key: 'idle' }), skip: [], cap: 0.4 }),
   };
   const motionOf = (name: string): Motion => {
+    if (posedMoves.has(name)) return posedMoves.get(name)!();
     if (loops[name]) return loops[name]();
     const keys = keysOf(name);
     return { duration: lengthOf(keys), loop: false, at: (t) => poseAt(keys, t), skip: [], cap: Math.max(rig.cap, 0.7) };
@@ -2131,7 +2169,7 @@ export async function startPoseLab(): Promise<void> {
       if (m.loop) propsNow = {};
       const at = m.at(t);
       thingsAt(name, at);
-      const r = rig.read(at.q);
+      const r = m.posed ? (m.posed(t), rig.measure(at.q)) : rig.read(at.q);
       const broken = r.broken.filter((b) => !m.skip.includes(b.rule) && !(movingNow && b.rule === 'balance'));
       if (broken.length) {
         check.brokeIn++;

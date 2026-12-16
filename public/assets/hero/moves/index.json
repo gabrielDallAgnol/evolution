@@ -16,33 +16,42 @@
  },
  "walk": {
   "file": "walk.json",
-  "duration": 0.74,
+  "duration": 0.793,
   "loop": true,
-  "speed": 1.5,
+  "speed": 1.25,
   "cap": 0.7,
-  "framesBroken": 0,
-  "frames": 22,
-  "mostStress": 0.48,
-  "mostAt": "left hip at 0.27 s (walk)",
+  "framesBroken": 19,
+  "frames": 24,
+  "mostStress": 0.85,
+  "mostAt": "right ankle at 0.07 s (walk)",
   "skinCm": 0,
   "thingCm": 0,
   "thingIn": "",
-  "rules": {}
+  "rules": {
+   "stress": 10,
+   "inside": 16
+  },
+  "from": "34 steps of real people (CMU), averaged"
  },
  "run": {
   "file": "run.json",
-  "duration": 0.64,
+  "duration": 0.569,
   "loop": true,
-  "speed": 3,
+  "speed": 1.89,
   "cap": 0.8,
-  "framesBroken": 0,
-  "frames": 19,
-  "mostStress": 0.53,
-  "mostAt": "right hip at 0.03 s (run)",
+  "framesBroken": 15,
+  "frames": 17,
+  "mostStress": 2.23,
+  "mostAt": "left knee at 0.30 s (run)",
   "skinCm": 0,
   "thingCm": 0,
   "thingIn": "",
-  "rules": {}
+  "rules": {
+   "range": 14,
+   "strength": 8,
+   "stress": 26
+  },
+  "from": "8 steps of real people (CMU), averaged"
  },
  "eat a low berry": {
   "file": "eat_a_low_berry.json",

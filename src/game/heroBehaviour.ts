@@ -47,7 +47,9 @@ export const STANCES: Record<StanceId, StanceDef> = {
     idle: ['idle_calm', 'stand'],
     walk: ['walk_calm', 'walk'],
     run: ['run_calm', 'run'],
-    walkSpeed: 1.6,
+    // (1.25 m/s, the owner's choice of 16 December 2026: a natural pace for his short legs, 0.66 m; 1.6 was a tall
+    // man's brisk walk, and looked hurried. docs/gait-reference.md.)
+    walkSpeed: 1.25,
     runSpeed: 4.2,
     turnRate: 11,
     canMove: true,
@@ -72,7 +74,7 @@ export const STANCES: Record<StanceId, StanceDef> = {
     idle: ['carry_idle', 'stand'],
     walk: ['carry_walk', 'walk'],
     run: ['carry_run', 'run_calm', 'run'],
-    walkSpeed: 1.5,
+    walkSpeed: 1.1, // (slower than empty-handed, 1.25)
     runSpeed: 3.5,
     turnRate: 9,
     canMove: true,

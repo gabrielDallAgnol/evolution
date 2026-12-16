@@ -113,6 +113,8 @@ export function measureGait(clip: THREE.AnimationClip, model: THREE.Object3D, fr
     // How long it took, and how much of it the left foot was on the ground (within 3.5% of its leg off it).
     curves._seconds = [(part.length - 1) / fps];
     curves._stance = [(part.filter((f) => (f._footY - lowFoot) / leg < 0.035).length / part.length) * 100];
+    curves._from = [from + peaks[c] / fps];
+    curves._to = [from + peaks[c + 1] / fps];
     cycles.push(curves);
   }
   return cycles;
@@ -195,4 +197,141 @@ export function gaitSvg(title: string, real: { mean: Curves; lo: Curves; hi: Cur
   });
   out.push('</svg>');
   return out.join('');
+}
+
+/**
+ * One step cycle made of many people's: each cycle (a clip, from, to) posed on `model` at `points` even shares of it,
+ * turned to face +z (the way he faces), and every bone's turn averaged; the hips' place averaged across and up, and then
+ * set so that the lowest of his ankles and toe joints is where it is when he stands (on the ground). Returns the frames
+ * as the bake keeps them (hips' place, then each bone's turn), in `model`'s bones' order, and how fast the foot on the
+ * ground goes back under him (the speed the cycle walks at, in its own seconds).
+ */
+export function averageGait(cycles: Array<{ clip: THREE.AnimationClip; from: number; to: number }>, model: THREE.Object3D, points = 60) {
+  const bones: THREE.Object3D[] = [];
+  model.traverse((o) => {
+    if ((o as THREE.Bone).isBone) bones.push(o);
+  });
+  const byName = (n: string) => bones.find((b) => short(b.name) === n)!;
+  const kept = bones.map((b) => [b.position.clone(), b.quaternion.clone()] as const);
+  model.updateMatrixWorld(true);
+  const worldY = (n: string) => byName(n).getWorldPosition(new THREE.Vector3()).y;
+  const standing = { LeftFoot: worldY('LeftFoot'), RightFoot: worldY('RightFoot'), LeftToeBase: worldY('LeftToeBase'), RightToeBase: worldY('RightToeBase') };
+  const hips = byName('Hips');
+  const up = new THREE.Vector3(0, 1, 0);
+  const sums = Array.from({ length: points }, () => bones.map(() => new THREE.Vector4()));
+  const hipSums = Array.from({ length: points }, () => new THREE.Vector3());
+  let seconds = 0;
+  for (const { clip, from, to } of cycles) {
+    const mixer = new THREE.AnimationMixer(model);
+    mixer.clipAction(clip).play();
+    // Which way this walker goes over the cycle, to turn them to face +z.
+    const heading = new THREE.Vector3();
+    for (let i = 0; i < points; i++) {
+      mixer.setTime(from + ((to - from) * i) / points);
+      model.updateMatrixWorld(true);
+      heading.add(byName('LeftUpLeg').getWorldPosition(new THREE.Vector3()).sub(byName('RightUpLeg').getWorldPosition(new THREE.Vector3())).setY(0).normalize().cross(up));
+    }
+    const turn = new THREE.Quaternion().setFromAxisAngle(up, -Math.atan2(heading.x, heading.z));
+    const hipMean = new THREE.Vector3();
+    const hipAt: THREE.Vector3[] = [];
+    for (let i = 0; i < points; i++) {
+      mixer.setTime(from + ((to - from) * i) / points);
+      const h = hips.position.clone().applyQuaternion(turn);
+      hipAt.push(h);
+      hipMean.add(h);
+      bones.forEach((b, k) => {
+        const q = b === hips ? turn.clone().multiply(b.quaternion) : b.quaternion.clone();
+        const sum = sums[i][k];
+        // (Turns are averaged on one side of the sphere: q and -q are the same turn.)
+        const sign = sum.lengthSq() > 0 && sum.x * q.x + sum.y * q.y + sum.z * q.z + sum.w * q.w < 0 ? -1 : 1;
+        sum.add(new THREE.Vector4(q.x * sign, q.y * sign, q.z * sign, q.w * sign));
+      });
+    }
+    hipMean.divideScalar(points);
+    hipAt.forEach((h, i) => hipSums[i].add(h.sub(hipMean)));
+    seconds += to - from;
+    mixer.stopAllAction();
+    mixer.uncacheRoot(model);
+  }
+  seconds /= cycles.length;
+  const restHips = kept[bones.indexOf(hips)][0];
+  const frames: number[][] = [];
+  const ankles: Array<[number, number]> = [];
+  const lowest: string[] = [];
+  for (let i = 0; i < points; i++) {
+    bones.forEach((b, k) => {
+      const v = sums[i][k].normalize();
+      b.quaternion.set(v.x, v.y, v.z, v.w);
+      // A knee is a hinge, and the foot turns little about the shin: the twist about the bone's own length (its y) is
+      // taken out of the thigh, the shin and the foot, so that the knee points where the foot does. (Converted from other bodies, the average had his feet turned out 25° from
+      // his knees walking and 57° running, which his knee cannot do: the lab refused it at 137% and 367%.)
+      // (Measured from his rest pose, not from no turn at all: his thigh at rest is itself turned half round, and its
+      // twist taken from nothing turned his feet 160°.)
+      if (/(UpLeg|Leg|Foot)$/.test(short(b.name))) {
+        const rest = kept[k][1];
+        const turned = withoutTwist(rest.clone().invert().multiply(b.quaternion));
+        b.quaternion.copy(rest).multiply(turned);
+      }
+    });
+    const shift = hipSums[i].divideScalar(cycles.length);
+    // Across and up as averaged; not along (the game moves him along).
+    hips.position.set(restHips.x + shift.x, restHips.y, restHips.z);
+    model.updateMatrixWorld(true);
+    let under = Infinity;
+    let which = '';
+    for (const [n, y0] of Object.entries(standing)) {
+      const d = worldY(n) - y0;
+      if (d < under) [under, which] = [d, n];
+    }
+    hips.position.y -= under;
+    model.updateMatrixWorld(true);
+    lowest.push(which);
+    ankles.push([byName('LeftFoot').getWorldPosition(new THREE.Vector3()).z, byName('RightFoot').getWorldPosition(new THREE.Vector3()).z]);
+    frames.push([...hips.position.toArray(), ...bones.flatMap((b) => b.quaternion.toArray())]);
+  }
+  // How fast a foot on the ground goes back under him: its ankle's speed along, while it is the one he stands on.
+  let [moved, time] = [0, 0];
+  for (let i = 0; i < points; i++) {
+    const j = (i + 1) % points;
+    for (const [k, side] of [[0, 'Left'], [1, 'Right']] as const) {
+      if (!lowest[i].startsWith(side) || !lowest[j].startsWith(side)) continue;
+      moved += ankles[i][k] - ankles[j][k];
+      time += seconds / points;
+    }
+  }
+  const speed = time > 0 ? moved / time : 0;
+  // The foot on the ground kept still on it: averaged from many people, it crept within each step (the feet slid 5.5
+  // cm a step in check=moves, against 4 for the stride it replaced). The hips are moved along, a little forward and
+  // back, so that the foot he stands on goes back under him at an even speed, as on the ground it must.
+  const step = seconds / points;
+  const along: number[] = [];
+  let [anchor, since, was] = [0, 0, ''];
+  for (let i = 0; i < points; i++) {
+    const side = lowest[i].startsWith('Left') ? 0 : 1;
+    const actual = ankles[i][side];
+    const shiftBefore = i ? along[i - 1] : 0;
+    if (lowest[i].slice(0, 4) !== was.slice(0, 4)) [anchor, since] = [actual + shiftBefore, 0];
+    was = lowest[i];
+    along.push(anchor - speed * since * step - actual);
+    since++;
+  }
+  // (Round the loop it must come back to where it began: what it is out by is spread over the cycle.)
+  const drift = along[points - 1] - along[0] + (along[1] - along[0]);
+  for (let i = 0; i < points; i++) along[i] -= (drift * i) / points;
+  const mean = along.reduce((a, b) => a + b, 0) / points;
+  for (let i = 0; i < points; i++) frames[i][2] += along[i] - mean;
+  bones.forEach((b, k) => {
+    b.position.copy(kept[k][0]);
+    b.quaternion.copy(kept[k][1]);
+  });
+  model.updateMatrixWorld(true);
+  return { bones: bones.map((b) => b.name), frames, seconds, speed };
+}
+
+/** A turn with its twist about its own y taken out: the swing that is left (swing-twist decomposition). */
+function withoutTwist(q: THREE.Quaternion): THREE.Quaternion {
+  const twist = new THREE.Quaternion(0, q.y, 0, q.w);
+  if (twist.lengthSq() < 1e-9) return q.clone();
+  twist.normalize();
+  return q.clone().multiply(twist.invert());
 }
