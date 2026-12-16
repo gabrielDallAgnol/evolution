@@ -130,6 +130,10 @@ The left foot comes down a quarter of the way through, as the game's footsteps e
   are best. Nor much the game's lengthening of strides (`STRIDE_SHARE` 0.15 to 0.7 moves it by a centimetre). Next to
   look at: whether the check counts a foot rolling from heel to toe, which these feet do and the recording's barely
   did, as sliding; and the game's narrowing of steps, tuned on the recording.
+- **The animation check (`check=verify`) is about even**: 13 of 34 scenarios with something wrong, against 14 with
+  `?oldmoves`. New with these moves: drawing the axe turns it 27° in a frame; running with the axe a shin touches a
+  forest mesh (3 cm); putting the log down a forearm touches the thigh (2.1 cm). Gone: running with a log, and the
+  hand jumps drinking at the pool. The others are the same in both.
 - **The actions are not yet wired into play.** The game plays the walk, run and stand; eating, the axe, the slime,
   the rabbit and sitting play on the stage. Each needs its hook in `heroBehaviour.ts` and `interaction.ts`.
 - **No one has watched these at full size and speed.** The films are for that.
