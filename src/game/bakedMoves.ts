@@ -25,15 +25,50 @@ export interface BakedMove {
 /** Moves the game plays in place of the clips in the hero's file, by the name the game knows them by. */
 export const GAME_MOVES: Record<string, string> = { walk: 'walk', run: 'run', stand: 'idle', lift: 'pick up the log', put_down: 'put the log down' };
 
-/** The log in the baked lift and set-down lies this far ahead of his feet, in metres: he stands there to take it. */
-export const BAKED_LOG_AHEAD = 0.36;
+/**
+ * A use the game plays as a baked move, and how it is begun: **he is put where and how the move was made, then the
+ * move plays as made**, held at its moment of contact until the game has judged his hands there. This is the one rule
+ * for every baked use (docs/baked-uses.md). He walks to his spot (all the way, giving up only when he makes no
+ * headway), is eased onto it exactly and turned as the move has him, and only then does the move go on.
+ *
+ * - `clip`: the move's name in the game (GAME_MOVES).
+ * - `prop`: the thing as the move has it (its `props` row), from which his spot is read: how far ahead of his feet and
+ *   to his side the thing is at the moment of contact.
+ * - `facing`: `square` for a long thing taken across his front (a log: either side of it will do, the nearer with
+ *   room); `face` for a thing he turns to face.
+ */
+export interface BakedUse {
+  clip: string;
+  prop: string;
+  facing: 'square' | 'face';
+}
+/** The baked uses, by the game's action. A new one is a line here, a move baked in the pose lab, and its check. */
+export const BAKED_USES: Record<string, BakedUse> = {
+  lift: { clip: 'lift', prop: 'log', facing: 'square' },
+};
+
+/** Where he stands for a baked use, read from the move: the thing's middle at contact, ahead of his feet and aside (to his left). */
+export interface UseSpot {
+  ahead: number;
+  aside: number;
+  /** The share of the move at which he takes hold (or lets go). */
+  contact: number;
+}
+export function useSpot(move: BakedMove, prop: string): UseSpot | null {
+  const contact = logContact(move, prop);
+  const rows = move.props?.[prop];
+  if (contact === null || !rows?.length) return null;
+  const row = rows[Math.round(contact * (rows.length - 1))];
+  if (!row?.length) return null;
+  return { ahead: row[2], aside: row[0], contact };
+}
 
 /**
  * When in a baked lift or set-down the log leaves the ground or comes to rest on it, as a share of the move: the
  * game's moment of contact (it is taken, or let go of).
  */
-export function logContact(move: BakedMove): number | null {
-  const rows = move.props?.log;
+export function logContact(move: BakedMove, prop = 'log'): number | null {
+  const rows = move.props?.[prop];
   if (!rows?.length || !rows[0].length) return null;
   const ground = Math.min(...rows.filter((r) => r.length).map((r) => r[1]));
   const off = (r: number[]) => r.length > 0 && r[1] > ground + 0.004;

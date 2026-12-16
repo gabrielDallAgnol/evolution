@@ -1,6 +1,6 @@
 import './game.css';
 import * as THREE from 'three';
-import { BAKED_LOG_AHEAD, bakedClip, bakedHold, GAME_MOVES, loadBakedMove, logContact, TRY_KEYS, type BakedMove } from './bakedMoves';
+import { BAKED_USES, bakedClip, bakedHold, GAME_MOVES, loadBakedMove, logContact, TRY_KEYS, useSpot, type BakedMove, type UseSpot } from './bakedMoves';
 import { Slime } from './slime';
 import { HeroController3D } from '../engine3d/animator3d';
 import { Particles3D, SlashRibbon3D } from '../engine3d/fx3d';
@@ -20,7 +20,7 @@ import { startLab } from './lab';
 import { allLoaded, fixChance, seedOf } from './repeatable';
 import { startLook } from './look';
 import { HeroAnimator, type Hand, type HandPoseName, type HoldStyle, type ReachSpec } from './heroAnimator';
-import { beat, setReportState } from './errorReport';
+import { beat, reportMiss, setReportState } from './errorReport';
 import { CLIPS_WANTED, handsByKeys, keysAfterContact, loadUseClips, useClipInfo } from './clipLibrary';
 import { DRINK, EAT, effort, eventsBetween, massOf, newPose, planPosture, planReach, poseAt, useSeconds, type Anchors, type InteractionDef, type ReachPlan } from './interaction';
 import {
@@ -675,6 +675,11 @@ export function startGame(): void {
               bakedContact.set(game, contact);
               bakedLogMoves.set(game, move);
             }
+            // Where he stands for it, read from the move itself (bakedMoves.ts BAKED_USES).
+            for (const use of Object.values(BAKED_USES)) {
+              const spot = use.clip === game ? useSpot(move, use.prop) : null;
+              if (spot) useSpots.set(game, spot);
+            }
           });
         // And the moves to try where he stands, by key (TRY_KEYS), each with its last pose held.
         for (const { move: name, back } of Object.values(TRY_KEYS))
@@ -866,6 +871,8 @@ export function startGame(): void {
      * A baked lift whose hands met the log off its ends: the move is held at the touch while he puts it right, the
      * log slid along its length by the hand that is on its face, or he himself shuffled, before it is taken.
      */
+    /** A baked use (bakedMoves.ts BAKED_USES): where he stands for it. He is put there exactly, then the move plays. */
+    baked?: UseSpot;
     /** While walking up to a baked use: the nearest he has come to his spot, and when. */
     best?: number;
     since?: number;
@@ -1030,7 +1037,15 @@ export function startGame(): void {
   /** The baked log moves (bakedMoves.ts), by the clip's name in the game, and the share of each at which the log is taken or let go. */
   const bakedContact = new Map<string, number>();
   const BAKED = !new URLSearchParams(location.search).has('oldmoves');
-  const bakedLog = (usable: Usable) => BAKED && usable.label === 'log' && !!usable.object && !!animator?.has('lift');
+  /** Each baked use's spot, by its clip's name (bakedMoves.ts useSpot). */
+  const useSpots = new Map<string, UseSpot>();
+  /** The baked use for this action on this thing, and where he stands for it, if there is one ready. */
+  const bakedUseFor = (action: string, usable: Usable) => {
+    const use = BAKED_USES[action];
+    const spot = use && useSpots.get(use.clip);
+    if (!BAKED || !use || !spot || usable.label !== use.prop || !usable.object || !animator?.has(use.clip)) return null;
+    return { use, spot };
+  };
   const startUse = () => {
     const usable = nearestUsable();
     if (!usable || !animator) return;
@@ -1065,7 +1080,8 @@ export function startGame(): void {
     const usesClip = !!recorded && !!animator?.has(recordedName);
     const reachOff = action === 'reach' ? THREE.MathUtils.lerp(reachStandOff(usable.height), LOW_REACH_AHEAD, low) : 0;
     // A log is taken by the baked lift, made in the pose lab with the log just so far ahead of his feet.
-    const baked = action === 'lift' && bakedLog(usable);
+    const bakedUse = bakedUseFor(action, usable);
+    const baked = !!bakedUse;
     const plan =
       baked || usesClip || OLD_POSTURE || usable.material === 'ladder' || usable.material === 'door'
         ? undefined
@@ -1074,7 +1090,7 @@ export function startGame(): void {
           : action === 'reach' && usable.height <= 1.2 // (above the shoulders there is nothing to plan: planned, he leant in under a shelf and missed by 12 cm)
             ? planReach(usable.height + 0.05, usable.radius, work, { ahead: usable.radius + reachOff, wristBeyond: -REACH_WRIST_BACK, aside: Math.abs(low * LOW_REACH_ASIDE - 0.155), kneesFree: low > 0.3 })
             : undefined;
-    const standOff = baked ? BAKED_LOG_AHEAD - usable.radius : plan && action === 'lift' ? plan.ahead - usable.radius : recorded && animator?.has(recordedName) && action === 'lift' ? LIFT_STAND_RECORDED : recorded && animator?.has(recordedName) ? Math.max(0.12, recorded.reach) : action === 'eat' ? reachStandOff(usable.height) : action === 'reach' ? THREE.MathUtils.lerp(reachStandOff(usable.height), LOW_REACH_AHEAD, low) : def.standOff;
+    const standOff = bakedUse ? bakedUse.spot.ahead - usable.radius : plan && action === 'lift' ? plan.ahead - usable.radius : recorded && animator?.has(recordedName) && action === 'lift' ? LIFT_STAND_RECORDED : recorded && animator?.has(recordedName) ? Math.max(0.12, recorded.reach) : action === 'eat' ? reachStandOff(usable.height) : action === 'reach' ? THREE.MathUtils.lerp(reachStandOff(usable.height), LOW_REACH_AHEAD, low) : def.standOff;
     const toward = new THREE.Vector2(usable.x - body.x, usable.z - body.z);
     if (toward.lengthSq() < 1e-6) toward.copy(facing);
     toward.normalize();
@@ -1094,7 +1110,8 @@ export function startGame(): void {
     const hand = freeHand(equipment?.held ?? null);
     // Something low is picked up from beside the foot, not from between the knees: the hero
     // stands a little to one side of it, so the arm comes down outside the bent leg.
-    const aside = low * LOW_REACH_ASIDE * (hand === 'right' ? 1 : -1);
+    // (A baked use: as far to his side as the move has the thing; positive to his left.)
+    const aside = bakedUse ? -bakedUse.spot.aside : low * LOW_REACH_ASIDE * (hand === 'right' ? 1 : -1);
     task = {
       usable,
       action,
@@ -1112,6 +1129,7 @@ export function startGame(): void {
       clip: action === 'eat' && has('eat_high') ? recordedName : resolveClip(def.clip, stance, tool, has),
       contactDone: false,
       plan,
+      baked: bakedUse?.spot,
     };
   };
 
@@ -1577,6 +1595,13 @@ export function startGame(): void {
           if (beginSettle(t, t.usable.object)) return;
           const turnedBy = Math.atan2(Math.sin(Math.atan2(t.toward.x, t.toward.y) - heroYaw), Math.cos(Math.atan2(t.toward.x, t.toward.y) - heroYaw));
           console.warn(`not taken: a palm is ${(off * 100).toFixed(1)} cm from its end of the ${t.usable.label} (he is ${(Math.hypot(t.stand.x - body.x, t.stand.y - body.z) * 100).toFixed(1)} cm from his spot, turned ${((turnedBy * 180) / Math.PI).toFixed(1)}° from square)`);
+          reportMiss(t.usable.label, {
+            palmCm: +(off * 100).toFixed(1),
+            fromSpotCm: +(Math.hypot(t.stand.x - body.x, t.stand.y - body.z) * 100).toFixed(1),
+            offSquareDeg: +((turnedBy * 180) / Math.PI).toFixed(1),
+            actBeganFromSpotCm: t.actFrom ? +(Math.hypot(t.stand.x - t.actFrom.x, t.stand.y - t.actFrom.z) * 100).toFixed(1) : null,
+            settle: (window as unknown as Record<string, unknown>).__SETTLE_REFUSED__ ?? null,
+          });
           return;
         }
         // (For the checks: how far the further palm was from its face as it was taken. scripts/runs/log-sweep.js)
@@ -2008,7 +2033,7 @@ export function startGame(): void {
       const dist = Math.hypot(dx, dz);
       // (A baked use is made from one spot: he walks all the way there, giving up only if he makes no headway. Given
       // up after 2.5 s wherever he was, he began a lift a metre short and was slid onto it in a third of a second.)
-      const baked = !!t.clip && bakedContact.has(t.clip);
+      const baked = !!t.baked;
       if (baked) {
         if (t.time === dt) t.best = dist;
         if (dist < (t.best ?? Infinity) - 0.05) [t.best, t.since] = [dist, t.time];
@@ -2054,7 +2079,7 @@ export function startGame(): void {
           if (isBaked) [drawHands, endsHold] = [0, 1];
           animator?.perform(t.clip, { strength: isBaked ? 1 : t.action === 'lift' ? RECORDED_SQUAT : recordedStrength(t), fadeOut: useClipInfo.has(t.clip) ? 0.5 : isBaked ? 0.4 : undefined });
           // A baked lift is held at its moment of taking hold until the game has judged the hands there (onContact).
-          if (isBaked && t.action === 'lift') animator?.stopAt(bakedContact.get(t.clip) ?? null);
+          if (t.baked) animator?.stopAt(t.baked.contact);
           noteChest();
           t.seconds = Infinity; // the clip decides when it is over
         }
@@ -2068,7 +2093,7 @@ export function startGame(): void {
     // And square to it: the turn before may end up to 8° off, and each degree puts one palm 0.6 cm ahead of its face
     // and the other 0.6 cm behind, which no slide of the log mends. From where he began to just there, eased, so that
     // he is on it exactly (eased by a share each frame, he was still 2.3 cm off when his hands came down).
-    if (t.clip && bakedContact.has(t.clip) && t.action === 'lift' && t.time < 0.4 + dt) {
+    if (t.baked && t.time < 0.4 + dt) {
       t.actFrom ??= { x: body.x, z: body.z, yaw: heroYaw };
       const u = THREE.MathUtils.smootherstep(Math.min(1, t.time / 0.35), 0, 1);
       const turn = Math.atan2(t.toward.x, t.toward.y) - t.actFrom.yaw;
@@ -3404,6 +3429,8 @@ export function startGame(): void {
     get task() {
       return task;
     },
+    /** The uses played as baked moves (bakedMoves.ts), for the checks: scripts/runs/use-check.js tries each. */
+    bakedUses: BAKED_USES,
     /** Which way he faces, in radians (for the checks). */
     get heroYaw() {
       return heroYaw;

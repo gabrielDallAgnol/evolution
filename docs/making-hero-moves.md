@@ -24,7 +24,8 @@ clip as it was baked.
    `npm run play -- "?pose" run=scripts/runs/bake-moves.js`. The check that comes with it must read **no frame
    broken**, **most stress under the cap**, and nothing in the skin.
 4. **Look at it**: http://localhost:5173/?stage plays it on his real body; `__STAGE__.film(scene)` records it.
-5. **Put it in the game** (`src/game/bakedMoves.ts`, `game.ts`): the walk, run and stand replace the file's own by
+5. **Put it in the game** by the one rule in [baked-uses.md](baked-uses.md) (a line in `BAKED_USES`, then
+   `npm run check:uses`); `src/game/bakedMoves.ts`, `game.ts`: the walk, run and stand replace the file's own by
    name; the log lift and set-down replace `lift` and `put_down`; the rest are tried by key (`TRY_KEYS`).
 6. **Measure it in the game**, not only on the stage: the game lays its own layers over clips, and the stage hides
    them. `scripts/runs/gait-fidelity.js` for a walk or run; `scripts/runs/log-contact.js` for taking a thing;
