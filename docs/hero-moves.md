@@ -3,7 +3,8 @@
 Written the night of 15–16 December 2026. The hero's walk, run and rest, and his actions with things and animals,
 made with **no recorded or hand-keyed animation**: every frame is a pose the pose lab solved from wishes (where a
 foot is, where a hand goes, what it holds), judged by the lab's rules and held under its stress cap, and only then
-kept. Read [posing-without-clips.md](posing-without-clips.md) first: this builds on it.
+kept. Read [posing-without-clips.md](posing-without-clips.md) first: this builds on it. **The short guide to making a
+move is [making-hero-moves.md](making-hero-moves.md)**; this is the full record, round by round.
 
 ## What there is
 

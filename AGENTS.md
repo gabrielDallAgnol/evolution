@@ -140,10 +140,11 @@ checked for it without anyone having to look.
 ## Posing and acting without clips: the pose lab
 
 http://localhost:5173/?pose is a lab where the hero is posed, and does short actions, with **no recorded or written
-animation**: only a description of his body and of the thing. He sits, reaches the floor, picks up a 17 kg log with
-his fingers round it, takes an apple from a shelf. Nothing in the game uses it yet. **Read
-[docs/posing-without-clips.md](docs/posing-without-clips.md) before touching it**: it is short, and it holds what
-was learned the hard way.
+animation**: only a description of his body and of the thing. His walk, run, rest and actions (berries, the axe, a
+log, a slime, a rabbit, sitting) are made here and baked into the clips the game plays. **Read
+[docs/posing-without-clips.md](docs/posing-without-clips.md) before touching it**, and
+[docs/making-hero-moves.md](docs/making-hero-moves.md) before making a move: both are short, and hold what was
+learned the hard way.
 
 - The body, its rules and the solver are in `src/game/poseRig.ts`; the page, the search, grips, things and actions in
   `src/game/poseLab.ts`. It is driven from the page's console through `__POSE__`.
@@ -209,6 +210,7 @@ tools/image_to_3d.sh hero_clean 1234 384 "front back left right"
 - [docs/animation-pipeline.md](docs/animation-pipeline.md): the proposed base for the hero's animations (recorded clips fitted to things by warping and IK), every way considered, and the pilot that decides it. Read it before making a new move for the hero.
 - [docs/posing-without-clips.md](docs/posing-without-clips.md): the guide to posing and acting with no clips: how the pose lab works, its checks, what was learned, and what it cannot do yet. Read this first; pose-lab.md is the full record.
 - [docs/pose-lab.md](docs/pose-lab.md): the pose lab: posing by limits and stress with no recorded motion, its rules, and what is guessed in them.
+- [docs/making-hero-moves.md](docs/making-hero-moves.md): **the guide to making a move for the hero**: the steps from wishes to the game, the caps, what must be true of every move, and the lessons. Read it before making one.
 - [docs/hero-moves.md](docs/hero-moves.md): the hero's walk, run, rest and actions made in the pose lab and baked into clips: how each is made, its numbers, the stage that films them, and what is left.
 - [docs/interaction-stress.md](docs/interaction-stress.md): the stress stage: how to run it, what `BROKEN` and `odd` mean, and what its first run found about lifting and picking up.
 - [docs/clip-workshop.md](docs/clip-workshop.md): fitting a recording to the hero's body by search: the body description, the fitter, what it found on the lift, and what it still lacks.
