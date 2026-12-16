@@ -311,8 +311,9 @@ export async function startMoveStage(): Promise<void> {
       ],
       length: 8,
       camera: (t, h) => {
-        const side = V(2.2, 0.75, 1.2).lerp(V(2.6, 0.9, -1.4), smooth(t / 8));
-        return { from: h.clone().add(side), to: h.clone().add(V(0, 0.75, 0.4)), fov: 34 };
+        // Alongside him, ahead at first and coming level as he speeds up, always on him.
+        const side = V(2.6, 0.8, 1.6).lerp(V(3.0, 0.85, 0.2), smooth((t - 2) / 5));
+        return { from: h.clone().add(side), to: h.clone().add(V(0, 0.85, 0.2)), fov: 32 };
       },
       set: [],
     },
@@ -324,7 +325,7 @@ export async function startMoveStage(): Promise<void> {
         { move: 'idle', start: 15.7, hold: 3 },
       ],
       length: 18.5,
-      camera: (t) => ({ from: t < 8 ? orbit(t, 0, 8, 0.5, -0.6, 2.6, 0.45, V(0, 0.85, 0)) : t < 12.6 ? dolly(t, 8, 12.6, V(1.6, 1.0, 2.6), V(-1.2, 0.8, 2.8)) : dolly(t, 12.6, 18.5, V(-0.9, 1.3, 1.1), V(-0.6, 1.25, 1.4)), to: t < 12.6 ? V(0, t < 8 ? 0.85 : 1.0, 0) : V(-0.1, 1.15, 0.2), fov: t < 12.6 ? 32 : 30 }),
+      camera: (t) => ({ from: t < 8 ? orbit(t, 0, 8, 0.55, -0.55, 3.3, 0.15, V(0, 0.9, 0)) : t < 12.6 ? dolly(t, 8, 12.6, V(1.8, 1.0, 3.2), V(-1.4, 0.9, 3.3)) : dolly(t, 12.6, 18.5, V(-1.2, 1.25, 1.6), V(-0.8, 1.2, 1.9)), to: t < 8 ? V(0, 0.88, 0) : t < 12.6 ? V(0, 1.02, 0) : V(-0.1, 1.08, 0.2), fov: t < 12.6 ? 32 : 30 }),
       set: ['belt'],
     },
     berries: {
@@ -336,10 +337,10 @@ export async function startMoveStage(): Promise<void> {
       length: 15.3,
       camera: (t) =>
         t < 4.9
-          ? { from: dolly(t, 0, 4.9, V(-1.9, 1.05, 2.0), V(-1.2, 1.25, 1.6)), to: V(-0.1, 1.0, 0.25), fov: 30 }
+          ? { from: dolly(t, 0, 4.9, V(-2.2, 1.0, 2.3), V(-1.5, 1.15, 1.9)), to: V(-0.12, 0.98, 0.25), fov: 30 }
           : t < 10.9
-            ? { from: dolly(t, 4.9, 10.9, V(-1.8, 0.55, 1.4), V(-1.3, 1.1, 1.9)), to: V(-0.1, 0.65, 0.25), fov: 32 }
-            : { from: dolly(t, 10.9, 15.3, V(-1.6, 0.8, 2.2), V(-1.1, 1.0, 1.9)), to: V(-0.1, 1.25, 0.25), fov: 32 },
+            ? { from: dolly(t, 4.9, 10.9, V(-2.1, 0.55, 1.6), V(-1.6, 1.0, 2.2)), to: V(-0.12, 0.7 + 0.25 * smooth((t - 7) / 2), 0.25), fov: 32 }
+            : { from: dolly(t, 10.9, 15.3, V(-2.0, 0.75, 2.5), V(-1.5, 0.95, 2.2)), to: V(-0.1, 1.15, 0.25), fov: 32 },
       set: ['bush', 'belt'],
     },
     axe: {
@@ -350,7 +351,7 @@ export async function startMoveStage(): Promise<void> {
         { move: 'idle', start: 7.0, hold: 1.5 },
       ],
       length: 8.4,
-      camera: (t) => ({ from: dolly(t, 0, 8.6, V(-1.5, 0.95, 1.6), V(-1.0, 0.85, 1.4)), to: V(-0.12, 0.75, 0.05), fov: 30 }),
+      camera: (t) => ({ from: dolly(t, 0, 8.4, V(-2.2, 1.05, 2.0), V(-1.6, 0.95, 2.1)), to: V(-0.12, 0.9, 0.05), fov: 32 }),
       set: ['belt'],
     },
     log: {
@@ -359,7 +360,7 @@ export async function startMoveStage(): Promise<void> {
         { move: 'put the log down', start: 5.2 },
       ],
       length: 9.2,
-      camera: (t) => ({ from: orbit(t, 0, 9.2, 0.9, 0.3, 2.6, 0.5, V(0, 0.6, 0.2)), to: V(0, 0.6, 0.2), fov: 32 }),
+      camera: (t) => ({ from: orbit(t, 0, 9.2, 0.95, 0.35, 3.2, 0.15, V(0, 0.8, 0.2)), to: V(0, 0.78, 0.2), fov: 32 }),
       set: ['log', 'belt'],
     },
     sit: {
@@ -369,7 +370,10 @@ export async function startMoveStage(): Promise<void> {
         { move: 'stand up from the floor', start: 8.2 },
       ],
       length: 14.2,
-      camera: (t) => ({ from: orbit(t, 0, 14.2, 0.8, 1.6, 2.9, 0.35, V(0, 0.55, -0.1)), to: V(0, 0.5 - 0.15 * smooth((t - 2) / 3) + 0.15 * smooth((t - 9) / 3), -0.15), fov: 34 }),
+      camera: (t) => {
+        const y = 0.88 - 0.42 * smooth((t - 1.5) / 3.5) + 0.42 * smooth((t - 9.5) / 3.5);
+        return { from: orbit(t, 0, 14.2, 0.8, 1.6, 3.2, 0.05, V(0, y, -0.15)), to: V(0, y, -0.15), fov: 32 };
+      },
       set: ['belt'],
     },
     slime: {
@@ -378,7 +382,7 @@ export async function startMoveStage(): Promise<void> {
         { move: 'put the slime down', start: 7.5 },
       ],
       length: 13.5,
-      camera: (t) => ({ from: t < 6 ? dolly(t, 0, 6, V(1.7, 0.6, 2.2), V(1.2, 1.1, 1.6)) : dolly(t, 6, 13.5, V(1.0, 1.15, 1.4), V(1.8, 0.7, 2.0)), to: V(0, t < 6 ? 0.55 + 0.35 * smooth((t - 2) / 4) : 0.9 - 0.35 * smooth((t - 8) / 4), 0.3), fov: 32 }),
+      camera: (t) => ({ from: t < 6 ? dolly(t, 0, 6, V(2.1, 0.65, 2.6), V(1.5, 1.05, 2.0)) : dolly(t, 6, 13.5, V(1.4, 1.1, 1.9), V(2.1, 0.75, 2.4)), to: V(0, t < 6 ? 0.62 + 0.33 * smooth((t - 2) / 4) : 0.95 - 0.33 * smooth((t - 8) / 4), 0.25), fov: 32 }),
       set: ['slime', 'belt'],
     },
     rabbit: {
@@ -388,7 +392,7 @@ export async function startMoveStage(): Promise<void> {
         { move: 'idle', start: 11.1, hold: 2 },
       ],
       length: 13,
-      camera: (t) => ({ from: t < 5 ? dolly(t, 0, 5, V(2.0, 0.8, 2.6), V(1.3, 0.55, 1.6)) : dolly(t, 5, 13, V(1.3, 0.55, 1.6), V(1.6, 0.9, 1.0)), to: V(-0.08, t < 5 ? 0.6 - 0.25 * smooth((t - 2) / 3) : 0.35 + 0.35 * smooth((t - 10) / 2.5), 0.4), fov: 32 }),
+      camera: (t) => ({ from: t < 5 ? dolly(t, 0, 5, V(2.4, 0.85, 3.0), V(1.6, 0.6, 2.0)) : dolly(t, 5, 13, V(1.6, 0.6, 2.0), V(1.9, 0.8, 1.3)), to: V(-0.08, t < 5 ? 0.85 - 0.4 * smooth((t - 2) / 3) : 0.45 + 0.4 * smooth((t - 10) / 2.5), 0.35), fov: 32 }),
       set: ['rabbit', 'belt'],
     },
   };

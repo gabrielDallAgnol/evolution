@@ -215,7 +215,7 @@ const LAB_PAGE = /^\?(pose|stage)\b/.test(switches);
 async function check(base, what) {
   const [name, only = ''] = what.split(':');
   if (name !== 'verify' && name !== 'moves') throw new Error(`no check called "${name}"`);
-  const page = await open(`${base}/?${name}=${encodeURIComponent(only)}${['armed', 'rawweights', 'clips', 'oldposture'].filter((w) => switches.includes(w)).map((w) => `&${w}`).join('')}`);
+  const page = await open(`${base}/?${name}=${encodeURIComponent(only)}${['armed', 'rawweights', 'clips', 'oldposture', 'oldmoves'].filter((w) => switches.includes(w)).map((w) => `&${w}`).join('')}`);
   try {
     const at = `window.__${name.toUpperCase()}__`;
     for (let i = 0; i < 1200; i++) {

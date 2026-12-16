@@ -1210,8 +1210,13 @@ export async function startPoseLab(): Promise<void> {
         mesh.applyBoneTransform(i, v);
         face.push(v.applyMatrix4(mesh.matrixWorld));
       }
-      const nose = face.filter((v) => Math.abs(v.x) < 0.02).reduce((a, b) => (b.z > a.z ? b : a));
-      const lips = face.filter((v) => Math.abs(v.x) < 0.015 && v.y < nose.y - 0.025 && v.y > nose.y - 0.075).reduce((a, b) => (b.z > a.z ? b : a), nose.clone().add(new THREE.Vector3(0, -0.045, -0.015)));
+      // Down the middle of the face, the front of it at each centimetre of height. From the chin up: the lips are
+      // the front-most between 4 and 10 cm above it. (The front-most point of the head is not the nose but the
+      // fringe of his hair, 25.8 cm out at 1.51 m, against the nose's 20.8 at 1.40: taken for the nose, it put the
+      // mouth at his eyes.)
+      const middle = face.filter((v) => Math.abs(v.x) < 0.012);
+      const chin = middle.filter((v) => v.z > 0.12).reduce((a, b) => (b.y < a.y ? b : a));
+      const lips = middle.filter((v) => v.y > chin.y + 0.04 && v.y < chin.y + 0.1).reduce((a, b) => (b.z > a.z ? b : a));
       mouthLocal = rig.bone('Head').worldToLocal(lips.clone());
       rig.solve(was);
     }
@@ -1352,6 +1357,18 @@ export async function startPoseLab(): Promise<void> {
       // A berry on a bush ahead of him and to his right, low, at his waist, or up over his head; the right hand takes it
       // in the fingertips and brings it to his mouth.
       const height = { 'eat a low berry': 0.24, 'eat a berry': 0.82, 'eat a high berry': 1.5 }[name];
+      // From low, once the berry is up before his chest it is the berry at his waist from there on: its keys are
+      // taken as they were solved (worked out again from where the low one leaves him, the search finds a worse way).
+      let fromWaist: Key[] | null = null;
+      if (height < 0.5) {
+        fromWaist = buildMore('eat a berry');
+        building = true;
+        propState = {};
+        thighAlong = 0;
+        api.cap(0.7);
+        api.preset('stand');
+        move((p) => (p.load = 0));
+      }
       // (At his waist it hangs a little further out: nearer, the forearm brushes his belly on the way.)
       const berry = height < 1.2 ? V(-0.22, height, 0.42) : V(-0.13, height, 0.36);
       const bush = berry.clone().add(V(-0.02, 0.02, 0.2));
@@ -1391,23 +1408,44 @@ export async function startPoseLab(): Promise<void> {
           p.aim[0] = false;
           p.hang[0] = true;
         });
+        if (fromWaist) {
+          const from = fromWaist.findIndex((k) => k.name === 'brings it up');
+          for (const k of fromWaist.slice(from + 1)) keys.push({ ...k, props: { ...k.props, bush: propState.bush } });
+          fingersSaid = '';
+          inTheWay = null;
+          building = false;
+          gripFaults.set(name, { ...faults });
+          acts.set(name, keys);
+          return keys;
+        }
       } else if (height < 1.2) keys.push(keyNow('brings it up', 0.45, null, none, palmShort(takeHold([null, holdAt(1, V(-0.18, 0.98, 0.34))]))));
       // To the mouth: held in the fingertips, the fingers coming from below and to the side.
       const lips = mouth();
-      const at = lips.clone().add(V(0, -0.004, 0.016));
+      // Just before his lips, where the fingers can be without going into the rules' shape of his head, which is an
+      // oval far rounder than his face; he leans his head in to take it (docs/hero-moves.md, what is left).
+      const at = lips.clone().add(V(0, -0.015, 0.06));
       // Every way the fingers can come at it from in front, below or his right side, turned every way: the one that costs the arm least is taken.
       const ways: THREE.Vector3[] = [];
       for (const x of [-1, -0.5, 0, 0.4]) for (const y of [-1, -0.5, 0, 0.5]) for (const z of [0, 0.5, 1]) if (x || y || z) ways.push(V(x, y, z).normalize());
       const toMouth = [0, 0.8, 1.57, 2.4, 3.14, -2.4, -1.57, -0.8].flatMap((turn) => ways.map((f) => pinch(1, at, 0.013, f, turn)));
       // From over his head, down in front of his face first: straight to the mouth the elbow swings out past its range.
       // (Held as it was picked: turned to a new way of holding on the way down, the forearm rolls over past its end.)
+      // The fingers come to his lips: the hand rests against his face, as a hand on his knee rests on it.
+      move((p) => (p.rests = [p.rests?.[0] ?? null, ['Head', 'Neck']]));
       if (height > 1.2) keys.push(keyNow('brings it down', 0.4, null, none, palmShort(takeHold([null, [{ ...lastTaken[1]!, at: V(-0.2, 1.3, 0.36) }]]))));
       keys.push(keyNow('brings it near', 0.35, null, none, palmShort(takeHold([null, toMouth.map((g) => ({ ...g, at: g.at.clone().add(V(-0.05, -0.12, 0.1)) }))]))));
       keys.push(keyNow('to his mouth', height > 1.2 ? 0.75 : 0.6, null, none, palmShort(takeHold([null, toMouth]))));
+      move((p) => {
+        p.nod += 0.16;
+        p.lean += 0.03;
+      });
+      keys.push(keyNow('leans in to it', 0.25, null, none));
       attach('berry', 'gone');
-      keys.push(keyNow('eats it', 0.22, null, none));
+      keys.push(keyNow('eats it', 0.15, null, none));
       // The hand goes away from the face and down in front of him, and then hangs, as he chews: the head nods a little, twice.
-      keys.push(keyNow('lowers his hand', 0.4, null, none, palmShort(takeHold([null, holdAt(1, V(-0.27, 0.86, 0.3))]))));
+      // Away from his face and down, held as it was (turned to another hold on the way, the forearm rolls over).
+      keys.push(keyNow('lowers his hand', 0.4, null, none, palmShort(takeHold([null, [{ ...lastTaken[1]!, at: V(-0.27, 0.95, 0.32) }, ...holdAt(1, V(-0.27, 0.95, 0.32))]]))));
+      move((p) => (p.rests = undefined));
       move((p) => {
         p.aim[1] = false;
         p.hang[1] = true;
@@ -1878,6 +1916,8 @@ export async function startPoseLab(): Promise<void> {
     for (let n = 0; n < count; n++) {
       const t = m.loop ? (n / count) * m.duration : Math.min(m.duration, n / fps);
       movingNow = false;
+      // (A loop has no things of its own: the lab's log and shelf are put away for it.)
+      if (m.loop) propsNow = {};
       const at = m.at(t);
       const r = rig.read(at.q);
       const broken = r.broken.filter((b) => !m.skip.includes(b.rule) && !(movingNow && b.rule === 'balance'));

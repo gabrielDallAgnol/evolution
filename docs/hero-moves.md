@@ -1,0 +1,123 @@
+# The hero's moves, made in the pose lab
+
+Written the night of 15–16 December 2026. The hero's walk, run and rest, and his actions with things and animals,
+made with **no recorded or hand-keyed animation**: every frame is a pose the pose lab solved from wishes (where a
+foot is, where a hand goes, what it holds), judged by the lab's rules and held under its stress cap, and only then
+kept. Read [posing-without-clips.md](posing-without-clips.md) first: this builds on it.
+
+## What there is
+
+| Move | Seconds | Cap | Most stress | Frames that break a rule | Notes |
+|---|---|---|---|---|---|
+| walk | 0.82 (loop) | 70% | 50% | 0 | 1.2 m/s, 146 steps a minute; heel strike, roll, toe-off |
+| run | 0.64 (loop) | 80% | 53% | 0 | 3.0 m/s, 188 steps a minute; on the middle of the foot |
+| idle | 8 (loop) | 40% | 26% | 0 | breathing, weight from foot to foot, a look round |
+| stretch | 4.6 | 70% | 69% | 0 | arms forward, up, onto his toes, down |
+| look at his hand | 3.1 | 70% | 18% | 0 | |
+| eat a berry (waist) | 4.9 | 70% | 54% | 0 | |
+| eat a low berry | 5.8 | 70% | see index.json | | squats, the free hand sliding down its thigh |
+| eat a high berry | 5.2 | 70% | 100% for 3 frames | 3 | reaches over his head; a wrist peak on the way down |
+| draw the axe / put it back | 2.6 each | 70% | 70% | 1 | the left thumb brushes the pelvis for a frame |
+| pick up the slime / put it down | 5.2 each | 80% | 80% | 0 | a young slime, 0.33 m, 5 kg |
+| feed the rabbit | 8.9 | 70% | 70% | 0 | berry on the palm, the rabbit eats, he strokes its head |
+| sit on the floor / stand up | 5.3 each | 80% | 101% | 16 | **not clean**: see below |
+| pick up the log / put it down | 3.1 each | 80% | 74% | 0 | the lab's own; the log presses 3 cm into his shirt |
+
+`public/assets/hero/moves/index.json` has the numbers as they came out of the last bake, for every move.
+
+Caps are the ones [posing-without-clips.md](posing-without-clips.md#3-what-counts-as-at-ease-decides-everything-a-stress-cap-allows)
+gives: 40% at rest, 70% for taking small things, 80% for lifting from the ground (the log, the slime) and for
+getting down to the floor and up, where an arm takes weight.
+
+## Where it is
+
+| | |
+|---|---|
+| Strides and the rest, as poses in time | `src/game/moveBook.ts` |
+| The actions, the things in them, and baking | `src/game/poseLab.ts` (`buildMore`, `bake`) |
+| Baked moves | `public/assets/hero/moves/*.json`, `index.json` |
+| Playing them in the game | `src/game/bakedMoves.ts`; the walk, run and stand replace the file's own (`?oldmoves` keeps the old) |
+| The stage that films them | http://localhost:5173/?stage, `src/game/moveStage.ts` |
+
+## How to use it
+
+Bake every move (about six minutes; it prints each move's check):
+
+```bash
+npm run play -- "?pose" run=scratch/runs/bakeall.js
+```
+
+(The run files used tonight are in `scratch/runs/`, which git ignores; the bake is a few lines over
+`__POSE__.bake(name)`, which returns the clip and its check, and `saves[...]`, which writes it.)
+
+Film a scene (`walk`, `idle`, `berries`, `axe`, `log`, `sit`, `slime`, `rabbit`) as an MP4, in real time at 30
+frames a second:
+
+```js
+const f = await __STAGE__.film('berries'); // { type, frames, late, data }
+```
+
+`late` counts frames the page could not draw in time; it should be 0, so film with nothing else heavy running.
+`__STAGE__.at('berries', 3.2)` shows one moment, for a still.
+
+## How a move is made
+
+**A stride** (`moveBook.ts`) is written from the study of gait, scaled to his build. He is 1.65 m with a 0.38 m
+head and short legs (hip joint 0.66 m up; thigh and shin 0.28 m each), so a man's stride is far too long for him: the
+walk is the same Froude number (speed² over leg length times g, about 0.2) as a man's 1.4 m/s. Each foot strikes with
+its heel, toes up, rolls flat over the first sixth of stance, and pushes off on its toes; in the air it follows its
+shin and levels to strike. The hips bob, sway over the foot that stands, the pelvis turns with the leg that swings and
+the shoulders turn back; the arms swing against the legs about the shoulders. Two things are solved, not set:
+
+- the hips come down only as far as the front foot needs to reach the ground;
+- the back heel rises exactly as much as keeps the thigh within 11° behind upright (14° running) and the shin within
+  21° over the foot (24°), from the thigh and shin lengths.
+
+The left foot comes down a quarter of the way through, as the game's footsteps expect.
+
+**An action** is solved poses in time, as in the lab, with these added tonight:
+
+- *Things that ride on him.* A thing is in the world, on a bone (the axe on his belt), in a palm (where the hand
+  closed on it, kept as it was held), or gone (eaten). Each key keeps where each thing is.
+- *A hand on his own body.* A hand laid on a knee, a thigh or his face rests on it: it may be 2 cm into the rules'
+  shape of that part (`Pose.rests`), as clothes and flesh give. Every other limb is kept out as before.
+- *A free hand.* The search may move a hand that holds nothing; and going down, the free hand slides down its thigh
+  to the knee (`goDown`), as a person's does.
+- *Held things.* The bake now asks of the axe and the log what it asks of limbs: how deep in his body each goes.
+
+## What was learned
+
+1. **His proportions decide every number.** The first walk used a man's stride and asked 36–44° of hip extension:
+   past his range. Measure the body before choosing a gait.
+2. **The ankle is the joint a long step costs.** Standing on one foot with his weight 20 cm ahead of the ankle reads
+   75–100% ankle effort. Shorter, quicker steps took the walk from 95% to 50%: as short-legged people walk.
+3. **A limb touching the body froze everything.** The rule against a limb inside the body counts a touch as 0.2 at
+   once, and a pose that breaks a rule may not move to break more. A free forearm brushing the waist stopped every
+   reach after it (the key notes now say what stopped a hand). Three ways out were needed: free hands the search may
+   move, a hand laid on the body allowed to rest on it, and the free hand given somewhere to be (the thigh).
+4. **Reaching for something on his own hips, the body went down after it**, and took the axe down with it. The
+   hips are now kept still while the hand goes to the belt.
+5. **The front-most point of the head is his fringe, not his nose** (25.8 cm out at 1.51 m, against 20.8 at
+   1.40). Taken for the nose, it put his mouth at his eyes. The lips are found from the chin up.
+6. **A hand going from aimed to hanging is blended toward where it was last aimed**, through the body. Send it to
+   where it hangs as an aimed hand first.
+7. **Changing the hold on the way flips the forearm.** Keep the hold a hand has while it carries a thing between
+   two places, and change it only where nothing is in the way.
+
+## What is left
+
+- **Sitting down and standing up break rules for about half a second**: as he rocks back onto the ground the hands
+  on his shins go 2–3 cm into the thighs, and a hip and knee reach 81–85% under an 80% cap. The rock back is a moment
+  of motion: balance standing still is not asked of it (`Key.moving`). A hand flat on the ground behind him, to
+  lower himself as a person does, needs a wrist bent past its end with the forearm upright, and an arm in the lab
+  takes no weight. It wants the arm to carry load.
+- **The fingers do not quite reach the lips.** The rules' shape of his head is an oval much rounder than his face,
+  so fingertips at the lips read as inside it. The berry is brought 6 cm before his mouth and he leans his head in to
+  it. A face shape measured on the real skin would let the fingers go to the lips.
+- **The game's walk slides more than the old one** (usual 5.3 cm a step, against 2.1), though the run slides far
+  less (11 against 56 cm) and standing hardly at all (0.1 against 1.1). The game lengthens and narrows strides on
+  top of any clip; that was tuned on the old recording.
+- **The actions are not yet wired into play.** The game plays the walk, run and stand; eating, the axe, the slime,
+  the rabbit and sitting play on the stage. Each needs its hook in `heroBehaviour.ts` and `interaction.ts`.
+- **No one has watched these at full size and speed.** The films are for that.
+- **His face cannot move.** It is painted on the one mesh, with no bones and no shape keys.

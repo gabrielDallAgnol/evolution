@@ -5,6 +5,7 @@
  * The files are in public/assets/hero/moves, with index.json saying how each came out of the rules.
  */
 import * as THREE from 'three';
+import { fetchAsset } from './assets';
 
 export interface BakedMove {
   name: string;
@@ -20,12 +21,14 @@ export interface BakedMove {
 }
 
 /** Moves the game plays in place of the clips in the hero's file, by the name the game knows them by. */
-export const GAME_MOVES: Record<string, string> = { walk: 'walk', run: 'run', idle: 'idle' };
+export const GAME_MOVES: Record<string, string> = { walk: 'walk', run: 'run', stand: 'idle' };
 
+/** Through the game's own asset fetch, so that the checks wait for it as for any model (repeatable.ts). */
 export async function loadBakedMove(file: string): Promise<BakedMove | null> {
+  const bytes = await fetchAsset(`hero/moves/${file.replace(/ /g, '_')}.json`);
+  if (!bytes) return null;
   try {
-    const answer = await fetch(`${import.meta.env.BASE_URL}assets/hero/moves/${file.replace(/ /g, '_')}.json`);
-    return answer.ok ? ((await answer.json()) as BakedMove) : null;
+    return JSON.parse(new TextDecoder().decode(bytes)) as BakedMove;
   } catch {
     return null;
   }
