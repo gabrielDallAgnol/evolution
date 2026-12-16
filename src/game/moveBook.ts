@@ -61,6 +61,11 @@ export interface Gait {
 }
 
 /**
+ * (16 December 2026, the owner: "just the knees move up and down; a person walking moves more of the body". Measured
+ * with scripts/runs/gait-fidelity.js, the walk had the hips bobbing 8 cm on knees never straighter than 31°, and the
+ * shoulders turning 3°. Now: hips at standing height, the foot coming down under him, bob 6 cm, the standing knee
+ * 10°, the pelvis turning 14° and the shoulders 15° against it, the hands swinging 31 cm: a person's ranges.)
+ *
  * A brisk walk for his build. His legs are short for his height (hip joint 0.66 m up, thigh and shin about 0.28 m
  * each): a man's easy 1.4 m/s is 1.2 m/s for him (the same Froude number, speed squared over leg length times g, of
  * about 0.2). The game walks him at 1.6 m/s, so the walk is made brisk, 1.5 m/s at 162 steps a minute, and the game
@@ -69,17 +74,17 @@ export interface Gait {
 export const WALK: Gait = {
   name: 'walk',
   speed: 1.5,
-  period: 0.74,
+  period: 0.68,
   duty: 0.6,
-  centre: 0.04,
+  centre: 0,
   narrow: 0.75,
-  drop: 0.02,
-  bob: 0.012,
+  drop: 0,
+  bob: 0.006,
   sway: 0.02,
-  yaw: 0.09,
+  yaw: 0.12,
   list: 0.035,
   lean: 0.04,
-  counter: 1.3,
+  counter: 2.1,
   strike: 0.28,
   rocker: 0.15,
   push: 0.45,
@@ -90,7 +95,7 @@ export const WALK: Gait = {
   lift: 0.05,
   back: 0.01,
   reach: 0.04,
-  swing: 0.3,
+  swing: 0.45,
   bend: 0.18,
   fist: 0.15,
 };
@@ -106,10 +111,10 @@ export const RUN: Gait = {
   drop: 0.0,
   bob: 0.022,
   sway: 0.012,
-  yaw: 0.12,
+  yaw: 0.16,
   list: 0.04,
   lean: 0.16,
-  counter: 1.4,
+  counter: 2,
   strike: 0.06,
   rocker: 0.12,
   push: 0.6,
@@ -117,10 +122,10 @@ export const RUN: Gait = {
   shinMost: 24,
   heelMin: 0.18,
   hipBack: -14,
-  lift: 0.2,
+  lift: 0.3,
   back: 0.03,
-  reach: 0.08,
-  swing: 0.5,
+  reach: 0.12,
+  swing: 0.65,
   bend: 1,
   fist: 0.7,
 };

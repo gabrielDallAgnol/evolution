@@ -106,6 +106,46 @@ game's own drawing of the hands onto the log is eased out while a baked move has
 frame, the hands jumped 7 to 20 cm). Putting a log into the wall still takes it with the hands under it, as before.
 `check=verify:log`: 3 of 7 scenarios with something wrong, the same three placings as with `?oldmoves` (which has 4).
 
+## Measured in the game, 16 December 2026
+
+The owner reported the walk as "only the knees going up and down" and the log taken without touching it, the hands
+inside it. Both had been judged from the stage alone, which plays the bake with nothing over it. Two checks now
+measure the game itself:
+
+| Check | Run | It answers |
+|---|---|---|
+| Gait comparison | `npm run play -- run=scripts/runs/gait-fidelity.js` beside `npm run play -- "?stage" run=scripts/runs/gait-baked.js` (and `"?oldmoves"` for the old clips) | Hips' bob, pelvis and shoulder turn, thigh swing, knee bend, foot pitch, hand swing, elbow bend: the bake alone and as the game plays it |
+| Stride sweep | `npm run play -- "?pose" run=<file setting window.GAIT and window.TRIES> run=scripts/runs/gait-sweep.js` | For each set of a stride's numbers: its rules (bake) and the same measures |
+| Log contact | `npm run play -- "?trials" run=scripts/runs/log-contact.js` | How far each palm is from its end face when the log is taken, how far the log jumps then, and how deep the real skin of hands and arms is in the log while it is lifted and carried |
+
+What they found, and what was done:
+
+- **The walk itself was stiff.** Hips bobbing 8.1 cm on knees never straighter than 31°, the shoulders turning 3°
+  against the pelvis. Now (by the sweep, under the cap): hips at standing height, the foot down under him, bob 6 cm,
+  the standing knee 10°, pelvis 14° and shoulders 15° against it, hands swinging 31 cm. The run: heel kicked up (knee
+  to 121°), pelvis and shoulders 18° each. In the game the gait comparison gives the same numbers as the bake.
+- **The game laid its own arm swing and straightening over any walk named `walk`** (`swingArms`, `straighten`), made
+  for the recording's guard: off for baked walks (`useBakedLocomotion`).
+- **The log in the game is 0.67 m, the lab's was 0.62**: the palms placed on the lab's ends were inside the game's.
+  The lab's log is now 0.66 by 0.224.
+- **Nothing kept an arm out of a thing he holds.** A new rule in the rig (`PoseRig.things`): no upper arm, elbow,
+  forearm, wrist or back of the hand inside a thing held or reached for. And the bake now measures the real skin of
+  hands and arms in the thing (`skinInThingCm`), not only points on the bones: the thumb's skin had been 6 cm into the
+  wood. On a flat end face the hand now presses flat, thumb alongside, 1.8 cm off the face.
+- **The game moved the arms and fingers the lab had placed**: the arm clearing, the hand shapes, the straightening,
+  the lean and twist. While a baked move plays the animator now plays it as baked (`HeroAnimator.asBaked`).
+- **The game put the log between his wrists**, which are above and behind its middle when the palms are on its ends:
+  into his forearms. It now goes where the move has it, and is carried where the lift leaves it, with the hands where
+  the lift left them on it.
+- **He is only given the log if both palms are within 4 cm of its end faces** (`palmsOffEnds` in `game.ts`).
+
+Now: the palms 1.9 cm from the faces when it is taken, the log moving 1.7 cm then, no arm in it, the skin of the
+hands at most 2 cm into the wood (pressing on it). `check=verify:log`: one scenario wrong, the placing in the wall,
+which is wrong with the old moves too.
+
+What is left: the lab's own count of skin in the log reads 0.8 cm where the game's reads 2; the two should be made one
+measure. The game walks him at 1.6 m/s, which for his legs is 188 steps a minute: right for his build, but hurried.
+
 ## What was learned
 
 1. **His proportions decide every number.** The first walk used a man's stride and asked 36–44° of hip extension:

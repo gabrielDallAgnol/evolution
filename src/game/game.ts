@@ -34,6 +34,7 @@ import {
   resolveClip,
   type ActionId,
   type StanceId,
+  useBakedLocomotion,
 } from './heroBehaviour';
 import { buildLevel, groundHeight, moveBody, blocked, HOUSE, TRACK, type Body, type TreeKind, type Usable } from './level';
 import { addDaylight, setPicture, SHADOW_HALF, SUN_OFFSET } from './daylight';
@@ -662,6 +663,7 @@ export function startGame(): void {
       // The walk, the run and the rest made in the pose lab take the place of the file's own (bakedMoves.ts);
       // `?oldmoves` keeps the file's, to compare.
       if (!new URLSearchParams(location.search).has('oldmoves')) {
+        useBakedLocomotion(true);
         const made = animator;
         const has = (bone: string) => !!loaded.root.getObjectByName(bone);
         for (const [game, file] of Object.entries(GAME_MOVES))
@@ -669,7 +671,10 @@ export function startGame(): void {
             if (!move) return;
             made.addClip(bakedClip(move, game, has));
             const contact = logContact(move);
-            if (contact !== null) bakedContact.set(game, contact);
+            if (contact !== null) {
+              bakedContact.set(game, contact);
+              bakedLogMoves.set(game, move);
+            }
           });
         // And the moves to try where he stands, by key (TRY_KEYS), each with its last pose held.
         for (const { move: name, back } of Object.values(TRY_KEYS))
@@ -999,6 +1004,19 @@ export function startGame(): void {
     }
   };
 
+  /** The baked log moves themselves, by the clip's name: where the log is in them, frame by frame. */
+  const bakedLogMoves = new Map<string, BakedMove>();
+  /** Where a baked log move has the log at a time, from his feet: left (+x), up, ahead (+z), as `load.at` is kept. */
+  const bakedLogAt = (clip: string, seconds: number, into: THREE.Vector3): THREE.Vector3 | null => {
+    const move = bakedLogMoves.get(clip);
+    const rows = move?.props?.log;
+    if (!move || !rows) return null;
+    const f = Math.min(rows.length - 1, Math.max(0, seconds * move.fps));
+    const [a, b] = [rows[Math.floor(f)], rows[Math.min(rows.length - 1, Math.floor(f) + 1)]];
+    if (!a?.length || !b?.length) return null;
+    const u = f - Math.floor(f);
+    return into.set(a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u);
+  };
   /** The baked log moves (bakedMoves.ts), by the clip's name in the game, and the share of each at which the log is taken or let go. */
   const bakedContact = new Map<string, number>();
   const BAKED = !new URLSearchParams(location.search).has('oldmoves');
@@ -1369,17 +1387,38 @@ export function startGame(): void {
       let fingers: THREE.Vector3 | undefined;
       const ends = carried?.object === object && !rising ? endsHold : 0;
       if (ends > 0.001) {
-        const endTarget = _endAt.copy(centre).addScaledVector(axis, (0.31 + 0.016) * out).addScaledVector(near, 0.07);
-        endTarget.y -= 0.01;
+        // Where the baked lift left the hand on it, if it was taken so; else a palm on each end face.
+        const kept = endGrip[hand];
+        const turn = object.getWorldQuaternion(_endTurn);
+        const endTarget = kept ? _endAt.copy(kept.wrist).applyMatrix4(object.matrixWorld) : _endAt.copy(centre).addScaledVector(axis, (0.33 + 0.024) * out).addScaledVector(near, 0.07);
         target.lerp(endTarget, ends);
-        palm.lerp(_endPalm.copy(axis).multiplyScalar(-out), ends).normalize();
-        if (ends > 0.5) fingers = near.clone().negate().addScaledVector(_UP, 0.3).normalize();
+        palm.lerp(kept ? _endPalm.copy(kept.palm).applyQuaternion(turn) : _endPalm.copy(axis).multiplyScalar(-out), ends).normalize();
+        if (ends > 0.5) fingers = kept ? kept.fingers.clone().applyQuaternion(turn) : near.clone().negate().addScaledVector(_UP, 0.3).normalize();
       }
       reaches.push({ hand, target, weight, follow, palm, fingers });
     }
   };
   const _endAt = new THREE.Vector3();
+  const _bakedCarry = new THREE.Vector3();
+  const _endTurn = new THREE.Quaternion();
   const _endPalm = new THREE.Vector3();
+  /** Where the baked lift left each hand on the log, in the log's own frame: the wrist, and which way the fingers point. */
+  const endGrip: Partial<Record<'left' | 'right', { wrist: THREE.Vector3; fingers: THREE.Vector3; palm: THREE.Vector3 }>> = {};
+  const noteEndGrip = (object: THREE.Object3D) => {
+    object.updateWorldMatrix(true, false);
+    const inverse = object.matrixWorld.clone().invert();
+    const turn = object.getWorldQuaternion(new THREE.Quaternion()).invert();
+    for (const hand of ['left', 'right'] as const) {
+      const bone = animator?.handBone(hand);
+      const knuckle = bone?.children.find((c) => /Middle1$/.test(c.name));
+      if (!bone || !knuckle) return;
+      const wrist = bone.getWorldPosition(new THREE.Vector3());
+      const fingers = knuckle.getWorldPosition(new THREE.Vector3()).sub(wrist).normalize().applyQuaternion(turn);
+      // The palm faces in along the log, toward its middle.
+      const palm = new THREE.Vector3(wrist.clone().applyMatrix4(inverse).x > 0 ? -1 : 1, 0, 0);
+      endGrip[hand] = { wrist: wrist.applyMatrix4(inverse), fingers, palm };
+    }
+  };
   /** How far a carried log is held by its ends rather than with the hands under it, 0..1, eased (see holdWithBothHands). */
   let endsHold = 0;
   /** How much the game draws the hands onto a carried thing, 0..1: none while a baked move has them, eased in and out. */
@@ -1393,14 +1432,52 @@ export function startGame(): void {
   /** The wrist stops this far short of what is reached for, so the palm arrives on it. */
   const REACH_WRIST_BACK = 0.09;
 
+  /**
+   * How far the palm furthest from its end of a long thing is from that end's face, in metres: the thing's length
+   * taken from its own shape along its long axis (x), each palm's middle from the hand's bones.
+   */
+  const palmsOffEnds = (object: THREE.Object3D): number => {
+    object.updateWorldMatrix(true, true);
+    const inverse = object.matrixWorld.clone().invert();
+    let [lo, hi, radius] = [Infinity, -Infinity, 0];
+    object.traverse((m) => {
+      const mesh = m as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      mesh.geometry.computeBoundingBox();
+      const box = mesh.geometry.boundingBox!.clone().applyMatrix4(mesh.matrixWorld).applyMatrix4(inverse);
+      [lo, hi] = [Math.min(lo, box.min.x), Math.max(hi, box.max.x)];
+      radius = Math.max(radius, (box.max.y - box.min.y) / 2, (box.max.z - box.min.z) / 2);
+    });
+    let worst = 0;
+    for (const hand of ['left', 'right'] as const) {
+      const bone = animator?.handBone(hand);
+      const knuckle = bone?.children.find((c) => /Middle1$/.test(c.name));
+      if (!bone || !knuckle) return Infinity;
+      const palm = bone.getWorldPosition(new THREE.Vector3()).lerp(knuckle.getWorldPosition(new THREE.Vector3()), 0.6).applyMatrix4(inverse);
+      // To the nearer end face: along the axis past or short of it, and out past its rim.
+      const end = Math.abs(palm.x - lo) < Math.abs(palm.x - hi) ? lo : hi;
+      const out = Math.max(0, Math.hypot(palm.y, palm.z) - radius);
+      worst = Math.max(worst, Math.hypot(palm.x - end, out));
+    }
+    return worst;
+  };
+  (window as unknown as Record<string, unknown>).__PALMS_OFF__ = palmsOffEnds;
+
   /** Runs once when an action reaches its contact moment. */
   const onContact = (t: UseTask) => {
     if (t.action === 'lift' && t.usable.object && carryAnchor) {
       // Both hands must be under it. Taken up: from here it rides in front of the chest (and eases into place there).
       // (Something big can be taken hold of anywhere along it, so it need not be just there.)
       const near = t.usable.material === 'ladder' || t.usable.material === 'door' ? 0.25 : 0.12;
-      // (A baked lift has the hands on its ends by the move itself, and nothing drew them to targets.)
-      if (!bakedContact.has(t.clip ?? '')) {
+      // (A baked lift has the hands on its ends by the move itself, and nothing drew them to targets: it is taken only
+      // if both palms are on its end faces, measured on the log as it is. Nothing is taken that is not touched.)
+      if (bakedContact.has(t.clip ?? '')) {
+        const off = palmsOffEnds(t.usable.object);
+        if (off > 0.04) {
+          console.warn(`not taken: a palm is ${(off * 100).toFixed(1)} cm from its end of the ${t.usable.label}`);
+          return;
+        }
+      } else {
         const under = arrived(`lift ${t.usable.label}, left`, 'left', holdTargets.left, near);
         if (!arrived(`lift ${t.usable.label}, right`, 'right', holdTargets.right, near) || !under) return;
       }
@@ -1868,6 +1945,13 @@ export function startGame(): void {
     }
 
     // ----- act -----
+    // A baked move was made with the thing just so far ahead of his feet: he settles onto that spot over the first
+    // moment of it (he stops a few centimetres short walking up; left there, his hands met the log 4 cm out).
+    if (t.clip && bakedContact.has(t.clip) && t.action === 'lift' && t.time < 0.35) {
+      const k = 1 - Math.exp(-12 * dt);
+      body.x += (t.stand.x - body.x) * k;
+      body.z += (t.stand.y - body.z) * k;
+    }
     let progress: number;
     if (t.clip) progress = animator?.performing ?? 1;
     else progress = Math.min(1, t.time / t.seconds);
@@ -1908,6 +1992,8 @@ export function startGame(): void {
       // it, with the chest following them, folded him double over it.)
       if (t.action === 'drop' && t.contactDone && !bakedContact.has(t.clip ?? '')) holdWithBothHands(t.usable.object, 1 - THREE.MathUtils.smoothstep((progress - contactAt) / (1 - contactAt), 0, t.clip ? 0.3 : 0.6), !t.clip);
     }
+    // At the end of a baked lift, where each hand is on the log, in the log's own frame: carried, they stay there.
+    if (t.action === 'lift' && t.clip && bakedContact.has(t.clip) && t.contactDone && progress > 0.97 && t.usable.object) noteEndGrip(t.usable.object);
     if ((t.action === 'eat' || t.action === 'drink') && t.clip) {
       recordedUse(t, progress, contactAt);
       if (progress >= 1) finishUse(t);
@@ -2102,6 +2188,11 @@ export function startGame(): void {
       }
     }
     updateTry(dt);
+    // While a baked move plays, its arms are as the pose lab left them, clear of his body and of what he holds: the
+    // animator's own clearing of the arms moved them, and a forearm went into the log (scripts/runs/log-contact.js).
+    const bakedPlaying = !!(trying || (task?.clip && bakedContact.has(task.clip) && task.phase === 'act'));
+    if (animator && !NO_CLEAR) animator.keepClearOfBody = !bakedPlaying;
+    if (animator) animator.asBaked = bakedPlaying && (animator.performing !== null || !!trying?.held);
     if (carried?.object && !task?.from) {
       // It is the arms that hold it, not the chest: it stays level and square ahead however the body
       // rolls in its stride, and only its weight shows, sinking a little after each step.
@@ -2125,7 +2216,13 @@ export function startGame(): void {
       // Taken up or set down by a recorded clip (`?clips`), it is wherever the hands are: the clip moves them, and
       // the body with them. (Held at the chest as if he stood, it went over his head while he was still down.)
       const recorded = lifting && !!task?.clip && !!animator;
-      if (recorded) {
+      // In a baked lift or set-down the log goes where the move has it (from his feet), not to between his wrists:
+      // the palms are on its ends and the wrists above and behind its middle, and put there it went into his forearms.
+      const bakedAt = recorded && bakedLogMoves.has(task!.clip!) ? bakedLogAt(task!.clip!, (animator!.performing ?? 1) * bakedLogMoves.get(task!.clip!)!.duration, _spot) : null;
+      // Carried after a baked lift: where that lift leaves it.
+      const carriedAt = !recorded && BAKED && carried.label === 'log' && bakedLogMoves.has('lift') ? bakedLogAt('lift', bakedLogMoves.get('lift')!.duration, _bakedCarry) : null;
+      if (bakedAt) load.at.copy(bakedAt);
+      else if (recorded) {
         // (Where the recording has the hands, before they are drawn onto it: it follows the recording, and the hands
         // then go to its ends. Following the hands as drawn, one hand of a box-holder's pose stood out ahead of it.)
         animator!.torsoToWorld(animator!.clipHand('left', _spot), _spot);
@@ -2149,7 +2246,8 @@ export function startGame(): void {
         // (Gently at first: the recording's hands are a hand's depth over its ends, and taken up to them at once
         // it jumped, and the hands with it, 15 cm in a frame.)
         load.at.lerp(_spot, 1 - Math.exp(-(3 + 22 * load.settled * load.settled) * dt));
-      } else load.at.lerp(_spot.copy(CARRIED_AT).setY(CARRIED_AT.y - (setting ? 0.88 : 0.55) * low).setZ(CARRIED_AT.z + (setting ? 0.15 : 0.08) * low), k);
+      } else if (carriedAt) load.at.lerp(carriedAt, k);
+      else load.at.lerp(_spot.copy(CARRIED_AT).setY(CARRIED_AT.y - (setting ? 0.88 : 0.55) * low).setZ(CARRIED_AT.z + (setting ? 0.15 : 0.08) * low), k);
       load.turn.slerp(wayFor(carried, load.turn, _identity), k);
       // The chest's rise and fall, which the load follows late, on a soft spring.
       const chest = (carryAnchor?.getWorldPosition(_load).y ?? 0) - drawY;
@@ -2618,9 +2716,10 @@ export function startGame(): void {
       right = 'fist';
       left = 'fist';
     } else if (carried) {
-      // Under what is carried, fingers curling up round it.
-      right = 'cradle';
-      left = 'cradle';
+      // Under what is carried, fingers curling up round it; a log carried by its ends, flat on them.
+      const flat = BAKED && carried.label === 'log';
+      right = flat ? 'open' : 'cradle';
+      left = flat ? 'open' : 'cradle';
     } else if (toolSwitch) {
       // Open the reaching hand as it approaches a stowed grip, then close once it holds the tool.
       if (reaching('right') && !held) right = 'open';

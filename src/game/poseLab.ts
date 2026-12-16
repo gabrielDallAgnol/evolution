@@ -750,6 +750,7 @@ export async function startPoseLab(): Promise<void> {
       let most = 0;
       for (let t = 0, n = 0; t <= total + 1e-6; t += 1 / 30, n++) {
         const at = poseAt(keys, t);
+        thingsAt(name, at);
         const r = rig.adopt(at.q);
         out.frames++;
         if (r.broken.length) {
@@ -1098,11 +1099,13 @@ export async function startPoseLab(): Promise<void> {
   // and no clip is played), gone through in time with the ease of a hand's own movement. `rehearse` goes through
   // one frame by frame and says where a rule broke on the way.
   // (8 kg: the owner wants a log one carries easily, 5 to 10 kg, 16 December 2026; it was 17.)
-  const LOG = { kg: 8, length: 0.62, across: 0.22, at: new THREE.Vector3(0, 0.11, 0.36) };
+  // (0.66 m by 0.224, as the game's logs are, house.ts and the trial log: made 0.62 here, his hands on its ends were
+  // 2 cm inside the game's, 16 December 2026.)
+  const LOG = { kg: 8, length: 0.66, across: 0.224, at: new THREE.Vector3(0, 0.112, 0.36) };
   const MUSHROOM = new THREE.Vector3(0.43, 0.05, 0.3);
   const APPLE = new THREE.Vector3(-0.16, 1.47, 0.42);
   const wood = new THREE.MeshStandardMaterial({ color: 0x7a5a3a, roughness: 0.9 });
-  const logMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.62, 16), wood);
+  const logMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.112, 0.112, 0.66, 16), wood);
   logMesh.rotation.z = Math.PI / 2;
   const mushroomMesh = new THREE.Mesh(new THREE.SphereGeometry(0.04, 12, 8), new THREE.MeshStandardMaterial({ color: 0xc8503c, roughness: 0.7 }));
   const appleMesh = new THREE.Mesh(new THREE.SphereGeometry(0.04, 12, 8), new THREE.MeshStandardMaterial({ color: 0xb8c040, roughness: 0.6 }));
@@ -1823,7 +1826,8 @@ export async function startPoseLab(): Promise<void> {
     api.seat(name === 'sit down' ? 0.28 : null);
     // Taking a log from the ground asks more of him than 70%: under that he reaches it and cannot bring his weight
     // back far enough to balance it (docs/pose-lab.md, eighth round).
-    if (name === 'pick up the log') api.cap(0.7);
+    // Taking a log from the ground by its ends, wider than his shoulders, is held to the cap for lifting from the ground.
+    if (name === 'pick up the log') api.cap(0.8);
     api.preset('stand');
     move((p) => (p.load = 0));
     if (MORE.includes(name)) return buildMore(name);
@@ -1835,7 +1839,8 @@ export async function startPoseLab(): Promise<void> {
       const AXIS = V(1, 0, 0);
       const offered = (at: THREE.Vector3, high: boolean) => (k: number): Grip[] => {
         const side = k ? -1 : 1;
-        const end = at.clone().addScaledVector(AXIS, side * (LOG.length / 2 + PALM_OFF));
+        // (The palm stands 18 mm further off than on a round thing: the pad of the thumb and the fingertips are the first skin to meet a flat face, measured on the real skin in the game, scripts/runs/log-contact.js.)
+        const end = at.clone().addScaledVector(AXIS, side * (LOG.length / 2 + PALM_OFF + 0.018));
         const tilts = high ? [-0.4, 0, 0.4, 0.8, 1.2, 1.57] : [-1.57, -1.2, -0.8, -0.4, 0, 0.4];
         // (The palm a little below the middle of the face low down, and a little above it at his chest.)
         const along = (tilt: number) => V(0, Math.sin(tilt), Math.cos(tilt));
@@ -1843,14 +1848,32 @@ export async function startPoseLab(): Promise<void> {
           [0, high ? 0.03 : -0.03].map((dy) => ({ at: end.clone().add(V(0, dy, 0)), facing: AXIS.clone().multiplyScalar(-side), fingers: along(tilt) }))
         );
       };
-      const hold = (at: THREE.Vector3, high: boolean) => takeHold([offered(at, high)(0), offered(at, high)(1)]);
+      // On a flat end face a hand presses flat: the fingers straight and the thumb alongside them. (Closed by the
+      // fingers' bones, as on a round side, the thumb came across the palm and its skin went 6 cm into the wood.)
+      /** The thumb opened back from the palm, so that it lies along the face beside the fingers and not in front of the palm. */
+      const THUMB_OPEN = [-0.3, 0, 0];
+      const flatOnEnds = () => {
+        move((p) => {
+          for (const k of [0, 1]) {
+            p.fingers[k] = p.fingers[k].map((_, i) => (i < 3 ? THUMB_OPEN[i] : 0.06));
+            p.thumbRound[k] = -0.35;
+          }
+        });
+        return 'both palms flat on the ends';
+      };
+      // The log is a thing no arm may go into (poseRig `things`), wherever it is at each step.
+      const hold = (at: THREE.Vector3, high: boolean) => {
+        rig.things = [{ name: 'log', away: cylinder(at, AXIS, LOG.across / 2, LOG.length) }];
+        return takeHold([offered(at, high)(0), offered(at, high)(1)]);
+      };
+      rig.things = [{ name: 'log', away: cylinder(LOG.at, AXIS, LOG.across / 2, LOG.length) }];
       /** The log carried somewhere by way of places between, so that the way there is solved too and not only its end. */
       const carry = (name: string, seconds: number, to: THREE.Vector3, high: boolean, steps: number) => {
         const from = keys[keys.length - 1].offset.clone();
         for (let n = 1; n <= steps; n++) {
           const at = from.clone().lerp(to, n / steps);
           const short = palmShort(hold(at, high));
-          fingersSaid = grasp(cylinder(at, AXIS, LOG.across / 2, LOG.length));
+          fingersSaid = flatOnEnds();
           keys.push(keyNow(n === steps ? name : `toward ${name}`, seconds / steps, 'log', at, short));
         }
       };
@@ -1858,6 +1881,7 @@ export async function startPoseLab(): Promise<void> {
       // The hands go to it by way of a place half way there.
       const first = [0, 1].map((k) => choose(k, offered(LOG.at, false)(k)));
       const half = first.map((g, k) => [{ ...g, at: rig.palm(k).at.lerp(g.at, 0.5) }]) as [Grip[], Grip[]];
+      flatOnEnds();
       keys.push(keyNow('toward hands on the log', 0.6, null, LOG.at, palmShort(takeHold(half))));
       keys.push(keyNow('hands on the log', 0.6, null, LOG.at, palmShort(hold(LOG.at, false))));
       // Its weight comes into the hands whether he is ready or not; the body then finds how to carry it (the hips go
@@ -1870,7 +1894,7 @@ export async function startPoseLab(): Promise<void> {
         move((p) => (p.load = kg));
         api.enforce(true);
         short = palmShort(hold(LOG.at, false));
-        fingersSaid = grasp(logShape(LOG.at));
+        fingersSaid = flatOnEnds();
         keys.push(keyNow(keyName, 0.25, 'log', LOG.at, short));
       }
       // Up close to the shins and knees, the arms long, before it goes to the chest.
@@ -1904,6 +1928,7 @@ export async function startPoseLab(): Promise<void> {
     }
     fingersSaid = '';
     inTheWay = null;
+    rig.things = [];
     gripFaults.set(name, { ...faults });
     acts.set(name, keys);
     return keys;
@@ -1930,7 +1955,7 @@ export async function startPoseLab(): Promise<void> {
     }
     if (name === 'put the log down') {
       const up = acts.get('pick up the log') ?? build('pick up the log');
-      api.cap(0.7);
+      api.cap(0.8);
       return up.map((k, i) => ({ ...up[up.length - 1 - i], seconds: i === 0 ? 0 : up[up.length - i].seconds }));
     }
     return build(name);
@@ -1962,6 +1987,44 @@ export async function startPoseLab(): Promise<void> {
   };
   /** The props drawn in the lab, by name, for the bake to say where each is in every frame. */
   const propMeshes: Record<string, THREE.Object3D> = { log: logMesh, mushroom: mushroomMesh, apple: appleMesh };
+  /**
+   * How deep the real skin of his hands and arms is in the things he holds (poseRig `things`), in metres, and which
+   * bone's skin it is: the rules ask it of points on the bones, and a thumb's skin went 6 cm into a log they passed.
+   */
+  let armOwner: string[] | null = null;
+  const skinInThings = (): { depth: number; where: string } => {
+    const mesh = rig.mesh;
+    const pos = mesh.geometry.attributes.position;
+    if (!armOwner) {
+      const si = mesh.geometry.attributes.skinIndex;
+      const sw = mesh.geometry.attributes.skinWeight;
+      const names = mesh.skeleton.bones.map((b) => b.name.replace(/^mixamorig:?/, ''));
+      armOwner = [];
+      for (let i = 0; i < pos.count; i++) {
+        let [best, most] = [0, -1];
+        for (let c = 0; c < 4; c++) if (sw.getComponent(i, c) > most) [most, best] = [sw.getComponent(i, c), si.getComponent(i, c)];
+        armOwner.push(names[best] ?? '');
+      }
+    }
+    let found = { depth: 0, where: '' };
+    if (!rig.things.length) return found;
+    mesh.updateMatrixWorld(true);
+    const v = new THREE.Vector3();
+    for (let i = 0; i < pos.count; i++) {
+      if (!/Hand|Arm/.test(armOwner[i])) continue;
+      v.fromBufferAttribute(pos, i);
+      mesh.applyBoneTransform(i, v);
+      v.applyMatrix4(mesh.matrixWorld);
+      for (const thing of rig.things) {
+        const depth = -thing.away(v);
+        if (depth > found.depth) found = { depth, where: `${armOwner[i]} in the ${thing.name}` };
+      }
+    }
+    return found;
+  };
+  /** The log, where an action of the log has it at a moment, as a thing no arm may go into (poseRig `things`). */
+  const thingsAt = (name: string, at: { offset: THREE.Vector3 }) =>
+    (rig.things = /log/.test(name) ? [{ name: 'log', away: cylinder(at.offset, V(1, 0, 0), LOG.across / 2, LOG.length) }] : []);
   /** Points along the things that are out and rigid, each with a radius: what is held must not go through him either. */
   const thingPoints = (): Array<[string, Array<[THREE.Vector3, number]>]> => {
     const out: Array<[string, Array<[THREE.Vector3, number]>]> = [];
@@ -1985,7 +2048,7 @@ export async function startPoseLab(): Promise<void> {
     const count = m.loop ? Math.round(m.duration * fps) : Math.round(m.duration * fps) + 1;
     const frames: number[][] = [];
     const props: Record<string, number[][]> = {};
-    const check = { frames: count, brokeIn: 0, first: '', byRule: {} as Record<string, number>, mostStress: 0, mostAt: '', skinCm: 0, peaks: [] as string[], kinds: [] as string[], thingCm: 0, thingIn: '' };
+    const check = { frames: count, brokeIn: 0, first: '', byRule: {} as Record<string, number>, mostStress: 0, mostAt: '', skinCm: 0, peaks: [] as string[], kinds: [] as string[], thingCm: 0, thingIn: '', skinInThingCm: 0, skinInThing: '' };
     const peaks = new Map<string, { stress: number; at: string }>();
     const rules = new Map<string, string>();
     for (let n = 0; n < count; n++) {
@@ -1994,6 +2057,7 @@ export async function startPoseLab(): Promise<void> {
       // (A loop has no things of its own: the lab's log and shelf are put away for it.)
       if (m.loop) propsNow = {};
       const at = m.at(t);
+      thingsAt(name, at);
       const r = rig.read(at.q);
       const broken = r.broken.filter((b) => !m.skip.includes(b.rule) && !(movingNow && b.rule === 'balance'));
       if (broken.length) {
@@ -2006,6 +2070,10 @@ export async function startPoseLab(): Promise<void> {
       for (const j of r.joints) if (j.stress > (peaks.get(j.name)?.stress ?? 0)) peaks.set(j.name, { stress: j.stress, at: `${t.toFixed(2)} s: ${j.note}` });
       for (const b of broken) if (!rules.has(b.text.replace(/[\d.-]+/g, '#'))) rules.set(b.text.replace(/[\d.-]+/g, '#'), `${t.toFixed(2)} s: ${b.text}`);
       if (n % 3 === 0) for (const h of skin.measure()) check.skinCm = Math.max(check.skinCm, Number(h.cm.toFixed(1)));
+      if (n % 3 === 0) {
+        const got = skinInThings();
+        if (got.depth * 100 > check.skinInThingCm) [check.skinInThingCm, check.skinInThing] = [Number((got.depth * 100).toFixed(1)), `${got.where} at ${t.toFixed(2)} s (${at.key})`];
+      }
       // And what he holds: the axe along its handle and its head, the log along its length; how deep in his body.
       placeThings(at.held, at.offset);
       for (const [thing, points] of thingPoints()) {
@@ -2031,6 +2099,7 @@ export async function startPoseLab(): Promise<void> {
       }
     }
     rig.cap = was;
+    rig.things = [];
     check.peaks = [...peaks.entries()].sort((a, b) => b[1].stress - a[1].stress).slice(0, 6).map(([j, v]) => `${j} ${Math.round(v.stress * 100)}% at ${v.at}`);
     check.kinds = [...rules.values()].slice(0, 12);
     return { name, fps, duration: m.duration, loop: m.loop, speed: m.speed ?? 0, cap: m.cap, skip: m.skip, bones: bones.map((b) => b.name), frames, props, check };

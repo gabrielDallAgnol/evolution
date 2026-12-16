@@ -557,6 +557,18 @@ export async function startMoveStage(): Promise<void> {
 
   const api = {
     scenes: Object.keys(SCENES),
+    /** A bone of his body, by its name without the rig's prefix: for measuring (scripts/runs/gait-fidelity.js). */
+    bone: (name: string) => [...bones.values()].find((b) => b.name.replace(/^mixamorig:?/, '') === name) ?? null,
+    /** Put him as a baked move has him at a time, with nothing else: for measuring. */
+    poseMove: async (name: string, t: number) => {
+      pose(await load(name), t);
+      hero.updateMatrixWorld(true);
+    },
+    /** The same, for a move already loaded (by `poseMove` once): at once, for a measure that steps frame by frame. */
+    poseNow: (name: string, t: number) => {
+      pose(baked.get(name)!, t);
+      hero.updateMatrixWorld(true);
+    },
     /** Show a scene at one moment, from its start (the animals and the ground going by are run up to it). */
     at: async (name: string, t: number) => {
       travelled = 0;

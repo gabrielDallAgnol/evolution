@@ -403,6 +403,13 @@ export class HeroAnimator {
   trace: string[] | null = null;
   /** Off only for comparing: leaves arms and held things wherever the clips and reaches put them. */
   keepClearOfBody = true;
+  /**
+   * A baked move is playing (bakedMoves.ts): its pose is kept as the pose lab made it, every bone and finger, and the
+   * layers made for the recorded clips (straightening the back, the game's lean and twist, the head's turn, a tool's
+   * carry, clearing the arms, the hand shapes) are not laid over it. Each of them moved the arms or fingers the lab
+   * had kept out of the log (scripts/runs/log-contact.js).
+   */
+  asBaked = false;
   /** How far a wrist bends away from the forearm's line, and how far the forearm turns it, in radians. */
   wrist = { swing: WRIST_SWING, twist: WRIST_TWIST };
   /** For checks: how far short of the wanted turn the wrist stopped on each hand's last reach, in radians. */
@@ -883,6 +890,16 @@ export class HeroAnimator {
 
     const thrown = f.state === 'dodge' || f.state === 'hit' || f.fall > 0.05;
     this.placeFeet(f, thrown ? 0 : 1);
+    if (this.asBaked) {
+      this.measureTorso();
+      for (const [hand, rig] of this.hands) {
+        this.worldToTorso(rig.limb.end.getWorldPosition(_v), this.clipHandAt[hand]);
+        this.clipHandTurn[hand].copy(rig.limb.end.quaternion);
+      }
+      this.lastYaw = f.yaw;
+      this.lastVelocity.copy(f.velocity);
+      return;
+    }
     this.straighten(f);
     if (Math.abs(f.leanForward) > 0.001) {
       const spine = this.bones.get('Spine');

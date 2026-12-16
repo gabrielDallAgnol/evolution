@@ -416,6 +416,12 @@ export class PoseRig {
   private hair = 0.002;
   /** The most stress any joint may be under, as a rule of its own: 1 leaves it to the ranges and strengths. */
   cap = 1;
+  /**
+   * The things in his hands or under them, each as how far a place is from its surface (negative inside): no part of
+   * an arm may go into one, only the fingers closing on it (16 December 2026: a forearm went 10 cm into the log as he
+   * lifted it, and nothing measured it). Set by whoever poses him with a thing (poseLab.ts).
+   */
+  things: Array<{ name: string; away: (at: V3) => number }> = [];
   readonly standing: Pose;
 
   constructor(readonly root: THREE.Object3D) {
@@ -1365,6 +1371,24 @@ export class PoseRig {
       }
     }
     under('head', at('Head'), 0.1);
+    // ----- An arm inside a thing he holds -----
+    for (const thing of this.things) {
+      SIDES.forEach((s) => {
+        const side = s.toLowerCase();
+        const points: Array<[string, V3, number]> = [
+          [`${side} upper arm`, mid(at(`${s}Arm`), at(`${s}ForeArm`)), 0.04],
+          [`${side} elbow`, at(`${s}ForeArm`), 0.035],
+          ...[0.25, 0.5, 0.75].map((t): [string, V3, number] => [`${side} forearm`, mid(at(`${s}ForeArm`), at(`${s}Hand`), t), 0.03]),
+          [`${side} wrist`, at(`${s}Hand`), 0.025],
+          // The middle of the palm is on the surface when it holds: only its back half is kept out.
+          [`${side} hand`, mid(at(`${s}Hand`), at(`${s}HandMiddle1`), 0.6), 0.008],
+        ];
+        for (const [what, point, radius] of points) {
+          const deep = radius - thing.away(point);
+          if (deep > Math.max(0.004, hair / 2)) broken.push({ rule: 'inside', text: `inside: the ${what} is ${(deep * 100).toFixed(1)} cm inside the ${thing.name}`, excess: 0.2 + deep / 0.03 });
+        }
+      });
+    }
 
     return { joints, broken, com, support, margin, propped };
   }
