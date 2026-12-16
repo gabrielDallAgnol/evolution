@@ -61,14 +61,15 @@ export interface Gait {
 }
 
 /**
- * A steady walk for his build. His legs are short for his height (hip joint 0.66 m up, thigh and shin about 0.28 m
- * each), so a stride at the same ease as a grown man's walking at 1.4 m/s is about 1.0 m at 1.2 m/s, 140 steps a
- * minute (the same Froude number, speed squared over leg length times g, of about 0.2).
+ * A brisk walk for his build. His legs are short for his height (hip joint 0.66 m up, thigh and shin about 0.28 m
+ * each): a man's easy 1.4 m/s is 1.2 m/s for him (the same Froude number, speed squared over leg length times g, of
+ * about 0.2). The game walks him at 1.6 m/s, so the walk is made brisk, 1.5 m/s at 162 steps a minute, and the game
+ * stretches it less (stretched from 1.2, the feet slid 5.3 cm a step in `check=moves`).
  */
 export const WALK: Gait = {
   name: 'walk',
-  speed: 1.2,
-  period: 0.82,
+  speed: 1.5,
+  period: 0.74,
   duty: 0.6,
   centre: 0.04,
   narrow: 0.75,

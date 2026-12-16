@@ -9,7 +9,7 @@ kept. Read [posing-without-clips.md](posing-without-clips.md) first: this builds
 
 | Move | Seconds | Cap | Most stress | Frames that break a rule | Notes |
 |---|---|---|---|---|---|
-| walk | 0.82 (loop) | 70% | 50% | 0 of 25 | 1.2 m/s, 146 steps a minute; heel strike, roll, toe-off |
+| walk | 0.74 (loop) | 70% | 48% | 0 of 22 | 1.5 m/s, 162 steps a minute; heel strike, roll, toe-off |
 | run | 0.64 (loop) | 80% | 53% | 0 of 19 | 3.0 m/s, 188 steps a minute; on the middle of the foot |
 | idle | 8 (loop) | 40% | 26% | 0 of 240 | breathing, weight from foot to foot, a look round |
 | stretch | 4.6 | 70% | 69% | 0 | arms forward, up, onto his toes, down |
@@ -124,9 +124,12 @@ The left foot comes down a quarter of the way through, as the game's footsteps e
 - **The fingers do not quite reach the lips.** The rules' shape of his head is an oval much rounder than his face,
   so fingertips at the lips read as inside it. The berry is brought 6 cm before his mouth and he leans his head in to
   it. A face shape measured on the real skin would let the fingers go to the lips.
-- **The game's walk slides more than the old one** (usual 5.3 cm a step, against 2.1), though the run slides far
-  less (11 against 56 cm) and standing hardly at all (0.1 against 1.1). The game lengthens and narrows strides on
-  top of any clip; that was tuned on the old recording.
+- **The game's walk slides more than the old one** in `check=moves`: usual 5.2 cm a step against 2.1, though the
+  run slides far less (12 against 56 cm), standing hardly at all (0.1 against 1.1), turning on the spot 7 against 39
+  and walk-run-walk 23 against 39. It is not the walk's speed: 1.0, 1.2, 1.4 and 1.5 m/s were tried, and 1.2 and 1.5
+  are best. Nor much the game's lengthening of strides (`STRIDE_SHARE` 0.15 to 0.7 moves it by a centimetre). Next to
+  look at: whether the check counts a foot rolling from heel to toe, which these feet do and the recording's barely
+  did, as sliding; and the game's narrowing of steps, tuned on the recording.
 - **The actions are not yet wired into play.** The game plays the walk, run and stand; eating, the axe, the slime,
   the rabbit and sitting play on the stage. Each needs its hook in `heroBehaviour.ts` and `interaction.ts`.
 - **No one has watched these at full size and speed.** The films are for that.
