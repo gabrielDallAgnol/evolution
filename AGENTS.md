@@ -97,6 +97,8 @@ does not happen again. The full guide is [docs/character-checks.md](docs/charact
 | **Character lab** | http://localhost:5173/?lab | The hero alone on a bare stage. Stop time, step frames, slow motion; make it walk, run, roll, strike, carry; four-sided close views of any joint, with its angles. |
 | **Creature lab** | http://localhost:5173/?creature=slime, `?creature=horned_rabbit`, `?creature=boar`, `?creature=fish`, `?creature=bird` | A creature alone in the game's light: every act and expression at a button, time that stops and steps, colour and see-through live. Scripted through `__CREATURE__`. See [docs/slime-model.md](docs/slime-model.md). |
 | **Pose lab** | http://localhost:5173/?pose | The hero's body posed by hand with no clip: drag hips, chest, head, hands and fingers, elbows, feet and toes, knees. Poses a body cannot take are refused (range, reach, limb inside the body, balance, strength) and each joint shows its stress, from effort and from how far it is from where a person keeps it; the rest of the body follows a dragged dot to the least-stressed pose, under a cap on stress; a weight can be put in the hands. It has actions made of solved poses only (pick up a log, sit down, take from a shelf); `__POSE__.rehearse(name)` goes through one frame by frame and says where a rule broke. Scripted through `__POSE__`; `__POSE__.fuzz()` tries the rules against the real skin with random pulls, to run after any change to them. See [docs/pose-lab.md](docs/pose-lab.md). |
+| **Move stage** | http://localhost:5173/?stage | The hero's baked moves (walk, run, rest, berries, axe, slime, rabbit, sitting, log) on his real body in daylight, with the real slime and rabbit. `__STAGE__.film('rabbit')` records a scene to MP4 in real time; `__STAGE__.at(scene, t)` shows a moment. See [docs/hero-moves.md](docs/hero-moves.md). |
+| **Baking a move** | `__POSE__.bake(name)` in `?pose` | Plays a move frame by frame, has the rules judge every frame (stress cap, range, limbs and held things inside the body, skin), and returns it as a clip with its check. Bake every move and write `public/assets/hero/moves/`: `npm run play -- "?pose" run=<file>` with `saves[...]`. Bake again after any change to the rules, the rig or a move. |
 | **Joint inspector** | http://localhost:5173/?look=wrists | The same close views beside the real game, for something seen only at a place or a moment in play. |
 | **Body report** | end of `tools/blender/build_tier.py` | Numbers for a built body: one closed skin, triangle budget, skinning, wrist shape, ledges, joins. `--strict` fails the build on it. |
 | **Play from a command** | `npm run play -- at=-160,1.2 look=1.35,0.3,5 shot=pool` | Pictures, frame times and the hero's checks with no window and no server. `check=verify twice` proves a check comes out the same; `view=x,y,z,tx,ty,tz` puts the camera anywhere (the cliff from the valley); `sheet=prefix` makes a contact sheet of a move. Another session already playing? Set `PLAY_PORT=5191`. See [docs/playing-from-a-command.md](docs/playing-from-a-command.md). |
@@ -116,7 +118,7 @@ does not happen again. The full guide is [docs/character-checks.md](docs/charact
 | **Turnaround check** | `python3 tools/check_turnaround_sheet.py <sheet> --strict` | Checks a 2×2 creature model sheet for `#FFFFFF` margins, height/width parity, front/back symmetry and mirrored opposite side views; `--slice` outputs centered `front/back/left/right` PNGs for `image_to_3d.sh`. |
 
 Useful switches: `?oldposture` plans the squat and bend for lifting and picking up as before 15 December 2026, to set beside the new (`npm run play -- "?oldposture" check=verify`); `?hour=21` starts the game at that hour (the checks stay at noon); `?trials` lays out the things to try (mushroom, apple, jar, log) as `?lab` and `?verify` do; `?lab=elbows` starts on another joint; `?lab&body=file` and `?verify&body=file`
-use the body in the hero's own file, to compare; `?lab&gear=scavenger` shows a gear tier.
+use the body in the hero's own file, to compare; `?lab&gear=scavenger` shows a gear tier; `?oldmoves` plays the walk, run and stand from the hero's file instead of the baked ones.
 
 In the lab, `go to` also has `fruit bush` and `pool`, and `use` then eats or drinks.
 
@@ -151,6 +153,8 @@ was learned the hard way.
 - When something a person does easily is refused, ask what gives in a real body at that moment (the heels lift, the
   back rounds, the shoulder comes forward), and model that.
 - An agent cannot see motion. Build the number that shows a fault before changing the code that causes it.
+- Moves for the game are made here and baked (`__POSE__.bake`): see [docs/hero-moves.md](docs/hero-moves.md). When a
+  hand stops short, the key's note says which rule stopped it; read that before moving targets about.
 
 ## Building a body
 
@@ -203,6 +207,7 @@ tools/image_to_3d.sh hero_clean 1234 384 "front back left right"
 - [docs/animation-pipeline.md](docs/animation-pipeline.md): the proposed base for the hero's animations (recorded clips fitted to things by warping and IK), every way considered, and the pilot that decides it. Read it before making a new move for the hero.
 - [docs/posing-without-clips.md](docs/posing-without-clips.md): the guide to posing and acting with no clips: how the pose lab works, its checks, what was learned, and what it cannot do yet. Read this first; pose-lab.md is the full record.
 - [docs/pose-lab.md](docs/pose-lab.md): the pose lab: posing by limits and stress with no recorded motion, its rules, and what is guessed in them.
+- [docs/hero-moves.md](docs/hero-moves.md): the hero's walk, run, rest and actions made in the pose lab and baked into clips: how each is made, its numbers, the stage that films them, and what is left.
 - [docs/interaction-stress.md](docs/interaction-stress.md): the stress stage: how to run it, what `BROKEN` and `odd` mean, and what its first run found about lifting and picking up.
 - [docs/clip-workshop.md](docs/clip-workshop.md): fitting a recording to the hero's body by search: the body description, the fitter, what it found on the lift, and what it still lacks.
 - [docs/interactions.md](docs/interactions.md): how the hero takes, holds and uses things: mass and strength, the posture it asks for, and uses written as key poses. Read it before adding a new thing to pick up or use.

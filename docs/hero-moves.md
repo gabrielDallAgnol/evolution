@@ -44,14 +44,17 @@ getting down to the floor and up, where an arm takes weight.
 Bake every move (about six minutes; it prints each move's check):
 
 ```bash
-npm run play -- "?pose" run=scratch/runs/bakeall.js
+npm run play -- "?pose" run=scripts/runs/bake-moves.js
 ```
 
-(The run files used tonight are in `scratch/runs/`, which git ignores; the bake is a few lines over
-`__POSE__.bake(name)`, which returns the clip and its check, and `saves[...]`, which writes it.)
+Film the scenes to `scratch/films/` (`walk`, `idle`, `berries`, `axe`, `log`, `sit`, `slime`, `rabbit`), one each time
+the file is run, in real time at 30 frames a second:
 
-Film a scene (`walk`, `idle`, `berries`, `axe`, `log`, `sit`, `slime`, `rabbit`) as an MP4, in real time at 30
-frames a second:
+```bash
+npm run play -- "?stage" size=1280x720 run=scripts/runs/film-moves.js run=scripts/runs/film-moves.js run=scripts/runs/film-moves.js run=scripts/runs/film-moves.js run=scripts/runs/film-moves.js run=scripts/runs/film-moves.js run=scripts/runs/film-moves.js run=scripts/runs/film-moves.js
+```
+
+From the console:
 
 ```js
 const f = await __STAGE__.film('berries'); // { type, frames, late, data }
