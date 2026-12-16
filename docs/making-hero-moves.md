@@ -39,7 +39,8 @@ pass without saying so; find what gives in a real body first.
 ## What must be true of every move
 
 - **Nothing is taken that is not touched.** A hand that stops short is a fault to fix, not a gap to hide: the game
-  gives the log only if both palms are within 4 cm of its end faces.
+  gives the log only if both palms are within 4 cm of its end faces. When he arrives a little off, the move is held
+  at the touch while he puts it right (the log slid by the hand on its face, or a shuffle), as a person would.
 - **No arm inside what he holds, no limb inside him.** Measured on the real skin, not only on points of the bones.
 - **The thing must be the game's thing.** Make it in the lab at the size the game has it (the lab's log was 0.62 m,
   the game's 0.67: his hands were inside it).
@@ -64,7 +65,13 @@ pass without saying so; find what gives in a real body first.
    aimed at its old grip.
 8. **The front of his head is his fringe, not his nose**: things are found on the mesh by what they are, not by the
    furthest point.
-9. **The game changes what it plays.** Arm swing, straightening, arm clearing, hand shapes and its own idea of where
+9. **A key he only passes through is `through`**: otherwise he stops at it, and a move of many keys reads as
+   robotic (the log lift stopped 8 times). A stretch of `through` keys is timed as one movement with one ease
+   (`STRETCH_EASE`): quick to start, slow into where he stops. Count the stops with `node scripts/motion/stops.mjs`.
+10. **Measure a thing on its own shape, in its own frame.** A box of it in the world is bigger when it lies askew:
+   the log was refused at every angle but 0° and 90°. Try a take with `scripts/runs/log-sweep.js`, not one log lying
+   square.
+11. **The game changes what it plays.** Arm swing, straightening, arm clearing, hand shapes and its own idea of where
    a carried thing goes all changed the baked moves until they were measured in the game and turned off.
 
 ## Not done yet
@@ -90,5 +97,5 @@ pass without saying so; find what gives in a real body first.
 | Baked moves | `public/assets/hero/moves/` (`index.json` has each one's check) |
 | Playing them in the game | `src/game/bakedMoves.ts`, `game.ts`, `heroAnimator.ts` (`asBaked`, `perform` with `keep`) |
 | The filming stage | `src/game/moveStage.ts`, http://localhost:5173/?stage |
-| Run files | `scripts/runs/bake-moves.js`, `film-moves.js`, `gait-fidelity.js`, `gait-baked.js`, `gait-sweep.js`, `log-contact.js` |
+| Run files | `scripts/runs/bake-moves.js`, `bake-log.js`, `log-sweep.js`, `scripts/motion/stops.mjs`, `film-moves.js`, `gait-fidelity.js`, `gait-baked.js`, `gait-sweep.js`, `log-contact.js` |
 | Trying them in play | keys 6, 7, 8 berries; 9 the axe; 0 sit; Y the slime; U the rabbit; I stretch; O look at his hand; E a log |

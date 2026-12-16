@@ -862,6 +862,16 @@ export function startGame(): void {
     /** The squat, the bend and the standing place worked out for this reach (planReach), when it is computed. */
     plan?: ReachPlan;
     contactDone: boolean;
+    /**
+     * A baked lift whose hands met the log off its ends: the move is held at the touch while he puts it right, the
+     * log slid along its length by the hand that is on its face, or he himself shuffled, before it is taken.
+     */
+    /** While walking up to a baked use: the nearest he has come to his spot, and when. */
+    best?: number;
+    since?: number;
+    /** Where he began the act, and which way he faced, to be put on his spot from there exactly. */
+    actFrom?: { x: number; z: number; yaw: number };
+    settle?: { time: number; seconds: number; log: THREE.Vector3; logTo: THREE.Vector3; body: THREE.Vector2; bodyTo: THREE.Vector2; yaw: number; yawTo: number; tries: number };
     /** For `place`: where the thing goes, and where it was in the world when it left the arms. */
     site?: Site;
     from?: { position: THREE.Vector3; turn: THREE.Quaternion };
@@ -1433,33 +1443,123 @@ export function startGame(): void {
   const REACH_WRIST_BACK = 0.09;
 
   /**
-   * How far the palm furthest from its end of a long thing is from that end's face, in metres: the thing's length
-   * taken from its own shape along its long axis (x), each palm's middle from the hand's bones.
+   * A long thing's length and girth along its own long axis (x), in its own frame, from the vertices of its shape.
+   * (Not from a box of it turned into the world and back: a log lying askew had its ends measured 6 to 7 cm further
+   * out than they are, and was refused with both palms flat on it. docs/hero-moves.md, "the log not taken".)
    */
-  const palmsOffEnds = (object: THREE.Object3D): number => {
+  const extents = new WeakMap<THREE.Object3D, { lo: number; hi: number; radius: number; cy: number; cz: number }>();
+  const extentAlong = (object: THREE.Object3D) => {
+    const known = extents.get(object);
+    if (known) return known;
     object.updateWorldMatrix(true, true);
     const inverse = object.matrixWorld.clone().invert();
-    let [lo, hi, radius] = [Infinity, -Infinity, 0];
+    const toLocal = new THREE.Matrix4();
+    const v = new THREE.Vector3();
+    const points: THREE.Vector3[] = [];
     object.traverse((m) => {
       const mesh = m as THREE.Mesh;
       if (!mesh.isMesh) return;
-      mesh.geometry.computeBoundingBox();
-      const box = mesh.geometry.boundingBox!.clone().applyMatrix4(mesh.matrixWorld).applyMatrix4(inverse);
-      [lo, hi] = [Math.min(lo, box.min.x), Math.max(hi, box.max.x)];
-      radius = Math.max(radius, (box.max.y - box.min.y) / 2, (box.max.z - box.min.z) / 2);
+      toLocal.multiplyMatrices(inverse, mesh.matrixWorld);
+      const pos = mesh.geometry.attributes.position;
+      for (let i = 0; i < pos.count; i++) points.push(v.fromBufferAttribute(pos, i).applyMatrix4(toLocal).clone());
     });
-    let worst = 0;
+    const [lo, hi] = points.reduce(([a, b], p) => [Math.min(a, p.x), Math.max(b, p.x)], [Infinity, -Infinity]);
+    // Its girth and axis from its two end faces only: a stub of a branch along it made the log 28 cm across, not 22,
+    // and a palm 12 cm off the side of a face counted as on it. (Nor is its axis its origin.)
+    const face = new THREE.Box3();
+    for (const p of points) if (p.x < lo + 0.02 || p.x > hi - 0.02) face.expandByPoint(p);
+    const out = { lo, hi, radius: Math.max(face.max.y - face.min.y, face.max.z - face.min.z) / 2, cy: (face.min.y + face.max.y) / 2, cz: (face.min.z + face.max.z) / 2 };
+    extents.set(object, out);
+    return out;
+  };
+  /**
+   * Where each palm is against its end of a long thing: the way from the palm's middle to the nearest point of that
+   * end's face (in the world), and whether it is touching (within `PALM_ON` of it). The thing's ends from its own shape
+   * along its long axis (x), each palm's middle from the hand's bones.
+   */
+  const PALM_ON = 0.04;
+  const palmGaps = (object: THREE.Object3D) => {
+    object.updateWorldMatrix(true, true);
+    const inverse = object.matrixWorld.clone().invert();
+    const { lo, hi, radius, cy, cz } = extentAlong(object);
+    const hands = { left: { gap: new THREE.Vector3(), cm: Infinity, outward: 1, inside: false }, right: { gap: new THREE.Vector3(), cm: Infinity, outward: 1, inside: false } };
     for (const hand of ['left', 'right'] as const) {
       const bone = animator?.handBone(hand);
       const knuckle = bone?.children.find((c) => /Middle1$/.test(c.name));
-      if (!bone || !knuckle) return Infinity;
-      const palm = bone.getWorldPosition(new THREE.Vector3()).lerp(knuckle.getWorldPosition(new THREE.Vector3()), 0.6).applyMatrix4(inverse);
-      // To the nearer end face: along the axis past or short of it, and out past its rim.
-      const end = Math.abs(palm.x - lo) < Math.abs(palm.x - hi) ? lo : hi;
-      const out = Math.max(0, Math.hypot(palm.y, palm.z) - radius);
-      worst = Math.max(worst, Math.hypot(palm.x - end, out));
+      if (!bone || !knuckle) continue;
+      const world = bone.getWorldPosition(new THREE.Vector3()).lerp(knuckle.getWorldPosition(new THREE.Vector3()), 0.6);
+      const palm = world.clone().applyMatrix4(inverse);
+      // The nearer end face, and the nearest point of it: on the face, no further out than its rim.
+      const face = Math.abs(palm.x - lo) < Math.abs(palm.x - hi) ? lo : hi;
+      const round = Math.hypot(palm.y - cy, palm.z - cz);
+      const k = round > radius ? radius / round : 1;
+      const onFace = new THREE.Vector3(face, cy + (palm.y - cy) * k, cz + (palm.z - cz) * k).applyMatrix4(object.matrixWorld);
+      hands[hand].gap.subVectors(onFace, world);
+      hands[hand].cm = Math.hypot(palm.x - face, Math.max(0, round - radius));
+      hands[hand].outward = face === lo ? -1 : 1;
+      // Pressed into it past its face: that hand is on it, and pushing.
+      hands[hand].inside = palm.x > lo && palm.x < hi && round < radius;
     }
-    return worst;
+    return hands;
+  };
+  /** How far the palm furthest from its end of a long thing is from that end's face, in metres. */
+  const palmsOffEnds = (object: THREE.Object3D): number => {
+    const g = palmGaps(object);
+    return Math.max(g.left.cm, g.right.cm);
+  };
+  /**
+   * Putting it right at the touch, as a person does when his hands come down a little off: what can be mended by a
+   * small push or pull of the log along its length is, but only by a hand that is on the face it pushes (nothing is
+   * moved that is not touched); the rest by a shuffle of his feet. Past what a shuffle mends (`SETTLE_MOST`), he does
+   * not take it. Returns whether a settle was begun.
+   */
+  /** How far he is to turn to be square to what he is using (the way `toward`), in radians. */
+  const squareBy = (t: UseTask) => {
+    const off = Math.atan2(t.toward.x, t.toward.y) - heroYaw;
+    return Math.atan2(Math.sin(off), Math.cos(off));
+  };
+  const SETTLE_MOST = 0.18;
+  const beginSettle = (t: UseTask, object: THREE.Object3D): boolean => {
+    if ((t.settle?.tries ?? 0) >= 3) return false;
+    // Turned off square first: he turns his feet square under him (and is judged again after). Turned, one palm is
+    // ahead of its face and the other behind, which looks like a log of the wrong length and is otherwise refused.
+    const turn = squareBy(t);
+    if (Math.abs(turn) > 0.03) {
+      const p = object.getWorldPosition(new THREE.Vector3());
+      t.settle = { time: 0, seconds: THREE.MathUtils.clamp(0.25 + Math.abs(turn) * 1.2, 0.3, 0.6), log: p.clone(), logTo: p.clone(), body: new THREE.Vector2(body.x, body.z), bodyTo: new THREE.Vector2(t.stand.x, t.stand.y), yaw: heroYaw, yawTo: heroYaw + turn, tries: (t.settle?.tries ?? 0) + 1 };
+      animator?.setPerformanceRate(0);
+      return true;
+    }
+    const g = palmGaps(object);
+    // What both hands are off by alike can be mended by moving him or it; what they differ by (a log longer or
+    // shorter than his grip) cannot.
+    const both = g.left.gap.clone().add(g.right.gap).multiplyScalar(0.5);
+    const apart = g.left.gap.clone().sub(g.right.gap).length() / 2;
+    (window as unknown as Record<string, unknown>).__SETTLE_REFUSED__ = { leftCm: g.left.gap.toArray().map((v) => +(v * 100).toFixed(1)), rightCm: g.right.gap.toArray().map((v) => +(v * 100).toFixed(1)), apartCm: +(apart * 100).toFixed(1), tries: t.settle?.tries ?? 0 };
+    if (apart > PALM_ON || Math.hypot(both.x, both.z) > SETTLE_MOST || Math.abs(both.y) > 0.08) return false;
+    object.updateWorldMatrix(true, false);
+    const axis = _axis.set(1, 0, 0).transformDirection(object.matrixWorld).setY(0).normalize();
+    const along = both.x * axis.x + both.z * axis.z;
+    // The log is slid towards the hands (the way opposite to `both`, which runs from palm to face) by a hand on the
+    // face it pushes: a hand pushing a face away is one whose palm is pressed into it, or touching it.
+    // (The log goes -along; a hand pushes it that way from the face whose outward way is the other.)
+    const pushedBy = Math.abs(along) < 0.005 ? undefined : (['left', 'right'] as const).find((h) => (g[h].cm <= PALM_ON || g[h].inside) && g[h].outward * -along < 0);
+    const logBy = pushedBy ? axis.clone().multiplyScalar(-along) : new THREE.Vector3();
+    const bodyBy = both.clone().setY(0).sub(pushedBy ? axis.clone().multiplyScalar(along) : new THREE.Vector3());
+    const p = object.getWorldPosition(new THREE.Vector3());
+    t.settle = {
+      time: 0,
+      seconds: THREE.MathUtils.clamp(0.25 + Math.hypot(both.x, both.z) * 2.5, 0.3, 0.7),
+      log: p.clone(),
+      logTo: p.clone().add(logBy),
+      body: new THREE.Vector2(body.x, body.z),
+      bodyTo: new THREE.Vector2(body.x + bodyBy.x, body.z + bodyBy.z),
+      yaw: heroYaw,
+      yawTo: heroYaw,
+      tries: (t.settle?.tries ?? 0) + 1,
+    };
+    animator?.setPerformanceRate(0);
+    return true;
   };
   (window as unknown as Record<string, unknown>).__PALMS_OFF__ = palmsOffEnds;
 
@@ -1473,10 +1573,14 @@ export function startGame(): void {
       // if both palms are on its end faces, measured on the log as it is. Nothing is taken that is not touched.)
       if (bakedContact.has(t.clip ?? '')) {
         const off = palmsOffEnds(t.usable.object);
-        if (off > 0.04) {
-          console.warn(`not taken: a palm is ${(off * 100).toFixed(1)} cm from its end of the ${t.usable.label}`);
+        if (off > PALM_ON) {
+          if (beginSettle(t, t.usable.object)) return;
+          const turnedBy = Math.atan2(Math.sin(Math.atan2(t.toward.x, t.toward.y) - heroYaw), Math.cos(Math.atan2(t.toward.x, t.toward.y) - heroYaw));
+          console.warn(`not taken: a palm is ${(off * 100).toFixed(1)} cm from its end of the ${t.usable.label} (he is ${(Math.hypot(t.stand.x - body.x, t.stand.y - body.z) * 100).toFixed(1)} cm from his spot, turned ${((turnedBy * 180) / Math.PI).toFixed(1)}° from square)`);
           return;
         }
+        // (For the checks: how far the further palm was from its face as it was taken. scripts/runs/log-sweep.js)
+        (window as unknown as Record<string, unknown>).__TAKEN_OFF__ = off;
       } else {
         const under = arrived(`lift ${t.usable.label}, left`, 'left', holdTargets.left, near);
         if (!arrived(`lift ${t.usable.label}, right`, 'right', holdTargets.right, near) || !under) return;
@@ -1902,7 +2006,19 @@ export function startGame(): void {
       const dx = t.stand.x - body.x;
       const dz = t.stand.y - body.z;
       const dist = Math.hypot(dx, dz);
-      if (dist > 0.07 && t.time < 2.5) {
+      // (A baked use is made from one spot: he walks all the way there, giving up only if he makes no headway. Given
+      // up after 2.5 s wherever he was, he began a lift a metre short and was slid onto it in a third of a second.)
+      const baked = !!t.clip && bakedContact.has(t.clip);
+      if (baked) {
+        if (t.time === dt) t.best = dist;
+        if (dist < (t.best ?? Infinity) - 0.05) [t.best, t.since] = [dist, t.time];
+      }
+      const goOn = baked ? t.time - (t.since ?? 0) < 1.5 : t.time < 2.5;
+      if (baked && dist > 0.25 && !goOn) {
+        task = null; // could not get to it
+        return false;
+      }
+      if (dist > 0.07 && goOn) {
         // Ease in over the last half metre and start blending toward the target facing so there is no robotic stop-and-turn.
         const pace = Math.min(1, dist / 0.5 + 0.22) * (locomotion.walkSpeed / locomotion.runSpeed);
         move.set(dx, dz).multiplyScalar(pace / dist);
@@ -1937,6 +2053,8 @@ export function startGame(): void {
           // (The move has the hands from its first frame: nothing is drawing them, and they are on the ends.)
           if (isBaked) [drawHands, endsHold] = [0, 1];
           animator?.perform(t.clip, { strength: isBaked ? 1 : t.action === 'lift' ? RECORDED_SQUAT : recordedStrength(t), fadeOut: useClipInfo.has(t.clip) ? 0.5 : isBaked ? 0.4 : undefined });
+          // A baked lift is held at its moment of taking hold until the game has judged the hands there (onContact).
+          if (isBaked && t.action === 'lift') animator?.stopAt(bakedContact.get(t.clip) ?? null);
           noteChest();
           t.seconds = Infinity; // the clip decides when it is over
         }
@@ -1947,10 +2065,41 @@ export function startGame(): void {
     // ----- act -----
     // A baked move was made with the thing just so far ahead of his feet: he settles onto that spot over the first
     // moment of it (he stops a few centimetres short walking up; left there, his hands met the log 4 cm out).
-    if (t.clip && bakedContact.has(t.clip) && t.action === 'lift' && t.time < 0.35) {
-      const k = 1 - Math.exp(-12 * dt);
-      body.x += (t.stand.x - body.x) * k;
-      body.z += (t.stand.y - body.z) * k;
+    // And square to it: the turn before may end up to 8° off, and each degree puts one palm 0.6 cm ahead of its face
+    // and the other 0.6 cm behind, which no slide of the log mends. From where he began to just there, eased, so that
+    // he is on it exactly (eased by a share each frame, he was still 2.3 cm off when his hands came down).
+    if (t.clip && bakedContact.has(t.clip) && t.action === 'lift' && t.time < 0.4 + dt) {
+      t.actFrom ??= { x: body.x, z: body.z, yaw: heroYaw };
+      const u = THREE.MathUtils.smootherstep(Math.min(1, t.time / 0.35), 0, 1);
+      const turn = Math.atan2(t.toward.x, t.toward.y) - t.actFrom.yaw;
+      body.x = t.actFrom.x + (t.stand.x - t.actFrom.x) * u;
+      body.z = t.actFrom.z + (t.stand.y - t.actFrom.z) * u;
+      heroYaw = t.actFrom.yaw + Math.atan2(Math.sin(turn), Math.cos(turn)) * u;
+    }
+    // Held at the touch while he puts it right (beginSettle): the log slid by the hand on its face, or his feet
+    // shuffled, eased in and out; then it is tried again.
+    const st = t.settle;
+    if (st && st.time < st.seconds && t.usable.object) {
+      st.time += dt;
+      const u = THREE.MathUtils.smootherstep(Math.min(1, st.time / st.seconds), 0, 1);
+      const object = t.usable.object;
+      if (st.logTo.distanceToSquared(st.log) > 1e-8) {
+        const at = _dir.lerpVectors(st.log, st.logTo, u);
+        object.parent?.worldToLocal(at);
+        object.position.copy(at);
+        Object.assign(t.usable, { x: st.log.x + (st.logTo.x - st.log.x) * u, z: st.log.z + (st.logTo.z - st.log.z) * u });
+      }
+      body.x = st.body.x + (st.bodyTo.x - st.body.x) * u;
+      body.z = st.body.y + (st.bodyTo.y - st.body.y) * u;
+      heroYaw = st.yaw + (st.yawTo - st.yaw) * u;
+      if (st.time >= st.seconds) {
+        onContact(t);
+        if (!t.settle || t.settle.time >= t.settle.seconds) {
+          animator?.setPerformanceRate(1);
+          animator?.stopAt(null);
+        }
+      }
+      return true;
     }
     let progress: number;
     if (t.clip) progress = animator?.performing ?? 1;
@@ -1959,9 +2108,11 @@ export function startGame(): void {
     const def = ACTIONS[t.action];
     // A recorded clip says itself when the hand takes (clipLibrary.ts).
     const contactAt = (t.clip && (useClipInfo.get(t.clip)?.contact ?? bakedContact.get(t.clip))) || def.contact;
-    if (!t.contactDone && progress >= contactAt) {
+    if (!t.contactDone && progress >= contactAt - 1e-6) {
       t.contactDone = true;
       onContact(t);
+      // (Judged where the hands are at that moment; on from it now, unless he is putting it right first.)
+      if (!t.settle || t.settle.time >= t.settle.seconds) animator?.stopAt(null);
     }
 
     // Out, hold through the contact, and back.
@@ -3252,6 +3403,14 @@ export function startGame(): void {
     },
     get task() {
       return task;
+    },
+    /** Which way he faces, in radians (for the checks). */
+    get heroYaw() {
+      return heroYaw;
+    },
+    /** For the checks: turn him, as a turn that ended off square would leave him (scripts/runs/log-sweep.js). */
+    set heroYaw(yaw: number) {
+      heroYaw = yaw;
     },
     get carried() {
       return carried;

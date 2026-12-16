@@ -1130,6 +1130,12 @@ export async function startPoseLab(): Promise<void> {
     props?: Record<string, Attach>;
     /** The way to this key is a moment of motion (rocking back onto the ground): balance standing still is not asked of it. */
     moving?: boolean;
+    /**
+     * He goes on through this key without stopping: a place on the way, not a pose he comes to. Between keys he
+     * otherwise eases in and out, and a move of many keys stopped at every one (the log lift stopped eight times in
+     * four seconds, and read as robotic). Leave it off where a hand comes onto something, and at the end.
+     */
+    through?: boolean;
   }
   let holding: Thing = null;
   // ----- Other things, and the actions made with them (docs/hero-moves.md) -----
@@ -1874,7 +1880,7 @@ export async function startPoseLab(): Promise<void> {
           const at = from.clone().lerp(to, n / steps);
           const short = palmShort(hold(at, high));
           fingersSaid = flatOnEnds();
-          keys.push(keyNow(n === steps ? name : `toward ${name}`, seconds / steps, 'log', at, short));
+          keys.push({ ...keyNow(n === steps ? name : `toward ${name}`, seconds / steps, 'log', at, short), through: true });
         }
       };
       keys[0].offset.copy(LOG.at);
@@ -1882,8 +1888,8 @@ export async function startPoseLab(): Promise<void> {
       const first = [0, 1].map((k) => choose(k, offered(LOG.at, false)(k)));
       const half = first.map((g, k) => [{ ...g, at: rig.palm(k).at.lerp(g.at, 0.5) }]) as [Grip[], Grip[]];
       flatOnEnds();
-      keys.push(keyNow('toward hands on the log', 0.6, null, LOG.at, palmShort(takeHold(half))));
-      keys.push(keyNow('hands on the log', 0.6, null, LOG.at, palmShort(hold(LOG.at, false))));
+      keys.push({ ...keyNow('toward hands on the log', 0.42, null, LOG.at, palmShort(takeHold(half))), through: true });
+      keys.push(keyNow('hands on the log', 0.42, null, LOG.at, palmShort(hold(LOG.at, false))));
       // Its weight comes into the hands whether he is ready or not; the body then finds how to carry it (the hips go
       // back to bring the centre of mass over the feet again).
       // (Taken in two goes, the legs and hips settling under half of it first: all at once, his back read 85%.)
@@ -1895,11 +1901,14 @@ export async function startPoseLab(): Promise<void> {
         api.enforce(true);
         short = palmShort(hold(LOG.at, false));
         fingersSaid = flatOnEnds();
-        keys.push(keyNow(keyName, 0.25, 'log', LOG.at, short));
+        // (The first half of its weight is a moment on the way, not a stop: the legs go on taking it.)
+        keys.push({ ...keyNow(keyName, kg < LOG.kg ? 0.2 : 0.22, 'log', LOG.at, short), through: kg < LOG.kg });
       }
       // Up close to the shins and knees, the arms long, before it goes to the chest.
-      carry('to the knees', 0.7, V(0, 0.5, 0.32), false, 1);
-      carry('to the chest', 0.9, TWO_HAND_HOLD.carried.clone(), true, 3);
+      // (Timed 16 December 2026 at 2.4 s in all, from 3.3: the owner found the slower one robotic. Each stretch between
+      // stops is one movement with one ease, poseAt's STRETCH_EASE.)
+      carry('to the knees', 0.5, V(0, 0.5, 0.32), false, 1);
+      carry('to the chest', 0.62, TWO_HAND_HOLD.carried.clone(), true, 3);
     } else if (name === 'pick a mushroom') {
       // One hand to a small thing on the ground: in the fingertips from above, or the palm laid on it. The log lies beside it.
       inTheWay = cylinder(LOG.at, V(1, 0, 0), LOG.across / 2, LOG.length);
@@ -1933,17 +1942,68 @@ export async function startPoseLab(): Promise<void> {
     acts.set(name, keys);
     return keys;
   };
+  /**
+   * The speed of a stretch of motion between two keys he stops at, as a share of the way for a share of its time:
+   * CSS's cubic-bezier(0.32, 0, 0.16, 1). He gets going quickly and comes in slowly to where he stops, as a hand
+   * comes onto a thing (and a log onto the ground): most of the slowing is in the last third.
+   */
+  const STRETCH_EASE: [number, number, number, number] = [0.32, 0, 0.16, 1];
+  const cubicEase = ([x1, y1, x2, y2]: [number, number, number, number], x: number): number => {
+    const at = (a: number, b: number, s: number) => 3 * a * s * (1 - s) ** 2 + 3 * b * s * s * (1 - s) + s ** 3;
+    let [lo, hi] = [0, 1];
+    for (let n = 0; n < 30; n++) {
+      const mid = (lo + hi) / 2;
+      if (at(x1, x2, mid) < x) lo = mid;
+      else hi = mid;
+    }
+    return at(y1, y2, (lo + hi) / 2);
+  };
   /** The pose at a time through an action: between two keys, with the ease of a hand's own movement. */
   const poseAt = (keys: Key[], t: number): { q: Pose; held: Thing; offset: THREE.Vector3; key: string } => {
-    let i = 1;
-    let from = 0;
-    while (i < keys.length - 1 && t > from + keys[i].seconds) from += keys[i++].seconds;
+    const goesOn = (j: number) => keys[j]?.through === true && j > 0 && j < keys.length - 1;
+    const startOf = (j: number) => keys.slice(1, j + 1).reduce((sum, k) => sum + k.seconds, 0);
+    const segmentAt = (time: number) => {
+      let [i, from] = [1, 0];
+      while (i < keys.length - 1 && time > from + keys[i].seconds) from += keys[i++].seconds;
+      return { i, from };
+    };
+    let { i, from } = segmentAt(t);
+    // A stretch of keys he goes on through, from one he stops at to the next, is timed as one movement with one ease
+    // (STRETCH_EASE), not eased in and out at each of its keys: the time is bent first, then the pose found at it.
+    if (goesOn(i - 1) || goesOn(i)) {
+      let [s, e] = [i - 1, i];
+      while (goesOn(s)) s--;
+      while (goesOn(e)) e++;
+      const [ts, te] = [startOf(s), startOf(e)];
+      t = ts + cubicEase(STRETCH_EASE, Math.min(1, Math.max(0, (t - ts) / Math.max(te - ts, 1e-3)))) * (te - ts);
+      ({ i, from } = segmentAt(t));
+    }
     const [a, b] = [keys[i - 1], keys[i]];
     const u = Math.min(1, Math.max(0, (t - from) / Math.max(b.seconds, 1e-3)));
     const ease = u * u * u * (10 - 15 * u + 6 * u * u);
     propsNow = ease > 0.5 ? b.props : a.props;
     movingNow = b.moving === true;
-    return { q: lerpPose(a.pose, b.pose, ease), held: ease > 0.5 ? b.held : a.held, offset: a.offset.clone().lerp(b.offset, ease), key: b.name };
+    if (!goesOn(i - 1) && !goesOn(i)) return { q: lerpPose(a.pose, b.pose, ease), held: ease > 0.5 ? b.held : a.held, offset: a.offset.clone().lerp(b.offset, ease), key: b.name };
+    // Through a key he goes on through: a curve that passes the key at the speed of the way from the key before it to
+    // the one after (Catmull-Rom's). At the ends of the stretch it leaves and arrives at the speed of its first and last
+    // piece, since the stretch's ease (above) does the starting and stopping. As a Bezier curve from `a` to `b`, its
+    // inner points made of the keys round them with lerps alone, since a pose is added to only by lerping.
+    const h = Math.max(b.seconds, 1e-3);
+    // P + s(Q - O), with weights -s, 1, s on O, P, Q: lerp(lerp(P, Q, s / (1 + s)), O, -s).
+    const lean = <T,>(lerpT: (x: T, y: T, k: number) => T, O: T, P: T, Q: T, sh: number) => lerpT(lerpT(P, Q, sh / (1 + sh)), O, -sh);
+    const share = (j: number) => h / (3 * Math.max(startOf(j + 1) - startOf(j - 1), 1e-3));
+    const curve = <T,>(lerpT: (x: T, y: T, k: number) => T, at: (k: Key) => T): T => {
+      const c1 = goesOn(i - 1) ? lean(lerpT, at(keys[i - 2]), at(a), at(b), share(i - 1)) : lerpT(at(a), at(b), 1 / 3);
+      const c2 = goesOn(i) ? lean(lerpT, at(keys[i + 1]), at(b), at(a), share(i)) : lerpT(at(b), at(a), 1 / 3);
+      const [p, q, r] = [lerpT(at(a), c1, u), lerpT(c1, c2, u), lerpT(c2, at(b), u)];
+      return lerpT(lerpT(p, q, u), lerpT(q, r, u), u);
+    };
+    const q = curve(lerpPose, (k) => k.pose);
+    // What is not a quantity (which hands are aimed, pinned, hanging; what takes the load) is as between a and b.
+    const plain = lerpPose(a.pose, b.pose, u);
+    Object.assign(q, { pinned: plain.pinned, hang: plain.hang, aim: plain.aim, loadIn: plain.loadIn, rests: plain.rests });
+    const offset = curve((x: THREE.Vector3, y: THREE.Vector3, k: number) => x.clone().lerp(y, k), (k) => k.offset);
+    return { q, held: u > 0.5 ? b.held : a.held, offset, key: b.name };
   };
   const lengthOf = (keys: Key[]) => keys.reduce((sum, k) => sum + k.seconds, 0);
   /** An action's keys, built if they are not yet; putting the log down is picking it up gone through backwards. */

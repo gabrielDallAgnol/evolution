@@ -147,6 +147,74 @@ which is wrong with the old moves too.
 What is left: the lab's own count of skin in the log reads 0.8 cm where the game's reads 2; the two should be made one
 measure. The game walks him at 1.6 m/s, which for his legs is 188 steps a minute: right for his build, but hurried.
 
+## The log not taken, and the lift that stopped at every key (16 December 2026, after the merge)
+
+The owner reported that sometimes he does not take the log, and that the lift looks robotic, with too few key
+poses. Two new measures, and what they found:
+
+| Check | Run | It answers |
+|---|---|---|
+| Log sweep | `npm run play -- "?trials" run=scripts/runs/log-sweep.js` (`&sweep=round`: the log turned 0 to 140° and come to from eight sides, near and far; `&sweep=nudged`: the log moved 3 to 12 cm along or across as he arrives) | Is it taken, how far the further palm is from its face at the touch and when it is taken, and whether he had to put it right first (how far the log was slid, how far he shuffled) |
+| Stops in a move | `node scripts/motion/stops.mjs [move.json ...]` (default: the log's two moves) | How often a baked move comes nearly to a standstill on its way (the whole body's speed under 45% of its usual), with its speed over time as a line of characters |
+
+**Why it was not taken.** The game's check that both palms are on the end faces (`palmsOffEnds`) took the log's
+length from a box of it turned into the world and back. For a log lying askew that box is longer than the log, so the
+ends were measured 6 to 7 cm further out than they are and the log was refused with both palms flat on it. Square to
+the world (0° or 90°) it was taken 29 times in 32; at 25°, 60° and 140°, none in 48. Its length and girth are now
+measured on its own vertices in its own frame (`extentAlong`), and its girth and axis from the vertices of its two end
+faces only: the trial log has a stub of a branch along it, which made it 28 cm across instead of 22, and a palm 12 cm
+off the side of a face counted as on it.
+Now: every case of the round sweep taken, the palms 2 cm from the faces.
+
+**When he really arrives off.** In the world the log may not be where he judged (ground not flat, a spot he could
+not stand on). At the touch the move is now held (`HeroAnimator.setPerformanceRate(0)`) while he puts it right
+(`beginSettle` in `game.ts`), and then it is judged again:
+
+- what both hands are off by alike along the log is mended by **sliding the log**, but only by a hand that is on the
+  face it pushes (touching it, or pressed into it): nothing moves that is not touched;
+- the rest by **a shuffle** of his feet;
+- what the hands differ by (a log longer or shorter than his grip), more than 18 cm, or more than 8 cm up or down,
+  cannot be mended so, and he leaves it, as before. Two tries at most.
+
+It takes 0.3 to 0.7 s, by how far, eased in and out. Nudged sweep: 22 of 22 taken, each after one settle at most.
+Where a hand was on the face it pushes, the log was slid 3 to 10 cm; where none was (the log also 6 cm aside, so the
+palm was off the face), he shuffled 4 to 10 cm instead. The further palm 1.9 to 3.3 cm from its face as it rose.
+A shuffle is his body eased over the ground, not a step: past 5 cm it is a foot sliding, and a small step made in the
+pose lab would be better (not done).
+
+**Why it looked robotic.** Between any two keys the lab eased out and in (`poseAt`), so the body came to a standstill
+at every key, including the ones that only route the hands on their way (`toward …`). The lift stopped 8 times in
+3.3 s. A key can now be marked `through`: he goes on through it on a curve (Catmull-Rom's, made of lerps of poses),
+and stops only where a hand comes onto something, at the full weight, and at the end. The log's way through the air
+follows the same curve, so the hands stay on it. Now 4 stops, all meant (the palms landing at 1.2 s, the weight
+coming on at 1.4 to 1.7 s); no frame broken, most stress 80% (its cap), the log at most 0.3 cm in his shin (was 3).
+Other moves have no `through` keys yet and bake as before.
+
+**Square to it, as well as on the spot.** After the speed-up the owner could not take the log in play ("a palm 11
+to 12 cm from its end"). The move was made with him square to the log, and the game stood him on its spot but never
+turned him square: a turn that ended a few degrees off (it stops at 8°, or when it runs out of time) puts one palm
+ahead of its face and the other behind, which no slide mends. He now turns square over the same first third of a
+second in which he steps onto the spot (`squareBy`). The one simple rule: **at the start of a baked use, put him
+where and how the move was made, then let the move play.** Nudged sweep at 20 frames a second, with him also turned
+6 to 20° off: 28 of 28 taken. (The lift is also held at its moment of taking hold until the hands are judged there,
+`HeroAnimator.stopAt`.)
+
+**And all the way there.** Still not taken in the owner's play: "2.3 cm from his spot, square, a palm 6.3 cm off".
+The walk up gave up after 2.5 s wherever he was, and E pressed from a few metres away began the lift a metre or more
+short; the lift then eased him onto his spot by a share each frame, which left him short. For a baked use he now walks
+until he is there (giving up only after 1.5 s with no headway), and is put from where the act begins to his spot and
+square on an ease that ends exactly there. The sweeps never pressed E from further than 1.4 m; `scratch`-style
+walk-ups from 2.4 m, walking and running, are all taken.
+
+**Then faster, with one ease to a stretch.** The owner still found it robotic at 3.3 s. Each stretch of keys between
+two he stops at is now timed as one movement with one ease (`STRETCH_EASE` in `poseLab.ts`, CSS's
+cubic-bezier(0.32, 0, 0.16, 1): he gets going quickly and comes in slowly, most of the slowing in the last third),
+and the curve leaves and reaches the stretch's ends at the speed of its first and last piece, the ease doing the
+starting and stopping. The keys were shortened to 2.4 s in all: the reach 0.84 s, the weight 0.42 s, to the knees
+0.5 s, to the chest 0.62 s. What it reads as (`stops.mjs`): a quick reach slowing onto the log at 0.8 s, a strain
+as the weight comes on to 1.3 s, a heave, and a settle at the chest. No frame broken, most stress 80% (its cap), the
+log nowhere in him (0 cm). In the game: every case of the quick sweep taken, the palms 2.2 cm from the faces at most.
+
 ## What was learned
 
 1. **His proportions decide every number.** The first walk used a man's stride and asked 36–44° of hip extension:

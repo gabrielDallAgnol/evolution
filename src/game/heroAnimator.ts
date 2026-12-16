@@ -268,6 +268,10 @@ interface Performance {
   strength: number;
   /** Seconds it fades out over at its end. Default 0.16. */
   fadeOut?: number;
+  /** How fast it goes on: 1 as made, 0 held where it is (a hand settling on a thing before taking its weight). */
+  rate: number;
+  /** A share of it that it goes no further than until let go (`stopAt(null)`): a moment the game must see as it is. */
+  until?: number;
 }
 
 interface HandRig {
@@ -770,13 +774,27 @@ export class HeroAnimator {
     if (!clip) return false;
     // `keep`: a clip that goes on from where the one playing ends takes its weight over, with no dip to the stance between.
     const weight = opts.keep && this.performance ? this.performance.weight : 0;
-    this.performance = { name, t: 0, duration: opts.seconds ?? clip.duration, upperOnly: opts.upperOnly ?? false, weight, strength: opts.strength ?? 1, fadeOut: opts.fadeOut };
+    this.performance = { name, t: 0, duration: opts.seconds ?? clip.duration, upperOnly: opts.upperOnly ?? false, weight, strength: opts.strength ?? 1, fadeOut: opts.fadeOut, rate: 1 };
     return true;
   }
 
   /** How much of the pose the clip being performed has, 0..1, from now on (see `Performance.strength`). */
   setPerformanceStrength(strength: number): void {
     if (this.performance) this.performance.strength = THREE.MathUtils.clamp(strength, 0, 1);
+  }
+
+  /** How fast the clip being performed goes on: 1 as made, 0 holds it where it is, between slows it. */
+  setPerformanceRate(rate: number): void {
+    if (this.performance) this.performance.rate = Math.max(0, rate);
+  }
+
+  /**
+   * Let the clip being performed go no further than this share of it until told otherwise (null). The game holds a
+   * lift at the moment it takes hold, so that it judges the hands where they are then: on a slow frame the clip went
+   * on past it, and the hands were 11 cm up off the log, rising, when they were judged.
+   */
+  stopAt(share: number | null): void {
+    if (this.performance) this.performance.until = share ?? undefined;
   }
 
   /** A clip by name, as added. */
@@ -1034,7 +1052,7 @@ export class HeroAnimator {
     const p = this.performance;
     if (p) {
       const clip = this.clips.get(p.name)!;
-      p.t = Math.min(1, p.t + dt / p.duration);
+      p.t = Math.min(p.until ?? 1, p.t + (dt * p.rate) / p.duration);
       p.weight = THREE.MathUtils.clamp(p.weight + (p.t < 1 ? dt / 0.1 : -dt / (p.fadeOut ?? 0.16)), 0, 1);
       if (p.weight > 0) {
         const w = p.weight * p.strength;
