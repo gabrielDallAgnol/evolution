@@ -107,11 +107,11 @@ The left foot comes down a quarter of the way through, as the game's footsteps e
    1.40). Taken for the nose, it put his mouth at his eyes. The lips are found from the chin up.
 6. **A hand going from aimed to hanging is blended toward where it was last aimed**, through the body. Each key now
    keeps where a free hand's palm really is, so the blend goes there.
+7. **Changing the hold on the way flips the forearm.** Keep the hold a hand has while it carries a thing between
+   two places, and change it only where nothing is in the way.
 8. **A change of what the hands are asked to do is not a move.** Made with `move`, the rules may stop it half way,
    and half way a hand is still aimed at its old grip; the search then bent the wrists toward it. Such a change is
    `put`, and the rules judge the pose that comes of it.
-7. **Changing the hold on the way flips the forearm.** Keep the hold a hand has while it carries a thing between
-   two places, and change it only where nothing is in the way.
 
 ## What is left
 
