@@ -186,6 +186,34 @@ solver). Not built yet.
 Also kept: the run is no longer put on the ground (it has moments with both feet off it: put down, its hips bobbed 19%
 of his leg and its feet slid 20 cm). `check=verify`: 10 of 29, as before.
 
+## One to one (17 December 2026)
+
+The owner: little changed, the head still level, the legs never go far ahead or behind; then "ignore the stress limits
+for now and make it one to one with the references". What had kept it from being one to one, each found by measuring
+him after the fit, which had not been done:
+
+- **Only a share of each difference was taken**, and knees were only ever folded further, so the drawing's straight
+  legs never came. Now all of it, knees both ways (`SHARE` in fit-to-drawing.js: 1 for everything).
+- **The steps after the bend undid part of it** (the arms turned out, the elbows' roll mended, the feet put on the
+  ground). The fit now measures him as he will be baked and puts right what is still off, four rounds over
+  (`bakeFrom`): after it, every measure at every one of the six moments is the drawing's, to the degree.
+- **The finder's left and right were swapped** on some side views: fitted by its names, both thighs went forward at once,
+  a sitting hop. His left leg is now the one leading frames 1 to 3 (ahead in 1 and 2, on the ground in the passing frame
+  3), his right 4 to 6.
+- **The sheet found its first frame again on the fitted move**, which fell elsewhere: the fitted move now says where
+  the drawing's first moment is in it (`phase0`), and the sheet shows the same six.
+- **`elbowsHome` run on the fitted arms flipped an elbow's roll** as the arm straightened: an upper arm turned 70 to 90°
+  in one frame and the hand jumped 25 cm. The moves the fit starts from have it already; the fit does not run it.
+- **The run is put on the ground too**: fitted one to one without, it floated with both feet up where the drawing
+  plants one. Its arms are turned 38° out from his sides: at the drawing's elbow its fists went 4.6 cm into his belly.
+  Limbs inside the body are the one rule still kept.
+
+In the game: the walk's head rises and falls 10 cm (drawing 12, before 4), the thighs 22° behind to 51° ahead; the
+run's head 21 cm, thighs 63° behind to 76° ahead. The feet slide 3.0 cm a step walking (4.0 before the fit: the
+standing leg now straight, as a person's) and 7.6 running (3.3). The stress rules are far past their caps (walk 395%,
+run 455%), by the owner's choice. `check=verify`: 12 of 29 (10 before): the run's longer stride meets the axe on his
+belt (5.2 cm), and the log lift's last hand jump is back (9.2 cm); the jump as he starts to run is gone.
+
 ## What it does not do yet
 
 - The run's reference is thin (8 steps). More run recordings would help (subject 9 has eleven short ones).

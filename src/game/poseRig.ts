@@ -692,7 +692,7 @@ export class PoseRig {
    * - `armOut`: each upper arm turned this many degrees out from his side, about his forward line (a run's fists kept at
    *   his sides, not before his middle).
    */
-  restyle(style: { lean?: number; head?: number; armScale?: number; armBack?: number; armOut?: number }): void {
+  restyle(style: { lean?: number; head?: number; armScale?: number; armBack?: number; armOut?: number; armOutRight?: number }): void {
     const RAD = Math.PI / 180;
     const up = new THREE.Vector3(0, 1, 0);
     const turnAbout = (bone: THREE.Object3D, axis: V3, angle: number) => {
@@ -717,11 +717,12 @@ export class PoseRig {
         turnAbout(this.bones.get(`${s}Arm`)!, left, -(want - a));
       }
     }
-    if (style.armOut) {
+    if (style.armOut || style.armOutRight) {
       const left = leftOf('LeftArm', 'RightArm');
       const forward = new THREE.Vector3().crossVectors(left, up).normalize();
-      // (About +forward, an arm hanging down swings to his left: the left arm out, the right one in.)
-      SIDES.forEach((s, k) => turnAbout(this.bones.get(`${s}Arm`)!, forward, (k ? -1 : 1) * style.armOut! * RAD));
+      // (About +forward, an arm hanging down swings to his left: the left arm out, the right one in. `armOutRight`
+      // more for the right alone: the run's right fist went into his belly where the left did not.)
+      SIDES.forEach((s, k) => turnAbout(this.bones.get(`${s}Arm`)!, forward, (k ? -1 : 1) * ((style.armOut ?? 0) + (k ? style.armOutRight ?? 0 : 0)) * RAD));
     }
     this.wayFromBones();
   }

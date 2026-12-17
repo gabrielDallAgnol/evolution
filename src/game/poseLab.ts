@@ -783,7 +783,7 @@ export async function startPoseLab(): Promise<void> {
      * Bake a move given as the bones' turns (frames as the bake keeps them: the hips' place, then each named bone's
      * turn), one loop of `duration` seconds: the rules judge every frame of it as of any move (docs/gait-reference.md).
      */
-    bakeFrom: (name: string, move: { bones: string[]; frames: number[][]; duration: number; speed: number; cap: number; skip?: string[]; elbowsHome?: number; style?: { lean?: number; head?: number; armScale?: number; armBack?: number; armOut?: number }; fit?: Record<string, number[]>; fitShare?: number | Record<string, number>; grounded?: boolean }, fps = 30) => {
+    bakeFrom: (name: string, move: { bones: string[]; frames: number[][]; duration: number; speed: number; cap: number; skip?: string[]; elbowsHome?: number; style?: { lean?: number; head?: number; armScale?: number; armBack?: number; armOut?: number; armOutRight?: number }; fit?: Record<string, number[]>; fitShare?: number | Record<string, number>; grounded?: boolean }, fps = 30) => {
       const skeleton = rig.mesh.skeleton.bones;
       const slot = move.bones.map((n) => skeleton.find((b) => b.name === n) ?? null);
       const hips = skeleton.find((b) => /Hips$/.test(b.name))!;
@@ -836,11 +836,11 @@ export async function startPoseLab(): Promise<void> {
           his.lean.push(m.lean);
           his.head.push(m.head);
         }
-        // (A share for each measure; and a knee is only ever folded further toward the drawing, never straightened: the
-        // walk's drawing folds the swinging knee 40° where he folds it 76°, and straightened his foot met the ground.)
+        // (A share for each measure. Knees go both ways now, straightening too: only folded further, the drawing's
+        // straight legs were never his, and the owner saw it.)
         const shareOf = (k: string) => (typeof move.fitShare === 'number' ? move.fitShare : (move.fitShare?.[k] ?? 1));
         const delta: Record<string, number[]> = {};
-        for (const k of [...keys, 'lean']) if (move.fit[k]) delta[k] = move.fit[k].map((v, i) => (k === 'knee' ? Math.max(0, v - his[k][i]) : v - his[k][i]) * shareOf(k));
+        for (const k of [...keys, 'lean']) if (move.fit[k]) delta[k] = move.fit[k].map((v, i) => (v - his[k][i]) * shareOf(k));
         // Round the stride through the six, a curve (Catmull-Rom) that returns to where it began.
         const at = (c: number[], ph: number) => {
           const x = ((((ph % 1) + 1) % 1) * 6);
@@ -856,10 +856,34 @@ export async function startPoseLab(): Promise<void> {
           if (delta.lean) d.lean = at(delta.lean, ph);
           return d;
         };
-        // (Only a stride always on the ground is put on it: a run has moments with both feet off it, and put down
-        // then its hips bobbed 19% of his leg, a runner's 7, and its feet slid 20 cm a step.)
-        Object.assign(fitted, { his, delta, startsAt: +t0.toFixed(3), heads: [] as number[] });
         if (move.grounded === false) ground = undefined;
+        // Measured again as he will be baked (bent, put on the ground, his elbows' roll mended, his arms turned out) and
+        // what is still off put right, a few times over: bent once by the difference measured before, the arms and the
+        // legs came out far from the drawing, the later steps undoing part of it (the owner: "the 1 to 1 didn't happen").
+        const full = (t: number) => {
+          base(t);
+          rig.bendBy(bendAt!(t), ground);
+          if (move.elbowsHome !== undefined) rig.elbowsHome(move.elbowsHome);
+        };
+        const measured = () => {
+          const out: Record<string, number[]> = { lean: [] };
+          for (const k of keys) out[k] = [];
+          for (let i = 0; i < 6; i++) {
+            full(t0 + (i / 6) * move.duration);
+            const m = rig.sagittal();
+            full(t0 + ((i / 6 + 0.5) % 1) * move.duration);
+            const r = rig.sagittal();
+            for (const k of keys) out[k].push((m[`${k}L`] + r[`${k}R`]) / 2);
+            out.lean.push(m.lean);
+          }
+          return out;
+        };
+        for (let round = 0; round < 4; round++) {
+          const now = measured();
+          for (const k of [...keys, 'lean']) if (delta[k]) delta[k] = delta[k].map((d, i) => d + (move.fit![k][i] * shareOf(k) + his[k][i] * (1 - shareOf(k)) - now[k][i]) * 0.9);
+        }
+        const after = measured();
+        Object.assign(fitted, { his, after, delta, startsAt: +t0.toFixed(3), heads: [] as number[] });
         // How fast the foot he stands on goes back under him, bent so: its ankle's speed along while it is the lower foot
         // (a straight line through it). The script makes the stride that much quicker or slower in time, so that on the
         // ground it goes at the stride's own speed. (Moving the hips along within each step to keep it still was tried
@@ -883,6 +907,14 @@ export async function startPoseLab(): Promise<void> {
             last = { side, at };
           }
           fitted.stanceSpeed = count ? sum / (count * (move.duration / N)) : 0;
+          // And the step at its longest: how far apart the ankles are along, as his left foot reaches furthest ahead.
+          base(t0);
+          rig.bendBy(bendAt(t0), ground);
+          {
+            const left = rig.at('LeftUpLeg').sub(rig.at('RightUpLeg')).setY(0).normalize();
+            const forward = new THREE.Vector3().crossVectors(left, new THREE.Vector3(0, 1, 0)).normalize();
+            fitted.step = rig.at('LeftFoot').sub(rig.at('RightFoot')).dot(forward);
+          }
         }
       }
       posedMoves.set(name, () => ({
@@ -917,7 +949,9 @@ export async function startPoseLab(): Promise<void> {
         },
       }));
       const baked = bake(name, fps);
-      return move.fit ? { ...baked, fitted } : baked;
+      // (Where the drawing's first moment is in it, for the sheet to show the same six: found again on the fitted move,
+      // it fell elsewhere.)
+      return move.fit ? { ...baked, fitted, phase0: fitted.startsAt } : baked;
     },
     /** Show a move at a time through it, loops included: `__POSE__.show('walk', 0.3)`. */
     showAt: (name: string, t: number) => {

@@ -602,7 +602,9 @@ export async function startMoveStage(): Promise<void> {
       const foot = api.bone('LeftFoot')!;
       const hipsAt = api.bone('Hips')!;
       let [best, t0] = [-Infinity, 0];
-      for (let i = 0; i < 60; i++) {
+      // (A move fitted to the drawing says where the drawing's first moment is in it.)
+      if (typeof (move as { phase0?: number }).phase0 === 'number') [best, t0] = [Infinity, (move as { phase0?: number }).phase0!];
+      for (let i = 0; i < 60 && best !== Infinity; i++) {
         const t = (i / 60) * move.duration;
         pose(move, t);
         hero.updateMatrixWorld(true);
