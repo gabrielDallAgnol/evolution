@@ -21,7 +21,10 @@ import { retargetBvh } from './clipRetarget';
 const PARAM = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('gait') : null;
 export const GAIT_WANTED = PARAM !== null;
 
-/** m/s at which the planted foot of each loop made here stands still, by clip name. */
+/**
+ * m/s at which the planted foot of each loop stands still, by clip name, measured on the body now worn: the loops made
+ * here, and moves baked on this body (bakedMoves.ts). The animator does not stretch these for longer legs.
+ */
 export const GAIT_SPEED: Record<string, number> = {};
 
 /** Recording, the second to search from, and the shortest and longest a stride may be, in seconds. */

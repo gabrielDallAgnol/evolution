@@ -17,6 +17,7 @@ import { rest, RUN, stride, WALK } from './moveBook';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { addDaylight, setPicture, SUN_OFFSET } from './daylight';
 import { loadBodyGlb } from './assets';
+import { BASE_BODY } from './bodySkeleton';
 import { tidySkinWeights } from './skinWeights';
 import { SkinStrain } from './skinStrain';
 import { BODY_LIMITS, TWO_HAND_HOLD } from './bodyModel';
@@ -50,9 +51,10 @@ export async function startPoseLab(): Promise<void> {
   panel.style.cssText = `position:fixed;right:0;top:0;bottom:0;width:min(380px,46vw);padding:10px;box-sizing:border-box;overflow:auto;background:#1c2028e0;${font};z-index:2`;
   document.body.append(bar, panel);
 
-  const body = await loadBodyGlb('armour/set_hero_clean.glb');
+  // The body the hero wears (`?body=hero_base` for the one at a person's proportions: bodySkeleton.ts).
+  const body = await loadBodyGlb(`armour/set_${BASE_BODY === 'none' ? 'hero_clean' : BASE_BODY}.glb`);
   if (!body) {
-    bar.textContent = 'The hero body (public/assets/armour/set_hero_clean.glb) could not be loaded.';
+    bar.textContent = `The hero body (public/assets/armour/set_${BASE_BODY}.glb) could not be loaded.`;
     return;
   }
   body.traverse((o) => {

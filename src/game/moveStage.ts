@@ -11,6 +11,7 @@
 import * as THREE from 'three';
 import { addDaylight, setPicture, SUN_OFFSET } from './daylight';
 import { loadBodyGlb } from './assets';
+import { BASE_BODY } from './bodySkeleton';
 import { tidySkinWeights } from './skinWeights';
 import { PoseRig } from './poseRig';
 import { PLACEHOLDER_TOOLS } from './equipment';
@@ -164,7 +165,8 @@ export async function startMoveStage(): Promise<void> {
   }
 
   // ----- The hero: his real body, placed on the ground as the pose lab places it -----
-  const body = await loadBodyGlb('armour/set_hero_clean.glb');
+  // The body the hero wears (`?body=hero_base` for the one at a person's proportions: bodySkeleton.ts).
+  const body = await loadBodyGlb(`armour/set_${BASE_BODY === 'none' ? 'hero_clean' : BASE_BODY}.glb`);
   if (!body) {
     said.textContent = 'The hero body could not be loaded.';
     return;

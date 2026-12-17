@@ -2,10 +2,12 @@
  * The hero's moves baked in the pose lab (moveBook.ts, poseLab.ts `bake`), as clips the game plays: every bone's
  * turn in every frame, judged by the lab's rules before it was kept. See docs/hero-moves.md.
  *
- * The files are in public/assets/hero/moves, with index.json saying how each came out of the rules.
+ * The files are in public/assets/hero/moves, with index.json saying how each came out of the rules. A body of other
+ * proportions has its own, baked on it, in moves/<body>/ (`?body=hero_base`); a move it has none of is the old body's.
  */
 import * as THREE from 'three';
 import { fetchAsset } from './assets';
+import { BASE_BODY } from './bodySkeleton';
 
 export interface BakedMove {
   name: string;
@@ -20,6 +22,8 @@ export interface BakedMove {
   frames: number[][];
   /** Where each thing is in each frame (x, y, z, then its turn), in his own frame; an empty row when it is not out. */
   props?: Record<string, number[][]>;
+  /** Set as it is loaded: baked on the body now worn (moves/<body>/), so its hips need no fitting (bodySkeleton.ts fitClip). */
+  ownBody?: boolean;
 }
 
 /** Moves the game plays in place of the clips in the hero's file, by the name the game knows them by. */
@@ -85,7 +89,18 @@ export function logContact(move: BakedMove, prop = 'log'): number | null {
 
 /** Through the game's own asset fetch, so that the checks wait for it as for any model (repeatable.ts). */
 export async function loadBakedMove(file: string): Promise<BakedMove | null> {
-  const bytes = await fetchAsset(`hero/moves/${file.replace(/ /g, '_')}.json`);
+  const name = file.replace(/ /g, '_');
+  if (BASE_BODY !== 'hero_clean' && BASE_BODY !== 'none') {
+    const own = await fetchAsset(`hero/moves/${BASE_BODY}/${name}.json`);
+    if (own) {
+      try {
+        return { ...(JSON.parse(new TextDecoder().decode(own)) as BakedMove), ownBody: true };
+      } catch {
+        // (then the old body's)
+      }
+    }
+  }
+  const bytes = await fetchAsset(`hero/moves/${name}.json`);
   if (!bytes) return null;
   try {
     return JSON.parse(new TextDecoder().decode(bytes)) as BakedMove;

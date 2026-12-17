@@ -22,7 +22,7 @@ import { startLook } from './look';
 import { HeroAnimator, setClipSpeed, type Hand, type HandPoseName, type HoldStyle, type ReachSpec } from './heroAnimator';
 import { beat, reportMiss, setReportState } from './errorReport';
 import { fitClip, refitSkeleton } from './bodySkeleton';
-import { GAIT_WANTED, loadGait } from './gaitClips';
+import { GAIT_SPEED, GAIT_WANTED, loadGait } from './gaitClips';
 import { CLIPS_WANTED, handsByKeys, keysAfterContact, loadUseClips, useClipInfo } from './clipLibrary';
 import { DRINK, EAT, effort, eventsBetween, massOf, newPose, planPosture, planReach, poseAt, useSeconds, type Anchors, type InteractionDef, type ReachPlan } from './interaction';
 import {
@@ -688,12 +688,18 @@ export function startGame(): void {
         useBakedLocomotion(true);
         const made = animator;
         const has = (bone: string) => !!loaded.root.getObjectByName(bone);
+        // A move baked on the old body has its hips fitted to this one; one baked on this body is played as made.
+        const fitFor = (move: BakedMove, clip: THREE.AnimationClip) => (move.ownBody ? clip : fitClip(clip));
         for (const [game, file] of Object.entries(GAME_MOVES))
           void loadBakedMove(file).then((move) => {
             if (!move) return;
             if (GAIT_WANTED && (game === 'walk' || game === 'run')) return;
-            made.addClip(fitClip(bakedClip(move, game, has)));
-            if (move.loop) setClipSpeed(game, move.speed);
+            made.addClip(fitFor(move, bakedClip(move, game, has)));
+            // (A move baked on this body has its speed measured on these legs: not to be stretched for longer ones.)
+            if (move.loop) {
+              if (move.ownBody) GAIT_SPEED[game] = move.speed;
+              else setClipSpeed(game, move.speed);
+            }
             // The moment it takes hold of (or lets go of) whatever thing it has.
             const contact = Object.keys(move.props ?? {}).map((prop) => logContact(move, prop)).find((c) => c !== null) ?? null;
             if (contact !== null) {
@@ -705,7 +711,7 @@ export function startGame(): void {
             for (const use of BAKED_USES) {
               const spot = use.clip === game ? useSpot(move, use.prop) : null;
               if (spot) useSpots.set(game, spot);
-              if (spot && use.back) made.addClip(fitClip(bakedHold(move, `${game}:held`, has)));
+              if (spot && use.back) made.addClip(fitFor(move, bakedHold(move, `${game}:held`, has)));
             }
           });
         // And the moves to try where he stands, by key (TRY_KEYS), each with its last pose held.
@@ -713,8 +719,8 @@ export function startGame(): void {
           for (const one of back ? [name, back] : [name])
             void loadBakedMove(one).then((move) => {
               if (!move) return;
-              made.addClip(fitClip(bakedClip(move, `try:${one}`, has)));
-              made.addClip(fitClip(bakedHold(move, `try:${one}:held`, has)));
+              made.addClip(fitFor(move, bakedClip(move, `try:${one}`, has)));
+              made.addClip(fitFor(move, bakedHold(move, `try:${one}:held`, has)));
               tryMoves.set(one, move);
               // (The slime and the rabbit are loaded now: made at the first key, they were not there for its first seconds.)
               makeTryThings();

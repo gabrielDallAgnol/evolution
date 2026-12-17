@@ -414,3 +414,20 @@ for. Movement check, usual slide cm (limit 4):
 
 The baked uses (log, slime, berries, axe, sitting) were posed for the old arms and legs too: on hero_base they
 want baking again in the pose lab, on a body model of the new proportions.
+
+### The pose lab on the new body (17 December 2026)
+
+`?pose&body=hero_base` and `?stage&body=hero_base` load set_hero_base.glb, whose armature is already fitted (it
+matches the game's refitted skeleton to the millimetre). `npm run play -- "?pose&body=hero_base"
+run=scripts/runs/bake-moves.js` bakes every move on it into `public/assets/hero/moves/hero_base/`; the game loads a
+body's own moves first (bakedMoves.ts `ownBody`), plays them unscaled, and takes their speed as measured on these
+legs (`GAIT_SPEED`, not stretched by `skeletonFit.legs`, which would count the longer legs twice).
+
+Baked, frames that break a rule / most stress, old body → new: walk 10/24 86% → 2/20 80%; run 15/17 220% → 0/19
+32%; idle, stretch, axe, slime, log unbroken or nearly; eat a low berry 0 → 9 (limb 3.3 cm in the skin), eat a high
+berry 0 → 9 (stress), sit and stand up 9 → 14 and 22 (6 cm in the skin), feed the rabbit 0 → 12. Those keys were
+placed for the old arms and legs and want placing again on the new body.
+
+In the game on hero_base with its own moves (usual slide cm): walking 8.6, running 3.5, walk-run-walk 4.4, circles
+7.2 and 6.7; feet up to 3–4 cm under the ground. `npm run check:uses`: log 19/19 and slime 24/24 taken.
+The walk's slide in play is not in the bake (the skeletons match): it comes from what the game does to the stride.
