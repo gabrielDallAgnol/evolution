@@ -686,7 +686,7 @@ export function startGame(): void {
       // baked ones, unless `?gait` asks for the recordings.
       if (!GAIT_WANTED) {
         const made = animator;
-        await loadBodyClips(buffer, (clip) => made.addClip(clip))
+        await loadBodyClips(buffer, (clip) => made.addClip(clip), made.clipNamed('stand'))
           .then((list) => list && console.info('walk and run of this body:\n' + list.map((g) => `${g.name} ${g.source}: ${g.seconds.toFixed(2)} s a stride, ${g.speed.toFixed(2)} m/s, gap ${g.gap.toFixed(2)}`).join('\n')))
           .catch((e) => console.error('body clips failed:', e));
       }
@@ -739,6 +739,8 @@ export function startGame(): void {
         const made = animator;
         clipsReady = createGlbLoader()
           .parseAsync(buffer.slice(0), '')
+          // (On a body of other proportions the skeleton is moved to its joints first, as for the walk and run.)
+          .then(async (fresh) => (await refitSkeleton({ root: fresh.scene, clips: [] } as unknown as ImportedGlbCharacter), fresh))
           .then((fresh) => loadUseClips(fresh.scene, (clip) => made.addClip(clip), made.clipNamed('stand')))
           .then((list) => console.info('recorded clips:\n' + list.join('\n')))
           .catch((e) => console.error('recorded clips failed:', e));
@@ -870,7 +872,8 @@ export function startGame(): void {
     stance = downTime >= 0 ? 'down' : carried ? 'carrying' : (TOOLS[tool]?.stance ?? 'relaxed');
     // (With whether the body's own walk and run have come: the game runs on while they load, and what was chosen
     // before stayed until the stance changed.)
-    const key = `${stance}/${tool}/${carriedSlime ? 'slime' : ''}/${BODY_GAIT.own}`;
+    const logInArms = !!carried && carriedMaterial() === 'log' && !carriedSlime;
+    const key = `${stance}/${tool}/${carriedSlime ? 'slime' : ''}/${logInArms}/${BODY_GAIT.own}`;
     if (key === stanceKey || !animator) return;
     stanceKey = key;
     const has = (name: string) => animator!.has(name);
@@ -879,8 +882,10 @@ export function startGame(): void {
     const set = locomotionFor(stance, tool, has);
     animator.setLocomotion(set);
     // (A slime in his arms: the upper body keeps the pose the pick-up ends in.)
-    const holdClip = carriedSlime && has('lift_slime:held') ? 'lift_slime:held' : resolveClip(TOOLS[tool]?.hold ?? [], stance, tool, has);
-    animator.setHoldClip(holdClip);
+    // A log in both arms is carried with the arms as the lift left them; the hands are still drawn onto its ends.
+    const logHeld = logInArms && has('lift:held');
+    const holdClip = carriedSlime && has('lift_slime:held') ? 'lift_slime:held' : logHeld ? 'lift:held' : resolveClip(TOOLS[tool]?.hold ?? [], stance, tool, has);
+    animator.setHoldClip(holdClip, { underReaches: logHeld });
     locomotion = set;
   };
 

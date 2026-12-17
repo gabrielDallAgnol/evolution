@@ -289,3 +289,26 @@ For the hero:
 
 Cost: a drawing session, a day of Blender work on the build script, an afternoon to play the keys. The body report
 should then check the face mesh stays on the head through every move (no gap at the cheek when he turns his head).
+
+## The log lift on hero_base: a stop, a snap, and arms that flapped (17 December 2026)
+
+The owner, playing `?body=hero_base`: the lift's legs and hands were right, but near its end he stopped and snapped
+to a new pose, and walking or running with the log the arms moved too much.
+
+- **The stop and the snap were in the bake.** The hips held still at 0.48 m from 0.67 to 1.33 s (the hands' stop on
+  the log, then the two keys where its weight comes in and the body hardly moves), then rose 24 cm in 0.30 s
+  (1.18 m/s). `stops.mjs`: 5 stops. Now the weight keys are 0.14 and 0.16 s (from 0.2 and 0.22) and the heave is
+  slower ('to the knees' 0.9 s, 'to the chest' 0.9 s, from 0.5 and 0.62): at the bottom 0.57 s, the rise 0.57 s, at
+  most 0.67 m/s; 2.93 s in all; no frame broken, most stress 78% (cap 80%), the log 2.8 cm in a thigh (was 2.1).
+  Not done: making the full weight a key he passes through. The back and the right hip then went to 80 and 82%, over
+  the cap: he has to settle under it.
+- **The arms while carrying.** The log had no held pose (the slime had `lift_slime:held`), so the walk's and run's
+  arms played under hands drawn onto its ends: the elbows went 9 to 17 cm about at each step. The log's use now has
+  `back: 'put_down'`, which keeps the lift's last pose as `lift:held`, and that is the hold clip while a log is
+  carried, kept under the hands' reaches (`setHoldClip(name, { underReaches })`). Elbows now 4 to 7 cm.
+- Measured with `scratch`-level scripts (each frame's largest joint move in his own frame; the elbows about the chest
+  while carrying). `check=verify:lifting a log,carrying a log,running with a log,putting the log down`: 0 of 4 wrong
+  (before, the lift had a forearm 2.4 cm in a thigh and a hand jumping 6.3 cm). The baked-uses check on hero_base:
+  16 of 16 taken.
+- Still: once up he stands holding it with nothing moving at all, not even breathing, until he moves. A carrying rest
+  that breathes would end that.

@@ -312,3 +312,38 @@ where the recording alone has them (it now prints "drawn N cm from the recording
 thing), and 20 cm for the berry. Past about 10 cm it is the wrong recording for this body or this height, and no
 tuning of the join mends it. What would: a lift recorded or generated for a short-armed body, hands outside the
 knees; and for fruit, the three Pick Fruit heights blended by the fruit's height, so that less is drawn.
+
+## The log pilot on the new body (17 December 2026)
+
+Mixamo's "Lifting Object" (heavy, both hands) and "Lifting" (light, one hand), downloaded on hero_base's own rig, set
+beside the pose-lab lift. The downloads go in `evolution-3d/mixamo/<body>/` (`lift_heavy.fbx`, `lift_light.fbx`);
+`?clips` now reads a body's own folder before `try/`, and fits the skeleton to the body before converting (it had
+converted onto the old legs).
+
+What the two recordings do, on hero_base (hips at rest 0.85 m):
+
+| | Lifting Object | Lifting |
+|---|---|---|
+| Hands | both, 16 to 24 cm apart: a small box, between the knees | one (right); the left rises to balance |
+| Body | a full squat, hips 0.84 to 0.38 m | a dip and a bend, hips 0.82 to 0.72 m |
+| Takes at | 1.4 s, hands 23 to 31 cm off the ground | 1.4 s, the hand 17 cm off the ground |
+| Then | heaves to a half squat (hips 0.59), holds 3 s, sets it down, stands empty-handed | raises it to the shoulder (1.1 m), holds, puts it back |
+
+`npm run play -- "?clips&body=hero_base" "check=verify:lifting a log,carrying a log,putting the log down"`, against the
+same without `?clips` (the baked pose-lab lift), and `scripts/motion/tryout.js` filming both:
+
+| | Mixamo, Lifting Object | Pose lab |
+|---|---|---|
+| Took the log | no: he stepped in over it, folded onto it, reached past it and stood up with nothing | yes, by its ends, to the chest |
+| Inside the body | right forearm 6.2 cm in the thigh | left forearm 2.4 cm in the thigh |
+| Skin crushed | 1074 triangles in the deep squat (limit 550) | under the limit |
+| Hand jumps | 9.8 cm | 6.3 cm |
+| Carry and set down | did not begin | pass |
+
+What it says. The deep squat of a box lift crushes this body's skin to twice the limit whatever is fitted onto it, and
+a box's hands between the knees do not reach a log's ends. Whether the take failed only for want of plumbing (`?clips`
+was made before uses became baked moves placed where they were made, docs/baked-uses.md) was not settled: a fair test
+would convert the recording into a baked move (a pose for every bone in every frame, with the log's path from the
+hands), put it through the pose lab's judging, and play it as the baked lift is played. On the numbers above it would
+still fail the skin. The pose-lab lift stays. Mixamo keeps the walk and the run, and "Lifting" is worth trying for
+light things taken in one hand (an apple, a mushroom) where the squat is shallow.

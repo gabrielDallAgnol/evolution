@@ -2077,14 +2077,18 @@ export async function startPoseLab(): Promise<void> {
         api.enforce(true);
         short = palmShort(hold(LOG.at, false));
         fingersSaid = flatOnEnds();
-        // (The first half of its weight is a moment on the way, not a stop: the legs go on taking it.)
-        keys.push({ ...keyNow(keyName, kg < LOG.kg ? 0.2 : 0.22, 'log', LOG.at, short), through: kg < LOG.kg });
+        // (The first half of its weight is a moment on the way, not a stop: the legs go on taking it. At the full weight he
+        // stops, settling under it: run straight on into the heave, the back and the right hip went to 82%, over the cap.
+        // Shorter than it was (0.2 and 0.22 s): with the hands' own stop before it he crouched still for 0.7 s, then rose
+        // 24 cm in a third of a second, and the owner saw him stop and snap to a new pose, 17 December 2026.)
+        keys.push({ ...keyNow(keyName, kg < LOG.kg ? 0.14 : 0.16, 'log', LOG.at, short), through: kg < LOG.kg });
       }
       // Up close to the shins and knees, the arms long, before it goes to the chest.
       // (Timed 16 December 2026 at 2.4 s in all, from 3.3: the owner found the slower one robotic. Each stretch between
       // stops is one movement with one ease, poseAt's STRETCH_EASE.)
-      carry('to the knees', 0.5, V(0, 0.5, 0.32), false, 1);
-      carry('to the chest', 0.62, TWO_HAND_HOLD.carried.clone(), true, 3);
+      // (One heave from the ground to the chest, 1.8 s where it was 1.1: the hips rose 24 cm in 0.3 s, and a 17 kg log does not leap.)
+      carry('to the knees', 0.9, V(0, 0.5, 0.32), false, 1);
+      carry('to the chest', 0.9, TWO_HAND_HOLD.carried.clone(), true, 3);
     } else if (name === 'pick a mushroom') {
       // One hand to a small thing on the ground: in the fingertips from above, or the palm laid on it. The log lies beside it.
       inTheWay = cylinder(LOG.at, V(1, 0, 0), LOG.across / 2, LOG.length);

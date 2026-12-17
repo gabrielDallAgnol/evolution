@@ -84,7 +84,7 @@ export async function loadGait(buffer: ArrayBuffer, add: (clip: THREE.AnimationC
  * cut into loops the same way as the recordings above and given to the animator in place of the hero's own.
  * Null: the body has no such file, nothing changed.
  */
-export async function loadBodyClips(buffer: ArrayBuffer, add: (clip: THREE.AnimationClip) => void, body = BASE_BODY): Promise<GaitMade[] | null> {
+export async function loadBodyClips(buffer: ArrayBuffer, add: (clip: THREE.AnimationClip) => void, stand: THREE.AnimationClip | null = null, body = BASE_BODY): Promise<GaitMade[] | null> {
   if (body === 'none') return null;
   const file = await fetchAsset(`hero/clips/${body}.glb`);
   if (!file) return null;
@@ -102,6 +102,7 @@ export async function loadBodyClips(buffer: ArrayBuffer, add: (clip: THREE.Anima
     // Mixamo's walk is two strides long (2.8 s): one is cut from it, as from a recording.
     const loop = makeLoop(resample(source, 60), hero, MIXAMO_PERIOD[name]);
     loop.clip.name = name;
+    if (stand) shouldersAsStanding(loop.clip, stand);
     GAIT_SPEED[name] = loop.speed;
     add(loop.clip);
     made.push({ name, source: `${body}.glb`, seconds: loop.clip.duration, speed: loop.speed, gap: loop.gap });
@@ -110,6 +111,33 @@ export async function loadBodyClips(buffer: ArrayBuffer, add: (clip: THREE.Anima
   }
   return made;
 }
+/**
+ * The collarbones of a body fitted to a drawing slope down (29 degrees on hero_base), and Mixamo animates from there:
+ * its walk holds them at 34 degrees down and its run at 31, where the standing pose has them at 14. So each time he set
+ * off his shoulders dropped. Each collarbone's turn is kept as the clip moves it, but about where the standing pose
+ * holds it: q' = stand · mean⁻¹ · q.
+ */
+function shouldersAsStanding(clip: THREE.AnimationClip, stand: THREE.AnimationClip): void {
+  for (const track of clip.tracks) {
+    const bone = track.name.split('.')[0];
+    if (!/Shoulder$/.test(short(bone)) || !track.name.endsWith('.quaternion')) continue;
+    const from = stand.tracks.find((t) => t.name === track.name);
+    if (!from) continue;
+    const v = track.values;
+    const q = new THREE.Quaternion();
+    const first = new THREE.Quaternion().fromArray(v, 0);
+    const sum = new THREE.Vector4();
+    for (let i = 0; i < v.length; i += 4) {
+      q.fromArray(v, i);
+      const sign = q.dot(first) < 0 ? -1 : 1;
+      sum.x += sign * q.x; sum.y += sign * q.y; sum.z += sign * q.z; sum.w += sign * q.w;
+    }
+    const mean = new THREE.Quaternion(sum.x, sum.y, sum.z, sum.w).normalize();
+    const fix = new THREE.Quaternion().fromArray(from.values, 0).multiply(mean.invert());
+    for (let i = 0; i < v.length; i += 4) q.fromArray(v, i).premultiply(fix).toArray(v, i);
+  }
+}
+
 const MIXAMO_PERIOD = { walk: [0.85, 1.6], run: [0.5, 0.95] } as const;
 
 /**

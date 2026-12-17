@@ -52,7 +52,9 @@ export interface BakedUse {
 }
 /** The baked uses. A new one is a line here, a move baked in the pose lab, and its check (npm run check:uses). */
 export const BAKED_USES: BakedUse[] = [
-  { action: 'lift', clip: 'lift', prop: 'log', facing: 'square' },
+  // (`back`: its last pose is kept as 'lift:held', the arms he carries the log with while his legs walk or run. Without it
+  // the walk's and run's arms swung under hands held on the log: the elbows went 10 to 17 cm about at each step.)
+  { action: 'lift', clip: 'lift', prop: 'log', facing: 'square', back: 'put_down' },
   // A young slime only: the move was made for one 33 cm across (a grown one is 54).
   { action: 'lift', clip: 'lift_slime', prop: 'slime', facing: 'face', back: 'put_slime' },
 ];

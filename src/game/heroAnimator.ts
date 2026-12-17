@@ -770,9 +770,12 @@ export class HeroAnimator {
   }
 
   /** Set an optional upper-body hold clip (e.g. `hold_axe`) layered over locomotion when present. */
-  setHoldClip(name: string | null): void {
+  setHoldClip(name: string | null, opts: { underReaches?: boolean } = {}): void {
     this.holdClip = name && this.clips.has(name) ? name : null;
+    this.holdUnderReaches = !!opts.underReaches;
   }
+  /** The hold clip stays while hands reach (onto something carried in both arms): the reach then corrects a pose already near. */
+  private holdUnderReaches = false;
 
   /** Play a clip once by name, over movement. Returns false when no such clip exists. */
   perform(name: string, opts: { upperOnly?: boolean; seconds?: number; strength?: number; fadeOut?: number; keep?: boolean } = {}): boolean {
@@ -1071,7 +1074,7 @@ export class HeroAnimator {
     }
 
     // Optional upper-body tool hold clip (e.g. `hold_axe`), layered when not busy acting.
-    const wantHold = this.holdClip !== null && fullBody < 0.05 && upperOnly < 0.05 && f.reaches.length === 0 ? 1 : 0;
+    const wantHold = this.holdClip !== null && fullBody < 0.05 && upperOnly < 0.05 && (f.reaches.length === 0 || this.holdUnderReaches) ? 1 : 0;
     this.holdClipWeight = smooth(this.holdClipWeight, wantHold, 10, dt);
     if (this.holdClip && this.holdClipWeight > 0.01) {
       const hClip = this.clips.get(this.holdClip);

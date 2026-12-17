@@ -13,6 +13,7 @@
  */
 import * as THREE from 'three';
 import { retargetBvh, retargetFbx, sampleClip } from './clipRetarget';
+import { BASE_BODY } from './bodySkeleton';
 
 export const CLIPS_WANTED = typeof location !== 'undefined' && new URLSearchParams(location.search).has('clips');
 
@@ -252,8 +253,14 @@ export async function loadUseClips(fresh: THREE.Object3D, add: (clip: THREE.Anim
     return texts.get(id)!;
   };
   const files = new Map<string, ArrayBuffer>();
+  // A body of other proportions may have its own downloads, made in Mixamo on it (evolution-3d/mixamo/<body>/): those
+  // first, then the old body's (try/). (A file that is not there comes back as the page: an FBX begins "Kaydara".)
+  const isFbx = (b: ArrayBuffer) => new TextDecoder().decode(b.slice(0, 7)) === 'Kaydara';
   const readMx = async (id: string) => {
-    if (!files.has(id)) files.set(id, await (await fetch(`/evolution-3d/mixamo/try/${id}.fbx`)).arrayBuffer());
+    if (!files.has(id)) {
+      const own = BASE_BODY === 'none' ? null : await (await fetch(`/evolution-3d/mixamo/${BASE_BODY}/${id}.fbx`)).arrayBuffer();
+      files.set(id, own && isFbx(own) ? own : await (await fetch(`/evolution-3d/mixamo/try/${id}.fbx`)).arrayBuffer());
+    }
     return files.get(id)!;
   };
   const made: string[] = [];
