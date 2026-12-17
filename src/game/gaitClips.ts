@@ -15,8 +15,9 @@
 import * as THREE from 'three';
 import { createGlbLoader } from '../engine3d/glbLoader';
 import type { ImportedGlbCharacter } from '../engine3d/glbLoader';
-import { refitSkeleton } from './bodySkeleton';
+import { BASE_BODY, refitSkeleton } from './bodySkeleton';
 import { retargetBvh } from './clipRetarget';
+import { fetchAsset } from './assets';
 
 const PARAM = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('gait') : null;
 export const GAIT_WANTED = PARAM !== null;
@@ -26,6 +27,12 @@ export const GAIT_WANTED = PARAM !== null;
  * here, and moves baked on this body (bakedMoves.ts). The animator does not stretch these for longer legs.
  */
 export const GAIT_SPEED: Record<string, number> = {};
+
+/**
+ * Whether the walk and run are the body's own, made in Mixamo on it (loadBodyClips): then they take the place of the
+ * baked walk and run, and are played as made, arms and lean included (heroBehaviour.ts, locomotionFor).
+ */
+export const BODY_GAIT = { own: false };
 
 /** Recording, the second to search from, and the shortest and longest a stride may be, in seconds. */
 // (The run was 16_35, a jog: its stride never closed (gap 5.1, against 1.2 to 2 for others), and closing it by force
@@ -70,6 +77,61 @@ export async function loadGait(buffer: ArrayBuffer, add: (clip: THREE.AnimationC
     if (!(loop.gap <= GAP_LIMIT)) console.warn(`gait: the ${name} from ${spec} does not close into a loop (gap ${loop.gap.toFixed(2)}, limit ${GAP_LIMIT}): the cut will distort it; pick another recording or second`);
   }
   return made;
+}
+
+/**
+ * A walk and run made for this body in Mixamo (tools/blender/body_clips.py writes public/assets/hero/clips/<body>.glb),
+ * cut into loops the same way as the recordings above and given to the animator in place of the hero's own.
+ * Null: the body has no such file, nothing changed.
+ */
+export async function loadBodyClips(buffer: ArrayBuffer, add: (clip: THREE.AnimationClip) => void, body = BASE_BODY): Promise<GaitMade[] | null> {
+  if (body === 'none') return null;
+  const file = await fetchAsset(`hero/clips/${body}.glb`);
+  if (!file) return null;
+  const clips = (await createGlbLoader().parseAsync(file, '')).animations;
+  const fresh = await createGlbLoader().parseAsync(buffer.slice(0), '');
+  const hero = fresh.scene;
+  await refitSkeleton({ root: hero, clips: [] } as unknown as ImportedGlbCharacter, body);
+  hero.updateMatrixWorld(true);
+  const made: GaitMade[] = [];
+  // For scripts and the console: the speeds the loops stand still at.
+  (globalThis as unknown as Record<string, unknown>).__GAIT__ = GAIT_SPEED;
+  for (const name of ['walk', 'run'] as const) {
+    const source = clips.find((c) => c.name === name);
+    if (!source) continue;
+    // Mixamo's walk is two strides long (2.8 s): one is cut from it, as from a recording.
+    const loop = makeLoop(resample(source, 60), hero, MIXAMO_PERIOD[name]);
+    loop.clip.name = name;
+    GAIT_SPEED[name] = loop.speed;
+    add(loop.clip);
+    made.push({ name, source: `${body}.glb`, seconds: loop.clip.duration, speed: loop.speed, gap: loop.gap });
+    BODY_GAIT.own = true;
+    if (!(loop.gap <= GAP_LIMIT)) console.warn(`body clips: the ${name} of ${body}.glb does not close into a loop (gap ${loop.gap.toFixed(2)})`);
+  }
+  return made;
+}
+const MIXAMO_PERIOD = { walk: [0.85, 1.6], run: [0.5, 0.95] } as const;
+
+/**
+ * Every bone's turn, and the hips' place, on one even row of times (the exporter leaves out keys it can, and
+ * makeLoop reads frame k of every track). Other bones' places are left out: the body's own joints hold them.
+ */
+function resample(clip: THREE.AnimationClip, fps: number): THREE.AnimationClip {
+  const n = Math.round(clip.duration * fps) + 1;
+  const times = Array.from({ length: n }, (_, k) => Math.min(clip.duration, k / fps));
+  const tracks: THREE.KeyframeTrack[] = [];
+  const keep = clip.tracks.filter((t) => t.name.endsWith('.quaternion') || (t.name.endsWith('.position') && short(t.name.split('.')[0]) === 'Hips'));
+  // The hips' place first: makeLoop takes the first place it finds for the hips.
+  keep.sort((a, b) => Number(b.name.endsWith('.position')) - Number(a.name.endsWith('.position')));
+  for (const t of keep) {
+    const size = t.getValueSize();
+    const at = (t as unknown as { createInterpolant(): THREE.Interpolant }).createInterpolant();
+    const values: number[] = [];
+    for (const time of times) values.push(...Array.from(at.evaluate(time) as ArrayLike<number>));
+    const Track = size === 4 ? THREE.QuaternionKeyframeTrack : THREE.VectorKeyframeTrack;
+    tracks.push(new Track(t.name, times, values.slice(0, n * size)));
+  }
+  return new THREE.AnimationClip(clip.name, clip.duration, tracks);
 }
 
 export function makeLoop(clip: THREE.AnimationClip, hero: THREE.Object3D, period: readonly [number, number]) {
@@ -120,7 +182,9 @@ export function makeLoop(clip: THREE.AnimationClip, hero: THREE.Object3D, period
   action.play();
   const foot = hero.getObjectByName('mixamorigLeftFoot') ?? hero.getObjectByName('mixamorig:LeftFoot');
   const hips = hero.getObjectByName(hipsPos.name.split('.')[0])!;
-  const ahead = new THREE.Vector3(travelWorld.x, 0, travelWorld.z).normalize();
+  // A clip made in place (Mixamo's run) has no travel: it goes the way the hero faces.
+  const inPlace = Math.hypot(travelWorld.x, travelWorld.z) < 0.05;
+  const ahead = inPlace ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(travelWorld.x, 0, travelWorld.z).normalize();
   let lead = 0;
   let most = -Infinity;
   // Each foot over the ground (the ankle and the ball, halfway), to find how fast a planted foot creeps: on this
@@ -151,9 +215,8 @@ export function makeLoop(clip: THREE.AnimationClip, hero: THREE.Object3D, period
   }
   // (Taking the creep off the travel was tried: the walk slid more, 8.9 cm against 3.6, and other actors' walks
   // no better. The game's own foot placing changes the planted foot after this; the travel is kept.)
-  void creep;
-  void planted;
-  const speed = travelSpeed;
+  // In place, the planted foot goes back under the hips as fast as the ground would go by: that is the speed.
+  const speed = inPlace && planted > 0 ? Math.max(0.1, -creep / planted) : travelSpeed;
   action.stop();
   mixer.uncacheRoot(hero);
   hero.traverse((o) => {

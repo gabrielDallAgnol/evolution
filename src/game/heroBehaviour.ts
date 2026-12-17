@@ -1,4 +1,5 @@
 import type { Hand, LocomotionSet } from './heroAnimator';
+import { BODY_GAIT } from './gaitClips';
 
 /**
  * What the hero can do, as three tables. Nothing here is code for one activity: a stance says
@@ -183,6 +184,8 @@ export function locomotionFor(stance: StanceId, tool: string, has: (name: string
   const def = STANCES[stance];
   const speed = TOOLS[tool]?.speed ?? 1;
   const walk = resolveClip(def.walk, stance, tool, has) ?? 'walk';
+  // A walk and run made on this body (gaitClips.ts, loadBodyClips) are played as they were made.
+  const own = BODY_GAIT.own && walk === 'walk';
   return {
     idle: resolveClip(def.idle, stance, tool, has) ?? 'idle',
     walk,
@@ -191,12 +194,12 @@ export function locomotionFor(stance: StanceId, tool: string, has: (name: string
     runSpeed: Math.max(def.runSpeed * speed, 0.02),
     // The plain walk and run were recorded with sword and shield up. A stance that is not a
     // fighting one, and has no walk of its own yet, lets the arms hang and swing instead.
-    arms: bakedLocomotion || def.guard || walk !== 'walk' ? 'clip' : 'swing',
+    arms: own || bakedLocomotion || def.guard || walk !== 'walk' ? 'clip' : 'swing',
     // Likewise their lean: a fighter's advance and charge. Walking, nearly all of it comes out
     // in any stance, leaving the two or three degrees people walk with. Running, it comes down
     // to a runner's eight or so; only a fighter with a weapon drawn still leans into the charge.
     // (A walk or run recorded for the stance is left as it was recorded.)
-    upright: bakedLocomotion || walk !== 'walk' ? undefined : { walk: def.upright ?? 0.97, run: def.guard ? 0.55 : tool === 'empty' ? 0.95 : 0.85 },
+    upright: own || bakedLocomotion || walk !== 'walk' ? undefined : { walk: def.upright ?? 0.97, run: def.guard ? 0.55 : tool === 'empty' ? 0.95 : 0.85 },
   };
 }
 

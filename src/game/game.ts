@@ -22,7 +22,7 @@ import { startLook } from './look';
 import { HeroAnimator, setClipSpeed, type Hand, type HandPoseName, type HoldStyle, type ReachSpec } from './heroAnimator';
 import { beat, reportMiss, setReportState } from './errorReport';
 import { fitClip, refitSkeleton } from './bodySkeleton';
-import { GAIT_SPEED, GAIT_WANTED, loadGait } from './gaitClips';
+import { BODY_GAIT, GAIT_SPEED, GAIT_WANTED, loadBodyClips, loadGait } from './gaitClips';
 import { CLIPS_WANTED, handsByKeys, keysAfterContact, loadUseClips, useClipInfo } from './clipLibrary';
 import { DRINK, EAT, effort, eventsBetween, massOf, newPose, planPosture, planReach, poseAt, useSeconds, type Anchors, type InteractionDef, type ReachPlan } from './interaction';
 import {
@@ -682,6 +682,14 @@ export function startGame(): void {
           .then((list) => console.info('gait from recordings:\n' + list.map((g) => `${g.name} ${g.source}: ${g.seconds.toFixed(2)} s a stride, ${g.speed.toFixed(2)} m/s, gap ${g.gap.toFixed(2)}`).join('\n')))
           .catch((e) => console.error('gait failed:', e));
       }
+      // A body with its own walk and run (made in Mixamo on it, tools/blender/body_clips.py) has them in place of the
+      // baked ones, unless `?gait` asks for the recordings.
+      if (!GAIT_WANTED) {
+        const made = animator;
+        await loadBodyClips(buffer, (clip) => made.addClip(clip))
+          .then((list) => list && console.info('walk and run of this body:\n' + list.map((g) => `${g.name} ${g.source}: ${g.seconds.toFixed(2)} s a stride, ${g.speed.toFixed(2)} m/s, gap ${g.gap.toFixed(2)}`).join('\n')))
+          .catch((e) => console.error('body clips failed:', e));
+      }
       // The walk, the run and the rest made in the pose lab take the place of the file's own (bakedMoves.ts);
       // `?oldmoves` keeps the file's, to compare.
       if (!new URLSearchParams(location.search).has('oldmoves')) {
@@ -693,7 +701,7 @@ export function startGame(): void {
         for (const [game, file] of Object.entries(GAME_MOVES))
           void loadBakedMove(file).then((move) => {
             if (!move) return;
-            if (GAIT_WANTED && (game === 'walk' || game === 'run')) return;
+            if ((GAIT_WANTED || BODY_GAIT.own) && (game === 'walk' || game === 'run')) return;
             made.addClip(fitFor(move, bakedClip(move, game, has)));
             // (A move baked on this body has its speed measured on these legs: not to be stretched for longer ones.)
             if (move.loop) {
@@ -860,7 +868,9 @@ export function startGame(): void {
   const refreshStance = () => {
     const tool = toolInHand();
     stance = downTime >= 0 ? 'down' : carried ? 'carrying' : (TOOLS[tool]?.stance ?? 'relaxed');
-    const key = `${stance}/${tool}/${carriedSlime ? 'slime' : ''}`;
+    // (With whether the body's own walk and run have come: the game runs on while they load, and what was chosen
+    // before stayed until the stance changed.)
+    const key = `${stance}/${tool}/${carriedSlime ? 'slime' : ''}/${BODY_GAIT.own}`;
     if (key === stanceKey || !animator) return;
     stanceKey = key;
     const has = (name: string) => animator!.has(name);

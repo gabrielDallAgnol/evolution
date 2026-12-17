@@ -351,7 +351,30 @@ wherever no playing clip sets them. A stand with no positions in it then had the
 new body stood 20 cm in the air. It now lets go of the mixer's kept places before moving anything. Earlier
 hero_base numbers measured before that (walking 16.8) were taken partly with floating feet.
 
-Mixamo was not tried: the account had been signed out.
+Mixamo was not tried then: the account had been signed out. It has been since: see the next section.
+
+### A walk and run made in Mixamo on the new body (17 December 2026)
+
+`raw/hero_base_rigged_for_mixamo.fbx` was uploaded to Mixamo and a walk and a run downloaded (FBX, 30 fps). They come
+back on hero_base's own skeleton: every bone's rest turn matches the hero's file to 0.04 degrees, so they play on it
+as they are. `tools/blender/body_clips.py -- --name hero_base walk=<Walking.fbx> run=<Running.fbx>` writes them,
+skeleton and actions only and with no finger curves (the game poses the fingers), to
+`public/assets/hero/clips/hero_base.glb`. With `?body=hero_base` the game loads that file (`loadBodyClips` in
+`src/game/gaitClips.ts`) and uses it in place of the baked walk and run (`?gait` still takes the recordings). One stride
+is cut from each, as from a recording: the walk is two strides long (2.8 s) and walks forward 2.3 m; the run is in place
+(0.7 s). An in-place clip has no travel to give its speed, so it is the speed at which its planted foot goes back under
+the hips: 3.48 m/s for the run; the walk's travel gives 0.88 m/s.
+
+- **Arms and lean.** For a plain walk and run with the baked moves off (`?oldmoves`), the animator throws the clip's arms
+  away for its own swing and straightens the back (`locomotionFor`): written for the old clips, recorded with sword and
+  shield up. The body's own clips (`BODY_GAIT.own`) are played as made.
+- **A race at load.** The game runs on while the clips load. The way he moves was chosen once, before they came, and kept
+  until the stance changed: with the axe on the belt it stayed wrong, and taking the axe in hand put it right. The
+  stance's key now includes whether the clips have come. `npm run play` steps time by hand and never shows this: look at it
+  in the browser.
+- **Still differs from Mixamo:** the relaxed stance runs at 4.2 m/s (4.6 in a fight) and this run stands still at 3.48,
+  so at full speed the strides are lengthened (STRIDE_SHARE) and quickened to keep up.
+- Not yet measured with `check=moves` on this body.
 
 Other walks tried with the 16_35 run (usual slide, cm: walking / walk-run-walk / walking in a circle / running in a circle):
 16_16 3.1 / 4.2 / 5.9 / 2.5; 07_01 6 / 3 / 1.4 / 4.4; 08_01 3.9 / 12.7 / 8.2 / 2.5; 16_21 4.9 / 6 / 4.1 / 5.7;
