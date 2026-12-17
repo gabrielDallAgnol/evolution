@@ -384,6 +384,16 @@ game's foot placing (STEP_WIDTH, stride lengthening in heroAnimator.ts) changes 
 the speed wants measuring in the game, not in the recording. A tool that would end this guessing: play each loop
 at a row of speeds in `?moves` and keep the one where the planted sole stands still.
 
+### The run's speed, found by the movement check (18 December 2026)
+
+A clip made in place has no travel to say how fast the ground goes by under it, so its speed is read from its planted
+foot creeping back, and the game's own foot placing then moves that foot. `?gaitspeed=run:4.3` (and `walk:`) sets it, and
+`play` passes it on to `check=moves`, so a row of speeds can be tried. hero_base's Mixamo run slides least at 4.3 m/s:
+running 2.2 cm, walk-run-walk 2.9, about turn 2.3 (limit 4), where the 3.94 read from the clip gave 6.4, 4.4 and 6.2. It is
+kept in `SPEED_FOUND` in `src/game/gaitClips.ts`, with the row tried. Its walk is best at the 0.88 read from the clip.
+Also found: the clip was cut a frame short (the stride search on a clip that already loops) and resampled from before
+its first key; the hands skipped where the loop joined, 6.7 cm in a frame. Mixamo's loops are now cut at their own length.
+
 ### The streaks on the new body's legs (17 December 2026)
 
 Two different things, told apart by hiding the ink outline (`_outline` meshes) in the lab:

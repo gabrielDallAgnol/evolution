@@ -312,3 +312,48 @@ to a new pose, and walking or running with the log the arms moved too much.
   16 of 16 taken.
 - Still: once up he stands holding it with nothing moving at all, not even breathing, until he moves. A carrying rest
   that breathes would end that.
+
+## The new body's other moves, a night's round (18 December 2026)
+
+Every move baked on hero_base, re-baked with the code of the day to see which faults were still real (all were):
+
+| Move | Before | After | What it was |
+|---|---|---|---|
+| pick up / put down the slime | 4 and 1 frames broken, elbows 82% (cap 80) | none, 73% | held 30 cm out; on the longer arms both elbows folded to 145°. Now 35 cm |
+| eat a berry | 2 broken, wrist 80% (cap 70) | 1 (forearm 0.2 cm on the waist), 50% | the hand stopped just short of the mouth (5 cm left, 12 down, 10 out) and rolled the forearm 69° of 80 getting there. Now from 3, 17, 18 |
+| eat a high berry | 9 broken, wrist 81% | none, 65% | half way through a reach the hand already had its last way of holding: now half way turned too (`reachTo`) |
+| put the log down | log 3.7 cm in a thigh | 2.3 cm | the lift played backwards; re-baked to match the re-timed lift |
+| sit on the floor / stand up | 14 and 22 broken, 122% | not changed | see below |
+| eat a low berry, feed the rabbit | 9 and 12 broken | not changed | see below |
+
+Tried and not kept:
+
+- **The slime's "goes down to it" passed through** (a stop of 9): the left wrist went through the thigh, 23 frames broken.
+- **The low berry and the rabbit**: the left fingers or thumb 2 to 3.3 cm in the left thigh where the left hand lies on
+  it as he goes down. The hand 12 mm off the thigh instead of 4, and coming onto it from 5 cm above, each helped one move
+  and made another worse; at the place above the thigh the thumb was already 2.1 cm in. So it is the flat hand's shape
+  (the thumb and fingers below the palm's plane on this body's hand), not where it is put: it wants measuring (how far
+  the fingertips and thumb are below the palm, flat) before anything else is moved.
+- **The berry's lowering and bringing up further out** (3 cm): the brush on the waist moved along the path and the low
+  berry, which reuses those keys, went from 9 broken frames to 14.
+- **Sitting on the floor from Mixamo.** Mixamo has floor sitting idles but no sitting down to the floor or getting up
+  from it; "Stand To Sit" and "Stand Up" are to and from a chair (hips at 0.46 and 0.63 m). Kept in
+  `evolution-3d/mixamo/hero_base/` for the stool.
+
+### Recordings from Mixamo as baked moves (`scripts/runs/bake-mixamo.js`)
+
+`body_clips.py --fingers --out evolution-3d/mixamo/<body>/<file>.glb <clip>=<download.fbx>` converts a download;
+`npm run play -- "?pose&body=hero_base&file=<file>&clip=<clip>&name=<move>&cap=0.8" run=scripts/runs/bake-mixamo.js`
+samples it at 30 a second, has `__POSE__.bakeFrom` (which now takes `loop: false`) judge every frame by the lab's rules,
+and with `&save=1` writes it as a baked move. **The rules cannot yet judge recorded motion fairly**: the lab's own
+standing pose given back through it reads clean, but Mixamo's walk, which looks right in the game, reads 22 of 31
+frames broken, the ankles at 196% ("heel raised 0°": the rules take a planted foot as carrying weight however the
+body leans over it), and Mixamo's chair sit breaks at its first frame, standing. What would end this: put real people's
+recordings (the 18 CMU walks and runs of `check:gait`, and Mixamo's) through the rules and see which rules call a
+person's ordinary motion broken; set those from people, not from the lab's own poses.
+
+### Downloading from Mixamo in the Browser pane
+
+The pane saves no downloads. Mixamo's export still runs: after Download, its `monitor` call answers with a link to the
+file, good for five minutes, which `curl` fetches. (The page itself can neither fetch that link nor send to this
+computer.)
