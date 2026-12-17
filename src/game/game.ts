@@ -21,6 +21,8 @@ import { allLoaded, fixChance, seedOf } from './repeatable';
 import { startLook } from './look';
 import { HeroAnimator, setClipSpeed, type Hand, type HandPoseName, type HoldStyle, type ReachSpec } from './heroAnimator';
 import { beat, reportMiss, setReportState } from './errorReport';
+import { fitClip, refitSkeleton } from './bodySkeleton';
+import { GAIT_WANTED, loadGait } from './gaitClips';
 import { CLIPS_WANTED, handsByKeys, keysAfterContact, loadUseClips, useClipInfo } from './clipLibrary';
 import { DRINK, EAT, effort, eventsBetween, massOf, newPose, planPosture, planReach, poseAt, useSeconds, type Anchors, type InteractionDef, type ReachPlan } from './interaction';
 import {
@@ -659,6 +661,9 @@ export function startGame(): void {
         hero.applyEquipment(controller.equipment);
         return;
       }
+      // A body of other proportions (`?body=`) moves the skeleton's joints to its own, before anything measures them.
+      const refit = await refitSkeleton(loaded);
+      if (refit) console.info(`skeleton refitted to ${refit.body}: ${refit.moved} joints moved, hips ${refit.hips.toFixed(3)}x as high, legs ${refit.legs.toFixed(3)}x as long`);
       scene.add(loaded.root);
       gear.mount(loaded);
       hero.group.visible = false;
@@ -670,6 +675,13 @@ export function startGame(): void {
       if (NO_CLEAR) animator.keepClearOfBody = false;
       // A calm standing pose made in code; a recorded `idle_calm` in the hero's file replaces it.
       animator.addClip(animator.makeStandClip('stand'));
+      // `?gait`: the walk and run from real people's recordings, as loops on this body (gaitClips.ts), in place of the baked ones.
+      if (GAIT_WANTED) {
+        const made = animator;
+        await loadGait(buffer, (clip) => made.addClip(clip))
+          .then((list) => console.info('gait from recordings:\n' + list.map((g) => `${g.name} ${g.source}: ${g.seconds.toFixed(2)} s a stride, ${g.speed.toFixed(2)} m/s, gap ${g.gap.toFixed(2)}`).join('\n')))
+          .catch((e) => console.error('gait failed:', e));
+      }
       // The walk, the run and the rest made in the pose lab take the place of the file's own (bakedMoves.ts);
       // `?oldmoves` keeps the file's, to compare.
       if (!new URLSearchParams(location.search).has('oldmoves')) {
@@ -679,7 +691,8 @@ export function startGame(): void {
         for (const [game, file] of Object.entries(GAME_MOVES))
           void loadBakedMove(file).then((move) => {
             if (!move) return;
-            made.addClip(bakedClip(move, game, has));
+            if (GAIT_WANTED && (game === 'walk' || game === 'run')) return;
+            made.addClip(fitClip(bakedClip(move, game, has)));
             if (move.loop) setClipSpeed(game, move.speed);
             // The moment it takes hold of (or lets go of) whatever thing it has.
             const contact = Object.keys(move.props ?? {}).map((prop) => logContact(move, prop)).find((c) => c !== null) ?? null;
@@ -692,7 +705,7 @@ export function startGame(): void {
             for (const use of BAKED_USES) {
               const spot = use.clip === game ? useSpot(move, use.prop) : null;
               if (spot) useSpots.set(game, spot);
-              if (spot && use.back) made.addClip(bakedHold(move, `${game}:held`, has));
+              if (spot && use.back) made.addClip(fitClip(bakedHold(move, `${game}:held`, has)));
             }
           });
         // And the moves to try where he stands, by key (TRY_KEYS), each with its last pose held.
@@ -700,8 +713,8 @@ export function startGame(): void {
           for (const one of back ? [name, back] : [name])
             void loadBakedMove(one).then((move) => {
               if (!move) return;
-              made.addClip(bakedClip(move, `try:${one}`, has));
-              made.addClip(bakedHold(move, `try:${one}:held`, has));
+              made.addClip(fitClip(bakedClip(move, `try:${one}`, has)));
+              made.addClip(fitClip(bakedHold(move, `try:${one}:held`, has)));
               tryMoves.set(one, move);
               // (The slime and the rabbit are loaded now: made at the first key, they were not there for its first seconds.)
               makeTryThings();

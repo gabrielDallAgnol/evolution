@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { BASE_BODY } from './bodySkeleton';
 import type { ImportedGlbCharacter } from '../engine3d/glbLoader';
 import type { HeroRig3D } from '../engine3d/heroBuilder';
 import { attachInkOutline, createToonMaterial } from '../engine3d/toonMaterial';
@@ -297,13 +298,9 @@ interface StowedToolEntry {
   slot: StowSlot | null;
 }
 
-/**
- * The body the hero has with no gear on: public/assets/armour/set_<this>.glb.
- * `?body=file` keeps the body in the hero's own file instead, to compare the two.
- */
 /** `?rawweights`: the body's skin weights as Blender made them, to compare with the tidied ones. */
 const RAW_WEIGHTS = new URLSearchParams(location.search).has('rawweights');
-const BASE_BODY = new URLSearchParams(location.search).get('body') === 'file' ? 'none' : 'hero_clean';
+// (BASE_BODY, `?body=`, is in bodySkeleton.ts: a body of other proportions moves the skeleton's joints as the hero loads.)
 
 export class Equipment {
   private bones = new Map<string, THREE.Bone>();

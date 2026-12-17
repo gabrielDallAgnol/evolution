@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { GAIT_SPEED } from './gaitClips';
+import { skeletonFit } from './bodySkeleton';
 import type { AnimState } from '../engine/types';
 import { clipNameForState, type ImportedGlbCharacter } from '../engine3d/glbLoader';
 import { ARM, BodyCollider, PART, discOf, samplePoints, shown, type Contact, type Disc } from './bodyCollider';
@@ -1097,7 +1099,10 @@ export class HeroAnimator {
     if (walk && run) {
       // Walk and run share one stride phase and play faster or slower to match the ground speed.
       const cycle = THREE.MathUtils.lerp(walk.duration, run.duration, runT);
-      const natural = THREE.MathUtils.lerp(CLIP_SPEED[this.set.walk] ?? this.set.walkSpeed, CLIP_SPEED[this.set.run] ?? this.set.runSpeed, runT);
+      // A loop from real people's walk (`?gait`, gaitClips.ts) is measured on the body as it is; a clip made for the
+      // old skeleton covers more ground on longer legs (bodySkeleton.ts).
+      const stride = (name: string, fallback: number) => GAIT_SPEED[name] ?? (CLIP_SPEED[name] ? CLIP_SPEED[name] * skeletonFit.legs : fallback);
+      const natural = THREE.MathUtils.lerp(stride(this.set.walk, this.set.walkSpeed), stride(this.set.run, this.set.runSpeed), runT);
       const faster = THREE.MathUtils.clamp(this.speed / natural, 0.45, 2);
       this.reachOut = Math.max(0.8, Math.pow(faster, THREE.MathUtils.lerp(STRIDE_SHARE.walk, STRIDE_SHARE.run, runT)));
       this.stride = (this.stride + (dt * faster) / this.reachOut / cycle) % 1;
