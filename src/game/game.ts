@@ -864,6 +864,8 @@ export function startGame(): void {
     if (key === stanceKey || !animator) return;
     stanceKey = key;
     const has = (name: string) => animator!.has(name);
+    // (Paced for a body of other proportions, by leg length or its square root, the new body's walk slid as much,
+    // 6.3 to 7.1 cm: the paces stay as chosen. docs/character-checks.md.)
     const set = locomotionFor(stance, tool, has);
     animator.setLocomotion(set);
     // (A slime in his arms: the upper body keeps the pose the pick-up ends in.)

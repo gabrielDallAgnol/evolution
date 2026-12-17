@@ -431,3 +431,18 @@ placed for the old arms and legs and want placing again on the new body.
 In the game on hero_base with its own moves (usual slide cm): walking 8.6, running 3.5, walk-run-walk 4.4, circles
 7.2 and 6.7; feet up to 3–4 cm under the ground. `npm run check:uses`: log 19/19 and slime 24/24 taken.
 The walk's slide in play is not in the bake (the skeletons match): it comes from what the game does to the stride.
+
+### The new body's walk scuffed its toes (17 December 2026)
+
+Traced sole by sole in the game (each sole point while it is down, how far from where it landed): the heel held to
+1 cm, but the ball of the foot stayed within 1.2 cm of the ground for 28 frames and dragged 30 to 40 cm forward at
+each push-off. The walk in moveBook.ts is written in metres and seconds for legs of 0.577 m (1.5 m/s, 0.68 s a
+stride, the ankle lifted 5 cm in the swing); on hero_base's 0.75 m that is a quick shuffle the longer foot cannot clear.
+`gaitForBody` now makes it for the rig's legs by the Froude rule (lengths by the leg ratio, times and speed by its
+square root): 1.71 m/s, 0.775 s. The old body's walk comes out unchanged. The ball now moves 6 cm at most while
+down; walking 8.6 → 6.7 usual slide, walk-run-walk 3.9.
+
+Not the cause, measured: the game's walking pace (×0.8 to ×1.37: 6.3 to 16.6 cm with no trend), the step narrowing
+and the stride stretching in heroAnimator.ts (off: 7.7 and 12). The run is left as written: scaled to the legs it
+reached 113% stress and past a joint's range; as written on hero_base it keeps every rule (32%).
+Still open: walking 6–7 cm and walking in a circle about 11; feet 3.5–4 cm under the ground in a stride (2.5 allowed).

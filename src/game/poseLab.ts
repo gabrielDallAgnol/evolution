@@ -13,7 +13,7 @@
  * From a script: `__POSE__` (see the end of this file).
  */
 import * as THREE from 'three';
-import { rest, RUN, stride, WALK } from './moveBook';
+import { gaitForBody, rest, RUN, stride, WALK } from './moveBook';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { addDaylight, setPicture, SUN_OFFSET } from './daylight';
 import { loadBodyGlb } from './assets';
@@ -2229,8 +2229,17 @@ export async function startPoseLab(): Promise<void> {
   /** Moves given as the bones' turns, by name (api.bakeFrom). */
   const posedMoves = new Map<string, () => Motion>();
   const loops: Record<string, () => Motion> = {
-    walk: () => ({ duration: WALK.period, loop: true, at: (t) => ({ q: stride(rig, WALK, t), held: null, offset: new THREE.Vector3(), key: 'walk' }), skip: ['balance'], cap: 0.7, speed: WALK.speed }),
-    run: () => ({ duration: RUN.period, loop: true, at: (t) => ({ q: stride(rig, RUN, t), held: null, offset: new THREE.Vector3(), key: 'run' }), skip: ['balance'], cap: 0.8, speed: RUN.speed }),
+    // (Written for the old body's legs, and made for the rig's: moveBook.ts gaitForBody.)
+    walk: () => {
+      const g = gaitForBody(rig, WALK);
+      return { duration: g.period, loop: true, at: (t) => ({ q: stride(rig, g, t), held: null, offset: new THREE.Vector3(), key: 'walk' }), skip: ['balance'], cap: 0.7, speed: g.speed };
+    },
+    run: () => {
+      // (Not made for the body: on hero_base the run as written keeps every rule, 32% stress at most; scaled to its legs
+      // it reached 113% and past a joint's range.)
+      const g = RUN;
+      return { duration: g.period, loop: true, at: (t) => ({ q: stride(rig, g, t), held: null, offset: new THREE.Vector3(), key: 'run' }), skip: ['balance'], cap: 0.8, speed: g.speed };
+    },
     idle: () => ({ duration: 8, loop: true, at: (t) => ({ q: rest(rig, t), held: null, offset: new THREE.Vector3(), key: 'idle' }), skip: [], cap: 0.4 }),
   };
   const motionOf = (name: string): Motion => {

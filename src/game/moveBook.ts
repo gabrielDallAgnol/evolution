@@ -152,6 +152,23 @@ interface Measures {
   fore: number;
 }
 
+/** Thigh and shin of the body WALK and RUN were written for (hero_clean), in metres. */
+export const LEGS_WRITTEN_FOR = 0.577;
+
+/**
+ * A gait written for the old body, for the body the rig has. Two bodies walk alike when their speeds squared over
+ * leg length are alike (the Froude number): lengths grow with the leg, times and speeds with its square root.
+ * Written in metres for legs of 0.577 m, the walk on hero_base's 0.75 m was a quick shuffle on a 5 cm lift, and the
+ * ball of the longer foot dragged 30 to 40 cm along the ground at each push-off (docs/character-checks.md).
+ */
+export function gaitForBody(rig: PoseRig, g: Gait): Gait {
+  const m = measure(rig);
+  const k = (m.thigh + m.shin) / LEGS_WRITTEN_FOR;
+  if (Math.abs(k - 1) < 0.02) return g;
+  const r = Math.sqrt(k);
+  return { ...g, speed: g.speed * r, period: g.period * r, centre: g.centre * k, drop: g.drop * k, bob: g.bob * k, sway: g.sway * k, lift: g.lift * k, back: g.back * k, reach: g.reach * k };
+}
+
 const measured = new WeakMap<PoseRig, Measures>();
 function measure(rig: PoseRig): Measures {
   let m = measured.get(rig);
