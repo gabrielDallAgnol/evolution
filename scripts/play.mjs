@@ -140,7 +140,8 @@ const HANDS = `
   window.go = (s) => { for (let i = 0; i < Math.round(s * 60); i++) g.step(1 / 60); };
   window.hold = (keys, s) => { const all = (type) => { for (const code of keys.split('+')) window.dispatchEvent(new KeyboardEvent(type, { code, key: code })); }; all('keydown'); go(s); all('keyup'); };
   window.shots = {};
-  // A run= file keeps a file with saves[path] = text: only under scratch/ and public/assets/hero/clips/.
+  // A run= file keeps a file with saves[path] = text: only under scratch/, public/assets/hero/clips/ and moves/, and
+  // public/assets/reference/ (points found on the drawings: scripts/runs/drawing-points.js).
   window.saves = {};
   window.shot = async (name) => {
     g.step(1 / 60);
@@ -318,7 +319,7 @@ try {
     }
     for (const [file, text] of Object.entries(await page.evaluate('const s = window.saves; window.saves = {}; return s;'))) {
       const to = path.normalize(file);
-      if (!/^(scratch|public\/assets\/hero\/(clips|moves))\//.test(to)) throw new Error(`a run file may not save to ${file}`);
+      if (!/^(scratch|public\/assets\/hero\/(clips|moves)|public\/assets\/reference)\//.test(to)) throw new Error(`a run file may not save to ${file}`);
       fs.mkdirSync(path.dirname(to), { recursive: true });
       // (Text that is a data address is kept as the bytes it holds: a film, a picture.)
       fs.writeFileSync(to, text.startsWith('data:') ? Buffer.from(text.slice(text.indexOf(',') + 1), 'base64') : text);

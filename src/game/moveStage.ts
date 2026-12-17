@@ -648,6 +648,11 @@ export async function startMoveStage(): Promise<void> {
       resize(window.innerWidth, window.innerHeight);
       return out.toDataURL('image/png');
     },
+    /** Put him as the frames of a move given here have him (not loaded by name): for measuring a file not yet in place. */
+    poseFrames: (move: Baked, t: number) => {
+      pose(move, t);
+      hero.updateMatrixWorld(true);
+    },
     /** Show a scene at one moment, from its start (the animals and the ground going by are run up to it). */
     at: async (name: string, t: number) => {
       travelled = 0;

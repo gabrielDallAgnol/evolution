@@ -139,6 +139,53 @@ Not done: **the run's legs**. The drawing's back leg reaches far behind and the 
 him in short steps. The rules hold his hip to 20° behind upright, a guessed number (docs/pose-lab.md); the drawing's
 back leg is about 35° behind. A run made from more and longer real recordings would settle it.
 
+## Fitted to the drawings (17 December 2026)
+
+The owner: the head stays at one height all through the walk, which is unnatural, and the run's legs do not open as
+drawn; put points on the drawings and match them.
+
+```bash
+npm run play -- "?stage" run=scripts/runs/drawing-points.js
+```
+
+finds the body's points on every figure of the drawings with **MediaPipe's pose landmarker** (`@mediapipe/tasks-vision`,
+Apache 2.0, a dev dependency; the model `pose_landmarker_heavy.task`, 30 MB, in `evolution-3d/models/` from
+storage.googleapis.com/mediapipe-models). It writes `public/assets/reference/hero_clean/gait/<move>_points.json` and
+draws them over the drawing in `scratch/gait/points_<move>.png`. On these drawings it found every figure, the side row
+cleanly: look at the picture before trusting a new drawing.
+
+```bash
+npm run play -- "?pose" run=scripts/runs/fit-to-drawing.js
+```
+
+measures the side row at its six moments as he is measured (`PoseRig.sagittal`: each thigh and upper arm's swing,
+each knee and elbow's fold, the back's lean, the head over the lowest foot), bends him toward it all through the stride
+(`PoseRig.bendBy`, `bakeFrom`'s `fit`), keeps a walk's lowest foot on the ground (that is what makes the head rise and
+fall), and bakes it through the rules. It starts from `public/assets/hero/moves/sources/` (the moves before the fit).
+
+The drawings exaggerate, so a share of each difference is taken (`SHARE` in the script), the most the rules allow or
+near it, and a knee is only ever folded further, never straightened (the walk's drawing folds the swinging knee 40°
+where he folds it 76°; straightened, his foot met the ground).
+
+| | Drawing (at his size) | Before | Now |
+|---|---|---|---|
+| Walk, the head's rise and fall | 12 cm | 1.4 cm | 4.3 cm (a person's is 4 or 5) |
+| Run, the head's rise and fall | 9.7 cm | 10.3 cm | 11.2 cm |
+| Walk, thigh's swing | 38° ahead to 30° behind | 39° to 13° behind | a third of the way there |
+
+Shares: walk thigh 0.3, arm 0.8, elbow 0.5, lean 0.5; run arm 0.6, elbow 0.4, **thigh 0**: any opening of the run's
+stride put the landing ankle over the run's 80% cap (86% at 0.15, 91% at 0.3). The lab judges a frame as a body held
+still, and a running landing is not; whether to let the run's cap give at landing is the owner's to decide.
+
+What it cost: the walk's feet slide **6.7 cm a step** in `check=moves` (4.0 before the fit): the thigh bent further moves
+the planted foot. Tried to mend it, and each worse: the hips moved along within each step (by the ankle, 5.9 cm in the
+bake; by the ankle or toe on the ground, 8.1), and the stride retimed to the foot's speed (194 steps a minute, 11.8).
+**Foot locking** is the way: the planted foot pinned where it lands and the leg bent to reach it (the lab has the leg's
+solver). Not built yet.
+
+Also kept: the run is no longer put on the ground (it has moments with both feet off it: put down, its hips bobbed 19%
+of his leg and its feet slid 20 cm). `check=verify`: 10 of 29, as before.
+
 ## What it does not do yet
 
 - The run's reference is thin (8 steps). More run recordings would help (subject 9 has eleven short ones).

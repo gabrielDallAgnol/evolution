@@ -1,6 +1,6 @@
 // A baked stride smoothed round its loop, and leaned forward, then baked again through the pose lab's rules:
-// npm run play -- "?pose&move=run&lean=12&head=12&armOut=12&armScale=1.2&armBack=10&from=/scratch/run-generated.json" run=scripts/runs/smooth-stride.js
-// (the run as it is in the game now, from the generated one kept at scratch/run-generated.json: docs/gait-reference.md)
+// npm run play -- "?pose&move=run&lean=12&head=12&armOut=12&armScale=1.2&armBack=10&from=/assets/hero/moves/sources/run_generated.json" run=scripts/runs/smooth-stride.js
+// (the run before the drawing's fit, from the generated one kept in public/assets/hero/moves/sources/: docs/gait-reference.md)
 // The run is not yet made from real people (its reference is thin); this takes the jumps out of the one he has (the
 // knee turned 37° in a frame) and gives it a runner's lean, split over the three bones of his back.
 for (let i = 0; i < 100 && !window.__POSE__; i++) await new Promise((r) => setTimeout(r, 100));

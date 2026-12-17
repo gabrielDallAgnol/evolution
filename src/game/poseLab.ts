@@ -783,12 +783,108 @@ export async function startPoseLab(): Promise<void> {
      * Bake a move given as the bones' turns (frames as the bake keeps them: the hips' place, then each named bone's
      * turn), one loop of `duration` seconds: the rules judge every frame of it as of any move (docs/gait-reference.md).
      */
-    bakeFrom: (name: string, move: { bones: string[]; frames: number[][]; duration: number; speed: number; cap: number; skip?: string[]; elbowsHome?: number; style?: { lean?: number; head?: number; armScale?: number; armBack?: number; armOut?: number } }, fps = 30) => {
+    bakeFrom: (name: string, move: { bones: string[]; frames: number[][]; duration: number; speed: number; cap: number; skip?: string[]; elbowsHome?: number; style?: { lean?: number; head?: number; armScale?: number; armBack?: number; armOut?: number }; fit?: Record<string, number[]>; fitShare?: number | Record<string, number>; grounded?: boolean }, fps = 30) => {
       const skeleton = rig.mesh.skeleton.bones;
       const slot = move.bones.map((n) => skeleton.find((b) => b.name === n) ?? null);
       const hips = skeleton.find((b) => /Hips$/.test(b.name))!;
       const qa = new THREE.Quaternion();
       const qb = new THREE.Quaternion();
+      // Fitted to a drawing (scripts/runs/fit-to-drawing.js): `fit` gives, at six even moments of the stride from where his
+      // left foot is furthest ahead, the thigh, knee, upper arm and elbow of his left side and the back's lean as drawn.
+      // He is measured at the same moments as he is, and bent by the difference all through the stride (his right side
+      // half a stride on), with his lowest foot kept on the ground; `fitShare` takes that share of the difference.
+      const base = (t: number) => {
+        const f = (((t / move.duration) % 1) + 1) % 1 * move.frames.length;
+        const [a, b] = [move.frames[Math.floor(f) % move.frames.length], move.frames[(Math.floor(f) + 1) % move.frames.length]];
+        const u = f - Math.floor(f);
+        hips.position.set(a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u);
+        slot.forEach((bone, k) => {
+          if (!bone) return;
+          qa.fromArray(a, 3 + k * 4);
+          qb.fromArray(b, 3 + k * 4);
+          bone.quaternion.copy(qa).slerp(qb, u);
+        });
+        rig.root.updateMatrixWorld(true);
+        rig.wayFromBones();
+        if (move.style) rig.restyle(move.style);
+      };
+      let bendAt: ((t: number) => Record<string, number>) | null = null;
+      let ground: Record<string, number> | undefined;
+      const fitted: Record<string, unknown> = {};
+      if (move.fit) {
+        const stand = clonePose(rig.standing);
+        rig.solve(stand);
+        ground = Object.fromEntries(['LeftFoot', 'RightFoot', 'LeftToeBase', 'RightToeBase'].map((n) => [n, rig.at(n).y]));
+        // Where his left foot is furthest ahead: the drawing's first moment.
+        let [best, t0] = [-Infinity, 0];
+        for (let i = 0; i < 60; i++) {
+          const t = (i / 60) * move.duration;
+          base(t);
+          const left = rig.at('LeftUpLeg').sub(rig.at('RightUpLeg')).setY(0).normalize();
+          const ahead = rig.at('LeftFoot').sub(rig.at('Hips')).dot(new THREE.Vector3().crossVectors(left, new THREE.Vector3(0, 1, 0)));
+          if (ahead > best) [best, t0] = [ahead, t];
+        }
+        const keys = ['thigh', 'knee', 'arm', 'elbow'];
+        const his: Record<string, number[]> = { lean: [], head: [] };
+        for (const k of keys) his[k] = [];
+        for (let i = 0; i < 6; i++) {
+          base(t0 + (i / 6) * move.duration);
+          const m = rig.sagittal();
+          base(t0 + ((i / 6 + 0.5) % 1) * move.duration);
+          const r = rig.sagittal();
+          for (const k of keys) his[k].push((m[`${k}L`] + r[`${k}R`]) / 2);
+          his.lean.push(m.lean);
+          his.head.push(m.head);
+        }
+        // (A share for each measure; and a knee is only ever folded further toward the drawing, never straightened: the
+        // walk's drawing folds the swinging knee 40° where he folds it 76°, and straightened his foot met the ground.)
+        const shareOf = (k: string) => (typeof move.fitShare === 'number' ? move.fitShare : (move.fitShare?.[k] ?? 1));
+        const delta: Record<string, number[]> = {};
+        for (const k of [...keys, 'lean']) if (move.fit[k]) delta[k] = move.fit[k].map((v, i) => (k === 'knee' ? Math.max(0, v - his[k][i]) : v - his[k][i]) * shareOf(k));
+        // Round the stride through the six, a curve (Catmull-Rom) that returns to where it began.
+        const at = (c: number[], ph: number) => {
+          const x = ((((ph % 1) + 1) % 1) * 6);
+          const i = Math.floor(x);
+          const u = x - i;
+          const [p0, p1, p2, p3] = [c[(i + 5) % 6], c[i % 6], c[(i + 1) % 6], c[(i + 2) % 6]];
+          return 0.5 * (2 * p1 + (-p0 + p2) * u + (2 * p0 - 5 * p1 + 4 * p2 - p3) * u * u + (-p0 + 3 * p1 - 3 * p2 + p3) * u * u * u);
+        };
+        bendAt = (t: number) => {
+          const ph = (t - t0) / move.duration;
+          const d: Record<string, number> = {};
+          for (const k of keys) if (delta[k]) [d[`${k}L`], d[`${k}R`]] = [at(delta[k], ph), at(delta[k], ph + 0.5)];
+          if (delta.lean) d.lean = at(delta.lean, ph);
+          return d;
+        };
+        // (Only a stride always on the ground is put on it: a run has moments with both feet off it, and put down
+        // then its hips bobbed 19% of his leg, a runner's 7, and its feet slid 20 cm a step.)
+        Object.assign(fitted, { his, delta, startsAt: +t0.toFixed(3), heads: [] as number[] });
+        if (move.grounded === false) ground = undefined;
+        // How fast the foot he stands on goes back under him, bent so: its ankle's speed along while it is the lower foot
+        // (a straight line through it). The script makes the stride that much quicker or slower in time, so that on the
+        // ground it goes at the stride's own speed. (Moving the hips along within each step to keep it still was tried
+        // three ways and made the slide worse, 5.9, then 8.1 cm a step, against 4.1 without the fit.)
+        if (ground) {
+          const N = 60;
+          let [sum, count] = [0, 0];
+          let last: { side: number; at: number } | null = null;
+          for (let i = 0; i <= N; i++) {
+            const t = (i / N) * move.duration;
+            base(t);
+            rig.bendBy(bendAt(t), ground);
+            const left = rig.at('LeftUpLeg').sub(rig.at('RightUpLeg')).setY(0).normalize();
+            const forward = new THREE.Vector3().crossVectors(left, new THREE.Vector3(0, 1, 0)).normalize();
+            // (The foot on the ground: the one whose ankle or toe joint is nearest its height standing, as the walk
+            // was made, gaitReference averageGait.)
+            const nearest = (s2: 'Left' | 'Right') => Math.min(rig.at(`${s2}Foot`).y - ground!.LeftFoot, rig.at(`${s2}ToeBase`).y - ground!.LeftToeBase);
+            const side = nearest('Left') <= nearest('Right') ? 0 : 1;
+            const at = rig.at(side ? 'RightFoot' : 'LeftFoot').sub(rig.at('Hips')).dot(forward);
+            if (last && last.side === side) [sum, count] = [sum + (last.at - at), count + 1];
+            last = { side, at };
+          }
+          fitted.stanceSpeed = count ? sum / (count * (move.duration / N)) : 0;
+        }
+      }
       posedMoves.set(name, () => ({
         duration: move.duration,
         loop: true,
@@ -797,6 +893,13 @@ export async function startPoseLab(): Promise<void> {
         speed: move.speed,
         at: () => ({ q: clonePose(rig.standing), held: null, offset: new THREE.Vector3(), key: name }),
         posed: (t: number) => {
+          if (bendAt) {
+            base(t);
+            rig.bendBy(bendAt(t), ground);
+            if (move.elbowsHome !== undefined) rig.elbowsHome(move.elbowsHome);
+            (fitted.heads as number[] | undefined)?.push(rig.sagittal().head);
+            return;
+          }
           const f = (((t / move.duration) % 1) + 1) % 1 * move.frames.length;
           const [a, b] = [move.frames[Math.floor(f) % move.frames.length], move.frames[(Math.floor(f) + 1) % move.frames.length]];
           const u = f - Math.floor(f);
@@ -813,7 +916,8 @@ export async function startPoseLab(): Promise<void> {
           if (move.elbowsHome !== undefined) rig.elbowsHome(move.elbowsHome);
         },
       }));
-      return bake(name, fps);
+      const baked = bake(name, fps);
+      return move.fit ? { ...baked, fitted } : baked;
     },
     /** Show a move at a time through it, loops included: `__POSE__.show('walk', 0.3)`. */
     showAt: (name: string, t: number) => {
