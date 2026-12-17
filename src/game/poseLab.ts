@@ -785,7 +785,7 @@ export async function startPoseLab(): Promise<void> {
      * Bake a move given as the bones' turns (frames as the bake keeps them: the hips' place, then each named bone's
      * turn), one loop of `duration` seconds: the rules judge every frame of it as of any move (docs/gait-reference.md).
      */
-    bakeFrom: (name: string, move: { bones: string[]; frames: number[][]; duration: number; speed: number; cap: number; skip?: string[]; elbowsHome?: number; style?: { lean?: number; head?: number; armScale?: number; armBack?: number; armOut?: number; armOutRight?: number }; fit?: Record<string, number[]>; fitShare?: number | Record<string, number>; grounded?: boolean }, fps = 30) => {
+    bakeFrom: (name: string, move: { bones: string[]; frames: number[][]; duration: number; speed: number; cap: number; loop?: boolean; skip?: string[]; elbowsHome?: number; style?: { lean?: number; head?: number; armScale?: number; armBack?: number; armOut?: number; armOutRight?: number }; fit?: Record<string, number[]>; fitShare?: number | Record<string, number>; grounded?: boolean }, fps = 30) => {
       const skeleton = rig.mesh.skeleton.bones;
       const slot = move.bones.map((n) => skeleton.find((b) => b.name === n) ?? null);
       const hips = skeleton.find((b) => /Hips$/.test(b.name))!;
@@ -795,9 +795,12 @@ export async function startPoseLab(): Promise<void> {
       // left foot is furthest ahead, the thigh, knee, upper arm and elbow of his left side and the back's lean as drawn.
       // He is measured at the same moments as he is, and bent by the difference all through the stride (his right side
       // half a stride on), with his lowest foot kept on the ground; `fitShare` takes that share of the difference.
+      // A move that does not loop (a recording from Mixamo, scripts/runs/bake-mixamo.js) runs from its first frame to its last.
+      const looping = move.loop ?? true;
       const base = (t: number) => {
-        const f = (((t / move.duration) % 1) + 1) % 1 * move.frames.length;
-        const [a, b] = [move.frames[Math.floor(f) % move.frames.length], move.frames[(Math.floor(f) + 1) % move.frames.length]];
+        const last = move.frames.length - 1;
+        const f = looping ? ((((t / move.duration) % 1) + 1) % 1) * move.frames.length : Math.min(1, Math.max(0, t / move.duration)) * last;
+        const [a, b] = looping ? [move.frames[Math.floor(f) % move.frames.length], move.frames[(Math.floor(f) + 1) % move.frames.length]] : [move.frames[Math.floor(f)], move.frames[Math.min(last, Math.floor(f) + 1)]];
         const u = f - Math.floor(f);
         hips.position.set(a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u);
         slot.forEach((bone, k) => {
@@ -921,7 +924,7 @@ export async function startPoseLab(): Promise<void> {
       }
       posedMoves.set(name, () => ({
         duration: move.duration,
-        loop: true,
+        loop: looping,
         cap: move.cap,
         skip: move.skip ?? ['balance'],
         speed: move.speed,
@@ -1218,7 +1221,10 @@ export async function startPoseLab(): Promise<void> {
   /** One hand to a thing by way of a place half way there, the hand already turned as it will take it; two keys. */
   const reachTo = (keys: Key[], k: number, offered: Grip[], name: string, seconds: number) => {
     const g = choose(k, offered);
-    const half = [{ ...g, at: rig.palm(k).at.lerp(g.at, 0.5) }];
+    // Half way there, and half way turned: given the hand's last way of holding at once, the forearm had rolled most of
+    // the way by the middle of the reach (the high berry: the wrist at 81% under a 70% cap, 17 December 2026).
+    const now = rig.palm(k);
+    const half = [{ ...g, at: now.at.clone().lerp(g.at, 0.5), fingers: now.fingers.clone().lerp(g.fingers, 0.5).normalize(), facing: now.facing.clone().lerp(g.facing, 0.5).normalize() }];
     const only = (list: Grip[]): [Grip[] | null, Grip[] | null] => (k ? [null, list] : [list, null]);
     keys.push(keyNow(`toward ${name}`, seconds / 2, null, new THREE.Vector3(), palmShort(takeHold(only(half)))));
     keys.push(keyNow(name, seconds / 2, null, new THREE.Vector3(), palmShort(takeHold(only(offered)))));
@@ -1629,7 +1635,9 @@ export async function startPoseLab(): Promise<void> {
         keys.push(keyNow('brings it down', 0.25, null, none, palmShort(takeHold([null, [{ ...lastTaken[1]!, at: V(-0.19, 1.42, 0.38) }]]))));
         keys.push(keyNow('brings it down', 0.25, null, none, palmShort(takeHold([null, [{ ...lastTaken[1]!, at: V(-0.2, 1.3, 0.36) }]]))));
       }
-      keys.push(keyNow('brings it near', 0.35, null, none, palmShort(takeHold([null, toMouth.map((g) => ({ ...g, at: g.at.clone().add(V(-0.05, -0.12, 0.1)) }))]))));
+      // (Short of the mouth by 3 cm to his left, 17 down and 18 out, where it was 5, 12 and 10: from closer the forearm
+      // rolled 69 degrees of its 80 on the way there, the wrist at 80% under a 70% cap. Now 50%.)
+      keys.push(keyNow('brings it near', 0.35, null, none, palmShort(takeHold([null, toMouth.map((g) => ({ ...g, at: g.at.clone().add(V(-0.03, -0.17, 0.18)) }))]))));
       keys.push(keyNow('to his mouth', height > 1.2 ? 0.75 : 0.6, null, none, palmShort(takeHold([null, toMouth]))));
       move((p) => {
         p.nod += 0.16;

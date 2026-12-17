@@ -69,16 +69,15 @@
   "loop": false,
   "speed": 0,
   "cap": 0.7,
-  "framesBroken": 2,
+  "framesBroken": 1,
   "frames": 148,
-  "mostStress": 0.8,
-  "mostAt": "right wrist at 1.80 s (brings it near)",
-  "skinCm": 0.9,
+  "mostStress": 0.5,
+  "mostAt": "right wrist at 1.83 s (brings it near)",
+  "skinCm": 1.4,
   "thingCm": 0,
   "thingIn": "",
   "rules": {
-   "inside": 1,
-   "stress": 1
+   "inside": 1
   }
  },
  "eat a high berry": {
@@ -87,16 +86,14 @@
   "loop": false,
   "speed": 0,
   "cap": 0.7,
-  "framesBroken": 9,
+  "framesBroken": 0,
   "frames": 159,
-  "mostStress": 0.81,
-  "mostAt": "right wrist at 0.30 s (toward reaches it)",
+  "mostStress": 0.65,
+  "mostAt": "right elbow at 0.67 s (reaches it)",
   "skinCm": 0,
   "thingCm": 0,
   "thingIn": "",
-  "rules": {
-   "stress": 9
-  }
+  "rules": {}
  },
  "draw the axe": {
   "file": "draw_the_axe.json",
@@ -107,7 +104,7 @@
   "framesBroken": 0,
   "frames": 81,
   "mostStress": 0.7,
-  "mostAt": "right wrist at 0.33 s (toward hand on the handle)",
+  "mostAt": "right wrist at 0.70 s (hand on the handle)",
   "skinCm": 0,
   "thingCm": 0,
   "thingIn": "",

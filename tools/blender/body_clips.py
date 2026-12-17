@@ -10,7 +10,9 @@ the travel out and measures the speed at which the planted foot stands still.
       --name hero_base walk=~/Downloads/Walking.fbx run=~/Downloads/Running.fbx
 
 Download from Mixamo as FBX Binary, 30 fps, Without Skin or With Skin (the mesh is dropped), In Place or not
-(the game takes the travel out). Finger curves are dropped: the game poses the fingers.
+(the game takes the travel out). Finger curves are dropped: the game poses the fingers (`--fingers` keeps them).
+`--out <file.glb>` writes elsewhere: a recording to be judged and baked as a move (scripts/runs/bake-mixamo.js) goes
+to evolution-3d/mixamo/<body>/<name>.glb.
 """
 import os
 import sys
@@ -24,6 +26,8 @@ def main():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     name = argv[argv.index("--name") + 1] if "--name" in argv else "hero_base"
     clips = dict(a.split("=", 1) for a in argv if "=" in a and not a.startswith("--"))
+    out = os.path.expanduser(argv[argv.index("--out") + 1]) if "--out" in argv else None
+    keep_fingers = "--fingers" in argv
     if not clips:
         sys.exit("[body_clips] give clips as walk=<file.fbx> run=<file.fbx>")
 
@@ -40,11 +44,11 @@ def main():
         action.name = clip
         action.use_fake_user = True
         dropped = 0
-        for fc in list(action.fcurves) if hasattr(action, "fcurves") else []:
+        for fc in (list(action.fcurves) if hasattr(action, "fcurves") and not keep_fingers else []):
             if any(f in fc.data_path for f in ("Thumb", "Index", "Middle", "Ring", "Pinky")):
                 action.fcurves.remove(fc)
                 dropped += 1
-        if not hasattr(action, "fcurves"):
+        if not hasattr(action, "fcurves") and not keep_fingers:
             from bpy_extras import anim_utils
             for slot in action.slots:
                 bag = anim_utils.action_get_channelbag_for_slot(action, slot)
@@ -70,7 +74,7 @@ def main():
         if getattr(strip, "action_slot", None) is None and getattr(action, "slots", None):
             strip.action_slot = action.slots[0]
 
-    out = os.path.join(ROOT, "public", "assets", "hero", "clips", f"{name}.glb")
+    out = out or os.path.join(ROOT, "public", "assets", "hero", "clips", f"{name}.glb")
     os.makedirs(os.path.dirname(out), exist_ok=True)
     bpy.ops.object.select_all(action="DESELECT")
     keep.select_set(True)

@@ -99,8 +99,12 @@ export async function loadBodyClips(buffer: ArrayBuffer, add: (clip: THREE.Anima
   for (const name of ['walk', 'run'] as const) {
     const source = clips.find((c) => c.name === name);
     if (!source) continue;
-    // Mixamo's walk is two strides long (2.8 s): one is cut from it, as from a recording.
-    const loop = makeLoop(resample(source, 60), hero, MIXAMO_PERIOD[name]);
+    // Mixamo's clips loop exactly: the walk is two strides (2.8 s), the run one (0.7 s). A stride is cut at exactly that
+    // length. (Searched for, as in a recording, the run came out a frame short, 0.683 s: the hands skipped where the loop
+    // joined, 4.5 cm in a frame against a usual 1.1, and the animation check found the right hand jumping 6.7 cm.)
+    const even = resample(source, 60);
+    const stride = even.duration / MIXAMO_STRIDES[name];
+    const loop = makeLoop(even, hero, [stride, stride]);
     loop.clip.name = name;
     if (stand) shouldersAsStanding(loop.clip, stand);
     GAIT_SPEED[name] = loop.speed;
@@ -138,15 +142,20 @@ function shouldersAsStanding(clip: THREE.AnimationClip, stand: THREE.AnimationCl
   }
 }
 
-const MIXAMO_PERIOD = { walk: [0.85, 1.6], run: [0.5, 0.95] } as const;
+/** How many strides each of Mixamo's looping clips holds. */
+const MIXAMO_STRIDES = { walk: 2, run: 1 } as const;
 
 /**
  * Every bone's turn, and the hips' place, on one even row of times (the exporter leaves out keys it can, and
  * makeLoop reads frame k of every track). Other bones' places are left out: the body's own joints hold them.
  */
 function resample(clip: THREE.AnimationClip, fps: number): THREE.AnimationClip {
-  const n = Math.round(clip.duration * fps) + 1;
-  const times = Array.from({ length: n }, (_, k) => Math.min(clip.duration, k / fps));
+  // From its first key to its last: exported clips begin a frame in (at 1/30 s), and counted from nought a loop of 0.7 s
+  // read as 0.733 and began with a frame made up before its first.
+  const start = Math.min(...clip.tracks.map((t) => t.times[0]));
+  const end = Math.max(...clip.tracks.map((t) => t.times[t.times.length - 1]));
+  const n = Math.round((end - start) * fps) + 1;
+  const times = Array.from({ length: n }, (_, k) => Math.min(end - start, k / fps));
   const tracks: THREE.KeyframeTrack[] = [];
   const keep = clip.tracks.filter((t) => t.name.endsWith('.quaternion') || (t.name.endsWith('.position') && short(t.name.split('.')[0]) === 'Hips'));
   // The hips' place first: makeLoop takes the first place it finds for the hips.
@@ -155,11 +164,11 @@ function resample(clip: THREE.AnimationClip, fps: number): THREE.AnimationClip {
     const size = t.getValueSize();
     const at = (t as unknown as { createInterpolant(): THREE.Interpolant }).createInterpolant();
     const values: number[] = [];
-    for (const time of times) values.push(...Array.from(at.evaluate(time) as ArrayLike<number>));
+    for (const time of times) values.push(...Array.from(at.evaluate(start + time) as ArrayLike<number>));
     const Track = size === 4 ? THREE.QuaternionKeyframeTrack : THREE.VectorKeyframeTrack;
     tracks.push(new Track(t.name, times, values.slice(0, n * size)));
   }
-  return new THREE.AnimationClip(clip.name, clip.duration, tracks);
+  return new THREE.AnimationClip(clip.name, end - start, tracks);
 }
 
 export function makeLoop(clip: THREE.AnimationClip, hero: THREE.Object3D, period: readonly [number, number]) {
@@ -188,11 +197,14 @@ export function makeLoop(clip: THREE.AnimationClip, hero: THREE.Object3D, period
   let best = { i: 0, j: 1, gap: Infinity };
   const lo = Math.round(period[0] / dt);
   const hi = Math.round(period[1] / dt);
-  for (let i = 0; i < Math.min(n - lo - 4, Math.round(0.5 / dt)); i++)
-    for (let j = i + lo; j <= Math.min(n - 4, i + hi); j++) {
-      const g = gapOf(i, j);
-      if (g < best.gap) best = { i, j, gap: g };
-    }
+  // A clip that already loops (Mixamo's) is given its stride exactly: from its first frame, one stride on.
+  if (period[0] === period[1] && lo <= n - 1) best = { i: 0, j: lo, gap: gapOf(0, lo) };
+  else
+    for (let i = 0; i < Math.min(n - lo - 4, Math.round(0.5 / dt)); i++)
+      for (let j = i + lo; j <= Math.min(n - 4, i + hi); j++) {
+        const g = gapOf(i, j);
+        if (g < best.gap) best = { i, j, gap: g };
+      }
   const { i: i0, j: j0 } = best;
   const frames = j0 - i0;
   const seconds = frames * dt;
