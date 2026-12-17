@@ -72,6 +72,42 @@ the new walk meets the old run or the carry.
 The run is not made so yet: its reference is 8 steps, and in them his feet stay turned out 37° even with the twist
 taken out. More and longer run recordings first.
 
+## Jumps, and a back held still (17 December 2026)
+
+The owner: from the front and back the walk looks good but jumps some frames; from the side his back is straight the
+whole time, walking and running. A new count and a new view:
+
+| Check | Run | It answers |
+|---|---|---|
+| Jumps in a move | `node scripts/motion/jumps.mjs [move.json]` (default walk and run) | Frames where a bone turns much more, or less, than the frames either side, and the hips' largest move in a frame. A knee stopping as it turns back, and a foot slapping down, are real and show here too |
+| From the side | `__STAGE__.film('side')` in `?stage` | Walking then running, from exactly his side and level with him |
+
+What they found, and what was done:
+
+- **His upper back was held still.** The bones the recordings do not move are kept from his old stride, and the
+  table that says which they are (`CMU_TO_HERO`) was read the wrong way round: its keys are his bones, its values
+  the recordings'. `Spine2` was taken for one they do not move, and held in one pose all through the step.
+- **The thigh turned 15° in one frame (5 usually), the hips moved 5.9 cm (1.2 usually)**, where one foot takes over
+  from the other: keeping the planted foot still and setting him on the ground both change feet at once. The finished
+  step is now smoothed round its loop (`smoothLoop`, a bell over ±3 of 60 frames): hips 3.5 cm at most.
+- **The old run's knee turned 37° in one frame.** The run is still the generated one (its reference is thin); it is
+  now smoothed the same way and leaned 12° forward over the three bones of his back
+  (`npm run play -- "?pose&move=run&lean=12" run=scripts/runs/smooth-stride.js`): trunk 14° (theirs 19), jumps from 23
+  to 6, the hips 1.7 cm at most.
+- **`bakeFrom` judged knees and elbows against the way left by the last solve.** The lab writes down which way a knee
+  and an elbow point while solving a pose; a move given as the bones' turns is not solved, and the old run, good when
+  baked, read a foot 35° out from its knee. They are now read from where the joint is (`PoseRig.wayFromBones`). Tried
+  first and wrong: turning the bind pose's way with the thigh (it read 174° out).
+- **Read rightly, the walk's elbows were rolled 50 to 60°** from where his point, at up to 216% stress. Taking the
+  twist out of the upper arm, as for the legs, made it worse (63°). Each upper arm is now turned about the line from
+  shoulder to wrist until its elbow is within 15° of his own way (`PoseRig.elbowsHome`): the swing is kept, the roll
+  mended.
+
+Now: the walk within about one standard deviation of real people on every measure, its feet sliding 4.0 cm a step (as
+the old walk); the rules still read the ankle at 72 to 84% as each heel lands (over the walk's 70%) and grazes of 0.2
+to 0.4 cm (a forearm on the waist, a thumb on the thigh). The run: 2 frames of 19 with an ankle at 81 to 82% (its cap
+80%); its feet slide 3.3 cm a step (2.7 before smoothing).
+
 ## What it does not do yet
 
 - The run's reference is thin (8 steps). More run recordings would help (subject 9 has eleven short ones).

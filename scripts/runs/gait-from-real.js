@@ -23,7 +23,7 @@ const gltf = await createGlbLoader().loadAsync('/assets/hero/hero_master.glb');
 const bind = gltf.scene;
 const model = clone(bind);
 const short = (n) => n.replace(/^mixamorig:?/, '');
-const recorded = new Set(Object.values(CMU_TO_HERO));
+const recorded = new Set(Object.keys(CMU_TO_HERO)); // (its keys are his bones; its values the recordings')
 const leg = (() => { const b = {}; bind.updateMatrixWorld(true); bind.traverse((o) => { if (o.isBone) b[short(o.name)] = o.getWorldPosition(new (o.position.constructor)()); }); return b.LeftUpLeg.distanceTo(b.LeftLeg) + b.LeftLeg.distanceTo(b.LeftFoot); })();
 const index = await (await fetch('/assets/hero/moves/index.json')).json();
 const out = {};
@@ -63,7 +63,8 @@ for (const [gait, ids] of Object.entries(RECORDINGS).filter(([g]) => (q.get('gai
   const pace = gait === 'walk' ? Number(q.get('pace') ?? 1.25) : 0;
   const duration = pace > 0 ? (avg.speed * avg.seconds) / pace : own;
   const speed = (avg.speed * avg.seconds) / duration;
-  const b = P.bakeFrom(gait, { bones: avg.bones, frames: avg.frames, duration, speed, cap: CAP[gait] });
+  // (The elbows rolled back to where his point, within 15°: converted, they pointed 50 to 60° off. poseRig elbowsHome.)
+  const b = P.bakeFrom(gait, { bones: avg.bones, frames: avg.frames, duration, speed, cap: CAP[gait], elbowsHome: 15 });
   const c = b.check;
   index[gait] = { ...index[gait], file: `${gait}.json`, duration: +b.duration.toFixed(3), loop: true, speed: +speed.toFixed(2), cap: b.cap, framesBroken: c.brokeIn, frames: c.frames, mostStress: c.mostStress, mostAt: c.mostAt, skinCm: c.skinCm, rules: c.byRule, from: `${cycles.length} steps of real people (CMU), averaged` };
   saves[`public/assets/hero/moves/${gait}.json`] = JSON.stringify({ ...b, speed: +speed.toFixed(3) });

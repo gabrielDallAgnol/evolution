@@ -312,6 +312,7 @@ interface LimbChain {
   /** After the last solve: the world turn of the second bone, and the way the joint between them points. */
   nowB: THREE.Quaternion;
   way: V3;
+
   /** And the world turn of the first bone, and the line of the second. */
   nowA: THREE.Quaternion;
   axisB: V3;
@@ -634,6 +635,50 @@ export class PoseRig {
     this.solve(this.standing);
     this.settle(this.standing);
     this.last = clonePose(this.standing);
+  }
+
+  /**
+   * For a body whose bones were set by hand (a move given as the bones' turns, poseLab bakeFrom): the way each knee
+   * and elbow points, from where the joint is, which a solve writes down and nothing else does. Measured
+   * against the way left from the last solve, a foot was read as turned 35° out from its knee.
+   */
+  wayFromBones(): void {
+    for (const limb of [...this.legs, ...this.arms]) {
+      // Where the joint is, away from the straight line between the ends of the limb: exact while it bends at all.
+      const [a, b, c] = [limb.a, limb.b, limb.c].map((o) => new THREE.Vector3().setFromMatrixPosition(o.matrixWorld));
+      const line = c.clone().sub(a).normalize();
+      const out = b.clone().sub(a);
+      out.addScaledVector(line, -out.dot(line));
+      // (Straight, it has no way of its own: the last one is kept.)
+      if (out.length() > 0.004) limb.way.copy(out.normalize());
+    }
+  }
+
+  /**
+   * For a body whose bones were set by hand: each upper arm turned about the line from shoulder to wrist (the wrist
+   * stays where it is) until its elbow points no further than `most` degrees from where his elbow points by itself.
+   * Recordings converted from other bodies had the elbows rolled 50 to 60° off, which the lab refuses
+   * (docs/gait-reference.md). The swing of the arm is not changed, only its roll.
+   */
+  elbowsHome(most = 15): void {
+    const chest = this.bones.get('Spine2')!.getWorldQuaternion(new THREE.Quaternion());
+    SIDES.forEach((s, k) => {
+      const [shoulder, elbow, wrist] = [this.at(`${s}Arm`), this.at(`${s}ForeArm`), this.at(`${s}Hand`)];
+      const reach = wrist.clone().sub(shoulder).normalize();
+      const flat = (v: V3) => v.clone().addScaledVector(reach, -v.dot(reach));
+      const way = flat(elbow.clone().sub(shoulder));
+      const home = flat(ELBOW_WAY[k].clone().applyQuaternion(chest));
+      if (way.lengthSq() < 1e-6 || home.lengthSq() < 1e-8) return;
+      const angle = Math.atan2(reach.dot(new THREE.Vector3().crossVectors(home, way)), home.dot(way));
+      const keep = clamp(angle, (-most * Math.PI) / 180, (most * Math.PI) / 180);
+      if (Math.abs(keep - angle) < 1e-4) return;
+      const arm = this.bones.get(`${s}Arm`)!;
+      const world = arm.getWorldQuaternion(new THREE.Quaternion());
+      const turned = new THREE.Quaternion().setFromAxisAngle(reach, keep - angle).multiply(world);
+      arm.quaternion.copy(arm.parent!.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(turned));
+      arm.updateMatrixWorld(true);
+    });
+    this.wayFromBones();
   }
 
   bone(name: string): THREE.Object3D {

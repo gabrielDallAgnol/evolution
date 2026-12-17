@@ -317,6 +317,18 @@ export async function startMoveStage(): Promise<void> {
       },
       set: [],
     },
+    side: {
+      // Exactly from his side, level with him, walking and then running: where a back held straight shows (the owner,
+      // 17 December 2026). docs/gait-reference.md.
+      parts: [
+        { move: 'walk', start: 0, hold: 4, travel: true },
+        { move: 'walk', start: 4, hold: 0.8, travel: true, into: 'run' },
+        { move: 'run', start: 4.8, hold: 3.7, travel: true },
+      ],
+      length: 8.5,
+      camera: (_t, h) => ({ from: h.clone().add(V(3.4, 0.9, 0)), to: h.clone().add(V(0, 0.85, 0)), fov: 30 }),
+      set: [],
+    },
     idle: {
       parts: [
         { move: 'idle', start: 0, hold: 8 },

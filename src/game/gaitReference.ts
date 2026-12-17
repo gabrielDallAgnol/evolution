@@ -320,6 +320,10 @@ export function averageGait(cycles: Array<{ clip: THREE.AnimationClip; from: num
   for (let i = 0; i < points; i++) along[i] -= (drift * i) / points;
   const mean = along.reduce((a, b) => a + b, 0) / points;
   for (let i = 0; i < points; i++) frames[i][2] += along[i] - mean;
+  // Smoothed round the loop (smoothLoop): where one foot takes over from the other, keeping the foot still and setting
+  // him on the ground both change at once, and the thigh turned 15° in one frame (5 usually) and the hips moved 5.9 cm
+  // (1.2 usually). docs/gait-reference.md.
+  smoothLoop(frames, 1.4);
   bones.forEach((b, k) => {
     b.position.copy(kept[k][0]);
     b.quaternion.copy(kept[k][1]);
@@ -334,4 +338,34 @@ function withoutTwist(q: THREE.Quaternion): THREE.Quaternion {
   if (twist.lengthSq() < 1e-9) return q.clone();
   twist.normalize();
   return q.clone().multiply(twist.invert());
+}
+
+/**
+ * A loop of frames as the bake keeps them (the hips' place, then each bone's turn) smoothed round itself: every number
+ * over its neighbours, by a bell `sigma` frames wide (out to three each side); turns averaged on one side of the sphere.
+ */
+export function smoothLoop(frames: number[][], sigma: number): void {
+  const n = frames.length;
+  const reach = 3;
+  const weights = Array.from({ length: 2 * reach + 1 }, (_, j) => Math.exp(-((j - reach) ** 2) / (2 * sigma * sigma)));
+  const total = weights.reduce((a, b) => a + b, 0);
+  const out = frames.map((row, i) =>
+    row.map((_, c) => {
+      const q0 = c >= 3 ? 3 + Math.floor((c - 3) / 4) * 4 : -1;
+      let sum = 0;
+      weights.forEach((w, j) => {
+        const f = frames[(i + j - reach + n) % n];
+        const sign = q0 >= 0 && [0, 1, 2, 3].reduce((a, e) => a + f[q0 + e] * row[q0 + e], 0) < 0 ? -1 : 1;
+        sum += w * f[c] * sign;
+      });
+      return sum / total;
+    }),
+  );
+  for (let i = 0; i < n; i++) {
+    for (let k = 3; k + 3 < out[i].length; k += 4) {
+      const len = Math.hypot(out[i][k], out[i][k + 1], out[i][k + 2], out[i][k + 3]) || 1;
+      for (let e = 0; e < 4; e++) out[i][k + e] /= len;
+    }
+    frames[i] = out[i];
+  }
 }
