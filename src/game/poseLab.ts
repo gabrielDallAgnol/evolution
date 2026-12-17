@@ -783,7 +783,7 @@ export async function startPoseLab(): Promise<void> {
      * Bake a move given as the bones' turns (frames as the bake keeps them: the hips' place, then each named bone's
      * turn), one loop of `duration` seconds: the rules judge every frame of it as of any move (docs/gait-reference.md).
      */
-    bakeFrom: (name: string, move: { bones: string[]; frames: number[][]; duration: number; speed: number; cap: number; skip?: string[]; elbowsHome?: number }, fps = 30) => {
+    bakeFrom: (name: string, move: { bones: string[]; frames: number[][]; duration: number; speed: number; cap: number; skip?: string[]; elbowsHome?: number; style?: { lean?: number; head?: number; armScale?: number; armBack?: number; armOut?: number } }, fps = 30) => {
       const skeleton = rig.mesh.skeleton.bones;
       const slot = move.bones.map((n) => skeleton.find((b) => b.name === n) ?? null);
       const hips = skeleton.find((b) => /Hips$/.test(b.name))!;
@@ -809,6 +809,7 @@ export async function startPoseLab(): Promise<void> {
           });
           rig.root.updateMatrixWorld(true);
           rig.wayFromBones();
+          if (move.style) rig.restyle(move.style);
           if (move.elbowsHome !== undefined) rig.elbowsHome(move.elbowsHome);
         },
       }));

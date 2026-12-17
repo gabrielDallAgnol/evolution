@@ -681,6 +681,51 @@ export class PoseRig {
     this.wayFromBones();
   }
 
+  /**
+   * For a body whose bones were set by hand: its carriage changed toward a drawing of how he should look
+   * (public/assets/reference/hero_clean/gait/, docs/gait-reference.md). All of it is turned about his own left-right
+   * line, so nothing depends on how a bone's axes lie:
+   * - `lean`: the back leaned forward this many degrees, a third at each of its three bones;
+   * - `head`: the neck turned back this many degrees (to keep his eyes ahead when he leans);
+   * - `armScale`, `armBack`: each upper arm's swing forward and back (from hanging straight down) made this many times
+   *   as large, and then put this many degrees further back;
+   * - `armOut`: each upper arm turned this many degrees out from his side, about his forward line (a run's fists kept at
+   *   his sides, not before his middle).
+   */
+  restyle(style: { lean?: number; head?: number; armScale?: number; armBack?: number; armOut?: number }): void {
+    const RAD = Math.PI / 180;
+    const up = new THREE.Vector3(0, 1, 0);
+    const turnAbout = (bone: THREE.Object3D, axis: V3, angle: number) => {
+      if (Math.abs(angle) < 1e-6) return;
+      const world = bone.getWorldQuaternion(new THREE.Quaternion());
+      const turned = new THREE.Quaternion().setFromAxisAngle(axis, angle).multiply(world);
+      bone.quaternion.copy(bone.parent!.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(turned));
+      bone.updateMatrixWorld(true);
+    };
+    // (Turned about +left, a bone pointing up tips forward.)
+    const leftOf = (a: string, b: string) => this.at(a).sub(this.at(b)).setY(0).normalize();
+    if (style.lean) for (const n of ['Spine', 'Spine1', 'Spine2']) turnAbout(this.bones.get(n)!, leftOf('LeftUpLeg', 'RightUpLeg'), (style.lean / 3) * RAD);
+    if (style.head) turnAbout(this.bones.get('Neck')!, leftOf('LeftArm', 'RightArm'), -style.head * RAD);
+    if (style.armScale !== undefined || style.armBack) {
+      const left = leftOf('LeftArm', 'RightArm');
+      const forward = new THREE.Vector3().crossVectors(left, up).normalize();
+      for (const s of SIDES) {
+        const d = this.at(`${s}ForeArm`).sub(this.at(`${s}Arm`)).normalize();
+        const a = Math.atan2(d.dot(forward), -d.dot(up));
+        const want = a * (style.armScale ?? 1) - (style.armBack ?? 0) * RAD;
+        // (Turned about +left, an arm hanging down swings back: forward is the other way.)
+        turnAbout(this.bones.get(`${s}Arm`)!, left, -(want - a));
+      }
+    }
+    if (style.armOut) {
+      const left = leftOf('LeftArm', 'RightArm');
+      const forward = new THREE.Vector3().crossVectors(left, up).normalize();
+      // (About +forward, an arm hanging down swings to his left: the left arm out, the right one in.)
+      SIDES.forEach((s, k) => turnAbout(this.bones.get(`${s}Arm`)!, forward, (k ? -1 : 1) * style.armOut! * RAD));
+    }
+    this.wayFromBones();
+  }
+
   bone(name: string): THREE.Object3D {
     return this.bones.get(name)!;
   }

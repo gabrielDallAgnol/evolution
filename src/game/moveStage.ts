@@ -255,7 +255,7 @@ export async function startMoveStage(): Promise<void> {
   // ----- Moves -----
   const baked = new Map<string, Baked>();
   const load = async (name: string) => {
-    if (!baked.has(name)) baked.set(name, await (await fetch(`/assets/hero/moves/${name.replace(/ /g, '_')}.json`)).json());
+    if (!baked.has(name)) baked.set(name, await (await fetch(`/assets/hero/moves/${name.replace(/ /g, '_')}.json`, { cache: 'no-store' })).json()); // (never an old copy: a move just baked)
     return baked.get(name)!;
   };
   /** Where each bone is turned at a time through a move: between the two frames either side, turned smoothly. */
@@ -580,6 +580,73 @@ export async function startMoveStage(): Promise<void> {
     poseNow: (name: string, t: number) => {
       pose(baked.get(name)!, t);
       hero.updateMatrixWorld(true);
+    },
+    /**
+     * His walk or run beside the drawing of it (public/assets/reference/hero_clean/gait/<name>_sheet.jpg): the drawing
+     * above, and below it, laid out as the drawing is (side facing right, front, back; six moments a row), him at six
+     * even moments of one stride from where his left foot reaches furthest ahead, on white, seen square on with no
+     * perspective, at the drawing's size. `start` moves the first moment on by that share of the stride. Returns the
+     * picture as a data address (docs/gait-reference.md, "beside the drawings").
+     */
+    sheet: async (name: string, start = 0) => {
+      const move = await load(name);
+      const drawing = await new Promise<HTMLImageElement>((ok, no) => {
+        const img = new Image();
+        img.onload = () => ok(img);
+        img.onerror = no;
+        img.src = `/assets/reference/hero_clean/gait/${name}_sheet.jpg`;
+      });
+      const [W, H] = [drawing.width, drawing.height];
+      const [cw, ch] = [W / 6, H / 3];
+      // Where his left foot is furthest ahead of his hips: the first moment.
+      const foot = api.bone('LeftFoot')!;
+      const hipsAt = api.bone('Hips')!;
+      let [best, t0] = [-Infinity, 0];
+      for (let i = 0; i < 60; i++) {
+        const t = (i / 60) * move.duration;
+        pose(move, t);
+        hero.updateMatrixWorld(true);
+        const ahead = foot.getWorldPosition(V(0, 0, 0)).sub(hipsAt.getWorldPosition(V(0, 0, 0))).dot(V(0, 0, 1).applyQuaternion(hero.quaternion));
+        if (ahead > best) [best, t0] = [ahead, t];
+      }
+      // Only him, on white, seen without perspective; put back as it was afterwards.
+      const hidden = scene.children.filter((o) => o !== hero && o.visible && !(o as THREE.Light).isLight);
+      for (const o of hidden) o.visible = false;
+      const [background, fog] = [scene.background, scene.fog];
+      scene.background = new THREE.Color(0xffffff);
+      scene.fog = null;
+      const tall = 2.05; // metres of him and round him in a cell's height, as the drawing has its figure
+      const ortho = new THREE.OrthographicCamera((-tall * cw) / ch / 2, (tall * cw) / ch / 2, tall / 2, -tall / 2, 0.05, 50);
+      const out = document.createElement('canvas');
+      [out.width, out.height] = [W, H * 2];
+      const g = out.getContext('2d')!;
+      g.fillStyle = '#fff';
+      g.fillRect(0, 0, W, H * 2);
+      g.drawImage(drawing, 0, 0);
+      resize(Math.round(cw), Math.round(ch));
+      const facing = V(0, 0, 1).applyQuaternion(hero.quaternion);
+      const left = V(1, 0, 0).applyQuaternion(hero.quaternion);
+      const views = [left.clone().multiplyScalar(-6), facing.clone().multiplyScalar(6), facing.clone().multiplyScalar(-6)];
+      for (let row = 0; row < 3; row++) {
+        for (let col = 0; col < 6; col++) {
+          pose(move, t0 + ((col / 6 + start) % 1) * move.duration);
+          hero.updateMatrixWorld(true);
+          const middle = hero.position.clone().add(V(0, 0.9, 0));
+          ortho.position.copy(middle).add(views[row]);
+          ortho.lookAt(middle);
+          ortho.updateMatrixWorld(true);
+          renderer.render(scene, ortho);
+          g.drawImage(renderer.domElement, col * cw, H + row * ch, cw, ch);
+        }
+      }
+      g.fillStyle = '#c33';
+      g.font = '22px sans-serif';
+      g.fillText('drawing', 12, 26);
+      g.fillText(`him: ${name}, from his left foot furthest ahead`, 12, H + 26);
+      for (const o of hidden) o.visible = true;
+      [scene.background, scene.fog] = [background, fog];
+      resize(window.innerWidth, window.innerHeight);
+      return out.toDataURL('image/png');
     },
     /** Show a scene at one moment, from its start (the animals and the ground going by are run up to it). */
     at: async (name: string, t: number) => {

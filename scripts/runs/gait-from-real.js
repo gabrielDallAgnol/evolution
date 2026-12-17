@@ -64,7 +64,12 @@ for (const [gait, ids] of Object.entries(RECORDINGS).filter(([g]) => (q.get('gai
   const duration = pace > 0 ? (avg.speed * avg.seconds) / pace : own;
   const speed = (avg.speed * avg.seconds) / duration;
   // (The elbows rolled back to where his point, within 15°: converted, they pointed 50 to 60° off. poseRig elbowsHome.)
-  const b = P.bakeFrom(gait, { bones: avg.bones, frames: avg.frames, duration, speed, cap: CAP[gait], elbowsHome: 15 });
+  // Toward the drawing (public/assets/reference/hero_clean/gait/walk_sheet.jpg; scratch/gait/sheet_walk.png sets them
+  // side by side): the back leaned a little, the head kept level, the arms swinging further, past his back. ("&lean=",
+  // "&head=", "&armScale=", "&armBack=", "&armOut=". Enlarged about hanging straight down, the swing went back 22°
+  // on average; armBack -18 brings it round to even, as drawn.)
+  const style = { lean: Number(q.get('lean') ?? 5), head: Number(q.get('head') ?? 5), armScale: Number(q.get('armScale') ?? 1.7), armBack: Number(q.get('armBack') ?? -18), armOut: Number(q.get('armOut') ?? 4) };
+  const b = P.bakeFrom(gait, { bones: avg.bones, frames: avg.frames, duration, speed, cap: CAP[gait], elbowsHome: 15, style });
   const c = b.check;
   index[gait] = { ...index[gait], file: `${gait}.json`, duration: +b.duration.toFixed(3), loop: true, speed: +speed.toFixed(2), cap: b.cap, framesBroken: c.brokeIn, frames: c.frames, mostStress: c.mostStress, mostAt: c.mostAt, skinCm: c.skinCm, rules: c.byRule, from: `${cycles.length} steps of real people (CMU), averaged` };
   saves[`public/assets/hero/moves/${gait}.json`] = JSON.stringify({ ...b, speed: +speed.toFixed(3) });

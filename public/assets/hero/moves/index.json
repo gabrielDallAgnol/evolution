@@ -20,16 +20,15 @@
   "loop": true,
   "speed": 1.25,
   "cap": 0.7,
-  "framesBroken": 16,
+  "framesBroken": 10,
   "frames": 24,
-  "mostStress": 0.84,
+  "mostStress": 0.86,
   "mostAt": "right ankle at 0.07 s (walk)",
   "skinCm": 0,
   "thingCm": 0,
   "thingIn": "",
   "rules": {
-   "stress": 10,
-   "inside": 7
+   "stress": 10
   },
   "from": "34 steps of real people (CMU), averaged"
  },

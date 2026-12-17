@@ -108,6 +108,37 @@ the old walk); the rules still read the ankle at 72 to 84% as each heel lands (o
 to 0.4 cm (a forearm on the waist, a thumb on the thigh). The run: 2 frames of 19 with an ankle at 81 to 82% (its cap
 80%); its feet slide 3.3 cm a step (2.7 before smoothing).
 
+## Beside the drawings (17 December 2026)
+
+The owner gave drawings of how he should walk and run: six moments of a stride from the side, the front and the back
+(`public/assets/reference/hero_clean/gait/walk_sheet.jpg`, `run_sheet.jpg`).
+
+```bash
+npm run play -- "?stage" run=scripts/runs/gait-sheet.js
+```
+
+draws `scratch/gait/sheet_walk.png` and `sheet_run.png`: the drawing above, and below it him laid out the same way
+(`__STAGE__.sheet(name, start)`): six even moments of one stride from where his left foot reaches furthest ahead,
+square on, without perspective, on white, at the drawing's size. `&start=0.25` moves his first moment on.
+
+What it showed, and the carriage changed toward the drawing at baking (`PoseRig.restyle`, about his own left-right
+and forward lines, so no bone's axes are guessed; the rules judge the result like any frame):
+
+| | Seen | Done |
+|---|---|---|
+| Walk | His arms hardly left his sides; the drawing's swing well forward and behind | Swing ×1.7, then 18° forward (enlarged about hanging straight down it had gone 22° back on average), 4° out from his sides (the forearms grazed his waist): upper arm range 48° (people 27, the drawing more) |
+| Walk | The drawing leans a little, head ahead | Back 5° forward, neck 5° back: trunk 7° (people 4) |
+| Run | Leaning the back last round tipped his head down: he looked at the ground | Neck turned back the 12° of the lean |
+| Run | His fists met before his chest, hugging; the drawing pumps them at his sides, the back elbow behind him | Arms 12° out, swing ×1.2 and 10° further back (×1.35 and 15° took the shoulder to 97%, over the 80% cap) |
+
+The rules: the walk breaks only on the heel strike (ankle 72 to 86%, its cap 70%); the run on one frame of 19 (ankle at
+80%). `check=verify`: 10 of 29 scenarios with something, from 12; the hand's jump at the end of the log lift is gone,
+and as he starts to run it is 6.1 cm (8.8 before).
+
+Not done: **the run's legs**. The drawing's back leg reaches far behind and the front knee comes high; his stay under
+him in short steps. The rules hold his hip to 20° behind upright, a guessed number (docs/pose-lab.md); the drawing's
+back leg is about 35° behind. A run made from more and longer real recordings would settle it.
+
 ## What it does not do yet
 
 - The run's reference is thin (8 steps). More run recordings would help (subject 9 has eleven short ones).
