@@ -229,6 +229,7 @@ tools/image_to_3d.sh hero_clean 1234 384 "front back left right"
 - [docs/hero-moves.md](docs/hero-moves.md): the hero's walk, run, rest and actions made in the pose lab and baked into clips: how each is made, its numbers, the stage that films them, and what is left.
 - [docs/interaction-stress.md](docs/interaction-stress.md): the stress stage: how to run it, what `BROKEN` and `odd` mean, and what its first run found about lifting and picking up.
 - [docs/clip-workshop.md](docs/clip-workshop.md): fitting a recording to the hero's body by search: the body description, the fitter, what it found on the lift, and what it still lacks.
+- [docs/strength-plan.md](docs/strength-plan.md): the plan, as prompts in order, for the hero's strength to set how fast he works (and, a little, how he looks).
 - [docs/interactions.md](docs/interactions.md): how the hero takes, holds and uses things: mass and strength, the posture it asks for, and uses written as key poses. Read it before adding a new thing to pick up or use.
 - [docs/water.md](docs/water.md): the pool, the stream and the rain: how they are made, how deep the hero wades, and what swimming will need.
 - [docs/house-building.md](docs/house-building.md): building for the house: books as the only screen, step-by-step making, free placing by the hero, the first book (Simple Furniture, built: stool and low table), and how to have the book's ink drawings made.
