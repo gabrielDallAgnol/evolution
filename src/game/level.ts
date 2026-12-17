@@ -42,7 +42,7 @@ export interface Blocker {
 
 /** Something the hero can walk up to and use. What happens depends on its kind and what is in hand. */
 export interface Usable {
-  kind: 'item' | 'notice' | 'carry' | 'work' | 'fruit' | 'water';
+  kind: 'item' | 'notice' | 'carry' | 'work' | 'fruit' | 'water' | 'book';
   label: string;
   x: number;
   z: number;
@@ -61,9 +61,12 @@ export interface Usable {
   fruit?: Fruit;
   /** Picked up, it is this tool (an id in PLACEHOLDER_TOOLS). */
   tool?: string;
+  /** For a book: which (an id in BOOKS, builds.ts). */
+  book?: string;
 }
 
-export type Material = 'log' | 'branch' | 'door' | 'ladder';
+/** `half_log`, `rail` and `short_rail` are made at the workbench (docs/house-building.md); nothing makes them yet. */
+export type Material = 'log' | 'branch' | 'door' | 'ladder' | 'stick' | 'half_log' | 'rail' | 'short_rail';
 
 export type LogSpecies = 'oak' | 'pine' | 'birch' | 'dead';
 

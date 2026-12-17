@@ -3,6 +3,7 @@ import { loadStaticGlb } from './assets';
 import { ACTIONS } from './heroBehaviour';
 import { HOUSE, type Blocker, type Level, type LogSpecies, type Material, type Usable } from './level';
 import { makeLog } from './woodcutting';
+import { createBuilds, forgetBuilds, shelfWithBook, type Builds } from './builds';
 
 /**
  * The house: for now one poor room of short logs (home/house_shack.glb, built by
@@ -24,7 +25,8 @@ const WALL_STUB = 0.5;
 const ROOF_CUT = 1.79; // below the feet of the gable poles
 const WHOLE = 4;
 
-export type StepId = 'wall' | 'door' | 'bench' | 'ladder' | 'roof' | 'fire' | 'bed';
+/** `build` is a part of something made from a book (builds.ts), not of the house's own repairs. */
+export type StepId = 'wall' | 'door' | 'bench' | 'ladder' | 'roof' | 'fire' | 'bed' | 'build';
 
 /** The ladder where it stands: the middle of its foot in the world, how far it leans in for each metre up, and its rungs. */
 export const LADDER = { x: HOUSE.x + 1.55, z: HOUSE.z + HOUSE.halfZ + 0.95, lean: 0.333, rung: 0.27 };
@@ -140,6 +142,8 @@ export interface House {
   slots: Slot[];
   /** How much the fire warms someone here, 0..1. */
   warmth: (x: number, z: number) => number;
+  /** Things made from books. */
+  builds: Builds;
 }
 
 export interface HouseOptions {
@@ -156,6 +160,7 @@ const SPECIES: LogSpecies[] = ['oak', 'pine', 'birch', 'dead'];
 export function forgetHouse(): void {
   localStorage.removeItem(SAVE_KEY);
   localStorage.removeItem(OLD_KEY);
+  forgetBuilds();
 }
 
 export function createHouse(level: Level, options: HouseOptions): House {
@@ -213,6 +218,7 @@ export function createHouse(level: Level, options: HouseOptions): House {
   let branches: THREE.Object3D | null = null;
   let heap: THREE.Object3D[] = [];
   const logShape = new THREE.CylinderGeometry(0.112, 0.112, 0.66, 12).rotateZ(Math.PI / 2);
+  const builds = createBuilds(level, { save: options.save, logModel: (species) => logs.get(species) ?? logs.get('oak') ?? null, onHome: (slot, news) => options.onHome(slot, news) });
   const slope = Math.atan2(1.06, halfZ);
 
   const of = (step: StepId) => slots.filter((s) => s.step === step);
@@ -228,6 +234,7 @@ export function createHouse(level: Level, options: HouseOptions): House {
 
   const UP = new THREE.Vector3(0, 1, 0);
   const loosePose: House['loosePose'] = (slot, side, position, turn) => {
+    if (slot.step === 'build') return builds.loosePose(slot, side, position, turn);
     position.copy(slot.at);
     turn.copy(slot.turn);
     if (slot.step === 'wall') {
@@ -340,6 +347,7 @@ export function createHouse(level: Level, options: HouseOptions): House {
   };
 
   const place: House['place'] = (slot, side, species) => {
+    if (slot.step === 'build') return builds.place(slot, side, species);
     let object: THREE.Object3D;
     if (slot.material === 'door') {
       object = leaf;
@@ -500,6 +508,8 @@ export function createHouse(level: Level, options: HouseOptions): House {
     doorUse = { kind: 'carry', label: 'door', material: 'door', x: leaf.position.x, z: leaf.position.z, radius: 0.12, height: 0.86, object: leaf };
     level.usables.push(doorUse);
     restore();
+    builds.restore();
+    shelfWithBook(level, group, (object) => belongTo(object, 'inside'));
 
     // The axe, left in the chopping block when whoever lived here went.
     const axe = tools.has('axe') ? null : options.toolModel('axe');
@@ -550,17 +560,22 @@ export function createHouse(level: Level, options: HouseOptions): House {
       bestWay = way;
       best = { slot, side, stand, close, toward, low, climb, say: def.say[material] ?? 'Place' };
     }
+    // Something being made from a book was chosen on purpose: within reach of it, it comes first.
+    const making = builds.siteFor(x, z, material);
+    if (making && (!best || Math.hypot(making.slot.home.x - x, making.slot.home.z - z) < 1.8 || Math.hypot(making.stand.x - x, making.stand.y - z) < bestWay)) return making;
     return best;
   };
 
   const status: House['status'] = (x, z, carrying) => {
+    const making = builds.status(x, z);
+    if (making) return making;
     if (!slots.length || !within(x, z, 3.5)) return null;
     if (!tools.has('axe')) return 'An abandoned house · look for a tool at the old workbench';
     const open = STEPS.filter(available);
     const atBench = Math.hypot(x - cx - BENCH.x, z - cz - BENCH.z) < 1.9 ? open.find((d) => d.id === 'bench') : undefined;
     const def = atBench ?? open.find((d) => carrying && nextIn(d.id)?.material === carrying) ?? open[0];
     if (!def) return null;
-    const count: Record<Material, number> = { log: 0, branch: 0, door: 0, ladder: 0 };
+    const count: Record<Material, number> = { log: 0, branch: 0, door: 0, ladder: 0, stick: 0, half_log: 0, rail: 0, short_rail: 0 };
     for (const s of of(def.id)) if (s.species) count[s.material]++;
     return def.status(count);
   };
@@ -592,6 +607,7 @@ export function createHouse(level: Level, options: HouseOptions): House {
 
   const update: House['update'] = (dt, focus, camera, carrying) => {
     time += dt;
+    builds.update(dt, focus, carrying);
     _from.copy(focus).sub(group.position);
     _to.copy(camera).sub(group.position);
     wanted.north = crosses('z', -halfZ, halfX);
@@ -666,5 +682,5 @@ export function createHouse(level: Level, options: HouseOptions): House {
 
   const warmth: House['warmth'] = (x, z) => (flames.visible ? 1 - THREE.MathUtils.smoothstep(Math.hypot(x - cx - flames.position.x, z - cz - flames.position.z), 1, 3) : 0);
 
-  return { warmth, siteFor, loosePose, place, done, made, tools, foundTool, status, update, slots };
+  return { warmth, siteFor, loosePose, place, done, made, tools, foundTool, status, update, slots, builds };
 }

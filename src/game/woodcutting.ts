@@ -5,6 +5,7 @@ import type { Forest } from './forest';
 import type { Blocker, Level, LogSpecies, TreeInstance, TreeKind } from './level';
 import { restHeight } from './land';
 import { onTop } from './hill';
+import { makeStick, STICK } from './sticks';
 
 /**
  * Wood, from tree to log. Anything swung at it does damage; the right tool does far more.
@@ -401,6 +402,21 @@ export function createWoodcutting(level: Level, forest: Forest, effects: WoodEff
         object.rotation.y = Math.atan2(-direction.y, direction.x) + side * 0.35;
         level.group.add(object);
         level.usables.push({ kind: 'carry', label: 'spruce branches', x, z, radius: 0, height: 0.11, object, species: 'pine', material: 'branch' });
+      }
+    }
+    // An oak or a birch leaves sticks from its crown, near the top of the trunk (docs/house-building.md).
+    if (target.species === 'oak' || target.species === 'birch') {
+      const length = target.a.distanceTo(target.b);
+      for (let i = 0; i < 3; i++) {
+        const side = i % 2 ? 1 : -1;
+        const off = target.radius + 0.45 + 0.2 * i;
+        const x = target.a.x + direction.x * length * (0.7 + 0.12 * i) - direction.y * off * side;
+        const z = target.a.y + direction.y * length * (0.7 + 0.12 * i) + direction.x * off * side;
+        const object = makeStick(i + (target.species === 'birch' ? 1 : 0));
+        object.position.set(x, restHeight(x, z, STICK.radius), z);
+        object.rotation.y = Math.atan2(-direction.y, direction.x) + side * (0.5 + 0.3 * i);
+        level.group.add(object);
+        level.usables.push({ kind: 'carry', label: 'stick', x, z, radius: 0, height: STICK.radius, object, species: target.species, material: 'stick' });
       }
     }
     const piece = target.a.distanceTo(target.b) / wood.timbers;

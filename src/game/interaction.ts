@@ -40,6 +40,12 @@ export const MASS: Record<string, number> = {
   /** A dry pine log 0.62 m long and 0.22 across: 0.024 m³ at about 340 kg/m³ (the owner's 5 to 10 kg; it was oak, 16). */
   log: 8,
   branch: 3,
+  /** A dry stick 0.9 m long and 5 cm across. */
+  stick: 1.2,
+  /** Split at the workbench (docs/house-building.md): a log split along, a half log split again, a rail cut in half. */
+  half_log: 8,
+  rail: 3,
+  short_rail: 1.5,
   door: 18,
   ladder: 9,
 };

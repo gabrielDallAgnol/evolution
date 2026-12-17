@@ -129,14 +129,20 @@ async function open(url) {
 /** In the page: hands on the game. */
 const HANDS = `
   const until = async (ok) => { const end = Date.now() + 60000; while (!ok()) { if (Date.now() > end) throw new Error('the game did not load'); await new Promise((r) => setTimeout(r, 100)); } };
-  await until(() => window.__GAME__?.heroModel && window.__GAME__.equipment);
-  const { allLoaded, fixChance } = await import('/src/game/repeatable.ts');
-  await allLoaded();
-  window.g = window.__GAME__;
-  g.manual = true;
-  fixChance(1);
-  g.setScreen('playing');
-  document.getElementById('game-hud').style.display = 'none';
+  // (The book lab, ?book, is driven the same way: its __BOOK__ steps, draws and shows like the game.)
+  await until(() => window.__BOOK__?.ready || (window.__GAME__?.heroModel && window.__GAME__.equipment));
+  if (window.__BOOK__) {
+    window.g = window.__BOOK__;
+    g.manual = true;
+  } else {
+    const { allLoaded, fixChance } = await import('/src/game/repeatable.ts');
+    await allLoaded();
+    window.g = window.__GAME__;
+    g.manual = true;
+    fixChance(1);
+    g.setScreen('playing');
+    document.getElementById('game-hud').style.display = 'none';
+  }
   window.go = (s) => { for (let i = 0; i < Math.round(s * 60); i++) g.step(1 / 60); };
   window.hold = (keys, s) => { const all = (type) => { for (const code of keys.split('+')) window.dispatchEvent(new KeyboardEvent(type, { code, key: code })); }; all('keydown'); go(s); all('keyup'); };
   window.shots = {};

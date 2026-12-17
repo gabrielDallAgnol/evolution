@@ -597,6 +597,8 @@ function bootstrap3D() {
 // The game is the default; the character studio (for checking assets) lives at ?studio.
 if (new URLSearchParams(location.search).has('studio')) {
   bootstrap3D();
+} else if (new URLSearchParams(location.search).has('book')) {
+  void import('./game/bookLab').then((m) => m.startBookLab());
 } else if (new URLSearchParams(location.search).has('sounds')) {
   void import('./game/soundLab').then((m) => m.startSoundLab());
 } else if (new URLSearchParams(location.search).has('stage')) {

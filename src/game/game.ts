@@ -50,6 +50,7 @@ import { RainMap } from './rainMap';
 import { markSkin, STUFF, Wetness, type Stuff } from './wetness';
 import { Chop, CHOP_SECONDS, CONTACT, CUT_EDGE, FREE, STRIKE } from './chop';
 import { createHouse, forgetHouse, LADDER, type Site } from './house';
+import { createBookScreen } from './book';
 import type { Critter, Herd } from './herd';
 import { createBirds } from './bird';
 import { createBoars } from './boar';
@@ -252,6 +253,12 @@ export function startGame(): void {
     },
   });
   renderer.localClippingEnabled = true; // how the house gets out of the camera's way
+  // A book open in the hands: the only screen for building (docs/house-building.md).
+  const book = createBookScreen(root, {
+    stock: (material) => house.builds.stock(material),
+    made: (plan) => house.builds.made(plan.id),
+    onBuild: (plan) => house.builds.startAiming(plan.id),
+  });
 
   // The stump and the log among the things to try.
   void (async () => {
@@ -760,7 +767,7 @@ export function startGame(): void {
   // Clicking the view captures the mouse for looking around. The browser releases it on Esc
   // (without sending the key), so losing the capture mid-game is how Esc pauses.
   root.addEventListener('click', (e) => {
-    if ((e.target as HTMLElement).closest('a, #hud-gear')) return;
+    if ((e.target as HTMLElement).closest('a, #hud-gear, #book')) return;
     if (screen !== 'playing') setScreen('playing');
     if (document.pointerLockElement !== canvas && !captureRefused) {
       // Some hosts (an embedded preview pane) refuse mouse capture; dragging turns the camera there.
@@ -777,6 +784,12 @@ export function startGame(): void {
   });
   let captureRefused = false;
   document.addEventListener('pointerlockchange', () => {
+    // (A book is read with the mouse free; Esc while choosing where a thing goes lets go of it.)
+    if (book.isOpen) return;
+    if (house.builds.aiming && document.pointerLockElement !== canvas) {
+      house.builds.stopAiming();
+      return;
+    }
     if (document.pointerLockElement !== canvas && screen === 'playing') {
       setScreen('paused');
       pausedAt = performance.now();
@@ -897,6 +910,7 @@ export function startGame(): void {
     usable.kind === 'fruit' ? 'eat' : usable.kind === 'water' ? 'drink' : usable.kind === 'notice' ? 'inspect' : usable.kind === 'carry' ? 'lift' : usable.kind === 'work' ? 'work' : 'reach';
   const promptFor = (usable: Usable) => {
     if (usable.kind === 'notice') return 'Inspect';
+    if (usable.kind === 'book') return `Read ${usable.label}`;
     if (usable.kind === 'fruit') return `Eat ${usable.label}`;
     if (usable.kind === 'water') return 'Drink';
     if (usable.kind === 'carry') return `Lift ${usable.label}`;
@@ -1098,6 +1112,12 @@ export function startGame(): void {
   const startUse = () => {
     const usable = nearestUsable();
     if (!usable || !animator) return;
+    if (usable.kind === 'book') {
+      // (No move for reading yet: the book opens at once.)
+      if (usable.book) book.open(usable.book);
+      if (document.pointerLockElement === canvas) document.exitPointerLock();
+      return;
+    }
     const action = actionFor(usable);
     const def = ACTIONS[action];
     if (action === 'work' && equipment?.held !== 'axe') {
@@ -2446,7 +2466,10 @@ export function startGame(): void {
     if (bufUse > 0 && !task && !locked && !toolSwitch && rules.canMove) {
       bufUse = 0;
       const site = carried ? house.siteFor(body.x, body.z, carriedMaterial()!) : null;
-      if (site) startPlace(site);
+      if (house.builds.aiming) {
+        const marked = house.builds.mark();
+        if (marked) news = { text: marked, time: 6 };
+      } else if (site) startPlace(site);
       else if (carried) startDrop();
       else if (carriedSlime) startSlimeDown();
       else startUse();
@@ -3406,6 +3429,11 @@ export function startGame(): void {
     } else if (screen === 'paused') {
       const stray = frame.pausePressed && performance.now() - pausedAt < 400;
       if ((frame.pausePressed && !stray) || frame.confirmPressed) setScreen('playing');
+    } else if (book.isOpen) {
+      if (frame.pausePressed || frame.usePressed) book.close();
+      updateHero(dt, noInput);
+    } else if (frame.pausePressed && house.builds.aiming) {
+      house.builds.stopAiming();
     } else if (frame.pausePressed) {
       setScreen('paused');
     } else {
@@ -3462,11 +3490,15 @@ export function startGame(): void {
       hudHint.style.opacity = played > 40 ? '0' : '';
       news.time = Math.max(0, news.time - dt);
       hudPlace.textContent = news.time > 0 ? news.text : (house.status(body.x, body.z, carriedMaterial()) ?? level.placeName(body.x, body.z));
-      const free = screen === 'playing' && !task && downTime < 0;
-      const usable = free && !carried ? nearestUsable() : null;
-      const site = free && carried ? house.siteFor(body.x, body.z, carriedMaterial()!) : null;
-      const text = site ? site.say : free && carried ? `Put down ${carried.label}` : usable ? promptFor(usable) : '';
-      const prompt = text ? `E  ${text}` : '';
+      const free = screen === 'playing' && !task && downTime < 0 && !book.isOpen;
+      const aiming = house.builds.aiming;
+      const fits = aiming ? house.builds.aim(body.x, body.z, facing.x, facing.y) : false;
+      const usable = free && !carried && !aiming ? nearestUsable() : null;
+      const site = free && carried && !aiming ? house.siteFor(body.x, body.z, carriedMaterial()!) : null;
+      const text = aiming
+        ? `${fits ? `Mark the place for ${aiming.title.replace(/^A /, 'the ')}` : 'No room for it here'} · Esc lets it go`
+        : site ? site.say : free && carried ? `Put down ${carried.label}` : usable ? promptFor(usable) : '';
+      const prompt = text ? (aiming && !fits ? text : `E  ${text}`) : '';
       hudPrompt.textContent = prompt;
       hudPrompt.classList.toggle('hidden', !prompt);
     }
