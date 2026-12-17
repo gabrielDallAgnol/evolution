@@ -107,7 +107,7 @@ export async function loadBodyClips(buffer: ArrayBuffer, add: (clip: THREE.Anima
     const loop = makeLoop(even, hero, [stride, stride]);
     loop.clip.name = name;
     if (stand) shouldersAsStanding(loop.clip, stand);
-    GAIT_SPEED[name] = loop.speed;
+    GAIT_SPEED[name] = SPEED_SET[name] ?? SPEED_FOUND[body]?.[name] ?? loop.speed;
     add(loop.clip);
     made.push({ name, source: `${body}.glb`, seconds: loop.clip.duration, speed: loop.speed, gap: loop.gap });
     BODY_GAIT.own = true;
@@ -141,6 +141,28 @@ function shouldersAsStanding(clip: THREE.AnimationClip, stand: THREE.AnimationCl
     for (let i = 0; i < v.length; i += 4) q.fromArray(v, i).premultiply(fix).toArray(v, i);
   }
 }
+
+/**
+ * `?gaitspeed=walk:0.9,run:3.5` sets the speed at which a body's own walk or run stands its planted foot still, in place
+ * of the one measured from the clip: for finding the right one with the movement check, a row of speeds at a time
+ * (`npm run play -- "?body=hero_base&gaitspeed=run:3.5" check=moves`, and see docs/character-checks.md).
+ */
+const SPEED_SET: Record<string, number> = Object.fromEntries(
+  (typeof location !== 'undefined' ? (new URLSearchParams(location.search).get('gaitspeed') ?? '') : '')
+    .split(',')
+    .filter(Boolean)
+    .map((p) => p.split(':'))
+    .map(([k, v]) => [k, Number(v)]),
+);
+
+/**
+ * Speeds found with the movement check (`?gaitspeed=` and check=moves, 18 December 2026), where they beat the one
+ * measured from the clip. hero_base's Mixamo run, usual slide in cm (limit 4) at running / walk, run, walk / about turn:
+ * measured 3.94 m/s: 6.4 / 4.4 / 6.2; 3.5: 9.6 / 8.6 / 8.9; 4.1: 3.7 / 6.5 / 2.2; 4.3: 2.2 / 2.9 / 2.3; 4.45: 2.1 / 3.8 /
+ * 6.2; 4.7: 5 / 6.2 / 5.6. (An in-place clip's speed is read from its planted foot creeping back, and the game's own
+ * foot placing changes the foot after: docs/character-checks.md.) Its walk, measured at 0.88, slid 3.5; at 0.8, 4.9.
+ */
+const SPEED_FOUND: Record<string, Record<string, number>> = { hero_base: { run: 4.3 } };
 
 /** How many strides each of Mixamo's looping clips holds. */
 const MIXAMO_STRIDES = { walk: 2, run: 1 } as const;
