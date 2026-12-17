@@ -1804,6 +1804,7 @@ export async function startPoseLab(): Promise<void> {
       };
       keys.push(keyNow('stands', 0, null, none));
       const first = [0, 1].map((k) => choose(k, sides(at, k)));
+      // (Stopped at, not passed through: through it the left wrist went into the thigh on the way, 23 frames broken.)
       keys.push({ ...keyNow('goes down to it', 0.7, null, none, palmShort(takeHold(first.map((g, k) => [{ ...g, at: rig.palm(k).at.lerp(g.at, 0.5) }]) as [Grip[], Grip[]]))) });
       // (Not `through`: a curve through it took his right hip to 81% as his hands came under it, over the cap.)
       keys.push(keyNow('hands under it', 0.6, null, none, palmShort(takeHold([sides(at, 0), sides(at, 1)]))));
@@ -1830,10 +1831,12 @@ export async function startPoseLab(): Promise<void> {
         }
       };
       carry(V(0, 0.45, 0.34), 'lifts it', 0.5, 2);
-      carry(V(0, 0.92, 0.3), 'holds it to him', 0.6, 2);
+      // (5 cm further out than for the old body, 0.30: on hero_base's longer arms that folded both elbows to 145 degrees,
+      // 82% under an 80% cap. At 0.35 the most is 73%.)
+      carry(V(0, 0.92, 0.35), 'holds it to him', 0.6, 2);
       // A small lift of it: it is alive in his hands. (Once: twice made the pick-up 5.2 s before he could walk on.)
-      carry(V(0, 0.96, 0.31), 'lifts it a little', 0.4, 1);
-      carry(V(0, 0.92, 0.3), 'holds it to him', 0.5, 1);
+      carry(V(0, 0.96, 0.35), 'lifts it a little', 0.4, 1);
+      carry(V(0, 0.92, 0.35), 'holds it to him', 0.5, 1);
     } else if (name === 'feed the rabbit') {
       // A berry on his open right palm; he goes down slowly before a rabbit and holds it out low and still; it is
       // eaten; his left hand strokes the rabbit's back; he stands.
