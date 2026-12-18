@@ -21,9 +21,10 @@ const BODY_PARAM = typeof location !== 'undefined' ? new URLSearchParams(locatio
 
 /**
  * The body the hero has with no gear on: public/assets/armour/set_<this>.glb ('none': the hero's own file's). The body at a
- * person's proportions, hero_base, is `?body=hero_base` until the pose lab's moves are made on it (docs/character-checks.md).
+ * person's proportions, hero_base, is the default since 18 December 2026, with the VRoid hair (docs/vroid-hair.md);
+ * `?body=hero_clean` gives the body before it.
  */
-export const BASE_BODY = BODY_PARAM === 'file' ? 'none' : BODY_PARAM && /^\w+$/.test(BODY_PARAM) ? BODY_PARAM : 'hero_clean';
+export const BASE_BODY = BODY_PARAM === 'file' ? 'none' : BODY_PARAM && /^\w+$/.test(BODY_PARAM) ? BODY_PARAM : 'hero_base';
 
 /**
  * How much longer the legs are than those the clips were recorded on (1: the hero's own). A recorded stride

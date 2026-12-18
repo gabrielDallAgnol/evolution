@@ -8,6 +8,7 @@ import { ARM, PART, discOf, samplePoints, type BodyCollider, type Contact } from
 import type { GearSetDef } from './gearSets';
 import { turnToward } from './ik';
 import { tidySkinWeights } from './skinWeights';
+import { HeroHairMesh, hairMeshFor, hairPlace } from './heroHairMesh';
 
 /**
  * What the hero wears and carries.
@@ -328,6 +329,8 @@ export class Equipment {
   private ownBody: Array<{ mesh: THREE.Object3D; parent: THREE.Object3D }> = [];
   /** The tier body now standing in for the hero's own (null: the hero's own is on). */
   private tierBody: { id: string; container: THREE.Group; skeletons: THREE.Skeleton[] } | null = null;
+  /** Modelled hair on the body now worn, when it has a hairstyle made for it (src/game/heroHairMesh.ts). */
+  hairMesh: HeroHairMesh | null = null;
   /** Tier bodies asked for so far, by tier id (null once known to be missing). */
   private bodies = new Map<string, Promise<THREE.Group | null>>();
 
@@ -369,6 +372,8 @@ export class Equipment {
    * tier's, pack and pauldron included.
    */
   private setBody(id: string | null, root: THREE.Group | null): void {
+    this.hairMesh?.remove();
+    this.hairMesh = null;
     if (this.tierBody) {
       this.tierBody.container.removeFromParent();
       this.skeletons = this.skeletons.filter((s) => !this.tierBody!.skeletons.includes(s));
@@ -409,6 +414,13 @@ export class Equipment {
         // The same line as round the hero's own body (see loadAndToonifyGlb).
         attachInkOutline(mesh, 0.0095 / Math.max(size, 0.05), 0x1b1412, 0.045);
         skeletons.push(skeleton);
+        // A hairstyle, if one has been fitted to this body (public/assets/hero/hair/<body>_<style>.glb).
+        const at = hairPlace(mesh);
+        if (at)
+          void hairMeshFor(id, at.head, at.place).then((h) => {
+            if (h && this.tierBody?.container === container && !this.hairMesh) this.hairMesh = h;
+            else h?.remove();
+          });
       });
     });
     for (const { mesh } of this.ownBody) mesh.removeFromParent();

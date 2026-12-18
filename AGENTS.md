@@ -123,6 +123,7 @@ does not happen again. The full guide is [docs/character-checks.md](docs/charact
 | **Error reports** | `scratch/browser-errors.log`, written by the game itself under `npm run dev` | Errors, failed promises, slow frames and freezes in the owner's own browser (any browser), each with what the hero was doing. Read it first when the owner says something went wrong in play. For a freeze the checks do not show, the soak lets the game run in real time and `PLAY_HANG` names the function it is stuck in: `PLAY_HANG=170 npm run play -- "?trials&soak=130" run=scripts/runs/soak.js`. See [docs/error-reports.md](docs/error-reports.md). |
 | **Stress stage** | `npm run stress -- lift`, `npm run stress -- pick` | One interaction from many places, on a bare floor: the thing at each height, the hero coming from each side. A table of where it holds and breaks, and a picture of every case at the moment he takes hold. Run it before saying a way of taking or using something is done; one case at his feet proves little. See [docs/interaction-stress.md](docs/interaction-stress.md). |
 | **Clip workshop** (begun, not yet making good clips) | `npm run fit:lift` | Fits a recording to the hero's own body within the limits of `src/game/bodyModel.ts`, measured on his real skin: prints the fit and its report beside the recording as it was, and films it. Read [docs/clip-workshop.md](docs/clip-workshop.md) first: it keeps limits but does not yet know what looks like a person. |
+| **Hair from VRoid** | `tools/blender/fit_vrm_hair.py`; `?hair=<style>`; `npm run play -- run=scripts/runs/hair-mesh.js size=700x700` | Ready-made anime hair from a VRoid Studio `.vrm`, fitted to a bald head with its own locks, texture and shine, coloured as the hero's in the game; and how it swings through a run, a stop and a turn. See [docs/vroid-hair.md](docs/vroid-hair.md). |
 | **Asset check** | `npm run check:assets` | Triangle and texture budgets, clips, sockets, bones. |
 | **A body of other proportions** | `?body=hero_base`; `build_tier.py --fit-skeleton`; `tools/sheet/*.py`; `npm run play -- "?lab&body=hero_base" run=scripts/runs/body-look.js` | A body drawn with a person's proportions on a skeleton moved to its joints: correcting a drawing's proportions by measure, fitting every joint, the joints file the game moves the skeleton by, and the file for Mixamo. See [docs/character-checks.md](docs/character-checks.md#a-body-of-other-proportions). |
 | **Turnaround check** | `python3 tools/check_turnaround_sheet.py <sheet> --strict` | Checks a 2×2 creature model sheet for `#FFFFFF` margins, height/width parity, front/back symmetry and mirrored opposite side views; `--slice` outputs centered `front/back/left/right` PNGs for `image_to_3d.sh`. |
@@ -195,8 +196,9 @@ tools/image_to_3d.sh hero_clean 1234 384 "front back left right"
   and a plain white background.
 - `--bare-wrists` is for a body with no wrist wraps: it joins hand and arm as one skin. Leave it
   off when a wrap or a cuff hides where the hand goes on.
-- The body the hero wears with no gear on is `BASE_BODY` in `src/game/equipment.ts`
-  (`public/assets/armour/set_hero_clean.glb`). The skeleton, clips and sockets stay in
+- The body the hero wears with no gear on is `BASE_BODY` in `src/game/bodySkeleton.ts`: since 18 December 2026
+  `hero_base` (`public/assets/armour/set_hero_base.glb`) with the VRoid hair (docs/vroid-hair.md); `?body=hero_clean`
+  gives the body before it. The skeleton, clips and sockets stay in
   `public/assets/hero/hero_master.glb`.
 
 ## Where things are written down
@@ -204,6 +206,7 @@ tools/image_to_3d.sh hero_clean 1234 384 "front back left right"
 - [docs/character-checks.md](docs/character-checks.md): how to check a character, and what each check catches.
 - [docs/posing-without-clips.md](docs/posing-without-clips.md): the guide to posing and acting with no clips: how the pose lab works, its checks, what was learned, and what it cannot do yet. Read this first; pose-lab.md is the full record.
 - [docs/pose-lab.md](docs/pose-lab.md): the pose lab: posing by limits and stress with no recorded motion, its rules, and what is guessed in them.
+- [docs/vroid-hair.md](docs/vroid-hair.md): the hero's hair, ready-made from VRoid Studio: how it is fitted, coloured and moved.
 - [docs/hero-model-analysis.md](docs/hero-model-analysis.md): what was wrong with the hero's model and how the body build deals with it.
 - [docs/hero-spec.md](docs/hero-spec.md): how the hero moves, and the animation check's limits.
 - [docs/blender-pipeline.md](docs/blender-pipeline.md): the hero's own asset pipeline.

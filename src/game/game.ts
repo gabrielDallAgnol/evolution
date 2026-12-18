@@ -406,6 +406,8 @@ export function startGame(): void {
   const gear = new GearMount(hero);
   let glb: ImportedGlbCharacter | null = null;
   let equipment: Equipment | null = null;
+  /** The breeze the hero's hair moves in, metres a second (a light one; it should come from the weather). */
+  const HERO_WIND = new THREE.Vector3(0.6, 0, 0.35);
   let animator: HeroAnimator | null = null;
   /** What the hero is carrying in both arms, and the point in front of the chest it rides at. */
   let carried: Usable | null = null;
@@ -746,6 +748,8 @@ export function startGame(): void {
           .catch((e) => console.error('recorded clips failed:', e));
       }
       equipment = new Equipment(loaded, hero);
+      // __HAIRMESH__() is the modelled hair, when the body wears one (src/game/heroHairMesh.ts): .swing, .freedom.
+      (window as unknown as Record<string, unknown>).__HAIRMESH__ = () => equipment?.hairMesh ?? null;
       equipment.fitGrip();
       carryAnchor = equipment.anchor('Spine2', new THREE.Vector3(0, 0.93, 0.3));
       // The hero carries little (see STARTING_TOOLS). The other tools
@@ -3330,6 +3334,7 @@ export function startGame(): void {
     // With the hero posed, the things hanging on it rest against the body as it now is.
     equipment?.settle(animator.collider, dt);
     equipment?.updateCloakSway(speed, dt);
+    equipment?.hairMesh?.update(dt, HERO_WIND);
     // While the shield rests on the arm, note where it sits, for the next time it has to find its way there.
     if (equipment && controller.equipment.shield && !toolSwitch && !shieldOnWay) {
       hero.shieldMesh.updateWorldMatrix(true, false);
