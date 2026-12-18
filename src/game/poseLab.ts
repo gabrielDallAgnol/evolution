@@ -1711,12 +1711,12 @@ export async function startPoseLab(): Promise<void> {
         }
       };
       carry(V(0, 0.45, 0.34), 'lifts it', 0.5, 2);
-      // (5 cm further out than for the old body, 0.30: on hero_base's longer arms that folded both elbows to 145 degrees,
-      // 82% under an 80% cap. At 0.35 the most is 73%.)
-      carry(V(0, 0.92, 0.35), 'holds it to him', 0.6, 2);
+      // (Held 0.30 out. At 0.35 the elbows were at 73% where here they are at 82%, over the 80% cap, but in the game he
+      // then stopped 14.7 cm short of where he takes it, coming at a run: kept at 0.30 until the spot is made to follow.)
+      carry(V(0, 0.92, 0.3), 'holds it to him', 0.6, 2);
       // A small lift of it: it is alive in his hands. (Once: twice made the pick-up 5.2 s before he could walk on.)
-      carry(V(0, 0.96, 0.35), 'lifts it a little', 0.4, 1);
-      carry(V(0, 0.92, 0.35), 'holds it to him', 0.5, 1);
+      carry(V(0, 0.96, 0.31), 'lifts it a little', 0.4, 1);
+      carry(V(0, 0.92, 0.3), 'holds it to him', 0.5, 1);
     } else if (name === 'feed the rabbit') {
       // A berry on his open right palm; he goes down slowly before a rabbit and holds it out low and still; it is
       // eaten; his left hand strokes the rabbit's back; he stands.

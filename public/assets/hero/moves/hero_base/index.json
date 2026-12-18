@@ -167,14 +167,16 @@
   "loop": false,
   "speed": 0,
   "cap": 0.8,
-  "framesBroken": 0,
+  "framesBroken": 4,
   "frames": 110,
-  "mostStress": 0.73,
-  "mostAt": "left elbow at 2.67 s (holds it to him)",
+  "mostStress": 0.82,
+  "mostAt": "left elbow at 2.37 s (holds it to him)",
   "skinCm": 0,
   "thingCm": 0,
   "thingIn": "",
-  "rules": {}
+  "rules": {
+   "stress": 7
+  }
  },
  "put the slime down": {
   "file": "put_the_slime_down.json",
@@ -182,14 +184,16 @@
   "loop": false,
   "speed": 0,
   "cap": 0.8,
-  "framesBroken": 0,
+  "framesBroken": 1,
   "frames": 111,
-  "mostStress": 0.73,
-  "mostAt": "right wrist at 1.07 s (toward holds it to him)",
+  "mostStress": 0.82,
+  "mostAt": "left elbow at 1.03 s (toward holds it to him)",
   "skinCm": 0,
   "thingCm": 0,
   "thingIn": "",
-  "rules": {}
+  "rules": {
+   "stress": 2
+  }
  },
  "feed the rabbit": {
   "file": "feed_the_rabbit.json",

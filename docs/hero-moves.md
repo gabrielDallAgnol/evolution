@@ -399,3 +399,9 @@ left, over the bush: from his right, in front, the game's bush (1.8 m across) st
 **Not real yet: the high berry.** The game's bushes are 0.87 to 1.19 m tall, so no fruit hangs at 1.5 m. `bushFor` makes
 a bush 1.58 times its size to hold it, and says so. Either the high berry goes (or comes down to the top of a bush), or
 something taller in the game bears fruit: the owner's to choose.
+
+**The slime held further out was taken back (18 December 2026).** Baked with the slime 35 cm out, in the game he
+sometimes stopped 14.7 cm short of where he takes it, coming at a run (the baked-uses check: 5 of 10, 4 of 12, in some
+runs). Its spot comes from the move, and the move had moved. The slime moves are again those baked at 30 cm (elbows at
+82% under an 80% cap in the lab, but taken in the game). Note too that the slime fails now and then on main as well,
+"not taken, and nothing said why" (18 of 24 and 23 of 24 in two runs): the baked-uses check is not steady for it.
