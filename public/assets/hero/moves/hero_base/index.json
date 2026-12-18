@@ -52,15 +52,15 @@
   "loop": false,
   "speed": 0,
   "cap": 0.7,
-  "framesBroken": 9,
+  "framesBroken": 10,
   "frames": 180,
-  "mostStress": 0.62,
-  "mostAt": "right wrist at 1.80 s (comes up with it)",
-  "skinCm": 3.3,
+  "mostStress": 0.69,
+  "mostAt": "right wrist at 1.73 s (comes up with it)",
+  "skinCm": 3,
   "thingCm": 0,
   "thingIn": "",
   "rules": {
-   "inside": 9
+   "inside": 10
   }
  },
  "eat a berry": {
@@ -69,16 +69,14 @@
   "loop": false,
   "speed": 0,
   "cap": 0.7,
-  "framesBroken": 1,
+  "framesBroken": 0,
   "frames": 148,
-  "mostStress": 0.52,
-  "mostAt": "right wrist at 1.87 s (brings it near)",
-  "skinCm": 1,
+  "mostStress": 0.6,
+  "mostAt": "right wrist at 0.80 s (closes on it)",
+  "skinCm": 2.4,
   "thingCm": 0,
   "thingIn": "",
-  "rules": {
-   "inside": 1
-  }
+  "rules": {}
  },
  "eat a high berry": {
   "file": "eat_a_high_berry.json",
@@ -88,9 +86,9 @@
   "cap": 0.7,
   "framesBroken": 0,
   "frames": 159,
-  "mostStress": 0.65,
-  "mostAt": "right elbow at 0.70 s (reaches it)",
-  "skinCm": 0,
+  "mostStress": 0.43,
+  "mostAt": "right wrist at 3.63 s (lowers his hand)",
+  "skinCm": 1.2,
   "thingCm": 0,
   "thingIn": "",
   "rules": {}

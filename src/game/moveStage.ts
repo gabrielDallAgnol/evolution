@@ -10,7 +10,9 @@
  */
 import * as THREE from 'three';
 import { addDaylight, setPicture, SUN_OFFSET } from './daylight';
-import { loadBodyGlb } from './assets';
+import { loadBodyGlb, loadStaticGlb } from './assets';
+import { makeLog } from './woodcutting';
+import { bushFor, BERRY, FRUIT_LOOK } from './food';
 import { BASE_BODY } from './bodySkeleton';
 import { tidySkinWeights } from './skinWeights';
 import { PoseRig } from './poseRig';
@@ -208,32 +210,33 @@ export async function startMoveStage(): Promise<void> {
   // ----- Things -----
   const axe = PLACEHOLDER_TOOLS.find((t) => t.id === 'axe')!.build!();
   axe.traverse((o) => (o.castShadow = true));
-  const berry = new THREE.Mesh(new THREE.SphereGeometry(0.013, 12, 8), new THREE.MeshStandardMaterial({ color: 0x4b1a63, roughness: 0.3 }));
-  const log = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.62, 18), new THREE.MeshStandardMaterial({ color: 0x6e5236, roughness: 0.95 }));
-  log.castShadow = true;
-  const logTurn = new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), Math.PI / 2);
-  const bush = (() => {
+  // The game's fruit (food.ts): three berries round its middle, each with the game's ink line round it.
+  const berry = (() => {
     const g = new THREE.Group();
-    const leaves = new THREE.MeshStandardMaterial({ color: 0x3f6b32, roughness: 0.85, flatShading: true });
-    let luck = 11;
-    const chance = () => (luck = (Math.imul(luck, 1664525) + 1013904223) >>> 0) / 4294967296;
-    for (let i = 0; i < 9; i++) {
-      const m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.55 + chance() * 0.35, 1), leaves);
-      m.position.set((chance() - 0.5) * 0.7, (chance() - 0.3) * 0.6, (chance() - 0.2) * 0.6);
-      m.castShadow = m.receiveShadow = true;
-      g.add(m);
-    }
-    const fruit = new THREE.MeshStandardMaterial({ color: 0x4b1a63, roughness: 0.3 });
-    for (let i = 0; i < 26; i++) {
-      const a = chance() * Math.PI * 2;
-      const b = (chance() - 0.3) * 1.6;
-      const m = new THREE.Mesh(new THREE.SphereGeometry(0.065, 8, 6), fruit);
-      m.position.set(Math.sin(a) * Math.cos(b) * 0.95, Math.sin(b) * 0.8, Math.cos(a) * Math.cos(b) * 0.95 - 0.1);
-      if (m.position.z < -0.3) continue;
-      g.add(m);
+    const skin = new THREE.MeshStandardMaterial({ color: FRUIT_LOOK.red, roughness: 0.35 });
+    const ink = new THREE.MeshBasicMaterial({ color: 0x1b1412, side: THREE.BackSide });
+    for (const k of [0, 1, 2]) {
+      const a = k * 2.1 + 0.4;
+      const at = V(Math.cos(a) * BERRY * 1.02, (k - 1) * BERRY * 0.35, Math.sin(a) * BERRY * 1.02);
+      const one = new THREE.Mesh(new THREE.IcosahedronGeometry(BERRY, 2), skin);
+      const line = new THREE.Mesh(new THREE.IcosahedronGeometry(BERRY + 0.006, 2), ink);
+      one.position.copy(at);
+      line.position.copy(at);
+      g.add(one, line);
     }
     return g;
   })();
+  // The game's own log (woodcutting.ts makeLog: an oak log, hung from its middle, lying along its own x). The moves have
+  // the lab's log, a cylinder turned a quarter about z to lie along x: that turn is taken off again for the real one.
+  // (A cylinder given the quarter turn again stood on end, upright in his hands: 18 December 2026.)
+  const logModel = await loadStaticGlb('land/log_oak.glb');
+  const log: THREE.Object3D = logModel ? makeLog(logModel) : new THREE.Mesh(new THREE.CylinderGeometry(0.112, 0.112, 0.66, 18).rotateZ(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x6e5236, roughness: 0.95 }));
+  log.traverse((o) => (o.castShadow = true));
+  const logTurn = new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), -Math.PI / 2);
+  // The game's own bush (land/bush_a.glb, as forest.ts plants it), where the move has it (food.ts bushFor).
+  const bushModel = await loadStaticGlb('land/bush_a.glb');
+  const bush: THREE.Object3D = bushModel ?? new THREE.Mesh(new THREE.SphereGeometry(0.6, 12, 8), new THREE.MeshStandardMaterial({ color: 0x3f6b32 }));
+  bush.traverse((o) => (o.castShadow = o.receiveShadow = true));
   const bushes: THREE.Object3D[] = [];
   for (const thing of [axe, berry, log]) {
     thing.visible = false;
@@ -257,7 +260,15 @@ export async function startMoveStage(): Promise<void> {
   // ----- Moves -----
   const baked = new Map<string, Baked>();
   const load = async (name: string) => {
-    if (!baked.has(name)) baked.set(name, await (await fetch(`/assets/hero/moves/${name.replace(/ /g, '_')}.json`, { cache: 'no-store' })).json()); // (never an old copy: a move just baked)
+    if (!baked.has(name)) {
+      // The body's own moves first (moves/<body>/), as the game reads them (bakedMoves.ts loadBakedMove); then the old
+      // body's. (Read only from moves/, the stage played the old body's moves on hero_base: his hips 17 cm low, the skin of
+      // his feet 13 to 18 cm under the ground, 18 December 2026.) Never an old copy: a move just baked.
+      const file = name.replace(/ /g, '_');
+      const own = BASE_BODY !== 'hero_clean' && BASE_BODY !== 'none' ? await fetch(`/assets/hero/moves/${BASE_BODY}/${file}.json`, { cache: 'no-store' }) : null;
+      const ok = own?.ok && (own.headers.get('content-type') ?? '').includes('json');
+      baked.set(name, await (ok ? own! : await fetch(`/assets/hero/moves/${file}.json`, { cache: 'no-store' })).json());
+    }
     return baked.get(name)!;
   };
   /** Where each bone is turned at a time through a move: between the two frames either side, turned smoothly. */
@@ -349,12 +360,14 @@ export async function startMoveStage(): Promise<void> {
         { move: 'eat a high berry', start: 11.0 },
       ],
       length: 16.5,
+      // From his left, a little behind, across him to the bush on his right: the game's bush is 1.8 m across, and from in
+      // front of him on his right, where the camera was for a bush of 40 cm, it stood between him and the camera.
       camera: (t) =>
         t < 4.9
-          ? { from: dolly(t, 0, 4.9, V(-2.2, 1.0, 2.3), V(-1.5, 1.15, 1.9)), to: V(-0.12, 0.98, 0.25), fov: 30 }
+          ? { from: dolly(t, 0, 4.9, V(1.7, 2.0, 2.5), V(1.4, 1.95, 2.3)), to: V(-0.1, 0.95, 0.3), fov: 40 }
           : t < 11.0
-            ? { from: dolly(t, 4.9, 11.0, V(-2.1, 0.55, 1.6), V(-1.6, 1.0, 2.2)), to: V(-0.12, 0.7 + 0.25 * smooth((t - 7) / 2), 0.25), fov: 32 }
-            : { from: dolly(t, 11.0, 16.5, V(-2.0, 0.75, 2.5), V(-1.5, 0.95, 2.2)), to: V(-0.1, 1.15, 0.25), fov: 32 },
+            ? { from: dolly(t, 4.9, 11.0, V(1.6, 1.8, 2.3), V(1.5, 1.9, 2.1)), to: V(-0.15, 0.55 + 0.35 * smooth((t - 7) / 2), 0.3), fov: 42 }
+            : { from: dolly(t, 11.0, 16.5, V(2.4, 1.5, 1.1), V(2.2, 1.5, 0.9)), to: V(-0.1, 1.3, 0.3), fov: 42 },
       set: ['bush', 'belt'],
     },
     axe: {
@@ -473,21 +486,16 @@ export async function startMoveStage(): Promise<void> {
     if (sc.set.includes('bush')) {
       const m = propAt(b, 'bush', local);
       if (m) {
-        const at = new THREE.Vector3().setFromMatrixPosition(m);
         const one = bush.clone();
-        // The berry hangs on the front of it.
-        one.position.copy(at).add(V(-0.02, 0.02, 0.17));
-        one.scale.setScalar(0.17);
+        m.decompose(one.position, new THREE.Quaternion(), new THREE.Vector3());
+        one.position.y = 0;
+        // (A move keeps where a thing is and its turn, not its size: the bush's comes from where its fruit hung, as it was
+        // made, food.ts bushFor. Drawn at its own size, the high berry's bush was waist high and he picked from the air.)
+        const fruit = propAt(b, 'berry', 0);
+        one.scale.setScalar(fruit ? bushFor(new THREE.Vector3().setFromMatrixPosition(fruit)).scale : 1);
+        one.position.add(hero.position);
         scene.add(one);
         bushes.push(one);
-        if (at.y > 0.6) {
-          // Up off the ground it is a small tree, or a tall bush, on a stem.
-          const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.05, at.y, 7), new THREE.MeshStandardMaterial({ color: 0x5b4632, roughness: 1 }));
-          stem.position.set(at.x - 0.02, at.y / 2, at.z + 0.24);
-          stem.castShadow = true;
-          scene.add(stem);
-          bushes.push(stem);
-        }
       }
     }
     // The slime: on the ground where the move has it, or in his hands as it is held.
@@ -571,6 +579,15 @@ export async function startMoveStage(): Promise<void> {
 
   const api = {
     scenes: Object.keys(SCENES),
+    /** His body's skinned mesh, as posed now: for measuring the skin (scripts/runs/stage-feet.js, feet on the ground). */
+    skin: () => {
+      let found: THREE.SkinnedMesh | null = null;
+      body.traverse((o) => {
+        const m = o as THREE.SkinnedMesh;
+        if (m.isSkinnedMesh && !m.name.endsWith('_outline') && (!found || m.geometry.attributes.position.count > found.geometry.attributes.position.count)) found = m;
+      });
+      return found;
+    },
     /** A bone of his body, by its name without the rig's prefix: for measuring (scripts/runs/gait-fidelity.js). */
     bone: (name: string) => [...bones.values()].find((b) => b.name.replace(/^mixamorig:?/, '') === name) ?? null,
     /** Put him as a baked move has him at a time, with nothing else: for measuring. */

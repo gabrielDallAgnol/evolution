@@ -22,6 +22,7 @@ import { tidySkinWeights } from './skinWeights';
 import { SkinStrain } from './skinStrain';
 import { BODY_LIMITS, TWO_HAND_HOLD } from './bodyModel';
 import { PLACEHOLDER_TOOLS } from './equipment';
+import { bushFor, BERRY } from './food';
 import { PoseRig, SEAT_FRONT, badness, clonePose, lerpPose, type Broken, type Pose, type Reading } from './poseRig';
 import { SkinInside } from './poseSkin';
 
@@ -1368,7 +1369,7 @@ export async function startPoseLab(): Promise<void> {
     scene.add(object);
     extras[name] = object;
   };
-  addExtra('berry', new THREE.Mesh(new THREE.SphereGeometry(0.013, 12, 8), new THREE.MeshStandardMaterial({ color: 0x5a1f6e, roughness: 0.35 })));
+  addExtra('berry', new THREE.Mesh(new THREE.SphereGeometry(BERRY, 12, 8), new THREE.MeshStandardMaterial({ color: 0xe0283c, roughness: 0.35 })));
   addExtra('bush', new THREE.Mesh(new THREE.IcosahedronGeometry(1, 2), new THREE.MeshStandardMaterial({ color: 0x3f6b35, roughness: 0.9, flatShading: true })));
   addExtra('axe', PLACEHOLDER_TOOLS.find((t) => t.id === 'axe')!.build!());
   addExtra('slime', new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), new THREE.MeshStandardMaterial({ color: 0x3fa9f8, roughness: 0.2, transparent: true, opacity: 0.85 })));
@@ -1577,17 +1578,20 @@ export async function startPoseLab(): Promise<void> {
       }
       // (At his waist it hangs a little further out: nearer, the forearm brushes his belly on the way.)
       const berry = height < 1.2 ? V(-0.22, height, 0.42) : V(-0.13, height, 0.36);
-      const bush = berry.clone().add(V(-0.02, 0.02, 0.2));
-      propState.bush = { to: 'world', m: placed4(bush).multiply(new THREE.Matrix4().makeScale(0.2, 0.2, 0.2)) };
+      // The game's own bush, with the fruit on its side toward him (food.ts bushFor); its lobes are what the hand keeps
+      // out of. (It was a ball of 19 cm drawn on the stage as green spheres: 18 December 2026.)
+      const real = bushFor(berry);
+      propState.bush = { to: 'world', m: placed4(real.at).multiply(new THREE.Matrix4().makeScale(real.scale, real.scale, real.scale)) };
       propState.berry = { to: 'world', m: placed4(berry) };
-      inTheWay = roundThing(bush, 0.19);
+      inTheWay = real.shape;
       keys.push(keyNow('stands', 0, null, none));
       const from = [V(0, 0, -1), V(0, 0.5, -1), V(0, -0.6, -1), V(0.5, 0.2, -1), V(0, 1, -0.4), V(-0.5, 0, -1), V(-0.4, -0.5, -1), V(0.3, -0.4, -1)];
-      const offered = [0, 1.57, 3.14, -1.57].flatMap((turn) => from.map((f) => pinch(1, berry, 0.013, f, turn)));
+      // (One of the fruit's berries, the game's size: 2.6 cm across the radius, where it was 1.3.)
+      const offered = [0, 1.57, 3.14, -1.57].flatMap((turn) => from.map((f) => pinch(1, berry, BERRY, f, turn)));
       // Low, the left hand slides down its thigh as he goes down (hanging, it goes into the thigh).
       if (height < 0.5) goDown(keys, offered, 'reaches it', 1.1, 3);
       else reachTo(keys, 1, offered, 'reaches it', height > 1.2 ? 0.9 : 0.75);
-      fingersSaid = grasp(roundThing(berry, 0.013));
+      fingersSaid = grasp(roundThing(berry, BERRY));
       keys.push(keyNow('closes on it', 0.18, null, none));
       attach('berry', { palm: 1 });
       fingersSaid = '';
@@ -1633,7 +1637,7 @@ export async function startPoseLab(): Promise<void> {
       // Every way the fingers can come at it from in front, below or his right side, turned every way: the one that costs the arm least is taken.
       const ways: THREE.Vector3[] = [];
       for (const x of [-1, -0.5, 0, 0.4]) for (const y of [-1, -0.5, 0, 0.5]) for (const z of [0, 0.5, 1]) if (x || y || z) ways.push(V(x, y, z).normalize());
-      const toMouth = [0, 0.8, 1.57, 2.4, 3.14, -2.4, -1.57, -0.8].flatMap((turn) => ways.map((f) => pinch(1, at, 0.013, f, turn)));
+      const toMouth = [0, 0.8, 1.57, 2.4, 3.14, -2.4, -1.57, -0.8].flatMap((turn) => ways.map((f) => pinch(1, at, BERRY, f, turn)));
       // From over his head, down in front of his face first: straight to the mouth the elbow swings out past its range.
       // (Held as it was picked: turned to a new way of holding on the way down, the forearm rolls over past its end.)
       // The fingers come to his lips: the hand rests against his face, as a hand on his knee rests on it.

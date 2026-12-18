@@ -357,3 +357,43 @@ person's ordinary motion broken; set those from people, not from the lab's own p
 The pane saves no downloads. Mixamo's export still runs: after Download, its `monitor` call answers with a link to the
 file, good for five minutes, which `curl` fetches. (The page itself can neither fetch that link nor send to this
 computer.)
+
+## Flowing through the keys, and the stage with the game's own things (18 December 2026)
+
+The owner: "he is just transitioning between the key positions; make it more constant and fluid", and on the films,
+the log on its end, berries that were not the game's, feet in the ground.
+
+**Flowing.** Every piece between two keys eased in and out on its own, so a move went pose, stop, pose, stop. Now
+(`poseAt`, `FLOW`) he goes on through every key but where something is taken or let go, where he holds a pose (a key no
+further than 1 cm of the body's places from the one before or after: holding the stretch on his toes), and keys marked
+`stop`. Along the same straight way between keys as before, so the poses the rules judged are the ones he passes through,
+timed by how far the solved body goes (hips twice, hands, fingertips, elbows, feet, knees, head) and easing over 0.4 s at
+each end of a stretch. `?keyed` shows the old way.
+
+- Tried first and not kept: curving through every key (Catmull-Rom, as `through` does). The curve cut the corners
+  where the arms keep clear of the body: 27 to 69 frames broken in a move. Then pacing by the pose's own numbers (the
+  hand's place, the hips): an aimed hand and arms let hang are only wishes in a pose, so a piece where only they moved
+  looked like no way at all, got no time, and jumped in one frame. Measured on the solved body, the jumps went.
+- Pulses (the body slowing under 60% of the speed before and after, and going on), keyed then flowing: drawing the axe 5
+  then 0, putting it back 5 then 0, looking at his hand 3 then 0, the slime 7 then 3, the berry 11 then 7. No frame newly
+  broken. Kept keyed until their own faults are mended (flowing made them worse): sitting and standing up (14 and 46
+  broken), the rabbit (12 and 63), the low berry (9 and 39), and the log, timed by hand (the log 3.4 cm in a thigh, was 2.8).
+- The dry bake (`scratch`-level, `bake-dry.js`) prints stops, pulses and one-frame spikes for every move.
+
+**The stage played the old body's moves.** It read `moves/<name>.json` whatever the body: on hero_base his hips stood
+17 cm low and the skin of his feet was 13 to 18 cm in the ground. It now reads `moves/<body>/` first, as the game does,
+and the feet are on the ground (0 cm) in every scene; `__STAGE__.skin()` gives his skinned body for measuring that.
+(The stage's walk scene still dips a toe 4 cm: it plays the pose lab's baked walk, which the game no longer uses on
+hero_base.) Every film made on the stage before this was of the old moves.
+
+**The game's own things.** The log is `land/log_oak.glb` (woodcutting.ts `makeLog`); the lab's log is a cylinder given a
+quarter turn to lie along x, and the stage gave it that turn again, standing it on end. The bush is `land/bush_a.glb`
+and the fruit three berries of 2.6 cm with the game's ink line (food.ts). `bushFor(fruit)` in food.ts says where the
+game's bush stands with a fruit on its side toward him, and its lobes as a shape: the lab keeps the hand out of them,
+and the stage draws the bush there. The berry moves are now made with the game's berry (2.6 cm, was 1.3): the waist
+berry breaks nothing (was 1 frame), the high berry at most 43% (was 65%). The berries' camera looks from ahead on his
+left, over the bush: from his right, in front, the game's bush (1.8 m across) stood between him and the camera.
+
+**Not real yet: the high berry.** The game's bushes are 0.87 to 1.19 m tall, so no fruit hangs at 1.5 m. `bushFor` makes
+a bush 1.58 times its size to hold it, and says so. Either the high berry goes (or comes down to the top of a bush), or
+something taller in the game bears fruit: the owner's to choose.
