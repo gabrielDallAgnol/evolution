@@ -26,6 +26,8 @@ import { PoseRig, SEAT_FRONT, badness, clonePose, lerpPose, type Broken, type Po
 import { SkinInside } from './poseSkin';
 
 const DEG = THREE.MathUtils.RAD2DEG;
+/** Moves flow through their keys (poseAt); `?keyed` stops at every key as before, to compare. */
+const FLOWING = typeof location === 'undefined' || !new URLSearchParams(location.search).has('keyed');
 const PRESETS = ['stand', 'squat', 'bend', 'reach up', 'reach forward', 'one leg', 'sit', 'sit on the floor', 'take from the floor'];
 
 interface Handle {
@@ -1318,6 +1320,11 @@ export async function startPoseLab(): Promise<void> {
      * four seconds, and read as robotic). Leave it off where a hand comes onto something, and at the end.
      */
     through?: boolean;
+    /**
+     * He comes to rest at this key even though moves flow (FLOW): where going on through it breaks a rule. A key where
+     * something is taken or let go is a stop without being marked.
+     */
+    stop?: boolean;
   }
   let holding: Thing = null;
   // ----- Other things, and the actions made with them (docs/hero-moves.md) -----
@@ -2149,9 +2156,69 @@ export async function startPoseLab(): Promise<void> {
     }
     return at(y1, y2, (lo + hi) / 2);
   };
+  /**
+   * A stretch's time bent to its pace: it gets going and comes to rest over at most EASE_SECONDS at each end, and goes at
+   * one pace between, as a person moves (smoothstep speed at the ends; the share of the way, 0..1, for a share of time).
+   */
+  const EASE_SECONDS = 0.4;
+  const paced = (x: number, seconds: number): number => {
+    const r = Math.min(0.5, EASE_SECONDS / Math.max(seconds, 1e-3));
+    const S = (u: number) => u * u * u - (u * u * u * u) / 2; // the way gone at smoothstep speed, after u of the ramp
+    const whole = 1 - r;
+    if (x <= r) return (r * S(x / r)) / whole;
+    if (x >= 1 - r) return (whole - r * S((1 - x) / r)) / whole;
+    return (r / 2 + (x - r)) / whole;
+  };
+  /**
+   * Where the body is at a key, solved once: hands, fingertips, elbows, feet, knees, hips and head. A pose says some of it
+   * only as wishes (an aimed hand, arms let hang), so how far the body goes between two keys is measured on it solved.
+   */
+  const PLACES = ['Hips', 'Head', 'LeftHand', 'RightHand', 'LeftHandIndex3', 'RightHandIndex3', 'LeftHandThumb3', 'RightHandThumb3', 'LeftForeArm', 'RightForeArm', 'LeftFoot', 'RightFoot', 'LeftLeg', 'RightLeg'];
+  const placesOf = new WeakMap<Key, THREE.Vector3[]>();
+  const keyPlaces = (k: Key): THREE.Vector3[] => {
+    let got = placesOf.get(k);
+    if (!got) {
+      rig.solve(clonePose(k.pose));
+      got = PLACES.map((n) => rig.at(n));
+      placesOf.set(k, got);
+    }
+    return got;
+  };
+  /** How far the body goes from one key to the next, in metres summed over its places (the hips counted twice). */
+  const keyApart = (a: Key, b: Key): number => keyPlaces(a).reduce((sum, p, n) => sum + p.distanceTo(keyPlaces(b)[n]) * (n === 0 ? 2 : 1), 0);
+  /** Under this, a key is the pose before it held: a pause he means (holding the stretch), and stopped at. */
+  const HELD = 0.01;
   /** The pose at a time through an action: between two keys, with the ease of a hand's own movement. */
+  /**
+   * Moves that still stop at every key: flowing made their faults worse (18 December 2026, broken frames keyed and
+   * flowing): sitting 14 and 46, standing up 23 and 46, the rabbit 12 and 63, the low berry 9 and 39. Each rests a hand
+   * on a thigh as he goes down, or rocks back onto the ground, where the rules already fail; fix those, then let them flow.
+   */
+  // (The log's lift was timed by hand, its way through marked key by key (`through`), on 17 December: flowing, the log
+  // pressed 3.4 and 3.9 cm into a thigh where it had 2.8 and 2.3.)
+  const STILL_KEYED = ['sit on the floor', 'stand up from the floor', 'feed the rabbit', 'eat a low berry', 'pick up the log', 'put the log down'];
+  const keyedMoves = new WeakSet<Key[]>();
   const poseAt = (keys: Key[], t: number): { q: Pose; held: Thing; offset: THREE.Vector3; key: string } => {
-    const goesOn = (j: number) => keys[j]?.through === true && j > 0 && j < keys.length - 1;
+    const FLOW = FLOWING && !keyedMoves.has(keys);
+    // Moves flow (FLOW): he goes on through every key but those where something is taken or let go, and those marked
+    // `stop`. With every key a stop, as before 18 December 2026 (`?keyed`), he went from pose to pose, easing in and out of
+    // each: the owner saw him "just transitioning between the key positions".
+    const touches = (j: number) => {
+      const [k, next] = [keys[j], keys[j + 1]];
+      if (!k || !next) return false;
+      if (k.held !== next.held) return true;
+      const held = (x?: Attach) => !!x && (x.to === 'palm' || x.to === 'bone' || x.to === 'gone');
+      for (const name of new Set([...Object.keys(k.props ?? {}), ...Object.keys(next.props ?? {})])) if (held(k.props?.[name]) !== held(next.props?.[name])) return true;
+      return false;
+    };
+    // `through`: a curve through the key (Catmull-Rom). Flowing (FLOW): the same straight way from pose to pose as keyed,
+    // only not slowing to a stop at the key. (Curved through every key, the corners were cut where the arms keep clear of
+    // the body and the rules were broken in 27 to 69 frames of a move: the poses on the straight way are the ones judged.)
+    const curved = (j: number) => j > 0 && j < keys.length - 1 && keys[j]?.through === true;
+    // (A key held, the same pose as the one before or after it, is a pause he means: stopped at, and held.)
+    const holds = (j: number) => keyApart(keys[j - 1], keys[j]) < HELD || keyApart(keys[j], keys[j + 1]) < HELD;
+    const flows = (j: number) => j > 0 && j < keys.length - 1 && FLOW && !keys[j].stop && !touches(j) && !holds(j);
+    const goesOn = (j: number) => curved(j) || flows(j);
     const startOf = (j: number) => keys.slice(1, j + 1).reduce((sum, k) => sum + k.seconds, 0);
     const segmentAt = (time: number) => {
       let [i, from] = [1, 0];
@@ -2166,8 +2233,23 @@ export async function startPoseLab(): Promise<void> {
       while (goesOn(s)) s--;
       while (goesOn(e)) e++;
       const [ts, te] = [startOf(s), startOf(e)];
-      t = ts + cubicEase(STRETCH_EASE, Math.min(1, Math.max(0, (t - ts) / Math.max(te - ts, 1e-3)))) * (te - ts);
-      ({ i, from } = segmentAt(t));
+      const x = Math.min(1, Math.max(0, (t - ts) / Math.max(te - ts, 1e-3)));
+      if (FLOW && !keys.slice(s + 1, e).some((k) => k.through)) {
+        // Gone at one pace along the way the keys make, whatever time each piece was given: each piece's share of the
+        // stretch is its share of the way. (Timed by the keys, the pace jumped where a short piece went far beside a long
+        // one that went little: the slime went from its fastest to nearly still in two frames.)
+        const lengths = keys.slice(s + 1, e + 1).map((k, n) => Math.max(1e-4, keyApart(keys[s + n], k)));
+        const whole = lengths.reduce((sum, l) => sum + l, 0);
+        let along = paced(x, te - ts) * whole;
+        let n = 0;
+        while (n < lengths.length - 1 && along > lengths[n]) along -= lengths[n++];
+        i = s + 1 + n;
+        from = startOf(i - 1);
+        t = from + Math.min(1, along / lengths[n]) * keys[i].seconds;
+      } else {
+        t = ts + (FLOW ? paced(x, te - ts) : cubicEase(STRETCH_EASE, x)) * (te - ts);
+        ({ i, from } = segmentAt(t));
+      }
     }
     const [a, b] = [keys[i - 1], keys[i]];
     const u = Math.min(1, Math.max(0, (t - from) / Math.max(b.seconds, 1e-3)));
@@ -2187,7 +2269,9 @@ export async function startPoseLab(): Promise<void> {
       propsNow = out;
     }
     movingNow = b.moving === true;
-    if (!goesOn(i - 1) && !goesOn(i)) return { q: lerpPose(a.pose, b.pose, ease), held: ease > 0.5 ? b.held : a.held, offset: a.offset.clone().lerp(b.offset, ease), key: b.name };
+    // Within a flowing stretch the time is already paced (above): the way between two keys is gone at that pace.
+    const k = goesOn(i - 1) || goesOn(i) ? u : ease;
+    if (!curved(i - 1) && !curved(i)) return { q: lerpPose(a.pose, b.pose, k), held: k > 0.5 ? b.held : a.held, offset: a.offset.clone().lerp(b.offset, k), key: b.name };
     // Through a key he goes on through: a curve that passes the key at the speed of the way from the key before it to
     // the one after (Catmull-Rom's). At the ends of the stretch it leaves and arrives at the speed of its first and last
     // piece, since the stretch's ease (above) does the starting and stopping. As a Bezier curve from `a` to `b`, its
@@ -2197,8 +2281,8 @@ export async function startPoseLab(): Promise<void> {
     const lean = <T,>(lerpT: (x: T, y: T, k: number) => T, O: T, P: T, Q: T, sh: number) => lerpT(lerpT(P, Q, sh / (1 + sh)), O, -sh);
     const share = (j: number) => h / (3 * Math.max(startOf(j + 1) - startOf(j - 1), 1e-3));
     const curve = <T,>(lerpT: (x: T, y: T, k: number) => T, at: (k: Key) => T): T => {
-      const c1 = goesOn(i - 1) ? lean(lerpT, at(keys[i - 2]), at(a), at(b), share(i - 1)) : lerpT(at(a), at(b), 1 / 3);
-      const c2 = goesOn(i) ? lean(lerpT, at(keys[i + 1]), at(b), at(a), share(i)) : lerpT(at(b), at(a), 1 / 3);
+      const c1 = curved(i - 1) ? lean(lerpT, at(keys[i - 2]), at(a), at(b), share(i - 1)) : lerpT(at(a), at(b), 1 / 3);
+      const c2 = curved(i) ? lean(lerpT, at(keys[i + 1]), at(b), at(a), share(i)) : lerpT(at(b), at(a), 1 / 3);
       const [p, q, r] = [lerpT(at(a), c1, u), lerpT(c1, c2, u), lerpT(c2, at(b), u)];
       return lerpT(lerpT(p, q, u), lerpT(q, r, u), u);
     };
@@ -2212,6 +2296,11 @@ export async function startPoseLab(): Promise<void> {
   const lengthOf = (keys: Key[]) => keys.reduce((sum, k) => sum + k.seconds, 0);
   /** An action's keys, built if they are not yet; putting the log down is picking it up gone through backwards. */
   const keysOf = (name: string): Key[] => {
+    const keys = keysOfMove(name);
+    if (STILL_KEYED.includes(name)) keyedMoves.add(keys);
+    return keys;
+  };
+  const keysOfMove = (name: string): Key[] => {
     const backward = BACKWARD[name];
     if (backward) {
       const up = acts.get(backward) ?? build(backward);
