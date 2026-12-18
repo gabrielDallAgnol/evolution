@@ -102,8 +102,6 @@ does not happen again. The full guide is [docs/character-checks.md](docs/charact
 | **Gait comparison** | `npm run play -- run=scripts/runs/gait-fidelity.js`, beside `"?stage" run=scripts/runs/gait-baked.js` | The walk and run measured as the game plays them and as baked: bob, pelvis and shoulder turn, knee, thigh, foot, arm swing. Run it after any change to a stride or to the animator's layers; the stage alone hides what the game does to a move. See [docs/hero-moves.md](docs/hero-moves.md#measured-in-the-game-16-december-2026). |
 | **Gait against real people** | `npm run check:gait` | His baked walk and run beside 18 real walks and runs (CMU) on his own skeleton, measured the same way over a step: each measure in their standard deviations, worst first, and charts in `scratch/gait/`. Run it before and after any change to a stride. The walk itself is made from them: `npm run play -- "?pose" run=scripts/runs/gait-from-real.js`. See [docs/gait-reference.md](docs/gait-reference.md). |
 | **Jumps in a move** | `node scripts/motion/jumps.mjs [move.json]`, and `__STAGE__.film('side')` in `?stage` | Frames of a baked move where a bone turns much more than the frames either side (what reads as jumping), and the walk and run filmed from exactly his side. See [docs/gait-reference.md](docs/gait-reference.md#jumps-and-a-back-held-still-17-december-2026). |
-| **Beside the drawings** | `npm run play -- "?stage" run=scripts/runs/gait-sheet.js` (`__STAGE__.sheet(name)`) | His walk and run under the owner's drawings of them (`public/assets/reference/hero_clean/gait/`), six moments from the side, front and back, on white at the drawing's size: `scratch/gait/sheet_walk.png`, `sheet_run.png`. See [docs/gait-reference.md](docs/gait-reference.md#beside-the-drawings-17-december-2026). |
-| **Points on drawings, and fitting to them** | `npm run play -- "?stage" run=scripts/runs/drawing-points.js`, then `npm run play -- "?pose" run=scripts/runs/fit-to-drawing.js` | MediaPipe's pose landmarker finds the body's points on a drawing (`public/assets/reference/hero_clean/gait/<move>_points.json`, checked in `scratch/gait/points_<move>.png`); the fit bends his stride toward the drawing's side row and bakes it through the rules. The model file goes in `evolution-3d/models/`. See [docs/gait-reference.md](docs/gait-reference.md#fitted-to-the-drawings-17-december-2026). |
 | **Log contact** | `npm run play -- "?trials" run=scripts/runs/log-contact.js` | In the game: each palm's distance from its end of the log when it is taken, the log's jump, and how deep the real skin of hands and arms is in it while lifted and carried. Run it after any change to taking or carrying. |
 | **Baked uses, as a player** | `npm run check:uses` | Every use played as a baked move, tried as a player does: walked or run up from random places, E pressed on the way, uneven frames. All must be taken. Run it before showing any use to the owner. See [docs/baked-uses.md](docs/baked-uses.md). |
 | **Log sweep** | `npm run play -- "?trials" run=scripts/runs/log-sweep.js` (`&sweep=round` or `&sweep=nudged`) | The log taken from eight sides, turned five ways, and moved as he arrives: taken or not, how far the palms are at the touch and when it rises, and what he had to slide or shuffle to put it right. Run it after any change to taking a thing. |
@@ -113,7 +111,6 @@ does not happen again. The full guide is [docs/character-checks.md](docs/charact
 | **Play from a command** | `npm run play -- at=-160,1.2 look=1.35,0.3,5 shot=pool` | Pictures, frame times and the hero's checks with no window and no server. `check=verify twice` proves a check comes out the same; `view=x,y,z,tx,ty,tz` puts the camera anywhere (the cliff from the valley); `sheet=prefix` makes a contact sheet of a move. Another session already playing? Set `PLAY_PORT=5191`. See [docs/playing-from-a-command.md](docs/playing-from-a-command.md). |
 | **Animation check** | http://localhost:5173/?verify | Plays the hero through everything (about 3.5 minutes) and reports meshes inside the body, joints past their range, hands that miss, jumps, and skin crushed past 550 triangles (the clay look). |
 | **Motion measure** | `npm run play -- "?trials" run=scripts/runs/motion.js` | How natural a use is, in numbers: the hand's path and its pushes of speed, how far each joint turned, how far apart the joints start, the free hand; and a film from the side of the working hand. Use it before saying a new way to take or use something is done. See [docs/interactions.md](docs/interactions.md#what-makes-a-use-look-natural-and-how-to-tell). |
-| **Recorded motion (tryout)** | `?clips`; `scripts/motion/survey.js`, `try-clip.js`, `tryout.js` | The hero's uses from the CMU motion capture set (in `evolution-3d/cmu`), converted onto his skeleton: find the seconds wanted, look at a recording on the hero, compare a use with and without. See [docs/animation-pipeline.md](docs/animation-pipeline.md#the-tryout-15-december-2026). |
 | **Skin strain** | `npm run play -- run=scripts/runs/skin-strain.js`, and the `skin:` line in `?lab` | How many of the body's triangles are crushed or stretched in a pose, by bone, eating and drinking. `?rawweights` shows the weights as Blender made them, to compare. See [docs/character-checks.md](docs/character-checks.md#the-skin-in-a-crouch-why-eating-and-drinking-look-like-clay). |
 | **Movement check** | `npm run check:creatures` | How every creature moves, in a second: gravity, speed in the air, starts and stops, sliding or floating feet, frame rate; for what swims or flies, going sideways or gaining speed with no stroke. Run it after any change to a creature, and before calling a new one done. See [docs/creature-checks.md](docs/creature-checks.md). |
 | **Hero's movement** | http://localhost:5173/?moves | The same questions asked of the hero, on the skin of his soles: sliding feet, starts and stops, frame rate. About 10 seconds. See [docs/creature-checks.md](docs/creature-checks.md#the-hero). |
@@ -124,16 +121,14 @@ does not happen again. The full guide is [docs/character-checks.md](docs/charact
 | **Stress stage** | `npm run stress -- lift`, `npm run stress -- pick` | One interaction from many places, on a bare floor: the thing at each height, the hero coming from each side. A table of where it holds and breaks, and a picture of every case at the moment he takes hold. Run it before saying a way of taking or using something is done; one case at his feet proves little. See [docs/interaction-stress.md](docs/interaction-stress.md). |
 | **Mixamo as a baked move** (rules not yet fair to recordings) | `npm run play -- "?pose&body=hero_base&file=<file>&clip=<clip>&name=<move>" run=scripts/runs/bake-mixamo.js` | A Mixamo download made on the body's rig, converted by `tools/blender/body_clips.py --fingers --out`, judged frame by frame by the pose lab's rules and baked with `&save=1`. Read [docs/hero-moves.md](docs/hero-moves.md#recordings-from-mixamo-as-baked-moves-scriptsrunsbake-mixamojs) first: the rules misread real motion. |
 | **Gait speed sweep** | `npm run play -- "?body=hero_base&gaitspeed=run:4.3" check=moves` | Sets the speed at which a body's own walk or run stands its foot still, to try a row of them against the movement check. See [docs/character-checks.md](docs/character-checks.md#the-runs-speed-found-by-the-movement-check-18-december-2026). |
-| **Clip workshop** (begun, not yet making good clips) | `npm run fit:lift` | Fits a recording to the hero's own body within the limits of `src/game/bodyModel.ts`, measured on his real skin: prints the fit and its report beside the recording as it was, and films it. Read [docs/clip-workshop.md](docs/clip-workshop.md) first: it keeps limits but does not yet know what looks like a person. |
 | **Hair from VRoid** | `tools/blender/fit_vrm_hair.py`; `?hair=<style>`; `npm run play -- run=scripts/runs/hair-mesh.js size=700x700` | Ready-made anime hair from a VRoid Studio `.vrm`, fitted to a bald head with its own locks, texture and shine, coloured as the hero's in the game; and how it swings through a run, a stop and a turn. See [docs/vroid-hair.md](docs/vroid-hair.md). |
 | **Asset check** | `npm run check:assets` | Triangle and texture budgets, clips, sockets, bones. |
-| **A body of other proportions** | `?body=hero_base`; `build_tier.py --fit-skeleton`; `tools/sheet/*.py`; `npm run play -- "?lab&body=hero_base" run=scripts/runs/body-look.js` | A body drawn with a person's proportions on a skeleton moved to its joints: correcting a drawing's proportions by measure, fitting every joint, the joints file the game moves the skeleton by, and the file for Mixamo. See [docs/character-checks.md](docs/character-checks.md#a-body-of-other-proportions). |
+| **A body of other proportions** | `?body=<id>` (the hero's, hero_base, is the default); `build_tier.py --fit-skeleton`; `tools/sheet/*.py`; `npm run play -- "?lab&body=hero_base" run=scripts/runs/body-look.js` | A body drawn with a person's proportions on a skeleton moved to its joints: correcting a drawing's proportions by measure, fitting every joint, the joints file the game moves the skeleton by, and the file for Mixamo. See [docs/character-checks.md](docs/character-checks.md#a-body-of-other-proportions). |
 | **Turnaround check** | `python3 tools/check_turnaround_sheet.py <sheet> --strict` | Checks a 2×2 creature model sheet for `#FFFFFF` margins, height/width parity, front/back symmetry and mirrored opposite side views; `--slice` outputs centered `front/back/left/right` PNGs for `image_to_3d.sh`. |
 | **Wood sheet** | `Blender -b --factory-startup --python tools/blender/wood_sheet.py` | The hero beside every piece of wood he builds with (log, half log, rail, stick), to scale, from the game's own log: the sheet sent with the prompts for having furniture designed. See [docs/house-building.md](docs/house-building.md#having-the-furniture-designed-and-drawn). |
 | **Book lab** | http://localhost:5173/?book, `npm run play -- "?book" run=scripts/runs/book-turn.js size=1280x800` (also `book-pullback.js`, `book-thick.js`, `book-boards.js`, `book-spine.js`) | A book alone in 3D on a table (LeafThrough, pages drawn by `bookPages.ts`, hard covers by `bookBoards.ts`): drag a page by its corner, step and slow time, fixed views (reading, low, corner, top). From a script, `__BOOK__.drag(from, to, seconds)` films a turn into a contact sheet. See [docs/house-building.md](docs/house-building.md#the-book-in-3d-leafthrough-and-the-book-lab-17-december-2026). |
 
-Useful switches: `?oldposture` plans the squat and bend for lifting and picking up as before 15 December 2026, to set beside the new (`npm run play -- "?oldposture" check=verify`); `?hour=21` starts the game at that hour (the checks stay at noon); `?trials` lays out the things to try (mushroom, apple, jar, log) as `?lab` and `?verify` do; `?lab=elbows` starts on another joint; `?lab&body=file` and `?verify&body=file`
-use the body in the hero's own file, to compare; `?lab&gear=scavenger` shows a gear tier; `?oldmoves` plays the walk, run and stand from the hero's file instead of the baked ones, and the old log lift. In play, keys 6 to 0 and Y, U, I, O try the baked moves where he stands (docs/hero-moves.md).
+Useful switches: `?oldposture` plans the squat and bend for lifting and picking up as before 15 December 2026, to set beside the new (`npm run play -- "?oldposture" check=verify`); `?hour=21` starts the game at that hour (the checks stay at noon); `?trials` lays out the things to try (mushroom, apple, jar, log) as `?lab` and `?verify` do; `?lab=elbows` starts on another joint; `?body=<id>` tries another body built the same way (the hero's is hero_base); `?keyed` in `?pose` bakes a move stopping at every key, as before 18 December 2026, to compare. In play, keys 6 to 0 and Y, U, I, O try the baked moves where he stands (docs/hero-moves.md).
 
 In the lab, `go to` also has `fruit bush` and `pool`, and `use` then eats or drinks.
 
@@ -178,15 +173,15 @@ A body is built from four drawings (front, back, left, right) onto the hero's ow
 every clip works on it unchanged:
 
 ```bash
-for v in front back left right; do cp public/assets/reference/hero_clean/$v.png evolution-3d/raw/hero_clean_$v.png; done
+for v in front back left right; do cp public/assets/reference/hero_base/$v.png evolution-3d/raw/hero_base_$v.png; done
 ```
 
 ```bash
-tools/image_to_3d.sh hero_clean 1234 384 "front back left right"
+tools/image_to_3d.sh hero_base 1234 384 "front back left right"
 ```
 
 ```bash
-/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python-exit-code 1 --python tools/blender/build_tier.py -- --name hero_clean --bare-wrists --preview --strict
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python-exit-code 1 --python tools/blender/build_tier.py -- --name hero_base --bare-wrists --fit-skeleton --preview --strict
 ```
 
 - `tools/image_to_3d.sh` uploads the drawings to a public image-to-3D service. Ask before
@@ -198,10 +193,13 @@ tools/image_to_3d.sh hero_clean 1234 384 "front back left right"
   and a plain white background.
 - `--bare-wrists` is for a body with no wrist wraps: it joins hand and arm as one skin. Leave it
   off when a wrap or a cuff hides where the hand goes on.
-- The body the hero wears with no gear on is `BASE_BODY` in `src/game/bodySkeleton.ts`: since 18 December 2026
-  `hero_base` (`public/assets/armour/set_hero_base.glb`) with the VRoid hair (docs/vroid-hair.md); `?body=hero_clean`
-  gives the body before it. The skeleton, clips and sockets stay in
-  `public/assets/hero/hero_master.glb`.
+- The hero's body is `BASE_BODY` in `src/game/bodySkeleton.ts`: hero_base, at a person's proportions
+  (`public/assets/armour/set_hero_base.glb` and its joints file). His moves are in `public/assets/hero/moves/hero_base/`,
+  his walk and run from Mixamo in `public/assets/hero/clips/hero_base.glb`, his hair from VRoid (docs/vroid-hair.md). The skeleton, the tool sockets and the attacks,
+  roll, jump, block and hit stay in `public/assets/hero/hero_master.glb`.
+- The first hero (hero_clean, 3.5 heads tall), his moves, his drawings and the four gear tiers drawn for him were
+  removed on 18 December 2026, with the tools that served only them (`?oldmoves`, the CMU `?gait`, the `?clips`
+  tryout, the clip workshop, fitting the walk to his drawings). They are in git history.
 
 ## Where things are written down
 
@@ -230,7 +228,6 @@ tools/image_to_3d.sh hero_clean 1234 384 "front back left right"
 - [docs/gait-reference.md](docs/gait-reference.md): his walk and run measured beside real people's, and what that found.
 - [docs/hero-moves.md](docs/hero-moves.md): the hero's walk, run, rest and actions made in the pose lab and baked into clips: how each is made, its numbers, the stage that films them, and what is left.
 - [docs/interaction-stress.md](docs/interaction-stress.md): the stress stage: how to run it, what `BROKEN` and `odd` mean, and what its first run found about lifting and picking up.
-- [docs/clip-workshop.md](docs/clip-workshop.md): fitting a recording to the hero's body by search: the body description, the fitter, what it found on the lift, and what it still lacks.
 - [docs/strength-plan.md](docs/strength-plan.md): the plan, as prompts in order, for the hero's strength to set how fast he works (and, a little, how he looks).
 - [docs/interactions.md](docs/interactions.md): how the hero takes, holds and uses things: mass and strength, the posture it asks for, and uses written as key poses. Read it before adding a new thing to pick up or use.
 - [docs/water.md](docs/water.md): the pool, the stream and the rain: how they are made, how deep the hero wades, and what swimming will need.

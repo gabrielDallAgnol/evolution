@@ -2,7 +2,7 @@
 // [file.json ...] (default: the log lift and set-down). The body's speed in each frame is how far all its bones turn
 // (and the hips move); a stop is a dip of it under 45% of the move's usual speed, between its start and end.
 import { readFileSync } from 'node:fs';
-const files = process.argv.slice(2).length ? process.argv.slice(2) : ['public/assets/hero/moves/pick_up_the_log.json', 'public/assets/hero/moves/put_the_log_down.json'];
+const files = process.argv.slice(2).length ? process.argv.slice(2) : ['public/assets/hero/moves/hero_base/pick_up_the_log.json', 'public/assets/hero/moves/hero_base/put_the_log_down.json'];
 for (const file of files) {
   const m = JSON.parse(readFileSync(file, 'utf8'));
   const speed = [];

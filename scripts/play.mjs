@@ -147,7 +147,7 @@ const HANDS = `
   window.hold = (keys, s) => { const all = (type) => { for (const code of keys.split('+')) window.dispatchEvent(new KeyboardEvent(type, { code, key: code })); }; all('keydown'); go(s); all('keyup'); };
   window.shots = {};
   // A run= file keeps a file with saves[path] = text: only under scratch/, public/assets/hero/clips/ and moves/, and
-  // public/assets/reference/ (points found on the drawings: scripts/runs/drawing-points.js).
+  // public/assets/reference/.
   window.saves = {};
   window.shot = async (name) => {
     g.step(1 / 60);
@@ -222,7 +222,7 @@ const LAB_PAGE = /^\?(pose|stage)\b/.test(switches);
 async function check(base, what) {
   const [name, only = ''] = what.split(':');
   if (name !== 'verify' && name !== 'moves') throw new Error(`no check called "${name}"`);
-  const page = await open(`${base}/?${name}=${encodeURIComponent(only)}${['armed', 'rawweights', 'clips', 'oldposture', 'oldmoves'].filter((w) => switches.includes(w)).map((w) => `&${w}`).join('')}${['body=\\w+', 'gaitspeed=[\\w:.,]+', 'gait(?![a-z])(?:=[\\w@.,]*)?'].map((k) => (switches.match(new RegExp(`[?&](${k})`)) ?? ['', ''])[1]).filter(Boolean).map((w) => `&${w}`).join('')}`);
+  const page = await open(`${base}/?${name}=${encodeURIComponent(only)}${['armed', 'rawweights', 'oldposture'].filter((w) => switches.includes(w)).map((w) => `&${w}`).join('')}${['body=\\w+', 'gaitspeed=[\\w:.,]+'].map((k) => (switches.match(new RegExp(`[?&](${k})`)) ?? ['', ''])[1]).filter(Boolean).map((w) => `&${w}`).join('')}`);
   try {
     const at = `window.__${name.toUpperCase()}__`;
     for (let i = 0; i < 1200; i++) {

@@ -1,5 +1,7 @@
 # The hero's animation pipeline: what to build it on
 
+> **18 December 2026:** the `?clips` tryout, the CMU `?gait` walk and the clip workshop described below were removed with the first hero (hero_clean). The hero's walk and run are Mixamo's, made on his body (docs/character-checks.md); his other moves are made in the pose lab. What is below is the record of how that was decided.
+
 A proposal, written 15 December 2026, for the owner to decide on. Nothing here is built yet beyond what is said
 to exist. The goal: very good animations for the hero, and for everything he does with things (logs, water, food,
 a plate with a knife and fork, lying down in bed, running, climbing), on a base where each new interaction is a

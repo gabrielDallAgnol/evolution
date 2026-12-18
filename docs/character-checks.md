@@ -1,5 +1,7 @@
 # Checking a character
 
+> **18 December 2026:** the first hero (hero_clean) and his outfits were removed: the hero's body is hero_base, the default (no `?body=` needed). Sections below about hero_clean, `?body=file`, `?gait` and `?oldmoves` are the record of how the present body came about.
+
 How to tell whether a body is right, before anyone has to play the game to find out.
 
 The clean hero's hands took several rounds to join to its arms, each one found by eye in play: a

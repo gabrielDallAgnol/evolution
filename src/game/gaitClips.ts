@@ -1,26 +1,17 @@
 /**
- * The walk and run from real people (CMU recordings, docs/animation-pipeline.md), as loops for the hero: `?gait`.
+ * The hero's walk and run: Mixamo's, made on his own body (tools/blender/body_clips.py writes
+ * public/assets/hero/clips/<body>.glb), cut into one stride each and given to the animator (loadBodyClips).
  *
- * `?gait` takes the default recordings; `?gait=16_15@2,16_35@1` names them (walk, run), each with the second
- * to look for its stride from. A recording is converted onto the hero's skeleton as it stands (after a body of
- * other proportions has moved its joints, bodySkeleton.ts), so the stride is that body's: the hips' travel is
- * scaled by its hip height. From it one stride is cut, where the pose at its end is closest to the pose at its
- * start; the travel is taken out (the game moves him) and what is left of the difference is spread over the
- * stride, so it loops. It is started where the left foot is furthest ahead, a quarter of the way in, where the
- * game's own clips put the left foot down (heroAnimator.ts sounds a step there).
- *
- * The ground speed at which the planted foot stands still is the stride's travel over its time: that is
- * `GAIT_SPEED`, which the animator uses in place of CLIP_SPEED for these clips.
+ * From a clip one stride is cut (exactly, for a clip that already loops); the travel is taken out (the game moves him)
+ * and the stride started where the left foot is furthest ahead, a quarter of the way in, where heroAnimator.ts sounds
+ * the left step. The ground speed at which the planted foot stands still is `GAIT_SPEED`, which the animator uses in
+ * place of CLIP_SPEED. (The walk and run from CMU recordings, `?gait`, were removed on 18 December 2026.)
  */
 import * as THREE from 'three';
 import { createGlbLoader } from '../engine3d/glbLoader';
 import type { ImportedGlbCharacter } from '../engine3d/glbLoader';
 import { BASE_BODY, refitSkeleton } from './bodySkeleton';
-import { retargetBvh } from './clipRetarget';
 import { fetchAsset } from './assets';
-
-const PARAM = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('gait') : null;
-export const GAIT_WANTED = PARAM !== null;
 
 /**
  * m/s at which the planted foot of each loop stands still, by clip name, measured on the body now worn: the loops made
@@ -34,14 +25,8 @@ export const GAIT_SPEED: Record<string, number> = {};
  */
 export const BODY_GAIT = { own: false };
 
-/** Recording, the second to search from, and the shortest and longest a stride may be, in seconds. */
-// (The run was 16_35, a jog: its stride never closed (gap 5.1, against 1.2 to 2 for others), and closing it by force
-// kept the left foot within 19 cm of the ground while the right rose 36: a limp. 09_01 closes at 1.2 and lifts both feet
-// as the actor did, 46 and 39 cm.)
-const DEFAULTS = { walk: '16_15@1', run: '09_01@0.3' };
 /** A stride whose end is further than this from its start (sum of joint angles, radians) does not loop: said in the console. */
 const GAP_LIMIT = 3;
-const PERIOD = { walk: [0.85, 1.4], run: [0.55, 0.95] } as const;
 
 const short = (n: string) => n.replace(/^mixamorig:?/, '');
 const LEGS = ['Hips', 'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'RightUpLeg', 'RightLeg', 'RightFoot', 'Spine', 'LeftArm', 'RightArm'];
@@ -55,37 +40,12 @@ export interface GaitMade {
   gap: number;
 }
 
-/** Make the loops and give them to the animator under the names it walks and runs by. */
-export async function loadGait(buffer: ArrayBuffer, add: (clip: THREE.AnimationClip) => void): Promise<GaitMade[]> {
-  const fresh = await createGlbLoader().parseAsync(buffer.slice(0), '');
-  const hero = fresh.scene;
-  await refitSkeleton({ root: hero, clips: [] } as unknown as ImportedGlbCharacter);
-  hero.updateMatrixWorld(true);
-  const picked = (PARAM ?? '').split(',').filter(Boolean);
-  const made: GaitMade[] = [];
-  for (const [i, name] of (['walk', 'run'] as const).entries()) {
-    const spec = picked[i] ?? DEFAULTS[name];
-    const [id, at] = spec.split('@');
-    const from = Number(at ?? 0);
-    const text = await (await fetch(`/evolution-3d/cmu/data/${id.split('_')[0].padStart(3, '0')}/${id}.bvh`)).text();
-    const raw = retargetBvh(text, hero, { name, from, to: from + 2 * PERIOD[name][1] + 0.4, fps: 60 });
-    const loop = makeLoop(raw, hero, PERIOD[name]);
-    loop.clip.name = name;
-    GAIT_SPEED[name] = loop.speed;
-    add(loop.clip);
-    made.push({ name, source: spec, seconds: loop.clip.duration, speed: loop.speed, gap: loop.gap });
-    if (!(loop.gap <= GAP_LIMIT)) console.warn(`gait: the ${name} from ${spec} does not close into a loop (gap ${loop.gap.toFixed(2)}, limit ${GAP_LIMIT}): the cut will distort it; pick another recording or second`);
-  }
-  return made;
-}
-
 /**
  * A walk and run made for this body in Mixamo (tools/blender/body_clips.py writes public/assets/hero/clips/<body>.glb),
  * cut into loops the same way as the recordings above and given to the animator in place of the hero's own.
  * Null: the body has no such file, nothing changed.
  */
 export async function loadBodyClips(buffer: ArrayBuffer, add: (clip: THREE.AnimationClip) => void, stand: THREE.AnimationClip | null = null, body = BASE_BODY): Promise<GaitMade[] | null> {
-  if (body === 'none') return null;
   const file = await fetchAsset(`hero/clips/${body}.glb`);
   if (!file) return null;
   const clips = (await createGlbLoader().parseAsync(file, '')).animations;

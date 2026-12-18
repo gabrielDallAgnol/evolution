@@ -1,7 +1,7 @@
 # The hero's hair from VRoid Studio
 
 Since 18 December 2026 the hero's hair is ready-made anime hair from VRoid Studio, fitted to hero_base's bald head and
-coloured as his in the game. `?hair=<style>` picks another file; `?body=hero_clean` gives the body before hero_base.
+coloured as his in the game. `?hair=<style>` picks another file.
 
 ## Why VRoid
 

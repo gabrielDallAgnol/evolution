@@ -1,5 +1,4 @@
 import type { Hand, LocomotionSet } from './heroAnimator';
-import { BODY_GAIT } from './gaitClips';
 
 /**
  * What the hero can do, as three tables. Nothing here is code for one activity: a stance says
@@ -169,37 +168,22 @@ export function resolveClip(chain: ClipChain, stance: StanceId, tool: string, ha
   return null;
 }
 
-/**
- * The walk and run are the baked ones (bakedMoves.ts), with the arms and the trunk as a person's already: the arm swing
- * and the straightening made for the recorded walk are not laid over them (they took the shoulders' turn and the arms'
- * own swing away).
- */
-let bakedLocomotion = false;
-export function useBakedLocomotion(on: boolean): void {
-  bakedLocomotion = on;
-}
-
 /** The clips and speeds for moving in a stance with a tool. */
 export function locomotionFor(stance: StanceId, tool: string, has: (name: string) => boolean): LocomotionSet {
   const def = STANCES[stance];
   const speed = TOOLS[tool]?.speed ?? 1;
   const walk = resolveClip(def.walk, stance, tool, has) ?? 'walk';
-  // A walk and run made on this body (gaitClips.ts, loadBodyClips) are played as they were made.
-  const own = BODY_GAIT.own && walk === 'walk';
   return {
     idle: resolveClip(def.idle, stance, tool, has) ?? 'idle',
     walk,
     run: resolveClip(def.run, stance, tool, has) ?? 'run',
     walkSpeed: Math.max(def.walkSpeed * speed, 0.01),
     runSpeed: Math.max(def.runSpeed * speed, 0.02),
-    // The plain walk and run were recorded with sword and shield up. A stance that is not a
-    // fighting one, and has no walk of its own yet, lets the arms hang and swing instead.
-    arms: own || bakedLocomotion || def.guard || walk !== 'walk' ? 'clip' : 'swing',
-    // Likewise their lean: a fighter's advance and charge. Walking, nearly all of it comes out
-    // in any stance, leaving the two or three degrees people walk with. Running, it comes down
-    // to a runner's eight or so; only a fighter with a weapon drawn still leans into the charge.
-    // (A walk or run recorded for the stance is left as it was recorded.)
-    upright: own || bakedLocomotion || walk !== 'walk' ? undefined : { walk: def.upright ?? 0.97, run: def.guard ? 0.55 : tool === 'empty' ? 0.95 : 0.85 },
+    // The walk and run (the body's own from Mixamo, gaitClips.ts, or baked in the pose lab) are played with their own
+    // arms and lean. (The arm swing and straightened back laid over the first hero's clips, recorded with sword and
+    // shield up, went with that hero on 18 December 2026.)
+    arms: 'clip',
+    upright: undefined,
   };
 }
 

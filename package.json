@@ -11,7 +11,6 @@
     "check:creatures": "node scripts/check_creatures.mjs",
     "play": "node scripts/play.mjs",
     "stress": "node scripts/stress.mjs",
-    "fit:lift": "node scripts/play.mjs \"?trials&clips\" run=scripts/fit/lift.js",
     "check:uses": "node scripts/play.mjs \"?trials\" run=scripts/runs/use-check.js",
     "check:gait": "node scripts/play.mjs \"?stage\" run=scripts/runs/gait-reference.js"
   },

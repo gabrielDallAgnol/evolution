@@ -46,7 +46,7 @@ const gaitMeasure = (bone, yaw, frames, step) => {
 };
 
 // In the game: he walks, then runs, straight on, and each is measured over two seconds of strides.
-// npm run play -- run=scripts/runs/gait-fidelity.js     (and "?oldmoves" to set the old clips beside it)
+// npm run play -- run=scripts/runs/gait-fidelity.js
 const bone = (n) => { let found = null; g.heroModel.traverse((o) => { if (!found && o.isBone && o.name.replace(/^mixamorig:?/, '') === n) found = o; }); return found; };
 const yaw = () => Math.atan2(g.body.vx, g.body.vz);
 const out = {};

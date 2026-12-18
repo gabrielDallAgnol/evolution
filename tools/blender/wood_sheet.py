@@ -8,7 +8,7 @@ drawn (docs/house-building.md, "The book's drawings").
 Every piece is the game's own log (public/assets/land/log_oak.glb), and only ever gets smaller: the
 log is chopped from a fallen tree; at the workbench it is split along into a half log, a half log
 split again into rails, and a rail cut and split into sticks. So the bark is the bark of the game.
-The hero is his front drawing (public/assets/reference/hero_clean/front.png), scaled so that the
+The hero is his front drawing (public/assets/reference/hero_base/front.png), scaled so that the
 figure stands 1.65 m (docs/hero-spec.md). Writes public/assets/reference/wood/sheet.png.
 """
 
@@ -92,7 +92,7 @@ def box(x0, x1, z0, z1, color):
 
 
 def hero_plane():
-    path = os.path.join(ROOT, 'public', 'assets', 'reference', 'hero_clean', 'front.png')
+    path = os.path.join(ROOT, 'public', 'assets', 'reference', 'hero_base', 'front.png')
     image = bpy.data.images.load(path)
     w, h = image.size
     px = list(image.pixels)

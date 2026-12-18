@@ -1,5 +1,7 @@
 # His walk and run beside real people's
 
+> **18 December 2026:** the walk made from real people (`gait-from-real.js`), the fit to the owner's drawings (`drawing-points.js`, `fit-to-drawing.js`, `gait-sheet.js`, `__STAGE__.sheet`) and the drawings themselves were for the first hero (hero_clean) and were removed with him. `npm run check:gait` stays. The hero now walks and runs with Mixamo's clips made on his body.
+
 Built 16 December 2026, because the owner found the walk and run unnatural while every number the project had for
 them passed: those numbers were set by us, and nothing set them beside a real person.
 

@@ -92,20 +92,10 @@ export function logContact(move: BakedMove, prop = 'log'): number | null {
 /** Through the game's own asset fetch, so that the checks wait for it as for any model (repeatable.ts). */
 export async function loadBakedMove(file: string): Promise<BakedMove | null> {
   const name = file.replace(/ /g, '_');
-  if (BASE_BODY !== 'hero_clean' && BASE_BODY !== 'none') {
-    const own = await fetchAsset(`hero/moves/${BASE_BODY}/${name}.json`);
-    if (own) {
-      try {
-        return { ...(JSON.parse(new TextDecoder().decode(own)) as BakedMove), ownBody: true };
-      } catch {
-        // (then the old body's)
-      }
-    }
-  }
-  const bytes = await fetchAsset(`hero/moves/${name}.json`);
+  const bytes = await fetchAsset(`hero/moves/${BASE_BODY}/${name}.json`);
   if (!bytes) return null;
   try {
-    return JSON.parse(new TextDecoder().decode(bytes)) as BakedMove;
+    return { ...(JSON.parse(new TextDecoder().decode(bytes)) as BakedMove), ownBody: true };
   } catch {
     return null;
   }

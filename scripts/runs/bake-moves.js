@@ -1,4 +1,4 @@
-// Bake every move of docs/hero-moves.md into public/assets/hero/moves, with each one's check (about six minutes):
+// Bake every move of docs/hero-moves.md into public/assets/hero/moves/<body>/, with each one's check (about six minutes):
 // npm run play -- "?pose" run=scripts/runs/bake-moves.js
 // For another body, `?pose&body=hero_base`: its moves go to public/assets/hero/moves/hero_base/ (bakedMoves.ts reads them).
 for (let i = 0; i < 100 && !window.__POSE__; i++) await new Promise((r) => setTimeout(r, 100));
@@ -7,7 +7,7 @@ const out = [];
 const all = ['idle', 'walk', 'run', 'eat a low berry', 'eat a berry', 'eat a high berry', 'draw the axe', 'put the axe back', 'sit on the floor', 'stand up from the floor', 'pick up the slime', 'put the slime down', 'feed the rabbit', 'stretch', 'look at his hand', 'pick up the log', 'put the log down'];
 const index = {};
 const body = new URLSearchParams(location.search).get('body');
-const dir = body && body !== 'hero_clean' && body !== 'file' ? `public/assets/hero/moves/${body}` : 'public/assets/hero/moves';
+const dir = `public/assets/hero/moves/${body ?? 'hero_base'}`;
 for (const name of all) {
   const b = P.bake(name);
   const c = b.check;

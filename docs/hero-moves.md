@@ -1,5 +1,7 @@
 # The hero's moves, made in the pose lab
 
+> **18 December 2026:** only hero_base's moves are kept (`public/assets/hero/moves/hero_base/`); the first hero's were removed with him, as was `?oldmoves`. Earlier sections speak of him.
+
 Written the night of 15–16 December 2026. The hero's walk, run and rest, and his actions with things and animals,
 made with **no recorded or hand-keyed animation**: every frame is a pose the pose lab solved from wishes (where a
 foot is, where a hand goes, what it holds), judged by the lab's rules and held under its stress cap, and only then

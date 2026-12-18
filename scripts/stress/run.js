@@ -4,7 +4,6 @@
 // rows in scratch/stress/<use>.json. `film=` also films one case all through; `only=` keeps the cases whose names
 // begin so. Add clips to try the recorded uses. See src/game/stress.ts and docs/interaction-stress.md.
 const { StressStage, casesFor, stressTable } = await import('/src/game/stress.ts');
-await g.clipsReady;
 const q = new URLSearchParams(location.search);
 const use = q.get('stress') || 'lift';
 const only = q.get('only');

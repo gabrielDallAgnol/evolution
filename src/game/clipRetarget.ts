@@ -14,7 +14,6 @@
  */
 import * as THREE from 'three';
 import { BVHLoader } from 'three/examples/jsm/loaders/BVHLoader.js';
-import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
 
 /** The hero's joint (without the rig's prefix) and the recording's joint that drives it. */
 export const CMU_TO_HERO: Record<string, string> = {
@@ -94,44 +93,6 @@ export function retargetBvh(text: string, hero: THREE.Object3D, opts: RetargetOp
   );
 }
 
-/**
- * A Mixamo FBX (downloaded without skin onto the hero's own rig, docs/animation-pipeline.md) onto the hero. Its
- * skeleton's own rest pose, as the file has it before the clip is played, is the T-pose the turns are taken from.
- */
-export function retargetFbx(buffer: ArrayBuffer, hero: THREE.Object3D, opts: RetargetOptions): THREE.AnimationClip {
-  const root = new FBXLoader().parse(buffer, '');
-  const clip = root.animations[0];
-  const bones = new Map<string, THREE.Object3D>();
-  root.traverse((o) => {
-    if ((o as THREE.Bone).isBone && !bones.has(short(o.name))) bones.set(short(o.name), o);
-  });
-  const restPose: Array<[THREE.Object3D, THREE.Vector3, THREE.Quaternion]> = [];
-  root.traverse((o) => restPose.push([o, o.position.clone(), o.quaternion.clone()]));
-  const mixer = new THREE.AnimationMixer(root);
-  mixer.clipAction(clip).play();
-  const same = Object.fromEntries(Object.keys(CMU_TO_HERO).map((k) => [k, k]));
-  return retargetFrom(
-    {
-      bones,
-      map: same,
-      rest: () => {
-        for (const [o, p, q] of restPose) {
-          o.position.copy(p);
-          o.quaternion.copy(q);
-        }
-        root.updateMatrixWorld(true);
-      },
-      pose: (t) => {
-        mixer.setTime(t);
-        root.updateMatrixWorld(true);
-      },
-      first: 0,
-      duration: clip.duration,
-    },
-    hero,
-    opts,
-  );
-}
 
 /** A recording to convert, whatever file it came from. */
 interface Source {

@@ -20,11 +20,12 @@ import type { ImportedGlbCharacter } from '../engine3d/glbLoader';
 const BODY_PARAM = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('body') : null;
 
 /**
- * The body the hero has with no gear on: public/assets/armour/set_<this>.glb ('none': the hero's own file's). The body at a
- * person's proportions, hero_base, is the default since 18 December 2026, with the VRoid hair (docs/vroid-hair.md);
- * `?body=hero_clean` gives the body before it.
+ * The hero's body: public/assets/armour/set_<this>.glb, at a person's proportions (docs/character-checks.md), with its
+ * joints file, its own moves (public/assets/hero/moves/<this>/) and the VRoid hair (docs/vroid-hair.md). `?body=<id>`
+ * tries another built the same way.
+ * (The first body, hero_clean, 3.5 heads tall, was removed on 18 December 2026 with its moves and gear.)
  */
-export const BASE_BODY = BODY_PARAM === 'file' ? 'none' : BODY_PARAM && /^\w+$/.test(BODY_PARAM) ? BODY_PARAM : 'hero_base';
+export const BASE_BODY = BODY_PARAM && /^\w+$/.test(BODY_PARAM) ? BODY_PARAM : 'hero_base';
 
 /**
  * How much longer the legs are than those the clips were recorded on (1: the hero's own). A recorded stride
@@ -33,31 +34,12 @@ export const BASE_BODY = BODY_PARAM === 'file' ? 'none' : BODY_PARAM && /^\w+$/.
  */
 export const skeletonFit = {
   legs: 1,
-  /** The hips' place at rest before the refit and after, and how much higher they stand: for clips made later (fitClip). */
+  /** The hips' place at rest before the refit and after, and how much higher they stand. */
   hipsBone: '',
   hipsOld: new THREE.Vector3(),
   hipsNow: new THREE.Vector3(),
   hips: 1,
 };
-
-/**
- * A clip made for the old skeleton, added after the refit (a move baked in the pose lab): its hips' travel scaled as
- * the file's own clips were, about where the hips now stand. Nothing else in it is moved: its turns stay as made.
- */
-export function fitClip(clip: THREE.AnimationClip): THREE.AnimationClip {
-  if (!skeletonFit.hipsBone || skeletonFit.hips === 1) return clip;
-  const { hipsOld: old, hipsNow: now, hips } = skeletonFit;
-  for (const track of clip.tracks) {
-    if (track.name !== `${skeletonFit.hipsBone}.position`) continue;
-    const v = track.values;
-    for (let i = 0; i < v.length; i += 3) {
-      v[i] = now.x + (v[i] - old.x) * hips;
-      v[i + 1] = now.y + (v[i + 1] - old.y) * hips;
-      v[i + 2] = now.z + (v[i + 2] - old.z) * hips;
-    }
-  }
-  return clip;
-}
 
 export interface Refit {
   body: string;
@@ -71,7 +53,6 @@ export interface Refit {
 
 /** Move the skeleton's joints to the body's, if the body has a joints file. Null: it has none, nothing changed. */
 export async function refitSkeleton(glb: ImportedGlbCharacter, body = BASE_BODY): Promise<Refit | null> {
-  if (body === 'none') return null;
   let joints: Record<string, [number, number, number]>;
   try {
     const res = await fetch(`/assets/armour/set_${body}.joints.json`);

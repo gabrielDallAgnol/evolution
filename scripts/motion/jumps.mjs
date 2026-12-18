@@ -3,7 +3,7 @@
 // much less, than the frames either side of it (the second difference over the move's usual turn). A loop is read
 // round its end to its start, where a seam shows as a jump at the last frame.
 import { readFileSync } from 'node:fs';
-const files = process.argv.slice(2).length ? process.argv.slice(2) : ['public/assets/hero/moves/walk.json', 'public/assets/hero/moves/run.json'];
+const files = process.argv.slice(2).length ? process.argv.slice(2) : ['public/assets/hero/moves/hero_base/walk.json', 'public/assets/hero/moves/hero_base/run.json'];
 for (const file of files) {
   const m = JSON.parse(readFileSync(file, 'utf8'));
   const n = m.frames.length;

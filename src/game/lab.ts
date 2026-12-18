@@ -18,8 +18,7 @@
  *   go to    beside each thing the hero can pick up, carry or work at
  *   world    draw the world again, to see a thing where it happens
  *
- * `?lab&body=file` shows the body in the hero's own file, to set beside the one in use.
- * `?lab&gear=scavenger` shows a gear tier. From a script: `__LAB__` (see the end of this file).
+ * From a script: `__LAB__` (see the end of this file).
  */
 import * as THREE from 'three';
 import { HERO_ONLY, startLook, type Look, type LookGame } from './look';
