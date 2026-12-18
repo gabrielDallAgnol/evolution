@@ -162,14 +162,52 @@ export async function loadWearableGlb(path: string): Promise<{ root: THREE.Group
   }
 }
 
+const OUTFIT_PARAM =
+  typeof location !== 'undefined' ? new URLSearchParams(location.search).get('outfit') : null;
+
+/** Active painted outfit from `?outfit=<name>` (`public/assets/outfits/<name>/atlas_2k.jpg`), or null for the base body. */
+export const OUTFIT_ID = OUTFIT_PARAM && /^\w+$/.test(OUTFIT_PARAM) ? OUTFIT_PARAM : null;
+
+/** Load a painted 2K outfit atlas (`tools/paint_outfit.py`) as a glTF-oriented sRGB texture, or null if missing. */
+export async function loadOutfitAtlas(outfit: string): Promise<THREE.Texture | null> {
+  const buf = await fetchAsset(`outfits/${outfit}/atlas_2k.jpg`);
+  if (!buf) return null;
+  const url = URL.createObjectURL(new Blob([buf], { type: 'image/jpeg' }));
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error(`Failed to decode outfits/${outfit}/atlas_2k.jpg`));
+      el.src = url;
+    });
+    const tex = new THREE.Texture(img);
+    tex.flipY = false;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.needsUpdate = true;
+    return tex;
+  } catch (err) {
+    console.warn(`Outfit atlas outfits/${outfit}/atlas_2k.jpg could not be decoded`, err);
+    return null;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
 /**
  * Load a whole body for the hero: a skinned mesh on the hero's own skeleton (tools/blender/build_tier.py),
  * toon-shaded like the hero. Its ink outline is added once it is bound to the hero's bones.
+ * When `?outfit=<name>` is set, swaps its diffuse atlas for `public/assets/outfits/<name>/atlas_2k.jpg`.
  * Returns null when the file does not exist or holds no skinned mesh.
  */
 export async function loadBodyGlb(path: string): Promise<THREE.Group | null> {
-  const buffer = await fetchAsset(path);
+  const [buffer, outfitMap] = await Promise.all([
+    fetchAsset(path),
+    OUTFIT_ID ? loadOutfitAtlas(OUTFIT_ID) : Promise.resolve(null),
+  ]);
   if (!buffer) return null;
+  if (OUTFIT_ID && !outfitMap) {
+    console.warn(`Outfit "${OUTFIT_ID}" not found at outfits/${OUTFIT_ID}/atlas_2k.jpg; keeping base body`);
+  }
   try {
     const gltf = await createGlbLoader().parseAsync(buffer, '');
     const root = gltf.scene;
@@ -181,9 +219,13 @@ export async function loadBodyGlb(path: string): Promise<THREE.Group | null> {
       skinned = true;
       const orig = m.material as THREE.MeshStandardMaterial;
       if (Array.isArray(orig)) return;
+      if (outfitMap && orig?.map) {
+        outfitMap.wrapS = orig.map.wrapS;
+        outfitMap.wrapT = orig.map.wrapT;
+      }
       m.material = createToonMaterial({
         color: orig?.color ? orig.color.clone() : 0xffffff,
-        map: orig?.map ?? undefined,
+        map: outfitMap ?? orig?.map ?? undefined,
         transparent: orig?.transparent,
         alphaTest: orig?.alphaTest,
         side: orig?.side,
