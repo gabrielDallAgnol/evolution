@@ -477,6 +477,23 @@ single-page engine. The open book uses `SpreadEngine`, which shapes pages from `
 them, as thin as paper, and nothing lies under the stacks. It is not yet in the game, where it would
 replace the flat book screen, with "Mark a place for it" taken by a ray onto the page.
 
+## Books 2 and 3: House & Hearth, Yard & Shelter (19 December 2026)
+
+Eight more buildable pieces added to `PLANS` in `src/game/home/builds.ts`, all built strictly from Season 1 wood (`log`, `half_log`, `rail`, `short_rail`, `stick`, max length 66 cm, pegs and cord lashings), organized into two new hardcover books standing beside *Simple Furniture* on the house's shelf (`shelfWithBook`):
+
+- **Book 2 — *House & Hearth*** (`house_and_hearth`, inspect in `?book=house_and_hearth`):
+  - `book_chest` (*A Book Chest*): 16 parts — 2 short-rail runners, 2 half-log floor, 8 cribbed wall rails/short rails, 2 stick battens, 2 half-log lift-off lid. Hand-drawn ink illustration in `public/assets/books/book_chest.jpg`.
+  - `tool_rack` (*A Tool Rack*): 14 parts — 2 short-rail feet, 1 half-log tray, 2 upright rails, 4 angled short-rail braces, 2 crossbar rails, 3 stick dividers. Hand-drawn ink illustration in `public/assets/books/tool_rack.jpg`.
+  - `firewood_rack` (*A Firewood Rack*): 12 parts — 2 short-rail feet, 2 cradle rails, 4 corner upright rails, 4 lashed end sticks.
+  - `coat_stand` (*A Coat Stand*): 12 parts — 2 notched cross-foot rails, 4 angled short-rail foot braces, 2 overlapping lashed upright rails, 4 angled stick hooks.
+- **Book 3 — *Yard & Shelter*** (`yard_and_shelter`, inspect in `?book=yard_and_shelter`):
+  - `log_fence` (*A Log Fence*): 12 parts — modular two-bay fence section (3 short-rail feet, 3 upright rail posts, 4 horizontal rails, 2 diagonal stick braces) to enclose a yard or garden.
+  - `lean_to` (*A Porch Lean-To*): 15 parts — modular pitched shelter bay (2 ground sills, 8 overlapping lashed upright rails higher at the back, 2 purlins, 3 sloped half-log roof slabs) that can be placed side by side to extend cover outside the house.
+  - `wood_shed` (*A Wood Shed*): 15 parts — covered outdoor timber rack (2 ground runners, 2 raised floor rails, 4 upright posts, 2 back short-rail risers, 2 roof beams, 3 sloped half-log roof slabs).
+  - `planter_box` (*A Garden Planter*): 12 parts — raised square bed of 8 cribbed logs pinned by 4 internal short-rail corner stakes.
+
+`src/game/home/bookPages.ts` now also renders a procedural sepia-ink isometric sketch (and exploded numbered parts diagram) from `plan.parts` whenever `public/assets/books/<plan>.jpg` or `<plan>_parts.jpg` has not been drawn yet; dropping a Nano Banana JPG at those paths automatically replaces the sketch.
+
 ## Later
 
 - **Rooms of any shape.** He drives stakes and runs a rope between them to mark a wall's line, or

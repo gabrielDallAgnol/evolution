@@ -18,7 +18,21 @@ import { BOOK, createBookModel } from './bookModel';
  */
 
 /** `cross_stool` and `low_table` were the first two plans, before the owner's drawings: kept so that what was made from them still loads. */
-export type PlanId = 'stool' | 'table' | 'bench' | 'wall_shelf' | 'cross_stool' | 'low_table';
+export type PlanId =
+  | 'stool'
+  | 'table'
+  | 'bench'
+  | 'wall_shelf'
+  | 'book_chest'
+  | 'tool_rack'
+  | 'firewood_rack'
+  | 'coat_stand'
+  | 'log_fence'
+  | 'lean_to'
+  | 'wood_shed'
+  | 'planter_box'
+  | 'cross_stool'
+  | 'low_table';
 
 export interface PartDef {
   material: Material;
@@ -193,6 +207,243 @@ export const PLANS: Record<PlanId, PlanDef> = {
     ],
     news: 'A shelf, made by your own hands',
   },
+  book_chest: {
+    id: 'book_chest',
+    title: 'A Book Chest',
+    about: 'A cribbed chest of half logs and rails on two runners, with a lift-off lid. Keeps books dry off the floor.',
+    half: { x: 0.36, z: 0.25 },
+    height: 0.46,
+    parts: [
+      across('short_rail', [-0.22, 0.04, 0], [0, 0, 1], 'Lay the first runner on the ground'),
+      across('short_rail', [0.22, 0.04, 0], [0, 0, 1], 'Lay the second runner beside it'),
+      across('half_log', [0, 0.19, -0.112], [1, 0, 0], 'Lay the back half log of the floor'),
+      across('half_log', [0, 0.19, 0.112], [1, 0, 0], 'Lay the front half log of the floor'),
+      across('rail', [0, 0.23, -0.185], [1, 0, 0], 'Set the lower back rail'),
+      across('rail', [0, 0.23, 0.185], [1, 0, 0], 'Set the lower front rail'),
+      across('short_rail', [-0.29, 0.23, 0], [0, 0, 1], 'Notch the lower left end into the rails'),
+      across('short_rail', [0.29, 0.23, 0], [0, 0, 1], 'Notch the lower right end into the rails'),
+      across('rail', [0, 0.31, -0.185], [1, 0, 0], 'Set the upper back rail'),
+      across('rail', [0, 0.31, 0.185], [1, 0, 0], 'Set the upper front rail'),
+      across('short_rail', [-0.29, 0.31, 0], [0, 0, 1], 'Notch the upper left end'),
+      across('short_rail', [0.29, 0.31, 0], [0, 0, 1], 'Notch the upper right end'),
+      across('stick', [-0.18, 0.365, 0], [0, 0, 1], 'Lay the first batten for the lid'),
+      across('stick', [0.18, 0.365, 0], [0, 0, 1], 'Lay the second batten for the lid'),
+      across('half_log', [0, 0.46, -0.112], [1, 0, 0], 'Set the back half of the lid, and peg it'),
+      across('half_log', [0, 0.46, 0.112], [1, 0, 0], 'Set the front half of the lid, and peg it'),
+    ],
+    howTo: [
+      '1–2. Lay the two short-rail runners on the ground, 44 cm apart.',
+      '3–4. Lay two half logs across the runners, flat side up, for the chest floor.',
+      '5–12. Stack two courses of notched rails and short rails round the four walls, and peg the corners.',
+      '13–16. Peg two sticks under two half logs to make a lift-off lid, and set it on top.',
+    ],
+    news: 'A book chest, made by your own hands',
+  },
+  tool_rack: {
+    id: 'tool_rack',
+    title: 'A Tool Rack',
+    about: 'Two braced uprights over a half-log tray, with pegged crossbars to lean an axe and handles by the door.',
+    half: { x: 0.35, z: 0.2 },
+    height: 0.85,
+    parts: [
+      across('short_rail', [-0.26, 0.04, 0], [0, 0, 1], 'Lay the left foot on the ground'),
+      across('short_rail', [0.26, 0.04, 0], [0, 0, 1], 'Lay the right foot on the ground'),
+      across('half_log', [0, 0.19, 0], [1, 0, 0], 'Set the half log across the feet, flat side up'),
+      across('rail', [-0.26, 0.52, 0], [0, 1, 0], 'Stand the left upright on the tray'),
+      across('rail', [0.26, 0.52, 0], [0, 1, 0], 'Stand the right upright on the tray'),
+      across('short_rail', [-0.26, 0.23, 0.11], [0, 0.8, -0.6], 'Brace the front of the left upright'),
+      across('short_rail', [-0.26, 0.23, -0.11], [0, 0.8, 0.6], 'Brace the back of the left upright'),
+      across('short_rail', [0.26, 0.23, 0.11], [0, 0.8, -0.6], 'Brace the front of the right upright'),
+      across('short_rail', [0.26, 0.23, -0.11], [0, 0.8, 0.6], 'Brace the back of the right upright'),
+      across('rail', [0, 0.74, -0.06], [1, 0, 0], 'Lash the back crossbar across the uprights'),
+      across('rail', [0, 0.74, 0.06], [1, 0, 0], 'Lash the front crossbar across the uprights'),
+      across('stick', [-0.14, 0.74, 0.08], [0, 0, 1], 'Drive the first divider peg into the bar'),
+      across('stick', [0, 0.74, 0.08], [0, 0, 1], 'Drive the middle divider peg'),
+      across('stick', [0.14, 0.74, 0.08], [0, 0, 1], 'Drive the last divider peg'),
+    ],
+    howTo: [
+      '1–3. Lay the two short-rail feet and peg the half log across them, flat side up.',
+      '4–9. Stand both upright rails at the ends and peg four angled short-rail braces down to the feet.',
+      '10–11. Lash the two crossbar rails front and back near the top of the uprights.',
+      '12–14. Drive three stick dividers through the front bar to keep tool handles apart.',
+    ],
+    news: 'A tool rack, made by your own hands',
+  },
+  firewood_rack: {
+    id: 'firewood_rack',
+    title: 'A Firewood Rack',
+    about: 'A raised cradle of rails with four corner uprights. Keeps cut firewood dry and off the hearth floor.',
+    half: { x: 0.35, z: 0.2 },
+    height: 0.74,
+    parts: [
+      across('short_rail', [-0.28, 0.04, 0], [0, 0, 1], 'Lay the left foot on the ground'),
+      across('short_rail', [0.28, 0.04, 0], [0, 0, 1], 'Lay the right foot on the ground'),
+      across('rail', [0, 0.12, -0.11], [1, 0, 0], 'Lay the back cradle rail across the feet'),
+      across('rail', [0, 0.12, 0.11], [1, 0, 0], 'Lay the front cradle rail across the feet'),
+      across('rail', [-0.28, 0.41, -0.13], [0, 1, 0], 'Stand the back-left upright'),
+      across('rail', [-0.28, 0.41, 0.13], [0, 1, 0], 'Stand the front-left upright'),
+      across('rail', [0.28, 0.41, -0.13], [0, 1, 0], 'Stand the back-right upright'),
+      across('rail', [0.28, 0.41, 0.13], [0, 1, 0], 'Stand the front-right upright'),
+      across('stick', [-0.28, 0.34, 0], [0, 0, 1], 'Lash a lower brace across the left uprights'),
+      across('stick', [-0.28, 0.62, 0], [0, 0, 1], 'Lash an upper brace across the left uprights'),
+      across('stick', [0.28, 0.34, 0], [0, 0, 1], 'Lash a lower brace across the right uprights'),
+      across('stick', [0.28, 0.62, 0], [0, 0, 1], 'Lash an upper brace across the right uprights'),
+    ],
+    howTo: [
+      '1–2. Lay the two short-rail feet on the ground, 56 cm apart.',
+      '3–4. Notch and peg the two cradle rails across the feet to hold wood off the floor.',
+      '5–8. Stand the four upright rails at the corners.',
+      '9–12. Lash two sticks across each end pair to tie the rack firm.',
+    ],
+    news: 'A firewood rack, made by your own hands',
+  },
+  coat_stand: {
+    id: 'coat_stand',
+    title: 'A Coat Stand',
+    about: 'A crossed foot, four braces and a tall lashed post with pegged hooks for a cloak, bag or lantern.',
+    half: { x: 0.34, z: 0.34 },
+    height: 1.2,
+    parts: [
+      across('rail', [0, 0.04, 0], [1, 0, 0], 'Lay the first foot rail on the ground'),
+      across('rail', [0, 0.08, 0], [0, 0, 1], 'Notch the second foot rail across it'),
+      across('rail', [0, 0.41, 0], [0, 1, 0], 'Stand the lower post in the middle'),
+      across('short_rail', [-0.14, 0.21, 0], [0.7, 0.71, 0], 'Peg the left brace to the post'),
+      across('short_rail', [0.14, 0.21, 0], [-0.7, 0.71, 0], 'Peg the right brace to the post'),
+      across('short_rail', [0, 0.21, -0.14], [0, 0.71, 0.7], 'Peg the back brace to the post'),
+      across('short_rail', [0, 0.21, 0.14], [0, 0.71, -0.7], 'Peg the front brace to the post'),
+      across('rail', [0.075, 0.85, 0], [0, 1, 0], 'Lash the upper post alongside the lower'),
+      across('stick', [0.185, 1.08, 0], [0.75, 0.66, 0], 'Drive the first hook stick near the top'),
+      across('stick', [-0.035, 1.08, 0], [-0.75, 0.66, 0], 'Drive the opposite hook stick'),
+      across('stick', [0.075, 1.08, 0.11], [0, 0.66, 0.75], 'Drive the front hook stick'),
+      across('stick', [0.075, 1.08, -0.11], [0, 0.66, -0.75], 'Drive the back hook stick'),
+    ],
+    howTo: [
+      '1–2. Notch two rails together into a flat cross on the ground.',
+      '3–7. Stand the lower upright rail in the centre and peg four angled short-rail braces to the foot.',
+      '8. Overlap the upper upright rail beside the lower and lash them tightly with cord.',
+      '9–12. Drive four upward-angled sticks into holes near the top as hooks.',
+    ],
+    news: 'A coat stand, made by your own hands',
+  },
+  log_fence: {
+    id: 'log_fence',
+    title: 'A Log Fence',
+    about: 'A sturdy two-bay section of rails and posts. Set several end to end to enclose a yard or garden.',
+    half: { x: 0.68, z: 0.18 },
+    height: 0.74,
+    parts: [
+      across('short_rail', [-0.62, 0.04, 0], [0, 0, 1], 'Lay the left post foot'),
+      across('short_rail', [0, 0.04, 0], [0, 0, 1], 'Lay the middle post foot'),
+      across('short_rail', [0.62, 0.04, 0], [0, 0, 1], 'Lay the right post foot'),
+      across('rail', [-0.62, 0.41, 0], [0, 1, 0], 'Stand the left fence post'),
+      across('rail', [0, 0.41, 0], [0, 1, 0], 'Stand the middle fence post'),
+      across('rail', [0.62, 0.41, 0], [0, 1, 0], 'Stand the right fence post'),
+      across('rail', [-0.31, 0.34, 0], [1, 0, 0], 'Lash the lower left rail'),
+      across('rail', [-0.31, 0.62, 0], [1, 0, 0], 'Lash the upper left rail'),
+      across('rail', [0.31, 0.34, 0], [1, 0, 0], 'Lash the lower right rail'),
+      across('rail', [0.31, 0.62, 0], [1, 0, 0], 'Lash the upper right rail'),
+      across('stick', [-0.31, 0.48, 0.04], [0.85, 0.52, 0], 'Lash a diagonal brace across the left bay'),
+      across('stick', [0.31, 0.48, 0.04], [-0.85, 0.52, 0], 'Lash a diagonal brace across the right bay'),
+    ],
+    howTo: [
+      '1–3. Lay three short-rail feet in a line, 62 cm apart.',
+      '4–6. Stand an upright rail post on each foot and peg it firm.',
+      '7–10. Lash two horizontal rails across each bay, lower and upper.',
+      '11–12. Lash a diagonal stick brace across each bay to keep the fence square.',
+    ],
+    news: 'A fence section, made by your own hands',
+  },
+  lean_to: {
+    id: 'lean_to',
+    title: 'A Porch Lean-To',
+    about: 'A pitched timber shelter bay with a half-log roof. Place bays side by side to extend cover outside the house.',
+    half: { x: 0.36, z: 0.36 },
+    height: 1.5,
+    parts: [
+      across('rail', [-0.28, 0.04, 0], [0, 0, 1], 'Lay the left sill rail on the ground'),
+      across('rail', [0.28, 0.04, 0], [0, 0, 1], 'Lay the right sill rail on the ground'),
+      across('rail', [-0.28, 0.41, -0.24], [0, 1, 0], 'Stand the back-left lower post'),
+      across('rail', [0.28, 0.41, -0.24], [0, 1, 0], 'Stand the back-right lower post'),
+      across('rail', [-0.28, 0.41, 0.24], [0, 1, 0], 'Stand the front-left lower post'),
+      across('rail', [0.28, 0.41, 0.24], [0, 1, 0], 'Stand the front-right lower post'),
+      across('rail', [-0.21, 1.05, -0.24], [0, 1, 0], 'Lash the taller back-left upper post'),
+      across('rail', [0.21, 1.05, -0.24], [0, 1, 0], 'Lash the taller back-right upper post'),
+      across('rail', [-0.21, 0.92, 0.24], [0, 1, 0], 'Lash the front-left upper post'),
+      across('rail', [0.21, 0.92, 0.24], [0, 1, 0], 'Lash the front-right upper post'),
+      across('rail', [0, 1.38, -0.24], [1, 0, 0], 'Lay the high back roof purlin across the posts'),
+      across('rail', [0, 1.25, 0.24], [1, 0, 0], 'Lay the lower front roof purlin across the posts'),
+      across('half_log', [-0.22, 1.42, 0], [0, -0.25, 0.968], 'Lay the left roof half log along the slope'),
+      across('half_log', [0, 1.42, 0], [0, -0.25, 0.968], 'Lay the middle roof half log'),
+      across('half_log', [0.22, 1.42, 0], [0, -0.25, 0.968], 'Lay the right roof half log, and peg the roof'),
+    ],
+    howTo: [
+      '1–2. Lay the two sill rails parallel on the ground, 56 cm apart.',
+      '3–6. Stand four lower upright rails at the corners of the sills.',
+      '7–10. Overlap four upper rails beside them — higher at the back — and lash tightly with cord.',
+      '11–12. Peg the back and front purlin rails across the post tops.',
+      '13–15. Lay three half logs down the slope from back to front and peg them to the purlins.',
+    ],
+    news: 'A porch lean-to, made by your own hands',
+  },
+  wood_shed: {
+    id: 'wood_shed',
+    title: 'A Wood Shed',
+    about: 'A covered outdoor rack with a raised rail bed and sloped half-log roof to keep cut timber dry in the rain.',
+    half: { x: 0.36, z: 0.36 },
+    height: 1.08,
+    parts: [
+      across('rail', [-0.28, 0.04, 0], [0, 0, 1], 'Lay the left ground runner'),
+      across('rail', [0.28, 0.04, 0], [0, 0, 1], 'Lay the right ground runner'),
+      across('rail', [0, 0.12, -0.16], [1, 0, 0], 'Lay the back floor rail across the runners'),
+      across('rail', [0, 0.12, 0.16], [1, 0, 0], 'Lay the front floor rail across the runners'),
+      across('rail', [-0.28, 0.41, -0.24], [0, 1, 0], 'Stand the back-left post'),
+      across('rail', [0.28, 0.41, -0.24], [0, 1, 0], 'Stand the back-right post'),
+      across('rail', [-0.28, 0.41, 0.24], [0, 1, 0], 'Stand the front-left post'),
+      across('rail', [0.28, 0.41, 0.24], [0, 1, 0], 'Stand the front-right post'),
+      across('short_rail', [-0.21, 0.8, -0.24], [0, 1, 0], 'Lash the back-left riser for roof pitch'),
+      across('short_rail', [0.21, 0.8, -0.24], [0, 1, 0], 'Lash the back-right riser for roof pitch'),
+      across('rail', [0, 0.96, -0.24], [1, 0, 0], 'Peg the back roof beam across the risers'),
+      across('rail', [0, 0.78, 0.24], [1, 0, 0], 'Peg the front roof beam across the front posts'),
+      across('half_log', [-0.22, 0.98, 0], [0, -0.34, 0.94], 'Lay the left half log of the roof'),
+      across('half_log', [0, 0.98, 0], [0, -0.34, 0.94], 'Lay the middle half log of the roof'),
+      across('half_log', [0.22, 0.98, 0], [0, -0.34, 0.94], 'Lay the right half log, and peg it down'),
+    ],
+    howTo: [
+      '1–4. Lay two runners on the ground and peg two floor rails across them to keep logs off the damp earth.',
+      '5–8. Stand the four upright rails at the corners.',
+      '9–10. Lash two short-rail risers to the back posts so the roof sheds rain forward.',
+      '11–12. Peg the back and front roof beams across the posts.',
+      '13–15. Lay three half logs down the slope and peg them to the beams.',
+    ],
+    news: 'A wood shed, made by your own hands',
+  },
+  planter_box: {
+    id: 'planter_box',
+    title: 'A Garden Planter',
+    about: 'A raised square bed of notched logs pinned by corner stakes. Good for herbs and roots beside the house.',
+    half: { x: 0.37, z: 0.37 },
+    height: 0.44,
+    parts: [
+      across('log', [0, 0.112, -0.26], [1, 0, 0], 'Lay the lower back log'),
+      across('log', [0, 0.112, 0.26], [1, 0, 0], 'Lay the lower front log'),
+      across('log', [-0.26, 0.112, 0], [0, 0, 1], 'Notch the lower left log across them'),
+      across('log', [0.26, 0.112, 0], [0, 0, 1], 'Notch the lower right log across them'),
+      across('short_rail', [-0.18, 0.22, -0.18], [0, 1, 0], 'Drive the back-left corner stake'),
+      across('short_rail', [0.18, 0.22, -0.18], [0, 1, 0], 'Drive the back-right corner stake'),
+      across('short_rail', [-0.18, 0.22, 0.18], [0, 1, 0], 'Drive the front-left corner stake'),
+      across('short_rail', [0.18, 0.22, 0.18], [0, 1, 0], 'Drive the front-right corner stake'),
+      across('log', [0, 0.32, -0.26], [1, 0, 0], 'Stack the upper back log'),
+      across('log', [0, 0.32, 0.26], [1, 0, 0], 'Stack the upper front log'),
+      across('log', [-0.26, 0.32, 0], [0, 0, 1], 'Notch the upper left log'),
+      across('log', [0.26, 0.32, 0], [0, 0, 1], 'Notch the upper right log, and peg the corners'),
+    ],
+    howTo: [
+      '1–4. Lay four logs in a notched square on the ground.',
+      '5–8. Drive four short-rail corner stakes inside the corners to hold the walls straight.',
+      '9–12. Stack and notch the second course of four logs around the stakes, and peg the corners.',
+    ],
+    news: 'A garden planter, made by your own hands',
+  },
   cross_stool: {
     id: 'cross_stool',
     title: 'A stool',
@@ -225,6 +476,8 @@ export const PLANS: Record<PlanId, PlanDef> = {
 
 export const BOOKS: Record<string, BookDef> = {
   simple_furniture: { id: 'simple_furniture', title: 'Simple Furniture', plans: ['stool', 'table', 'bench', 'wall_shelf'] },
+  house_and_hearth: { id: 'house_and_hearth', title: 'House & Hearth', plans: ['book_chest', 'tool_rack', 'firewood_rack', 'coat_stand'] },
+  yard_and_shelter: { id: 'yard_and_shelter', title: 'Yard & Shelter', plans: ['log_fence', 'lean_to', 'wood_shed', 'planter_box'] },
 };
 
 /** How many of each material a plan takes. */
@@ -626,15 +879,25 @@ export function shelfWithBook(level: Level, house: THREE.Group, inside: (object:
     peg.position.set(wallFace + 0.1, 1.2, z);
     shelf.add(peg);
   }
-  // The book stands at one end, its spine out into the room so its title can be read; there is room beside it for more.
-  const book = createBookModel(BOOKS.simple_furniture.title).object;
-  book.rotation.y = Math.PI; // (its spine, on its own left, turned to face away from the wall)
-  book.position.set(wallFace + 0.02 + BOOK.width / 2, 1.2575, -0.98 + BOOK.thickness / 2);
-  shelf.add(book);
+  // The books stand along the shelf, spines out into the room so their titles can be read.
+  const shelfBooks: Array<{ id: keyof typeof BOOKS; z: number }> = [
+    { id: 'simple_furniture', z: -0.98 + BOOK.thickness / 2 },
+    { id: 'house_and_hearth', z: -0.75 },
+    { id: 'yard_and_shelter', z: -0.52 - BOOK.thickness / 2 },
+  ];
+  let firstUsable!: Usable;
+  for (const entry of shelfBooks) {
+    const def = BOOKS[entry.id];
+    const book = createBookModel(def.title).object;
+    book.rotation.y = Math.PI; // (its spine, on its own left, turned to face away from the wall)
+    book.position.set(wallFace + 0.02 + BOOK.width / 2, 1.2575, entry.z);
+    shelf.add(book);
+    const usable: Usable = { kind: 'book', label: def.title, book: def.id, x: house.position.x + book.position.x, z: house.position.z + book.position.z, radius: 0.11, height: 1.37 };
+    level.usables.push(usable);
+    if (!firstUsable) firstUsable = usable;
+  }
   shelf.traverse((child) => ((child as THREE.Mesh).castShadow = true));
   inside(shelf);
   house.add(shelf);
-  const usable: Usable = { kind: 'book', label: BOOKS.simple_furniture.title, book: 'simple_furniture', x: house.position.x + book.position.x, z: house.position.z + book.position.z, radius: 0.12, height: 1.37 };
-  level.usables.push(usable);
-  return usable;
+  return firstUsable;
 }
