@@ -386,6 +386,33 @@ where it stands first, then the frame, then reads the joints' ways and the wrist
 each had the same leak; `bakeFrom`, `warp`, `pose-reader.js`, `rules-vs-people.js` (which still had it), `warp-lift.js`
 and `fit-twice.js` (but for its `&asbefore`, which shows the leak on purpose) now use it.
 
+## Sitting on the stool, the first warped move in the game (19 December 2026)
+
+`npm run play -- "?pose&body=hero_base" run=scripts/runs/warp-stool.js` (`&save=1` writes them) makes **sit on the stool**
+and **stand up from the stool** from Mixamo's chair "Stand To Sit" and "Stand Up" (`chair_sit`, `chair_stand`). `warp`
+keys now take `hips`, a place the hips are pulled to with the body following from the recorded pose. The stool's seat top
+is 43.3 cm (`PLANS.stool.height`), so his hips go to 52.8 cm (`SEAT_UNDER` and half a centimetre: at exactly the seat
+the rule reads "0 cm into the seat"). The sit came down to 46 cm: lifted 6 cm, from its landing (1.53 s) to its end. The
+stand-up is from a higher seat (63 cm) and was recorded 36 cm further along: moved onto the sit's feet first, then its
+seated part brought down onto the stool, eased back to the recording once he is up (1.90 s). Both land on the seat 0.0
+cm off.
+
+In play, **key G**: he sits where he stands (back up to a stool first); G again, he stands (`TRY_KEYS`).
+`npm run play -- "?fair" run=scripts/runs/stool-try.js` films it from his side and gives the largest jump of a joint
+between two frames. The first try had the right hand jump **33.5 cm in one frame** at the join: the sit ends with the
+hands on the thighs, the stand-up begins with them on the knees. The stand-up now comes out of the sit's last pose over
+its first 0.6 s: the largest jump is 4 cm (the head, as he drops onto the seat).
+
+What the rules still say (judged as a person's): the sit 47 of 69 frames, most 132% (the hips turned in 46° as he
+swivels his knees to sit, past 37°; his weight behind his feet as he lowers, 17 frames, the standing balance rule; a hand
+at the seat's edge); the stand-up 43 of 147 (a hand at the seat's edge, the lab's seat being endless sideways, and
+"-0 cm" readings at its edge; his weight leaving the seat as he rises). The stand-up's check is of its frames before the
+easing out of the sit (it is done after the bake). Not yet a use of the stool: he does not walk to it or turn his back to
+it; that wants a touch for the hips on a seat in `BAKED_USES`, and changes in game.ts.
+
+**Sitting on the floor** has no recording: Mixamo has no sitting down to the floor (18 December). It stays the lab's
+move on key 0.
+
 ## Did the lab need remaking for the new body?
 
 Asked by the owner. What it measures from the body is hero_base's: the shapes a limb may not enter (from his skin),

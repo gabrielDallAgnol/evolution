@@ -834,7 +834,7 @@ export async function startPoseLab(): Promise<void> {
      * Returns the bake, with `fits` (for each key, how far each palm ended from its place in the fit of the body,
      * and the most stressed joint) and `cleared` (which hands were moved out of him, when and how far).
      */
-    warp: (name: string, rec: { bones: string[]; frames: number[][]; duration: number; cap: number }, keys: Array<{ t: number; palms: Array<[number, [number, number, number]]>; through?: boolean }>, fps = 30, onlyFit = false) => {
+    warp: (name: string, rec: { bones: string[]; frames: number[][]; duration: number; cap: number }, keys: Array<{ t: number; palms: Array<[number, [number, number, number]]>; hips?: [number, number, number]; through?: boolean }>, fps = 30, onlyFit = false) => {
       const chest = rig.bone('Spine2');
       /** Which way a forearm lies, elbow to wrist, as the bones are now. */
       const forearm = (k: number) => rig.at(`${k ? 'Right' : 'Left'}Hand`).sub(rig.at(`${k ? 'Right' : 'Left'}ForeArm`)).normalize();
@@ -903,7 +903,7 @@ export async function startPoseLab(): Promise<void> {
       };
       // The keys, in time. (One with no palms asks nothing of the body, and is left out: as a mark with no
       // differences it would undo the fits either side of it. The hands are cleared on a time line of their own.)
-      const timed = keys.filter((k) => k.palms.length).sort((x, y) => x.t - y.t);
+      const timed = keys.filter((k) => k.palms.length || k.hips).sort((x, y) => x.t - y.t);
       // The fits.
       /**
        * Hands kept out of the body on one frame of the move (the recording `rc` with the differences `d`): each of
@@ -983,6 +983,11 @@ export async function startPoseLab(): Promise<void> {
           ((window as unknown as { WARP_LOG?: string[] }).WARP_LOG ??= []).push(`stand with the hand held: broken ${rs.broken.map((b) => b.text).join(' | ')}; short ${wrists.map(([k]) => (rig.handShort(k) * 100).toFixed(0)).join(',')} cm; hand aim ${pose.aim.join(',')} hang ${pose.hang.join(',')} pinned ${pose.pinned}`);
         }
         let stoppedBy: string[] = [];
+        // The hips sent to a place (onto a seat), the body following from the recorded pose, the feet where they are.
+        if (key.hips) {
+          stoppedBy = api.pull('hips', ...key.hips);
+          placed.delete('hips');
+        }
         if (!wrists.length) {
           // (A key with no palms: nothing is pulled; only the hands are cleared, below.)
         } else if (wrists.length === 2) {
@@ -993,10 +998,12 @@ export async function startPoseLab(): Promise<void> {
         rig.solve(fit);
         const palms: Array<[number, THREE.Vector3]> = key.palms.map(([k, at]) => [k, new THREE.Vector3(...at)]);
         const missed = key.palms.map(([k, at]) => `${k ? 'right' : 'left'} palm ${(rig.palm(k).at.distanceTo(new THREE.Vector3(...at)) * 100).toFixed(1)} cm off`);
+        const hipsOff = key.hips ? fit.hips.distanceTo(new THREE.Vector3(...key.hips)) * 100 : 0;
+        if (key.hips) missed.push(`hips ${hipsOff.toFixed(1)} cm off`);
         const fitRead = rig.read(fit);
         const worst = [...fitRead.joints].sort((x, y) => y.stress - x.stress)[0];
         // How good a fit is, lower better: the palms' miss in cm, the worst stress, and what it breaks.
-        const score = Math.max(0, ...key.palms.map(([k, at]) => rig.palm(k).at.distanceTo(new THREE.Vector3(...at)) * 100)) + 10 * worst.stress + 20 * badness(fitRead);
+        const score = Math.max(hipsOff, ...key.palms.map(([k, at]) => rig.palm(k).at.distanceTo(new THREE.Vector3(...at)) * 100)) + 10 * worst.stress + 20 * badness(fitRead);
         // What the fit changed, said as a pose of differences (the hands' palms are given whole, below).
         const d = clonePose(fit);
         d.hips.sub(r.hips);

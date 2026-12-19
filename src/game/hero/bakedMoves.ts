@@ -143,6 +143,9 @@ export const TRY_KEYS: Record<string, { move: string; back?: string }> = {
   Digit8: { move: 'eat a high berry' },
   Digit9: { move: 'draw the axe', back: 'put the axe back' },
   Digit0: { move: 'sit on the floor', back: 'stand up from the floor' },
+  // From Mixamo's chair sit and stand, bent onto the stool's seat (43 cm): back up to a stool and press G, G again to
+  // stand (scripts/runs/warp-stool.js, docs/mixamo-keys.md).
+  KeyG: { move: 'sit on the stool', back: 'stand up from the stool' },
   KeyY: { move: 'pick up the slime', back: 'put the slime down' },
   KeyU: { move: 'feed the rabbit' },
   KeyI: { move: 'stretch' },

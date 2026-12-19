@@ -271,5 +271,46 @@
   "thingCm": 2.3,
   "thingIn": "the log in the right thigh at 0.53 s (to the knees)",
   "rules": {}
+ },
+ "sit on the stool": {
+  "file": "sit_on_the_stool.json",
+  "duration": 2.267,
+  "loop": false,
+  "speed": 0,
+  "cap": 0.8,
+  "framesBroken": 47,
+  "frames": 69,
+  "mostStress": 1.32,
+  "mostAt": "left hip at 0.67 s (sit on the stool)",
+  "skinCm": 1.2,
+  "thingCm": 0,
+  "thingIn": "",
+  "rules": {
+   "stress": 26,
+   "reach": 7,
+   "range": 8,
+   "balance": 17,
+   "ground": 12
+  },
+  "source": "Mixamo chair_sit, warped onto the stool (seat 43.3 cm)"
+ },
+ "stand up from the stool": {
+  "file": "stand_up_from_the_stool.json",
+  "duration": 4.867,
+  "loop": false,
+  "speed": 0,
+  "cap": 0.8,
+  "framesBroken": 43,
+  "frames": 147,
+  "mostStress": 0.6,
+  "mostAt": "neck at 1.40 s (stand up from the stool)",
+  "skinCm": 2.1,
+  "thingCm": 0,
+  "thingIn": "",
+  "rules": {
+   "ground": 62,
+   "balance": 10
+  },
+  "source": "Mixamo chair_stand, warped onto the stool (seat 43.3 cm)"
  }
 }
