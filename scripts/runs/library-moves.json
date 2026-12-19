@@ -1,0 +1,145 @@
+[
+ {
+  "name": "get up from his back",
+  "file": "singles",
+  "clip": "getup_back"
+ },
+ {
+  "name": "knocked out onto his back",
+  "file": "singles",
+  "clip": "knocked_out_back"
+ },
+ {
+  "name": "dodge roll",
+  "file": "singles",
+  "clip": "quick_roll",
+  "from": 0.1
+ },
+ {
+  "name": "climb onto a step",
+  "file": "singles",
+  "clip": "climb_onto_box"
+ },
+ {
+  "name": "read standing",
+  "file": "singles",
+  "clip": "texting_standing",
+  "to": 8
+ },
+ {
+  "name": "axe strike down",
+  "file": "axe_pack",
+  "clip": "standing_melee_attack_downward"
+ },
+ {
+  "name": "axe strike across",
+  "file": "axe_pack",
+  "clip": "standing_melee_attack_horizontal"
+ },
+ {
+  "name": "axe strike back",
+  "file": "axe_pack",
+  "clip": "standing_melee_attack_backhand"
+ },
+ {
+  "name": "axe block",
+  "file": "axe_pack",
+  "clip": "standing_block_idle",
+  "loop": true
+ },
+ {
+  "name": "axe block hit",
+  "file": "axe_pack",
+  "clip": "standing_block_react_large"
+ },
+ {
+  "name": "hit in the gut",
+  "file": "axe_pack",
+  "clip": "standing_react_large_gut"
+ },
+ {
+  "name": "hit from the left",
+  "file": "axe_pack",
+  "clip": "standing_react_large_from_left"
+ },
+ {
+  "name": "hit from the right",
+  "file": "axe_pack",
+  "clip": "standing_react_large_from_right"
+ },
+ {
+  "name": "axe ready",
+  "file": "axe_pack",
+  "clip": "standing_idle",
+  "loop": true
+ },
+ {
+  "name": "draw the axe from the shoulder",
+  "file": "axe_pack",
+  "clip": "unarmed_equip_over_shoulder"
+ },
+ {
+  "name": "put the axe on the shoulder",
+  "file": "axe_pack",
+  "clip": "standing_disarm_over_shoulder"
+ },
+ {
+  "name": "crouch",
+  "file": "axe_pack",
+  "clip": "crouch_idle",
+  "loop": true
+ },
+ {
+  "name": "hard landing",
+  "file": "adventure_pack",
+  "clip": "hard_landing",
+  "from": 0.1
+ },
+ {
+  "name": "pick fruit low",
+  "file": "farming_pack",
+  "clip": "pick_fruit"
+ },
+ {
+  "name": "pick fruit middle",
+  "file": "farming_pack",
+  "clip": "pick_fruit_2"
+ },
+ {
+  "name": "pick fruit high",
+  "file": "farming_pack",
+  "clip": "pick_fruit_3"
+ },
+ {
+  "name": "dig and plant seeds",
+  "file": "farming_pack",
+  "clip": "dig_and_plant_seeds"
+ },
+ {
+  "name": "plant a plant",
+  "file": "farming_pack",
+  "clip": "plant_a_plant"
+ },
+ {
+  "name": "pull a plant",
+  "file": "farming_pack",
+  "clip": "pull_plant"
+ },
+ {
+  "name": "water the plants",
+  "file": "farming_pack",
+  "clip": "watering"
+ },
+ {
+  "name": "carry a box",
+  "file": "farming_pack",
+  "clip": "box_walk_arc",
+  "from": 0.1
+ },
+ {
+  "name": "kneel and work",
+  "file": "farming_pack",
+  "clip": "kneeling_idle",
+  "loop": true
+ }
+]
