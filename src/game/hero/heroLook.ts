@@ -46,6 +46,8 @@ export const OUTFITS: Array<{ id: string; name: string }> = [
   { id: 'hero_start', name: 'Worn linen' },
   { id: 'villager_a', name: 'Blue smock' },
   { id: 'villager_b', name: 'Red waistcoat' },
+  { id: 'hero_hoodie', name: 'Hoodie' },
+  { id: 'hero_hoodie_dirty', name: 'Hoodie, after the cave' },
 ];
 
 /** The body the outfits are painted on: they use its UVs, so they are laid on no other. */
