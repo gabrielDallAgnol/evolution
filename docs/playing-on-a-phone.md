@@ -228,8 +228,11 @@ are what is left.
 ### A budget for a frame: `npm run check:frame`
 
 `frame-parts.js` with `&budget` fails when a frame at home, the pool, the woods or the cave draws more than it may: in
-light quality 450 draw calls and 1.97 million triangles, in full 660 and 4.4 million, a tenth over what they drew on
-19 December 2026 (light at most 407 and 1.78 million; full 602 and 3.99 million, at the cave and the pool). Run it
+light quality 500 draw calls and 1.97 million triangles, in full 700 and 4.4 million, about a tenth over what they drew
+on 19 December 2026 (light at most 459 and 1.78 million; full 3.99 million, at the pool). Its first catch came the same
+day: set at 450 draws on this branch (407 at home), it failed on main, where the house had gone from 94 draws to 146
+with the same 53 thousand triangles, since the seats and the new things to build: 52 draws of next to nothing, half of
+them in the shadow pass. The number was raised for it; the draws themselves are still to be looked at. Run it
 after adding anything drawn in the world. Raise a number only knowing what was added, and write it here.
 
 Not done, and where the next gain is: the forest floor painted into the ground (above); the water's surface; the
