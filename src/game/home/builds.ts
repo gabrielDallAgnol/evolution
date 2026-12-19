@@ -278,9 +278,27 @@ export interface Builds {
   stock: (material: Material) => number;
   /** How many of a plan have been made. */
   made: (plan: PlanId) => number;
+  /** What can be sat on, of what has been made (stools, benches): see `Seat`. */
+  seats: () => Seat[];
   /** Bring back what was made, once the log models have loaded. */
   restore: () => void;
   update: (dt: number, focus: THREE.Vector3, carrying: Material | null) => void;
+}
+
+/** Plans that are sat on. Each is sat on from either long side, along its length (local x). */
+const SEAT_PLANS: PlanId[] = ['stool', 'bench', 'cross_stool'];
+
+/**
+ * A thing made that can be sat on: where its middle is on the ground, its turn (its length along its own x), the height
+ * of its top and its half size, as the plan has them (sitting.ts chooses one and where on it).
+ */
+export interface Seat {
+  plan: PlanId;
+  x: number;
+  z: number;
+  yaw: number;
+  height: number;
+  half: { x: number; z: number };
 }
 
 export interface BuildsOptions {
@@ -529,6 +547,9 @@ export function createBuilds(level: Level, options: BuildsOptions): Builds {
   };
 
   const made: Builds['made'] = (id) => sites.filter((s) => s.plan.id === id && s.blocker).length;
+  // (A site is finished when it has its blocker: what is made stands in the hero's way.)
+  const seats: Builds['seats'] = () =>
+    sites.filter((s) => s.blocker && SEAT_PLANS.includes(s.plan.id)).map((s) => ({ plan: s.plan.id, x: s.x, z: s.z, yaw: s.yaw, height: s.plan.height, half: s.plan.half }));
 
   const save = () => {
     if (!options.save) return;
@@ -606,6 +627,7 @@ export function createBuilds(level: Level, options: BuildsOptions): Builds {
     status,
     stock,
     made,
+    seats,
     restore,
     update,
   };

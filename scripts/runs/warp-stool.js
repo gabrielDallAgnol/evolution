@@ -2,6 +2,9 @@
 // game's stool by motion warping (__POSE__.warp with a hips target; docs/mixamo-keys.md, "Sitting on the stool").
 //   npm run play -- "?pose&body=hero_base" run=scripts/runs/warp-stool.js size=600x600
 // `&save=1` writes both into public/assets/hero/moves/hero_base/ with their lines in index.json.
+// `&seat=0.30` bends them onto a seat of that height instead, as `sit on a seat of 30 cm` and `stand up from a seat of
+// 30 cm` (the heights the game blends between, sitting.ts); with `&save=1` their index lines go to
+// scratch/seat-index-<cm>.json, to be put into index.json by hand (runs for several heights at once would overwrite it).
 // The stand-up is from a higher seat (hips 63 cm) and recorded 35 cm further along: it is moved onto the sit's feet
 // first, then its seated part bent down onto the stool.
 for (let i = 0; i < 100 && !window.__POSE__; i++) await new Promise((r) => setTimeout(r, 100));
@@ -13,7 +16,9 @@ const { PLANS } = await import('/src/game/home/builds.ts');
 const { SEAT_UNDER } = await import('/src/game/labs/poseRig.ts');
 const q = new URLSearchParams(location.search);
 const fps = 30;
-const seatTop = PLANS.stool.height;
+const seatTop = q.has('seat') ? +q.get('seat') : PLANS.stool.height;
+const cm = Math.round(seatTop * 100);
+const [sitName, standName] = q.has('seat') ? [`sit on a seat of ${cm} cm`, `stand up from a seat of ${cm} cm`] : ['sit on the stool', 'stand up from the stool'];
 // (Half a centimetre over: at exactly the seat the rule reads "the hips is 0 cm into the seat", 84 frames of the stand-up.)
 const hipsOnSeat = seatTop + SEAT_UNDER + 0.005;
 const load = async (f) => {
@@ -62,14 +67,14 @@ const sitKeys = [
   { t: land / fps, palms: [], hips: onSeat(sit, land) },
   { t: sit.duration, palms: [], hips: onSeat(sit, sit.frames.length - 1) },
 ];
-const sitMove = P.warp('sit on the stool', sit, sitKeys, fps);
+const sitMove = P.warp(sitName, sit, sitKeys, fps);
 // The stand-up starts where the sit left him: the hips on the seat, as far back as the sit put them.
 const standKeys = [
   { t: 0, palms: [], hips: onSeat(stand, 0, sitLast.z) },
   { t: rise / fps, palms: [], hips: onSeat(stand, rise, sitLast.z) },
   { t: up / fps, palms: [], hips: at(stand, up, 'Hips').toArray() },
 ];
-const standMove = P.warp('stand up from the stool', stand, standKeys, fps);
+const standMove = P.warp(standName, stand, standKeys, fps);
 P.seat(null);
 // The stand-up begins where the sit ended: over its first `ease` seconds it comes out of the sit's last pose (the sit
 // ends with the hands on the thighs, Mixamo's stand-up begins with them on the knees: in the game the right hand jumped
@@ -99,24 +104,31 @@ const out = {
   sit: said(sitMove),
   stand: said(standMove),
 };
-for (const [name, b] of [['sit on the stool', sitMove], ['stand up from the stool', standMove]]) {
+for (const [name, b] of [[sitName, sitMove], [standName, standMove]]) {
   for (let i = 0; i < 6; i++) {
     P.showAt(name, (i / 5) * b.duration);
-    await shot(`stool_${name.startsWith('sit') ? 'sit' : 'stand'}_${i}`);
+    await shot(`stool${cm}_${name.startsWith('sit') ? 'sit' : 'stand'}_${i}`);
   }
 }
-await sheet('stool_sit', 6);
-await sheet('stool_stand', 6);
+await sheet(`stool${cm}_sit`, 6);
+await sheet(`stool${cm}_stand`, 6);
 if (q.get('save') === '1') {
   const dir = 'public/assets/hero/moves/hero_base';
   const index = await (await fetch('/assets/hero/moves/hero_base/index.json')).json();
-  for (const [name, b, src] of [['sit on the stool', sitMove, 'chair_sit'], ['stand up from the stool', standMove, 'chair_stand']]) {
+  const lines = {};
+  for (const [name, b, src] of [[sitName, sitMove, 'chair_sit'], [standName, standMove, 'chair_stand']]) {
     const file = name.replace(/ /g, '_');
     const c = b.check;
     const { fits, score, cleared, ...move } = b;
-    index[name] = { file: `${file}.json`, duration: +b.duration.toFixed(3), loop: false, speed: 0, cap: b.cap, framesBroken: c.brokeIn, frames: c.frames, mostStress: c.mostStress, mostAt: c.mostAt, skinCm: c.skinCm, thingCm: c.thingCm, thingIn: c.thingIn, rules: c.byRule, source: `Mixamo ${src}, warped onto the stool (seat ${(seatTop * 100).toFixed(1)} cm)` };
+    // Where his hips are over the seat, in his own frame (x to his left, z ahead of his feet): the game puts the seat
+    // under them (sitting.ts). Read from the sit's last frame and the stand-up's first: they are the same place.
+    rig.putFrame(move.bones, name === sitName ? move.frames[move.frames.length - 1] : move.frames[0]);
+    const hips = rig.at('Hips');
+    move.seat = { height: +seatTop.toFixed(3), hips: [+hips.x.toFixed(3), +hips.y.toFixed(3), +hips.z.toFixed(3)] };
+    lines[name] = index[name] = { file: `${file}.json`, duration: +b.duration.toFixed(3), loop: false, speed: 0, cap: b.cap, framesBroken: c.brokeIn, frames: c.frames, mostStress: c.mostStress, mostAt: c.mostAt, skinCm: c.skinCm, thingCm: c.thingCm, thingIn: c.thingIn, rules: c.byRule, source: `Mixamo ${src}, warped onto the stool (seat ${(seatTop * 100).toFixed(1)} cm)` };
     saves[`${dir}/${file}.json`] = JSON.stringify(move);
   }
-  saves[`${dir}/index.json`] = JSON.stringify(index, null, 1);
+  if (q.has('seat')) saves[`scratch/seat-index-${cm}.json`] = JSON.stringify(lines, null, 1);
+  else saves[`${dir}/index.json`] = JSON.stringify(index, null, 1);
 }
 return out;
