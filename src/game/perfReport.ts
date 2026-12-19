@@ -7,6 +7,7 @@
  * were made during it (a stall from making shaders shows as `+N shaders`), and errors. Kept in memory only.
  */
 import type * as THREE from 'three';
+import { reportMeasure } from './errorReport';
 import { QUALITY } from './quality';
 
 const WINDOW_MS = 10_000;
@@ -138,6 +139,95 @@ export class PerfReport {
     }
   }
 
+  /** What each part of the scene cost, as measured here (`measureParts`), newest last. */
+  private parts: string[] = [];
+
+  /**
+   * What each part of the scene costs this device, where he stands and looks now: a frame is drawn a few times
+   * whole, then with each part hidden, the graphics chip made to finish each before the clock is read. A Mac's chip
+   * is not a phone's, so this is run on the phone itself (the pause screen's "Measure parts"). `draw` draws one
+   * frame as play does. Takes some seconds; `say` is told how far it is. The lines go into the report's text.
+   */
+  async measureParts(draw: () => void, say: (text: string) => void = () => {}): Promise<string[]> {
+    const scene = this.scene;
+    if (!scene || this.measuring) return this.parts;
+    this.measuring = true;
+    const renderer = this.renderer;
+    const gl = renderer.getContext();
+    const px = new Uint8Array(4);
+    const pause = () => new Promise((r) => setTimeout(r, 0));
+    /** The middle of a few frames: all of it, and the part before the chip is waited for (the processor's). */
+    const cost = (n = 9) => {
+      const all: number[] = [];
+      const hand: number[] = [];
+      for (let i = 0; i < n; i++) {
+        const a = performance.now();
+        draw();
+        const b = performance.now();
+        gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+        all.push(performance.now() - a);
+        hand.push(b - a);
+      }
+      const mid = (v: number[]) => [...v].sort((x, y) => x - y)[n >> 1];
+      return { all: mid(all), hand: mid(hand) };
+    };
+    // The parts: what the level holds, by name (the five songbirds as one), the forest's own three, and the rest.
+    const groups = new Map<string, THREE.Object3D[]>();
+    const add = (name: string, o: THREE.Object3D) => groups.set(name, [...(groups.get(name) ?? []), o]);
+    const level = scene.children.find((o) => o.name === 'Level');
+    for (const o of [...(level?.children ?? []), ...scene.children.filter((c) => c !== level && !(c as THREE.Light).isLight)]) {
+      if (!o.visible) continue;
+      if (o.name === 'Forest') for (const c of o.children) c.visible && add(c.name.startsWith('Forest_') ? c.name : 'Forest (trees)', c);
+      else add(o.name || 'unnamed', o);
+    }
+    const sun = scene.children.find((o) => (o as THREE.DirectionalLight).isDirectionalLight && o.castShadow);
+    try {
+      cost(4);
+      await pause();
+      const whole = cost(15);
+      const rows: Array<{ name: string; all: number; hand: number }> = [];
+      // (The whole frame is timed again between each two parts and a part set against the two beside it: a frame's
+      // time drifts by more than most parts cost, as the chip warms or another program works.)
+      let before = whole;
+      const without = async (name: string, hide: () => void, show: () => void) => {
+        say(`Measuring ${name}…`);
+        await pause();
+        hide();
+        let c = before;
+        try {
+          cost(2);
+          c = cost();
+        } finally {
+          show();
+        }
+        cost(2);
+        const after = cost(7);
+        rows.push({ name, all: (before.all + after.all) / 2 - c.all, hand: (before.hand + after.hand) / 2 - c.hand });
+        before = after;
+      };
+      for (const [name, list] of groups) await without(name, () => list.forEach((o) => (o.visible = false)), () => list.forEach((o) => (o.visible = true)));
+      if (sun) await without('shadows', () => (sun.castShadow = false), () => (sun.castShadow = true));
+      // Half the pixels: what it saves is the work done for each point of the picture.
+      const ratio = renderer.getPixelRatio();
+      await without('half the pixels', () => renderer.setPixelRatio(ratio * Math.SQRT1_2), () => renderer.setPixelRatio(ratio));
+      const again = before;
+      rows.sort((a, b) => b.all - a.all);
+      const s = this.status();
+      const r = renderer.info.render;
+      const one = (v: number) => v.toFixed(1).padStart(6);
+      this.parts.push(
+        `at ${this.seconds()} s, ${s.screen}, ${renderer.domElement.width}x${renderer.domElement.height}: a frame ${whole.all.toFixed(1)} ms to draw (the processor handing it over ${whole.hand.toFixed(1)}); again at the end ${again.all.toFixed(1)}; ${r.calls} draws, ${r.triangles} triangles`,
+        '  saved by hiding it: ms in all, of them the processor\'s, share, part (under the difference between the two whole frames, not to be trusted)',
+        ...rows.filter((x) => Math.abs(x.all) >= 0.3).map((x) => `  ${one(x.all)} ${one(x.hand)}  ${String(Math.round((x.all / whole.all) * 100)).padStart(3)}%  ${x.name}`),
+      );
+      if (this.parts.length > 120) this.parts.splice(0, this.parts.length - 120);
+    } finally {
+      this.measuring = false;
+    }
+    return this.parts;
+  }
+  private measuring = false;
+
   text(): string {
     const load = (window as unknown as { __LOAD__?: { marks: Record<string, number>; files: number; megabytes: number; twice: string[] } }).__LOAD__;
     const lines = [
@@ -157,6 +247,9 @@ export class PerfReport {
       '',
       `see-through two-sided materials drawn in two passes (set forceSinglePass): ${this.twoPass.size ? [...this.twoPass].join('; ') : 'none'}`,
       '',
+      'what each part costs (the pause screen\'s "Measure parts"):',
+      ...(this.parts.length ? this.parts : ['not measured']),
+      '',
       'notes:',
       ...(notes.length ? notes : ['none']),
       '',
@@ -168,7 +261,7 @@ export class PerfReport {
 }
 
 /** The pause screen's button: copies the report, and shows it to select by hand where copying is refused. */
-export function addReportButton(pauseScreen: HTMLElement, report: PerfReport): void {
+export function addReportButton(pauseScreen: HTMLElement, report: PerfReport, draw?: () => void): void {
   const button = document.createElement('button');
   button.id = 'perf-copy';
   button.textContent = 'Copy report';
@@ -176,9 +269,21 @@ export function addReportButton(pauseScreen: HTMLElement, report: PerfReport): v
   box.id = 'perf-text';
   box.readOnly = true;
   box.classList.add('hidden');
-  pauseScreen.append(button, box);
+  // "Measure parts": what each part of the scene costs this device, here (measureParts). Its lines join the report.
+  const measure = document.createElement('button');
+  measure.id = 'perf-measure';
+  measure.textContent = 'Measure parts';
+  pauseScreen.append(button, ...(draw ? [measure] : []), box);
+  measure.addEventListener('click', async () => {
+    if (!draw) return;
+    const lines = await report.measureParts(draw, (text) => (measure.textContent = text));
+    measure.textContent = 'Measured: now copy the report';
+    box.value = lines.join('\n');
+    box.classList.remove('hidden');
+    reportMeasure('parts', { lines });
+  });
   // (The pause screen resumes the game on a click: these must not.)
-  for (const el of [button, box]) {
+  for (const el of [button, measure, box]) {
     el.addEventListener('click', (e) => e.stopPropagation());
     el.addEventListener('pointerdown', (e) => e.stopPropagation());
   }

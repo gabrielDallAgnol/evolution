@@ -19,7 +19,7 @@ import { addTouchControls, wantsTouchControls } from './touchControls';
 import { addReportButton, PerfReport, perfNote } from './perfReport';
 import { madeAheadLog, makeAhead } from './sound/foley';
 import { toWarm } from './warmup';
-import { QUALITY } from './quality';
+import { QUALITY, FRAMES_PER_SECOND } from './quality';
 import { measureMoves, showMoves } from './hero/heroMoves';
 import { failed, runVerification, showReport } from './labs/verify';
 import { startLab } from './labs/lab';
@@ -3416,7 +3416,10 @@ export function startGame(options: { awake?: boolean } = {}): void {
     sharpness: Math.min(window.devicePixelRatio || 1, sharpness),
     doing: `${task ? `${task.action} ${task.phase}` : controller.state}${to ? soundsBetween(from, to) : ''}`,
   }));
-  addReportButton(pauseScreen, perf);
+  addReportButton(pauseScreen, perf, () => {
+    water.reflect(renderer, scene, camera);
+    renderer.render(scene, camera);
+  });
   perf.watch(scene);
   (window as unknown as Record<string, unknown>).__PERF__ = perf;
   /** How long the last frame's own work took on the processor (the game and handing the drawing to the graphics chip). */
@@ -3424,7 +3427,15 @@ export function startGame(options: { awake?: boolean } = {}): void {
   /** A hidden tab coming back is not a slow frame. */
   let wasHidden = false;
   document.addEventListener('visibilitychange', () => (wasHidden ||= document.visibilityState !== 'visible'));
+  // Not every frame the screen can show is drawn where there is a limit (quality.ts): the rest of the time the
+  // processor and the graphics chip rest, which is what keeps a phone cool. (A little under the frame's length, so a
+  // screen showing 60 gives every second frame and not every third.)
+  const frameLength = FRAMES_PER_SECOND > 0 ? 1000 / FRAMES_PER_SECOND - 3 : 0;
   const tick = (now: number) => {
+    if (frameLength && !handle.manual && now - lastTs < frameLength) {
+      requestAnimationFrame(tick);
+      return;
+    }
     const took = now - lastTs;
     if (wasHidden) wasHidden = document.visibilityState !== 'visible';
     else if (!handle.manual) perf.frame(took, lastWork, lastDraw);
@@ -3432,7 +3443,7 @@ export function startGame(options: { awake?: boolean } = {}): void {
     // Most of a forest's cost is pixels. Kept under 50 a second for a while, the picture gets a
     // little softer rather than the game slower. (A very long frame is a hidden tab, not a slow one.)
     if (!handle.manual && took < 120) {
-      slowFrames = took > 20 ? slowFrames + 1 : Math.max(0, slowFrames - 2);
+      slowFrames = took > Math.max(20, frameLength + 9) ? slowFrames + 1 : Math.max(0, slowFrames - 2);
       const drawn = Math.min(window.devicePixelRatio || 1, sharpness);
       if (slowFrames > 60 && drawn > 1) {
         sharpness = Math.max(1, drawn - 0.25);
