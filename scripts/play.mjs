@@ -49,7 +49,7 @@ if (!CHROME) throw new Error('No Chrome found. Set CHROME to where it is.');
 /** A browser of its own, with nothing kept from before, on one page. */
 async function open(url) {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'spire-play-'));
-  const chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, `--window-size=${size.join(',')}`, '--hide-scrollbars', '--no-first-run', '--mute-audio', ...(process.platform === 'darwin' ? ['--use-angle=metal'] : []), 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+  const chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, `--window-size=${size.join(',')}`, '--hide-scrollbars', '--no-first-run', '--mute-audio', ...(process.platform === 'darwin' ? ['--use-angle=metal'] : ['--enable-unsafe-swiftshader']), 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
   const close = async () => {
     const gone = new Promise((r) => chrome.once('exit', r));
     chrome.kill();

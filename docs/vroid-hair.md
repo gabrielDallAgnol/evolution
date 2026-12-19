@@ -49,8 +49,13 @@ It writes the hair (`.glb`), the head under it (`.json`) and five pictures of th
   0.9 cm after a stop, 3.3 cm in a quick turn (`npm run play -- run=scripts/runs/hair-mesh.js size=700x700`).
   `__HAIRMESH__().freedom` goes from still (0) to that (1). VRoid's spring bones are not used yet.
 
+- **Ink line (19 December 2026):** `attachInkOutline` now accepts `{ alphaCutMap: pattern, alphaTest: 0.5 }` (copying
+  UVs onto the outline geometry and discarding transparent tip pixels while keeping solid ink colour), with thickness
+  `0.0028` and `depthPush = 0.035`. Previously the un-alpha-tested outline drew black V-shapes past transparent tips,
+  a black spike across the cheek, and black speckles where inner locks' 4.8 mm hulls poked through outer locks.
+
 ## Not done yet
 
 - Each lock on its own chain of VRoid's spring bones, in place of the two shared springs.
-- The shine reads faintly; the ink line under the fringe's tips is heavy where they cross the cheek.
+- The shine reads faintly.
 - Hair styled in VRoid Studio itself, for the hero (the sample is VRoid's).

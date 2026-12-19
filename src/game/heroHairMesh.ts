@@ -151,7 +151,8 @@ function addSwing(material: THREE.Material, u: Uniforms, paint: boolean | 'textu
         }`
       );
   };
-  material.customProgramCacheKey = () => `hair-mesh-${paint === 'textured' ? 'tex' : paint ? 'paint' : 'line'}-${material.type}`;
+  const hasMap = Boolean((material as THREE.MeshBasicMaterial).map);
+  material.customProgramCacheKey = () => `hair-mesh-${paint === 'textured' ? 'tex' : paint ? 'paint' : hasMap ? 'cutline' : 'line'}-${material.type}`;
   material.needsUpdate = true;
 }
 
@@ -331,8 +332,15 @@ export async function hairMeshFor(body: string, head: THREE.Bone, place: THREE.M
     mesh.matrixAutoUpdate = false;
     mesh.matrix.copy(place);
     head.add(mesh);
-    // The same ink line , swinging with it.
-    const outline = attachInkOutline(mesh, 0.0048, 0x16100d, 0.02);
+    // The same ink line, swinging with it; alpha-cut by the hair texture so transparent tips do not draw black V-shapes,
+    // and thinner with a deeper push so inner VRoid locks do not poke through outer locks as black specks.
+    const outline = attachInkOutline(
+      mesh,
+      pattern ? 0.0028 : 0.0048,
+      0x16100d,
+      pattern ? 0.035 : 0.02,
+      pattern ? { alphaCutMap: pattern, alphaTest: 0.5 } : undefined
+    );
     outline.geometry.setAttribute('hairData', geometry.getAttribute('hairData'));
     addSwing(outline.material as THREE.Material, u, false);
     return new HeroHairMesh(mesh, outline, u, STYLE);

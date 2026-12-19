@@ -130,10 +130,24 @@ shades. `grey` eyes were made more neutral (they read blue).
 Never test a first visit in the owner's browser: use `npm run play` (its own profile each time) or a dev server on
 another port, which is another origin with its own storage.
 
+## Head and neck cleanup (19 December 2026)
+
+Three baked-in texture defects showed close up on the creation screen:
+- **Dark neck band & back-of-neck hair tips**: every outfit drawing has its drawn chin outline/jaw shadow at
+  `y ≈ 1.345..1.360` in `front.png` and its back hair starting at `y ≈ 1.355..1.390` in `back.png`. A single scalar
+  `neck_y` (e.g. `1.395` for `villager_a`) projected both onto the 3D neck. `NECK_Y` in `tools/paint_outfit.py` now
+  uses per-outfit `(front_y, back_y)` cutoffs interpolated by vertex normal Z (`1.325..1.332` in front,
+  `1.335..1.372` in back), stopping right above each collar/scarf.
+- **Baked chin/jawline black line and two brown cheek marks** on `set_hero_base.glb`'s own head texture:
+  `HeroProjector._clean_base_head()` now inpaints dark pixels (`lum < 178`) in the chin/jaw zone (`y <= 1.408`, plus
+  outer jaw, with the mouth strictly protected at `|x| < 0.032, y ∈ [1.409, 1.460], z > 0.105`) and the two cheek-mark
+  zones (`|x| ∈ [0.060, 0.092], y ∈ [1.455, 1.498], z ∈ [0.068, 0.108]`), filling from clean skin (`lum >= 182`) and
+  feathering across UV gutters so dark seam pixels never bleed back. All 6 outfits pass `--strict` with 100% hands,
+  98% head, and 2 irises.
+- **Close-up ink outline**: `createInkOutlineMaterial` (`src/engine3d/toonMaterial.ts`) now scales outline extrusion by
+  `clamp(viewDist / 3.5, 0.35, 1.0)`, keeping gameplay/whole-body silhouettes unchanged while preventing a thick black
+  outline blob around the chin and nose in Face close-ups.
+
 ## Not done yet
 
-- A drawn neck seam: every outfit has a dark band where the drawing's jaw shadow was projected onto the neck. It is
-  paint, not the mask, and shows more on darker skin.
-- The cheeks keep two small brown marks from the bald drawing (under the hair at the temples), left out of the skin as
-  dark features.
 - *Change look* in play, and villagers dressed from the palette.

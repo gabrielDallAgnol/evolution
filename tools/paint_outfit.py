@@ -639,7 +639,7 @@ class HeroProjector:
         img_bv = gltf["bufferViews"][gltf["images"][0]["bufferView"]]
         orig_im = Image.open(io.BytesIO(blob[img_bv["byteOffset"] : img_bv["byteOffset"] + img_bv["byteLength"]])).convert("RGB")
         self.AW, self.AH = orig_im.size
-        self.orig_bytes = orig_im.tobytes()
+        self.orig_bytes = self._clean_base_head(orig_im.tobytes())
 
         # Load VRoid hair mesh for 3D previews
         h_gltf, h_blob = load_glb(HAIR_GLB)
@@ -670,7 +670,98 @@ class HeroProjector:
             self.h_uv[i * 2 + 1] = h_uv_raw[i][1]
         self.hair_tex = bytes([71, 49, 35] * (64 * 64))
 
-    def bake(self, outfit: str, neck_y: float = 1.365, trim: int = 7) -> Tuple[Image.Image, ctypes.Array]:
+    def _clean_base_head(self, orig_bytes: bytes) -> bytes:
+        """
+        Clean two baked-in drawing artifacts on set_hero_base.glb's head/neck texture before baking outfits:
+          1. The dark chin/jawline ink outline and under-chin neck smudges (y <= 1.408, plus outer jaw).
+          2. The two small brown cheek marks from the bald drawing (below the outer eyes, ahead of the ears).
+        The mouth, eyes, brows, nose and ears are strictly untouched.
+        """
+        import numpy as np
+        from scipy import ndimage as nd
+
+        AW, AH = self.AW, self.AH
+        base = np.frombuffer(orig_bytes, dtype=np.uint8).reshape(AH, AW, 3).copy()
+        tris = np.ctypeslib.as_array(self.tris_arr).reshape(-1, 3)
+        pos = np.ctypeslib.as_array(self.posed_pos).reshape(-1, 3)
+        uvs = np.ctypeslib.as_array(self.uv_arr).reshape(-1, 2)
+
+        head_tris = np.where(pos[tris, 1].max(axis=1) > 1.30)[0]
+        uv_x = np.full((AH, AW), np.nan, np.float32)
+        uv_y = np.full((AH, AW), np.nan, np.float32)
+        uv_z = np.full((AH, AW), np.nan, np.float32)
+
+        for ti in head_tris:
+            i0, i1, i2 = tris[ti]
+            u0, v0 = uvs[i0, 0] * AW, uvs[i0, 1] * AH
+            u1, v1 = uvs[i1, 0] * AW, uvs[i1, 1] * AH
+            u2, v2 = uvs[i2, 0] * AW, uvs[i2, 1] * AH
+            denom = (v1 - v2) * (u0 - u2) + (u2 - u1) * (v0 - v2)
+            if abs(denom) < 1e-6:
+                continue
+            x0 = max(0, int(math.floor(min(u0, u1, u2))))
+            x1 = min(AW - 1, int(math.ceil(max(u0, u1, u2))))
+            y0 = max(0, int(math.floor(min(v0, v1, v2))))
+            y1 = min(AH - 1, int(math.ceil(max(v0, v1, v2))))
+            if x1 < x0 or y1 < y0:
+                continue
+            gy, gx = np.mgrid[y0 : y1 + 1, x0 : x1 + 1]
+            cx, cy = gx + 0.5, gy + 0.5
+            b0 = ((v1 - v2) * (cx - u2) + (u2 - u1) * (cy - v2)) / denom
+            b1 = ((v2 - v0) * (cx - u2) + (u0 - u2) * (cy - v2)) / denom
+            b2 = 1.0 - b0 - b1
+            m = (b0 >= -1e-3) & (b1 >= -1e-3) & (b2 >= -1e-3)
+            if not m.any():
+                continue
+            p0, p1, p2 = pos[i0], pos[i1], pos[i2]
+            uv_x[y0 : y1 + 1, x0 : x1 + 1][m] = b0[m] * p0[0] + b1[m] * p1[0] + b2[m] * p2[0]
+            uv_y[y0 : y1 + 1, x0 : x1 + 1][m] = b0[m] * p0[1] + b1[m] * p1[1] + b2[m] * p2[1]
+            uv_z[y0 : y1 + 1, x0 : x1 + 1][m] = b0[m] * p0[2] + b1[m] * p1[2] + b2[m] * p2[2]
+
+        lum = 0.299 * base[..., 0] + 0.587 * base[..., 1] + 0.114 * base[..., 2]
+        valid = ~np.isnan(uv_y)
+        mouth_protect = valid & (np.abs(uv_x) < 0.032) & (uv_y >= 1.409) & (uv_y <= 1.460) & (uv_z > 0.105)
+
+        chin_zone = (
+            valid
+            & (
+                ((uv_y >= 1.320) & (uv_y <= 1.408))
+                | ((uv_y > 1.408) & (uv_y <= 1.445) & (np.abs(uv_x) > 0.042) & (uv_z > 0.04))
+            )
+            & ~mouth_protect
+        )
+        chin_blemish = chin_zone & (lum < 178)
+
+        cheek_zone = (
+            valid
+            & (np.abs(uv_x) >= 0.060)
+            & (np.abs(uv_x) <= 0.092)
+            & (uv_y >= 1.455)
+            & (uv_y <= 1.498)
+            & (uv_z >= 0.068)
+            & (uv_z <= 0.108)
+        )
+        cheek_blemish = cheek_zone & (lum < 178)
+
+        blemish = nd.binary_dilation(chin_blemish | cheek_blemish, iterations=3) & valid & ~mouth_protect
+        if not blemish.any():
+            return orig_bytes
+
+        clean_src = valid & ~blemish & (lum >= 182) & ~mouth_protect
+        clean = base.astype(np.float32).copy()
+        fill_mask = blemish | (~valid & nd.binary_dilation(blemish, iterations=8))
+        _, idx = nd.distance_transform_edt(~clean_src, return_indices=True)
+        clean[fill_mask] = base[idx[0][fill_mask], idx[1][fill_mask]]
+
+        feather = nd.binary_dilation(blemish, iterations=3) & valid & ~mouth_protect
+        for _ in range(14):
+            blurred = np.stack([nd.gaussian_filter(clean[..., c], sigma=2.2) for c in range(3)], axis=-1)
+            clean[fill_mask] = blurred[fill_mask]
+            clean[feather & ~blemish] = 0.5 * clean[feather & ~blemish] + 0.5 * blurred[feather & ~blemish]
+
+        return np.clip(clean + 0.5, 0, 255).astype(np.uint8).tobytes()
+
+    def bake(self, outfit: str, neck_y: float | Tuple[float, float] = (1.330, 1.345), trim: int = 7) -> Tuple[Image.Image, ctypes.Array]:
         ref_dir = OUTFITS_REF_DIR / outfit
         view_bufs = []
         raw_views: List[Image.Image] = []
@@ -683,18 +774,22 @@ class HeroProjector:
             view_bufs.append(bytes(dst_b))
             raw_views.append(im)
 
+        front_y, back_y = neck_y if isinstance(neck_y, tuple) else (neck_y, neck_y)
         keep_orig = (ctypes.c_float * self.n_verts)()
+        keep_head = (ctypes.c_float * self.n_verts)()
         for i in range(self.n_verts):
-            ko_head = max(0.0, min(1.0, (self.v_y[i] - neck_y) / 0.022))
+            nz = self.posed_nrm[i * 3 + 2]
+            t_back = max(0.0, min(1.0, (-nz + 0.3) / 0.6))
+            cut = front_y * (1.0 - t_back) + back_y * t_back
+            ko_head = max(0.0, min(1.0, (self.v_y[i] - cut) / 0.014))
             ko_hand = max(0.0, min(1.0, (self.v_handw[i] - 0.15) / 0.35))
+            keep_head[i] = ko_head
             keep_orig[i] = max(ko_head, ko_hand)
 
         self.last_views = view_bufs
         self.last_raw = raw_views
         self.last_keep = keep_orig
-        self.last_keep_head = (ctypes.c_float * self.n_verts)(
-            *[max(0.0, min(1.0, (self.v_y[i] - neck_y) / 0.022)) for i in range(self.n_verts)]
-        )
+        self.last_keep_head = keep_head
         out_atlas = self.project(view_bufs, keep_orig, self.orig_bytes)
         return Image.frombytes("RGB", (self.AW, self.AH), bytes(out_atlas)), out_atlas
 
@@ -791,14 +886,15 @@ class HeroProjector:
         return sheet
 
 
-# Per-outfit neck cutoff: higher for outfits with a neck scarf or high collar
+# Per-outfit neck cutoff (front_y, back_y): stops right above each outfit's collar/scarf so neither the drawing's
+# front jaw shadow (y ~ 1.345) nor its back-of-neck hair tips (y ~ 1.355..1.390) are projected onto the neck.
 NECK_Y = {
-    "hero_start": 1.355,
-    "hero_everyday": 1.380,
-    "woodcutter": 1.370,
-    "farmer": 1.355,
-    "villager_a": 1.395,
-    "villager_b": 1.365,
+    "hero_start": (1.325, 1.335),
+    "hero_everyday": (1.330, 1.355),
+    "woodcutter": (1.330, 1.355),
+    "farmer": (1.325, 1.335),
+    "villager_a": (1.332, 1.372),
+    "villager_b": (1.325, 1.335),
 }
 
 
