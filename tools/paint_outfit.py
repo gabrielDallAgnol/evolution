@@ -761,13 +761,87 @@ class HeroProjector:
 
         return np.clip(clean + 0.5, 0, 255).astype(np.uint8).tobytes()
 
+    def _tuck_view(self, im: Image.Image, vi: int, belt_y: float, skirt_y: float) -> Image.Image:
+        """
+        Shorten/tuck a hanging tunic skirt or apron below `belt_y` down to `skirt_y` by extending the outfit's own
+        trousers (sampled just below `skirt_y`) cleanly up to the belt, with a crisp belt seam and cast shadow.
+        Prevents painted-on skirts from splitting across the separate thighs of set_hero_base.glb.
+        """
+        import numpy as np
+        from scipy import ndimage as nd
+
+        arr = np.asarray(im, dtype=np.float32).copy()
+        H, W, _ = arr.shape
+        u_scale, u_off, by0, by1 = [self.fits[vi][k] for k in range(4)]
+        y_to_v = lambda y: by0 + ((self.max_y - y) / (self.max_y - self.min_y)) * (by1 - by0)
+        x_to_u = lambda x: x * u_scale + u_off
+
+        v_belt = int(round(y_to_v(belt_y)))
+        v_skirt = int(round(y_to_v(skirt_y)))
+        v_samp0 = max(0, min(int(round(y_to_v(skirt_y - 0.025))), H - 2))
+        v_samp1 = max(v_samp0 + 2, min(int(round(y_to_v(skirt_y - 0.135))), H - 1))
+
+        # Horizontal torso/hip span only (|x| <= 0.21m), never touching the arms
+        u_lo = max(0, int(round(min(x_to_u(-0.21), x_to_u(0.21)))))
+        u_hi = min(W, int(round(max(x_to_u(-0.21), x_to_u(0.21)))))
+
+        samp = arr[v_samp0:v_samp1, u_lo:u_hi]
+        not_bg = samp.min(-1) < 238
+        inner = nd.binary_erosion(not_bg, structure=np.ones((1, 9)))
+        trouser_rgb = np.median(samp[inner], axis=0) if inner.any() else np.median(samp[not_bg], axis=0)
+
+        v_blend = min(H, int(round(y_to_v(skirt_y - 0.035))))
+        band = arr[v_belt:v_blend, u_lo:u_hi]
+        fg = band.min(-1) < 238
+        lab, n = nd.label(fg)
+        if n > 1:
+            cx_rel = int(round(u_off - u_lo))
+            mid_labels = set(lab[:, max(0, cx_rel - 20) : min(lab.shape[1], cx_rel + 20)].ravel()) - {0}
+            fg = np.isin(lab, list(mid_labels))
+
+        col_has = inner.any(axis=0)
+        col_rgb = np.zeros((u_hi - u_lo, 3), dtype=np.float32)
+        for c in range(u_hi - u_lo):
+            if col_has[c]:
+                col_rgb[c] = np.median(samp[inner[:, c], c], axis=0)
+        valid_cols = np.where(col_has)[0]
+        if len(valid_cols):
+            all_cols = np.arange(u_hi - u_lo)
+            for ch in range(3):
+                col_rgb[:, ch] = nd.gaussian_filter1d(np.interp(all_cols, valid_cols, col_rgb[valid_cols, ch]), sigma=5.0)
+        else:
+            col_rgb[:] = trouser_rgb
+
+        bh = v_blend - v_belt
+        v_idx = np.arange(bh, dtype=np.float32)
+        belt_shadow = np.where(v_idx < 2.0, 0.45, np.clip(0.78 + 0.22 * ((v_idx - 2.0) / 14.0), 0.78, 1.0))
+        cx_rel = u_off - u_lo
+        dx = np.abs(np.arange(u_hi - u_lo, dtype=np.float32) - cx_rel) / max(1.0, (u_hi - u_lo) * 0.25)
+        crotch_v = np.clip((v_idx - bh * 0.55) / max(1.0, bh * 0.35), 0.0, 1.0)
+        crotch_shade = 1.0 - 0.08 * crotch_v[:, None] * np.exp(-(dx[None, :] ** 2) * 2.5)
+        synth = col_rgb[None, :, :] * belt_shadow[:, None, None] * crotch_shade[:, :, None]
+
+        v_cut = v_skirt - v_belt
+        alpha = np.ones((bh, 1), dtype=np.float32)
+        fade_start = max(0, v_cut - 4)
+        if bh > fade_start:
+            alpha[fade_start:, 0] = 1.0 - np.clip((v_idx[fade_start:] - fade_start) / max(1.0, bh - fade_start), 0.0, 1.0)
+
+        m = fg[:, :, None] * alpha[:, :, None]
+        arr[v_belt:v_blend, u_lo:u_hi] = band * (1.0 - m) + synth * m
+        return Image.fromarray(np.clip(arr + 0.5, 0, 255).astype(np.uint8))
+
     def bake(self, outfit: str, neck_y: float | Tuple[float, float] = (1.330, 1.345), trim: int = 7) -> Tuple[Image.Image, ctypes.Array]:
         ref_dir = OUTFITS_REF_DIR / outfit
+        tuck = TUCK_Y.get(outfit)
         view_bufs = []
         raw_views: List[Image.Image] = []
         self.last_trim = trim
-        for vname in ("front", "back", "left", "right"):
+        for vi, vname in enumerate(("front", "back", "left", "right")):
             im = Image.open(ref_dir / f"{vname}.png").convert("RGB")
+            if tuck and vname in tuck:
+                by, sy = tuck[vname]
+                im = self._tuck_view(im, vi, by, sy)
             vw, vh = im.size
             dst_b = (ctypes.c_uint8 * (vw * vh * 3))()
             self.lib.bleed_view_c(im.tobytes(), vw, vh, 242, trim, 42, dst_b)
@@ -901,6 +975,17 @@ NECK_Y = {
     "farmer": (1.325, 1.335),
     "villager_a": (1.332, 1.372),
     "villager_b": (1.325, 1.335),
+}
+
+# Per-outfit tucked-in waist bounds (belt_bot_y, skirt_bot_y) for front and back: replaces the hanging tunic skirt or
+# apron below the belt with the outfit's own trousers so painted-on clothes never split across the separate thighs.
+TUCK_Y = {
+    "hero_start": {"front": (0.902, 0.655), "back": (0.902, 0.655)},
+    "villager_a": {"front": (0.898, 0.655), "back": (0.898, 0.655)},
+    "villager_b": {"front": (0.894, 0.655), "back": (0.900, 0.655)},
+    "hero_everyday": {"front": (0.892, 0.635), "back": (0.892, 0.635)},
+    "woodcutter": {"front": (0.892, 0.645), "back": (0.892, 0.650)},
+    "farmer": {"front": (0.900, 0.550), "back": (0.900, 0.655)},
 }
 
 

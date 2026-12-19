@@ -9,13 +9,13 @@ import { setRockSkin } from './rockMaterial';
  */
 export const STONE_SKINS: Record<'cliff' | 'cave' | 'wet' | 'boulder', { file: string | null; metres: number; fallback: number }> = {
   // The outcrop's face and the big rocks on it: weathered bedded stone, warm grey.
-  cliff: { file: null, metres: 7, fallback: 2 },
+  cliff: { file: 'assets/land/textures/rock_cliff.png', metres: 7, fallback: 2 },
   // The inside of the cave: water-worn limestone, cooler and darker.
-  cave: { file: null, metres: 3.5, fallback: 3 },
+  cave: { file: 'assets/land/textures/rock_cave.png', metres: 3.5, fallback: 3 },
   // The stones round the falls and the pools, and along the stream: dark, damp, mossy.
-  wet: { file: null, metres: 3.2, fallback: 1 },
+  wet: { file: 'assets/land/textures/rock_wet.png', metres: 3.2, fallback: 1 },
   // The boulders in the woods: old rounded stones under the trees.
-  boulder: { file: null, metres: 2.5, fallback: 4 },
+  boulder: { file: 'assets/land/textures/rock_boulder.png', metres: 2.5, fallback: 4 },
 };
 
 const loaded = new Map<string, Promise<THREE.Texture | null>>();

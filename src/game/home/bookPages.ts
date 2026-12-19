@@ -1,5 +1,5 @@
 import type { Material } from '../world/level';
-import { BOOKS, needsOf, PLANS, type PlanDef } from './builds';
+import { BOOKS, needsOf, partLength, PLANS, WOOD, type PlanDef } from './builds';
 
 /**
  * The leaves of a book, each drawn onto a canvas, for the book in 3D (bookLab.ts, LeafThrough):
@@ -364,6 +364,72 @@ const titlePage = (title: string): Painter => (g) => {
   });
 };
 
+/** Procedural sepia-ink isometric sketch from a plan's parts (used until a hand-drawn JPG is saved). */
+const sketchPlan = (g: CanvasRenderingContext2D, plan: PlanDef, x: number, y: number, w: number, h: number, exploded: boolean) => {
+  const iso = (px: number, py: number, pz: number): [number, number, number] => [
+    (px - pz) * 0.866,
+    (px + pz) * 0.42 - py,
+    px + pz - py * 0.15,
+  ];
+  const items = plan.parts.map((part, idx) => {
+    const len = partLength(part);
+    const al = Math.hypot(...part.along) || 1;
+    const [dx, dy, dz] = [part.along[0] / al, part.along[1] / al, part.along[2] / al];
+    const lift = exploded ? idx * 0.045 : 0;
+    const spread = exploded ? 1.28 : 1;
+    const [cx, cy, cz] = [part.at[0] * spread, part.at[1] + lift, part.at[2] * spread];
+    const a = iso(cx - (dx * len) / 2, cy - (dy * len) / 2, cz - (dz * len) / 2);
+    const b = iso(cx + (dx * len) / 2, cy + (dy * len) / 2, cz + (dz * len) / 2);
+    const thick = part.material === 'log' ? WOOD.log.radius * 1.9 : part.material === 'half_log' ? WOOD.half_log.radius * 1.65 : part.material === 'stick' ? 0.045 : WOOD.rail.side * 1.15;
+    return { idx, a, b, depth: (a[2] + b[2]) / 2, thick };
+  });
+  let [minX, maxX, minY, maxY] = [Infinity, -Infinity, Infinity, -Infinity];
+  for (const it of items) {
+    for (const p of [it.a, it.b]) {
+      minX = Math.min(minX, p[0] - it.thick);
+      maxX = Math.max(maxX, p[0] + it.thick);
+      minY = Math.min(minY, p[1] - it.thick);
+      maxY = Math.max(maxY, p[1] + it.thick);
+    }
+  }
+  const scale = Math.min((w - 80) / Math.max(0.2, maxX - minX), (h - 80) / Math.max(0.2, maxY - minY));
+  const ox = x + w / 2 - ((minX + maxX) / 2) * scale;
+  const oy = y + h / 2 - ((minY + maxY) / 2) * scale;
+  items.sort((u, v) => u.depth - v.depth);
+  g.save();
+  g.lineCap = 'round';
+  g.lineJoin = 'round';
+  for (const it of items) {
+    const [x0, y0, x1, y1] = [ox + it.a[0] * scale, oy + it.a[1] * scale, ox + it.b[0] * scale, oy + it.b[1] * scale];
+    const lw = Math.max(6, it.thick * scale * 0.65);
+    g.strokeStyle = INK_CSS;
+    g.lineWidth = lw + 5;
+    g.beginPath();
+    g.moveTo(x0, y0);
+    g.lineTo(x1, y1);
+    g.stroke();
+    g.strokeStyle = '#d9c297';
+    g.lineWidth = lw;
+    g.beginPath();
+    g.moveTo(x0, y0);
+    g.lineTo(x1, y1);
+    g.stroke();
+    g.strokeStyle = 'rgba(51, 33, 15, 0.35)';
+    g.lineWidth = 1.6;
+    g.beginPath();
+    g.moveTo(x0, y0);
+    g.lineTo(x1, y1);
+    g.stroke();
+    if (exploded) {
+      g.fillStyle = INK_CSS;
+      g.font = font(24, { italic: true });
+      g.textAlign = 'center';
+      g.fillText(`${it.idx + 1}`, (x0 + x1) / 2 + lw * 0.45, (y0 + y1) / 2 - lw * 0.45);
+    }
+  }
+  g.restore();
+};
+
 const planLeft = (plan: PlanDef, book: string, n: number, stock: (m: Material) => number, made: number): Painter => async (g) => {
   const { width: W, height: H } = PAGE;
   const margin = 120;
@@ -377,7 +443,9 @@ const planLeft = (plan: PlanDef, book: string, n: number, stock: (m: Material) =
     g.font = font(38, { italic: true });
     lines(g, plan.about, W - 2 * margin - 40).forEach((line, i) => g.fillText(line, W / 2, 420 + i * 52));
   });
-  await printDrawing(g, asset(`${plan.id}.jpg`), margin, 520, W - 2 * margin, H - 520 - 470);
+  if (!(await printDrawing(g, asset(`${plan.id}.jpg`), margin, 520, W - 2 * margin, H - 520 - 470))) {
+    sketchPlan(g, plan, margin, 520, W - 2 * margin, H - 520 - 470, false);
+  }
   const needs = needsOf(plan);
   ink(g, () => {
     let y = H - 400;
@@ -423,7 +491,9 @@ const planRight = (plan: PlanDef, n: number): Painter => async (g) => {
   const lineHeight = 46;
   const stepsHeight = set.reduce((h, l) => h + l.length * lineHeight + 14, 0);
   const stepsTop = H - 230 - stepsHeight;
-  await printDrawing(g, asset(`${plan.id}_parts.jpg`), margin - 20, 190, W - 2 * margin + 40, stepsTop - 220);
+  if (!(await printDrawing(g, asset(`${plan.id}_parts.jpg`), margin - 20, 190, W - 2 * margin + 40, stepsTop - 220))) {
+    sketchPlan(g, plan, margin - 20, 190, W - 2 * margin + 40, stepsTop - 220, true);
+  }
   ink(g, () => {
     let y = stepsTop;
     g.textAlign = 'left';

@@ -12,6 +12,8 @@ Prompts and records for Gemini (Nano Banana) full-body outfit turnaround sheets 
 | [`farmer`](#farmer) | `public/assets/reference/outfits/farmer/` | `hero_base/sheet_2048.png`, `outfits/hero_start/sheet.png` | v2 (v1 rejected) | PASS (`h_spread=0.27%`, `sym=0.986/0.981`, `mirror=0.980`) |
 | [`villager_a`](#villager_a) | `public/assets/reference/outfits/villager_a/` | `hero_base/sheet_2048.png`, `outfits/hero_start/sheet.png` | v1 | PASS (`h_spread=0.53%`, `sym=0.946/0.981`, `mirror=0.982`) |
 | [`villager_b`](#villager_b) | `public/assets/reference/outfits/villager_b/` | `hero_base/sheet_2048.png`, `outfits/hero_start/sheet.png` | v1 | PASS (`h_spread=0.27%`, `sym=0.987/0.983`, `mirror=0.980`) |
+| [`hero_hoodie`](#hero_hoodie) | `public/assets/reference/outfits/hero_hoodie/` | `hero_base/sheet_2048.png`, `outfits/hero_start/sheet.png` | v1 | PASS (`h_spread=0.00%`, `sym=0.987/0.981`, `mirror=0.981`) |
+| [`hero_hoodie_dirty`](#hero_hoodie_dirty) | `public/assets/reference/outfits/hero_hoodie_dirty/` | `outfits/hero_hoodie/sheet.png` | v1 | PASS (`h_spread=0.00%`, `sym=0.985/0.958`, `mirror=0.988`) |
 
 Each painted atlas has a mask beside it, `mask_2k.png` (skin and irises), made by the same painter so the hero's skin and eye colours can be chosen in any outfit: see [character-creation.md](character-creation.md).
 
@@ -298,3 +300,63 @@ STYLE AND RULES:
 - Flat straight-on orthographic views, no perspective, no three-quarter angle.
 - Plain pure white background (#FFFFFF). NO ground, NO shadows, NO divider lines, NO borders, NO text, NO labels.
 ```
+
+---
+
+### `hero_hoodie`
+
+- **Kept:** v1 (`public/assets/reference/outfits/hero_hoodie/sheet.png`). Passed `--strict` on first try (`height_spread=0.00%`, `sym_iou=0.987/0.981`, `mirror_iou=0.981`, `L/R_w_diff=1.18%`; mask check `hands 100%`, `head 98%`, `painted 1.0%`, `irises 2` -> PASS). Clean zip centered down the middle, hood lying flat on upper back, bare hands and head with no colour bleed.
+- **Rejected:** none.
+
+**Layers to build:**
+- **Top:** Plain faded dark green zip-up hoodie zipped to mid-chest over a plain grey crew-neck T-shirt, ribbed wrist cuffs and hip hem, hood lying flat down on the upper back and shoulders.
+- **Bottom:** Straight-leg dark blue jeans ending at the ankles over the shoes.
+- **Shoes:** Plain white low trainers with grey soles, following the foot closely.
+- **Extras:** None.
+
+**Prompt used (v1):**
+```text
+Create a 2x2 orthographic character outfit turnaround sheet for a 3D anime game, dressing the EXACT character from the attached reference sheets in a NEW outfit.
+
+REFERENCE IMAGES:
+- Image 1 (bald base body): Keep his EXACT body, proportions (about 6.25 heads tall), straight broad torso with NO narrow waist, face, skin tone, pose, scale, and 2x2 framing.
+- Image 2 (clothed hero): Copy ONLY his EXACT short-to-medium shaggy layered warm dark chestnut brown anime hairstyle and cel-shaded line/shading style. Do NOT copy the clothes from Image 2; draw the completely new outfit described below.
+
+LAYOUT (MATCH IMAGE 1 EXACTLY):
+- Top left: FRONT view, facing straight forward, exact same A-pose (arms angled out at 45 degrees, palms open, legs straight and slightly apart).
+- Top right: BACK view, seen directly from behind, exact same A-pose.
+- Bottom left: LEFT side view, facing the LEFT edge of the picture, arms hanging straight down at sides.
+- Bottom right: RIGHT side view, facing the RIGHT edge of the picture, exact horizontal mirror of the bottom left view.
+- Same figure height across all four views, wide empty pure white (#FFFFFF) margins around every view and clear white space down the vertical and horizontal center.
+
+OUTFIT: HERO HOODIE (ordinary modern clothes from our world: what he was wearing the day he died):
+- TOP: A plain zip-up hoodie in faded dark green, zipped up to mid-chest, long sleeves ending exactly at the wrists with simple ribbed cuffs, a ribbed hem band ending at the hips. Straight, slightly loose fit over his broad trunk with NO narrow waist and NO tight tailoring. A plain grey crew-neck T-shirt shows in the open part of the zip.
+- HOOD: The hood is DOWN, lying flat and neatly on his upper back and shoulders, so his head and hair are completely bare.
+- BOTTOM: Straight-leg dark blue jeans, not tight, with simple drawn seams, ending at the ankles over the shoes.
+- SHOES: Plain white low trainers with grey soles, following the foot closely.
+- BARE HANDS AND HEAD: No gloves, no hat, hood DOWN (never up).
+- PLAIN: no logos, no prints, no writing, no brand marks anywhere; no drawstrings hanging from the hood, no pockets sticking out, no belt, no bag, no jewellery, no weapons.
+
+STYLE AND RULES:
+- Anime cel-shaded game art style matching the attached sheets: clean dark ink outlines, flat colour areas with a few simple drawn fold lines and one soft shadow tone. No realism, no photographic fabric texture, no heavy gradients, no shine spots.
+- Make every garment layer's edges clear and separate (hoodie with hood down, T-shirt at the neck, jeans, trainers).
+- Strictly symmetrical left-to-right silhouette in front and back views (the zip down the middle). Bottom-right side view is the exact horizontal mirror of bottom-left.
+- Flat straight-on orthographic views, no perspective, no three-quarter angle.
+- Plain pure white background (#FFFFFF). NO ground, NO shadows, NO divider lines, NO borders, NO text, NO labels.
+```
+
+---
+
+### `hero_hoodie_dirty`
+
+- **Kept:** v1 (`public/assets/reference/outfits/hero_hoodie_dirty/sheet.png`), edited directly from `hero_hoodie/sheet.png`. Passed `--strict` on first try (`height_spread=0.00%`, `sym_iou=0.985/0.958`, `mirror_iou=0.988`, `L/R_w_diff=0.00%`; mask check `hands 100%`, `head 98%`, `painted 0.9%`, `irises 2` -> PASS). Grey-brown cave dust and dried mud on the knees, shins, elbows, back of the hoodie, and trainers, with subtle dirt smudges on cheek and hands; nothing torn, nothing wet, no blood.
+- **Rejected:** none.
+
+**Layers to build:**
+- Same garments as `hero_hoodie`, weathered with grey-brown cave dust and dried mud from waking on the cave floor.
+
+**Prompt used (v1, from `hero_hoodie/sheet.png`):**
+```text
+Keep everything exactly the same (body, pose, hair, layout, size, every garment and its colours), but make him and his clothes dirty, as if he had woken up on the floor of a damp cave: grey-brown dust and dried mud on the knees and shins of the jeans, on the elbows and the back of the hoodie, and on the trainers; a faint smudge of dirt on one cheek and on the backs of the hands. Nothing torn, nothing wet, no blood.
+```
+
