@@ -20,6 +20,7 @@ npm run play -- check=verify twice
 | `hold=KeyW:2` | Holds a key for that long; `KeyW+ShiftLeft:2` holds two |
 | `rain=0..1` | That much rain, at once |
 | `shot=name` | Saves `scratch/shots/name.jpg` |
+| `screen=name` | Saves the whole page as the player sees it, the HTML screens over the 3D included (the reader, the book), as `scratch/shots/name.jpg`. `shot=` takes the 3D canvas only |
 | `time=60` | Milliseconds a frame takes: the middle of nine goes of that many frames |
 | `run=file.js` | Runs a file in the page, with `g` (the game), `go(seconds)`, `hold(keys, seconds)`, `time(frames)` and `await shot(name)`. What it returns is printed |
 | `size=1920x1080` | Size of the picture |

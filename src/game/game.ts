@@ -46,7 +46,7 @@ import { buildLevel, groundHeight, moveBody, blocked, HOUSE, TRACK, type Body, t
 import { addDaylight, setPicture, SUN_OFFSET } from './world/daylight';
 import { CAMERA_DISTANCE, CAMERA_FOCUS_HEIGHT, CAMERA_FOV, FollowCamera, START_YAW } from './hero/followCamera';
 import { createForest } from './world/forest';
-import { makeFeatures, type Feature, type World } from './features';
+import { happenings, makeFeatures, type Feature, type World } from './features';
 import { FEATURES } from './featureList';
 import { depthAt, restHeight, shoreAt, WATER_Y } from './world/land';
 import { createWater, wetGround } from './world/water';
@@ -824,8 +824,9 @@ export function startGame(options: { awake?: boolean } = {}): void {
   });
   let captureRefused = false;
   document.addEventListener('pointerlockchange', () => {
-    // (A book is read with the mouse free; Esc while choosing where a thing goes lets go of it.)
-    if (book.isOpen) return;
+    // (A book, or a feature's own screen such as the reader, is used with the mouse free; Esc while choosing where a
+    // thing goes lets go of it.)
+    if (book.isOpen || holding()) return;
     if (house.builds.aiming && document.pointerLockElement !== canvas) {
       house.builds.stopAiming();
       return;
@@ -1979,6 +1980,8 @@ export function startGame(options: { awake?: boolean } = {}): void {
       if (event === 'swallow' && t.usable.fruit?.with) {
         food!.swallow(t.usable.fruit);
         audio.munch(1, 0.5);
+        // (Eating is lived: the reader gives experience for each new food, features.ts.)
+        happenings.tell({ kind: 'ate', what: t.usable.fruit.bush.kind === 'red' ? 'red berries' : 'blue berries' });
       }
       if (event === 'gulp') audio.gulp(0.7);
     }

@@ -24,6 +24,7 @@ const HELP = `npm run play -- ["?switches"] step step ...
   hold=KeyW:2         hold a key this many seconds (KeyW+ShiftLeft:2 for two keys)
   rain=0..1           this much rain, at once
   shot=name           save a picture as scratch/shots/name.jpg
+  screen=name         save the whole page, with its HTML screens (the reader, the book), as scratch/shots/name.jpg
   sheet=prefix        put the shots so far whose names begin with prefix into one picture, prefix_sheet.jpg (in a run= file: await sheet(prefix, cols, crop))
   time=60             milliseconds a frame takes, the middle of nine goes of this many frames
   run=file.js         run a file in the page: g is the game, go(seconds), hold(keys, seconds), await shot(name)
@@ -39,7 +40,7 @@ if (!words.length || words.includes('--help')) {
 const twice = words.includes('twice');
 const switches = words.find((w) => w.startsWith('?')) ?? '?fair';
 const steps = words.filter((w) => !w.startsWith('?') && w !== 'twice').map((w) => [w.slice(0, w.indexOf('=')), w.slice(w.indexOf('=') + 1)]);
-const KNOWN = ['at', 'look', 'view', 'sheet', 'wait', 'hold', 'rain', 'shot', 'time', 'run', 'size', 'check', 'sounds'];
+const KNOWN = ['at', 'look', 'view', 'sheet', 'wait', 'hold', 'rain', 'shot', 'time', 'run', 'size', 'check', 'sounds', 'screen'];
 for (const [name] of steps) if (!KNOWN.includes(name)) throw new Error(`no step called "${name}"\n\n${HELP}`);
 const size = (steps.find(([name]) => name === 'size')?.[1] ?? '1280x720').split('x').map(Number);
 
@@ -119,7 +120,9 @@ async function open(url) {
     await send('Page.enable');
     await send('Emulation.setDeviceMetricsOverride', { width: size[0], height: size[1], deviceScaleFactor: 1, mobile: false });
     await send('Page.navigate', { url });
-    return { evaluate, errors, close };
+    /** The whole page as the player sees it, the HTML over the 3D included (the reader, the book), as a JPEG. */
+    const capture = async () => (await send('Page.captureScreenshot', { format: 'jpeg', quality: 90 })).result.data;
+    return { evaluate, errors, close, capture };
   } catch (error) {
     await close();
     throw error;
@@ -298,6 +301,15 @@ try {
     if (!page) {
       page = await open(LAB_PAGE ? `${base}/${switches}` : `${base}/${switches}&still`); // (nothing moves until it is told to)
       await page.evaluate(LAB_PAGE ? LAB_HANDS : HANDS);
+    }
+    if (name === 'screen') {
+      // (shot= takes the 3D canvas only; this is the page, screens drawn in HTML over it included.)
+      await page.evaluate('g.step(1 / 60);');
+      const file = path.join('scratch', 'shots', `${value.replace(/[^\w-]/g, '_')}.jpg`);
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, Buffer.from(await page.capture(), 'base64'));
+      console.log(file);
+      continue;
     }
     const numbers = value.split(',').map(Number);
     if (['at', 'look', 'wait', 'rain', 'time'].includes(name) && numbers.some(Number.isNaN)) throw new Error(`${name}=${value}: that wants numbers`);

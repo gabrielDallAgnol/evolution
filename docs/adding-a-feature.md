@@ -60,6 +60,12 @@ Do not reach into `game.ts` from a feature. Things a feature cannot do yet, that
   `game.ts` (`herds`). The combat work should add a hook for it.
 - Add a thing to take or carry: `level.usables` takes items, but carrying and using are in `game.ts`.
 
+## Telling what the hero did: `happenings`
+
+`happenings.tell({ kind: 'ate' | 'defeated' | 'first', what })` in `features.ts`: whoever sees the hero do something
+tells it, and whoever cares hears it (`happenings.hear(fn)`). The reader gives experience for these. Tell rather than
+call another feature, so neither depends on the other.
+
 ## Checking one
 
 `npm run build`, then `npm run play -- "?fair" run=<script>` with a script that reads
@@ -73,6 +79,7 @@ rest of the game goes on.
 | `horizon` (the mountains) | `src/game/world/horizon.ts` |
 | `smallLife` (butterflies, dragonflies, falling leaves) | `src/game/world/smallLife.ts` |
 | `impactWords` (drawn manga sound effects over hits; [impact-words.md](impact-words.md)) | `src/game/combat/impactWords.ts` |
+| `reader` (the e-reader, experience, levels, points: [reader.md](reader.md)) | `src/game/reader/reader.ts` |
 
 The camera moved out of `game.ts` too, into `src/game/hero/followCamera.ts`, but it is not a feature: the hero's
 movement needs it every frame.

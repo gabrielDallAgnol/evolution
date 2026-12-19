@@ -160,7 +160,7 @@ scripts made for the edge are gone (`edge-approach`, `fell-at-edge`, `cliff-edge
 3. The outcrop, the small falls and the upper pool.
 4. The cave inside, the waking scene.
 5. The hoodie outfit on hero_base, clean and dirty (outfits are painted on the body).
-6. The reader: library, store, search with the embedding model. Levels and points.
+6. The reader: library, store, search with the embedding model. Levels and points. **Built 19 December 2026 without the model** (plain-word search): [reader.md](reader.md).
 7. Episode two: boar combat and the impact words.
 
 Steps 2 and 6 do not depend on each other and could go in parallel sessions.
