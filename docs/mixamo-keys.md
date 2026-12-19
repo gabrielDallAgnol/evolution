@@ -123,6 +123,20 @@ for two frames of Lifting Object: the back bent 86° (90° allowed now) and **it
 not trusted, it is to be looked at (the back read as three equal turns, from an actor whose pelvis and back share a
 stoop differently).
 
+**Looked at (third round, `scripts/runs/back-side-bend.js`): it is mostly real, and the reading is not at fault.** At
+1.2 s of Lifting Object the line through his shoulders is 47° from the line through his hips, seen from the front of
+the pelvis (the hips' line 4° off level, the shoulders' 43°: he drops one shoulder far down in a 74° stoop); with the
+collarbones' shrug left out, 44°. Not under 40°, so not a misreading by the test set for it. The split of the back into
+three equal turns is cleared (the three bones' own side bends, read one by one and added, come to 63° against the
+rule's 62°, within 1° on every frame), and so is the measure (it reports that sum). The 15° between 62° and 47° is two
+ways of saying a side bend: the rule adds each bone's bend about its own fore-and-aft line, and under a deep stoop the
+upper bones' lines point down, so their bend shows less from the front. Tried in the run file, not kept: reading the
+side bend from the shoulder joints (it counts a shrug as the back: Lifting at 1.3 s reads 20° with a back bent 3 to
+5°), and from the chest's own line (44° at 1.2 s, but then a lab pose with the same turns would read 44° where it
+reads 62° today). **For the owner to choose**: keep the sum of the bones' bends (the recording is then past the rule,
+62° against 40°), or read the bend as seen from the front (lab poses that bend forward and sideways together would
+read less). Either way two frames of Lifting Object stay past 40° (42° and 44° seen from the front).
+
 What it did to the lab's own moves (each baked without saving, beside the code before): idle, walk, run, the berries,
 the axe, the slime, stretch, looking at his hand unchanged or easier (the high berry 43% to 30%, the rabbit 12 broken
 frames to 8). **Sitting down and standing up**, already over their cap (122%), now peak at 286%: the search, with more
@@ -157,13 +171,92 @@ stance) and, with the thing at his belly, the elbow folded into the waist. That 
 recording for each height band** (ground, knee, waist, chest, overhead), each bent only across its band, and **where he
 stands is part of each** (the game walks him to the spot the move was made at, docs/baked-uses.md).
 
-Still wrong in all of them: the free hand starts 2.3 to 2.6 cm in the thigh (past the 2 cm a resting hand has) and the
-skin check finds 6 to 7 cm of skin in skin somewhere in each: the recording's arms on his thicker body. A fit of the free
-hand clear of the body at each key is the next thing the warp needs.
+Still wrong in all of them, as first made: the free hand starts 2.3 to 2.6 cm in the thigh (past the 2 cm a resting
+hand has) and the skin check finds 6 to 7 cm of skin in skin somewhere in each: the recording's arms on his thicker
+body. (Mended in part: the next section.)
 
-Learned on the way: the pictures from `showAt` show the lab's standing pose for a warped move, not the move (to mend
-before a film is trusted); `&debug` on the run prints what the recorded pose breaks at the touch and what standing up
-from it would break, which is how the stance was found.
+Learned on the way: `&debug` on the run prints what the recorded pose breaks at the touch and what standing up from it
+would break, which is how the stance was found.
+
+### The free hand kept out of the body (19 December 2026, third round)
+
+In `warp`, a hand that a key does not name is now cleared at that key: on the frame the move will have there (the
+recording, the fit's differences, the hand carried by the chest), if a rule finds its wrist, hand, fingers, thumb or
+forearm inside him, it is moved along the line through his shoulders, away from the middle of the thigh it is in, a
+centimetre at a time and 8 cm at most, until none does. The move is kept in the chest's frame and eased between keys
+like the rest. A key may have no palms (nothing is pulled; only this is done), and a whole warp puts one at 0 s and
+one at the end if none is there, so the first and last frames are cleared too.
+
+Measured with `"?pose&body=hero_base&to=3.2&heights=0.05,0.3&aheads=0,0.1" run=scripts/runs/warp-lift.js`, before
+(the code as committed in 7c6f34c) and after:
+
+| Height | | Palm at the touch | Frames broken | Inside | Skin in skin | First fault |
+|---|---|---|---|---|---|---|
+| 5 cm | before | 6.9 cm off | 64 of 97 | 66 | 3.6 cm | 0.00 s, left fingers 2.4 cm in the left thigh |
+| | after | 6.5 cm off | 62 of 97 | 59 | 3.8 cm | 0.13 s, left thumb 2.0 cm in the left thigh |
+| 30 cm | before | 3.3 cm off | 29 of 97 | 31 | 3.2 cm | 0.00 s, left fingers 2.4 cm in the left thigh |
+| | after | 3.2 cm off | 24 of 97 | 18 | 2.5 cm | 0.17 s, right thumb 2.3 cm in the right thigh |
+
+At 0 s the left hand was 5.7 cm in the thigh at its deepest (the 2.4 cm was only the first fault listed) and came clear
+4 cm out; at 0.3 s it was 2.5 to 3.4 cm in and came clear 1 to 2 cm out; from 0.6 s on and at the end it was clear as
+recorded. The palm's miss is no worse. **The count is down, not well down, and it is not done.** The run now says what
+is inside what and when (`inside, by what`), and that names the two things left:
+
+- **The hand that works is never cleared.** It is named at every key, and its way down is the recorded path moved
+  toward the thing; as the crouch is refitted that path goes through his own thigh: at 30 cm the right thumb 2.9 cm in
+  for 10 frames (0.17 to 0.47 s); at 5 cm the right thumb, fingers and hand in the thigh and then the shin from 0.20 to
+  1.20 s, 8.6 cm at the deepest. Only the touch is a contact; the keys before and after it are places the hand passes
+  through, and should give way to the body (a `through` on a warp's key, as the lab's own keys have).
+- **Between keys the free hand goes back in.** It is cleared every 0.3 s, to the first centimetre that is clear, and
+  the move eases from 4 cm to 2 cm to none while the thumb is still beside the thigh: 8 frames at 30 cm (0.20 to
+  0.53 s, 2.7 cm), 14 at 5 cm (3.3 cm). It wants clearing on a time line of its own (every 0.1 s, on the frame as
+  eased), with a centimetre to spare.
+
+The numbers in the brief for this round (107 and 117 frames inside; palms 6.4 and 1.2 cm off) were not what this
+command gave on the committed code (66 and 31; 6.9 and 3.3 cm). With `aheads=0,0.1` the distance now picked is 29 cm
+for the thing at 5 cm and 39 cm for 30 cm, the other way round from the table above, so the table above was made on an
+earlier state of the rules or of the pick. At 5 cm and 29 cm ahead the move is a poor one whatever the free hand does
+(stress 100% at the right shoulder, 31 frames past a range, 12 in the ground).
+
+All five heights again, after it (the run with no `heights` or `aheads`; sheets of each in `scratch/shots/`):
+
+| Height | Ahead | Palm at the touch | Frames broken | Inside | Worst stress |
+|---|---|---|---|---|---|
+| 5 cm | 29 cm | 6.5 cm off | 65 of 97 | 62 | 100% (right shoulder, 0.27 s) |
+| 30 cm | 39 cm | 3.2 cm off | 25 of 97 | 21 | 52% |
+| 60 cm | 59 cm | 13.6 cm off | 45 of 97 | 9 | 92% (right wrist) |
+| 90 cm | 59 cm | 15.3 cm off | 67 of 97 | 18 | 145% (right wrist) |
+| 120 cm | 59 cm | 21.1 cm off | 68 of 97 | 11 | 178% (right wrist) |
+
+The band is as before: good at 30 cm, the wrong recording from 60 cm up (in the sheets he crouches under a thing at his
+chest). **A fit is not the same twice.** The thing at 5 cm, 29 cm ahead, gave 59 frames inside when two distances had
+been tried before it and 62 when four had, and the free hand was moved at 0.3 s in one and not in the other: something
+of the lab's state goes from one fit into the next (the pose the search starts from is set, so it is something else
+the search reads). Until that is found, two runs are only to be compared when they make the same calls in the same
+order, as the before and after above do.
+
+### Pictures of a warped move
+
+A picture taken straight after `showAt` showed him standing, for any move. The cause was not the warp: the lab draws
+in its frame loop, and a run file that sets a pose and takes a picture in the same breath (`P.showAt(...); await
+shot(...)`: nothing waits) never lets a frame come, so the canvas still held the last one drawn. `showAt` and `seek`
+now draw at once (`draw()` in poseLab.ts, which the frame loop uses too). A warped move also puts the lab's log and
+shelf away, as a loop does: the hand was going into the log that lies where the thing is.
+
+`warp-lift.js` now takes six pictures of each height from the side of the working hand (start, half way down, the
+touch, a third and two thirds of the way up, the end), the thing as a red ball, on one sheet:
+`scratch/shots/warp_<height>_sheet.jpg` (`warp_0_05_sheet.jpg`, `warp_0_3_sheet.jpg`). Looked at: at 30 cm the palm is
+on the ball at the touch and he stands up with the hand before him; at 5 cm he stoops to the ground with the free arm
+up behind his back, as the recording has it.
+
+### What the third round did to everything else
+
+Nothing, as meant: it touched only `warp`, how `showAt` and `seek` draw, and the run file. Run before it and after it
+and set side by side, line for line the same: every lab move baked without saving (sitting down and standing up still
+11 broken frames of 172 and 286%, the log lift 4 frames off balance, the high berry 30%, the rabbit 8 broken frames;
+walk, run, idle, the axe, the slime, stretch as written in index.json or easier), `__POSE__.fuzz(110, s)` for s = 1 to
+4 (1 clean; 2 to 4 the forearm and hand 2.2 to 2.4 cm in the belly or thigh, as before), and
+`scripts/runs/rules-vs-people.js` (one rule past: the back's side bend, 62°, above). Sitting down's 286% is not mended.
 
 ## Did the lab need remaking for the new body?
 
@@ -180,7 +273,8 @@ The roll range is to be checked against Mixamo once the wrist is measured from b
 | Pose reader round trip | `npm run play -- "?pose&body=hero_base&file=lift_heavy" run=scripts/runs/pose-reader.js` (`gait=run`) | How near the lab can say a recording: each limb's miss in degrees, hands and feet in cm |
 | Rules against people | `npm run play -- "?pose&body=hero_base" run=scripts/runs/rules-vs-people.js` | Every rule's range beside how far Mixamo's people go on his body, and what goes inside what |
 | Mixamo as a baked move | `scripts/runs/bake-mixamo.js` (`gait=walk` added) | As before, now judged on the pose it is in |
-| A recording bent onto a thing | `npm run play -- "?pose&body=hero_base&to=3.2" run=scripts/runs/warp-lift.js` (`&heights=`, `&aheads=`, `&debug`) | The touch found in the recording, the palm sent to a thing at each height and distance, each baked and judged |
+| A recording bent onto a thing | `npm run play -- "?pose&body=hero_base&to=3.2" run=scripts/runs/warp-lift.js` (`&heights=`, `&aheads=`, `&debug`) | The touch found in the recording, the palm sent to a thing at each height and distance, each baked and judged; where the free hand was moved out of the body; what is inside what and when; and six pictures of each height on a sheet, `scratch/shots/warp_<height>_sheet.jpg` |
+| The back's side bend | `npm run play -- "?pose&body=hero_base" run=scripts/runs/back-side-bend.js` (`&files=`, `&all=1`) | The rule's reading of the back's side bend beside the shoulders' line over the hips' seen from the front, frame by frame |
 
 Recordings: `evolution-3d/mixamo/hero_base/` (`lift_heavy`, `lift_light`, `push`, `chair_sit`, `chair_stand`), converted
 with `tools/blender/body_clips.py --fingers --out <file>.glb <clip>=<file>.fbx`.

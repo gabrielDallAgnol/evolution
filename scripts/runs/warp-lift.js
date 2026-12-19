@@ -1,6 +1,8 @@
 // Mixamo's "Lifting" (one hand, light) bent onto a thing at several heights by motion warping (__POSE__.warp,
 // docs/mixamo-keys.md step 3): the touch is found in the recording, the palm sent to the thing at each height, and
-// each result baked and judged; a picture of each at the touch, side on.
+// each result baked and judged; six pictures of each across the move, from the working hand's side, as one sheet
+// (scratch/shots/warp_<height>_sheet.jpg: start, half way down, the touch, a third and two thirds up, the end; the
+// red ball is the thing). The free hand is kept out of the body at every key, and at the start and the end.
 //   npm run play -- "?pose&body=hero_base" run=scripts/runs/warp-lift.js size=700x700
 // `&file=lift_light&hand=1&heights=0.05,0.3,0.6,0.9,1.2&to=3.2&aheads=-0.1,0,0.1,0.2&every=0.3&debug`
 for (let i = 0; i < 100 && !window.__POSE__; i++) await new Promise((r) => setTimeout(r, 100));
@@ -75,10 +77,34 @@ for (const h of heights) {
   if (!keys.some((key) => Math.abs(key.t - tTouch) < 0.5 / fps)) keys.push({ t: tTouch, palms: [[k, [there.x, h, there.z + ahead]]] });
   const b = P.warp(name, rec, keys, fps);
   const c = b.check;
-  out.heights[h] = `thing ${((there.z + ahead) * 100).toFixed(0)} cm ahead (tried ${aheads.join(', ')} further; best: ${pick.note}); fit at the touch: ${b.fits.find((f) => f.startsWith(tTouch.toFixed(2)))}; worst fit: ${b.fits.sort((x, y) => parseFloat(y.split('palm ')[1]) - parseFloat(x.split('palm ')[1]))[0]}; baked: broken ${c.brokeIn}/${c.frames} ${JSON.stringify(c.byRule)}, most ${Math.round(c.mostStress * 100)}% (${c.mostAt}), skin ${c.skinCm} cm; first: ${c.first}`;
-  P.showAt(name, tTouch);
-  await shot(`warp_${String(h).replace('.', '_')}`);
+  out.heights[h] = `thing ${((there.z + ahead) * 100).toFixed(0)} cm ahead (tried ${aheads.join(', ')} further; best: ${pick.note}); fit at the touch: ${b.fits.find((f) => f.startsWith(tTouch.toFixed(2)))}; worst fit: ${b.fits.filter((f) => / palm [\d.]+ cm off/.test(f)).sort((x, y) => parseFloat(y.split('palm ')[1]) - parseFloat(x.split('palm ')[1]))[0]}; free hand: ${b.fits.filter((f) => /moved \d+ cm out/.test(f)).map((f) => f.split(';').filter((part) => /moved \d+ cm out/.test(part)).join(';').trim().replace(/^/, f.split(' s:')[0] + ' s ')).join(' | ') || 'clear at every key'}; baked: broken ${c.brokeIn}/${c.frames} ${JSON.stringify(c.byRule)}, most ${Math.round(c.mostStress * 100)}% (${c.mostAt}), skin ${c.skinCm} cm; first: ${c.first}`;
+  // What is inside what through the move, and when: each kind with its first and last frame, how many, the deepest.
+  const kinds = {};
+  for (let n = 0; n <= Math.round(rec.duration * fps); n++) {
+    for (const text of P.showAt(name, n / fps)) {
+      const m = text.match(/^inside: the (.+) is ([\d.]+) cm inside the (.+)$/);
+      if (!m) continue;
+      const kind = (kinds[`${m[1]} in the ${m[3]}`] ??= { from: n / fps, to: n / fps, frames: 0, cm: 0 });
+      [kind.to, kind.frames, kind.cm] = [n / fps, kind.frames + 1, Math.max(kind.cm, +m[2])];
+    }
+  }
+  out.heights[h] += `; inside, by what: ${Object.entries(kinds).map(([what, v]) => `${what} ${v.from.toFixed(2)}-${v.to.toFixed(2)} s (${v.frames} frames, ${v.cm} cm at most)`).join(' | ') || 'nothing'}`;
+  // Six pictures across the move, from the side of the hand that works, the thing as a red ball.
+  const tag = `warp_${String(h).replace('.', '_')}`;
+  const D = rec.duration;
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.025, 12, 8), new THREE.MeshBasicMaterial({ color: 0xff3030 }));
+  ball.position.set(there.x, h, there.z + ahead);
+  rig.root.parent.add(ball);
+  P.marks(false);
+  P.handView('off');
+  P.view(k ? -6 : 6, 0.9, 0.35, 0, 0.85, 0.35);
+  const moments = [[0, 'start'], [tTouch / 2, 'half_down'], [tTouch, 'touch'], [tTouch + (D - tTouch) / 3, 'third_up'], [tTouch + ((D - tTouch) * 2) / 3, 'two_thirds_up'], [D, 'end']];
+  for (const [n, [t, label]] of moments.entries()) {
+    P.showAt(name, t);
+    await shot(`${tag}_${n + 1}_${label}`);
+  }
+  await sheet(tag, 6);
+  rig.root.parent.remove(ball);
 }
-await sheet('warp_', heights.length);
 out.log = window.WARP_LOG;
 return out;
