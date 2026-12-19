@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { QUALITY } from './quality';
+import { toWarm } from './warmup';
 import { attachInkOutline, createToonMaterial } from '../engine3d/toonMaterial';
 import { loadStaticGlb } from './assets';
 import { farModel, farModelsReady } from './farModel';
@@ -614,7 +616,8 @@ export function createForest(level: Level): Forest {
     return [{ geometry, material, offset: new THREE.Matrix4() }];
   };
   const greens = [0xffffff, 0xf2f0d0, 0xdcecc8, 0xfff0c4];
-  const soft = (geometry: THREE.BufferGeometry, sway: number, range: number, items: Item[], into = undergrowth, tall = false) => batches.push(new Batch(into, leafy(geometry, sway, tall), items, { range }));
+  // (Light quality draws the ground's small things less far: quality.ts.)
+  const soft = (geometry: THREE.BufferGeometry, sway: number, range: number, items: Item[], into = undergrowth, tall = false) => batches.push(new Batch(into, leafy(geometry, sway, tall), items, { range: range * QUALITY.groundReach }));
   for (let i = 0; i < 3; i++) {
     soft(grassGeometry(rand), 0.4, 25, spots(11000, (x, z) => !trodden(x, z)).map(([x, z]) => item(x, z, rand() * 6.3, 0.75 + rand() * 0.75, tinted(greens))));
   }
@@ -684,7 +687,7 @@ export function createForest(level: Level): Forest {
   plantGround({ level, soft: (geometry, sway, range, items) => soft(geometry, sway, range, items), item, trodden, clearing });
 
   // ----- Bushes and boulders -----
-  const solidOptions: BatchOptions = { detail: 24, castShadow: true, ink };
+  const solidOptions: BatchOptions = { detail: 24 * QUALITY.detailReach, castShadow: true, ink };
   /** `sway` is for the leaves; trunks, branches and stones stand still. */
   const forestParts = (model: THREE.Object3D, sway: number, givesWay = false) => {
     const parts = partsOf(model);
@@ -775,7 +778,9 @@ export function createForest(level: Level): Forest {
     }
     const parts = forestParts(model, 0.0011);
     treeModels.set(kind, model);
-    const batch = new Batch(group, parts, items, { detail: 26, castShadow: true, ink });
+    // A struck tree is drawn alone, not as one of many: its shaders made under the loading screen, not at the first blow.
+    toWarm.add(model.clone());
+    const batch = new Batch(group, parts, items, { detail: 26 * QUALITY.detailReach, castShadow: true, ink });
     batches.push(batch);
     mine.forEach((t, i) => treeItems.set(t, { item: items[i], batch, model }));
   };

@@ -225,6 +225,63 @@ export type FoleyName = keyof typeof FOLEY;
 const VERSIONS = 6;
 const made = new Map<FoleyName, Float32Array[]>();
 export const versions = (name: FoleyName): number => (['stream', 'patter', 'falls', 'wind'].includes(name) ? 1 : VERSIONS);
+/** The sounds made ahead so far, with how long each took: the performance report names those made in a long frame. */
+export const madeAheadLog: Array<{ name: string; ms: number; at: number }> = [];
+
+/**
+ * Make every version of every sound ahead, so that none is made in the middle of play: made the first time it was
+ * played, the first steps after the title stalled 1.5 s on a Mac (docs/loading.md). Footsteps first. Resolves with the
+ * milliseconds of work it took. (Not for the checks: the sounds use Math.random.)
+ */
+export async function makeAhead(): Promise<number> {
+  const names = (Object.keys(FOLEY) as FoleyName[]).sort((a, b) => Number(/step/i.test(b)) - Number(/step/i.test(a)));
+  // In a worker, so that none stops the game while it is made (foleyWorker.ts); here, one at a time, where a browser
+  // will not have a worker.
+  const inWorker = await new Promise<number | null>((resolve) => {
+    let worker: Worker;
+    try {
+      worker = new Worker(new URL('./foleyWorker.ts', import.meta.url), { type: 'module' });
+    } catch {
+      resolve(null);
+      return;
+    }
+    let busy = 0;
+    worker.onerror = () => {
+      worker.terminate();
+      resolve(null);
+    };
+    worker.onmessage = (e: MessageEvent<{ done?: true; name: FoleyName; v: number; data: Float32Array; ms: number }>) => {
+      if (e.data.done) {
+        worker.terminate();
+        resolve(busy);
+        return;
+      }
+      const { name, v, data, ms } = e.data;
+      let list = made.get(name);
+      if (!list) made.set(name, (list = []));
+      list[v] ??= data;
+      busy += ms;
+      // (`at` -1: made away from the game's thread, so never the cause of a long frame.)
+      madeAheadLog.push({ name: `${name} ${v} (worker)`, ms, at: -1 });
+    };
+    worker.postMessage({ names });
+  });
+  if (inWorker !== null) return inWorker;
+  let busy = 0;
+  for (const name of names) {
+    for (let v = 0; v < versions(name); v++) {
+      if (made.get(name)?.[v]) continue;
+      const from = performance.now();
+      foley(name, v);
+      const ms = performance.now() - from;
+      madeAheadLog.push({ name: `${name} ${v}`, ms: Math.round(ms), at: Math.round(from) });
+      busy += ms;
+      await new Promise((r) => setTimeout(r, 16));
+    }
+  }
+  return Math.round(busy);
+}
+
 /** One version of a sound, made the first time it is asked for. */
 export function foley(name: FoleyName, version: number): Float32Array {
   let list = made.get(name);

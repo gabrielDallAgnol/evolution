@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { splitForRays } from './raySplit';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { getToonGradientMap } from '../engine3d/toonMaterial';
 import { loadStaticGlb } from './assets';
@@ -382,8 +383,11 @@ export function createCliff(level: Level): Cliff {
   const stop = new THREE.Mesh(camera, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
   stop.name = 'Cliff_Camera';
   stop.visible = false;
-  group.add(stop);
-  level.cameraSolids.push(stop);
+  // (In tiles, so the camera's rays test only the few they cross: raySplit.ts.)
+  for (const tile of splitForRays(stop, 24)) {
+    group.add(tile);
+    level.cameraSolids.push(tile);
+  }
 
   const water = falls();
   group.add(water.group, lipRocks());

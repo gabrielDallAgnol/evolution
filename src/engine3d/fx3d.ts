@@ -50,6 +50,9 @@ export class SlashRibbon3D {
       depthWrite: false,
       toneMapped: false,
       side: THREE.DoubleSide,
+      // (One pass: drawn as two, back then front, three.js marks the material changed twice a frame and looks its
+      // shader up again each time. Added light comes out the same in any order. docs/playing-on-a-phone.md)
+      forceSinglePass: true,
     });
 
     this.mesh = new THREE.Mesh(this.geometry, this.material);
@@ -240,6 +243,23 @@ export class Particles3D {
     }
   }
 
+  /**
+   * One of each kind of particle, never drawn and never thrown away, for the game to make their shaders ahead and keep
+   * them: each particle's material is thrown away when it fades, and with the last of a kind gone three.js deleted its
+   * shader, to make it again at the next (src/game/warmup.ts).
+   */
+  keepers(): THREE.Object3D[] {
+    const basic = (o: THREE.MeshBasicMaterialParameters) => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, ...o });
+    return [
+      new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTexture(), transparent: true, opacity: 0, depthWrite: false })),
+      new THREE.Mesh(this.sparkGeo, basic({ blending: THREE.AdditiveBlending })),
+      new THREE.Mesh(this.dropGeo, basic({})),
+      new THREE.Mesh(this.chipGeo, basic({ side: THREE.DoubleSide, forceSinglePass: true, depthWrite: true })),
+      new THREE.Mesh(this.leafGeo, basic({ side: THREE.DoubleSide, forceSinglePass: true, depthWrite: true })),
+      new THREE.Mesh(this.ringGeo, basic({ blending: THREE.AdditiveBlending })),
+    ];
+  }
+
   spawnSparks(pos: THREE.Vector3, count = 8, colorHex = 0xffe49e): void {
     for (let i = 0; i < count; i++) {
       const mat = new THREE.MeshBasicMaterial({
@@ -301,7 +321,8 @@ export class Particles3D {
   spawnBits(pos: THREE.Vector3, count: number, colors: number[], kind: 'chip' | 'leaf', spread = 0.1): void {
     for (let i = 0; i < count; i++) {
       const leaf = kind === 'leaf';
-      const mat = new THREE.MeshBasicMaterial({ color: colors[Math.floor(Math.random() * colors.length)], side: THREE.DoubleSide, transparent: true });
+      // (One pass: see the ribbon above. Drawn as two, every chip and leaf in the air had its shader looked up twice a frame.)
+      const mat = new THREE.MeshBasicMaterial({ color: colors[Math.floor(Math.random() * colors.length)], side: THREE.DoubleSide, transparent: true, forceSinglePass: true });
       mat.color.multiplyScalar(0.75 + Math.random() * 0.35);
       const m = new THREE.Mesh(leaf ? this.leafGeo : this.chipGeo, mat);
       m.position.set(pos.x + (Math.random() - 0.5) * 2 * spread, Math.max(0.1, pos.y + (Math.random() - 0.5) * 1.4 * spread), pos.z + (Math.random() - 0.5) * 2 * spread);

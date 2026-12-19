@@ -797,9 +797,17 @@ export class Equipment {
       // Tools are used in the right hand, so a place the left hand takes from costs a hand-over.
       const worth = (slot: StowSlot) => ease(slot) - (slot.hand === 'left' ? HAND_OVER_COST : 0);
       // How far the body's surface lies beyond a point, going outward: above 0 the point is inside.
+      // (In the bind pose a skin is where its unskinned mesh is, so the rays go at plain copies: the same hits within
+      // 1.3 mm, seven times sooner. At the skinned mesh, putting a tool on the body stopped the game 0.18 s on a Mac
+      // and over a second on a phone: docs/playing-on-a-phone.md.)
       const bodyMeshes: THREE.Object3D[] = [];
       this.glb.root.traverse((obj) => {
-        if ((obj as THREE.SkinnedMesh).isSkinnedMesh && !obj.name.endsWith('_outline')) bodyMeshes.push(obj);
+        if (!(obj as THREE.SkinnedMesh).isSkinnedMesh || obj.name.endsWith('_outline')) return;
+        const mesh = obj as THREE.SkinnedMesh;
+        const plain = new THREE.Mesh(mesh.geometry, mesh.material);
+        plain.matrixWorld.copy(mesh.matrixWorld);
+        plain.matrixAutoUpdate = false;
+        bodyMeshes.push(plain);
       });
       const raycaster = new THREE.Raycaster();
       const surfaceBeyond = (point: THREE.Vector3, outward: THREE.Vector3) => {

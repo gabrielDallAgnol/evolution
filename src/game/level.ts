@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { splitForRays } from './raySplit';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Fruit } from './food';
 import { depthAt, landHeight, onWaterPath, POOL, shoreAt, WET_LAND } from './land';
@@ -263,9 +264,12 @@ export function buildLevel({ trials = false } = {}): Level {
     }
     const under = new THREE.Mesh(mergeGeometries(strips), mat(PALETTE.ground));
     under.name = 'Under_Top';
-    under.visible = false;
-    group.add(under);
-    cameraSolids.push(under);
+    // (In tiles, so the camera's rays test only the few they cross: raySplit.ts.)
+    for (const tile of splitForRays(under, 24)) {
+      group.add(tile);
+      cameraSolids.push(tile);
+    }
+    under.geometry.dispose();
   }
   const ground = new THREE.Mesh(landGeometry(220), new THREE.MeshStandardMaterial({ color: PALETTE.ground, roughness: 0.92, metalness: 0.02 })); // (its wet and its bed: game.ts)
   ground.name = 'Ground';

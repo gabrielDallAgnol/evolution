@@ -1,5 +1,5 @@
 /**
- * Keyboard + gamepad input, read once per frame as game actions.
+ * Keyboard, mouse, gamepad and touch (touchControls.ts) input, read once per frame as game actions.
  * `pressed` flags are true only on the frame the action went down.
  */
 export interface InputFrame {
@@ -142,6 +142,11 @@ export class Input {
   private mouseDX = 0;
   private mouseDY = 0;
   private wheelDelta = 0;
+  /** From the touch controls (touchControls.ts): buttons held, and those pressed since the last poll. */
+  private touch = emptyHeld();
+  private touchTapped = emptyHeld();
+  private touchStickX = 0;
+  private touchStickZ = 0;
 
   constructor(target: HTMLElement) {
     window.addEventListener('keydown', (e) => {
@@ -157,6 +162,9 @@ export class Input {
     // Losing focus mid-press would leave keys stuck down.
     window.addEventListener('blur', () => {
       this.keys = emptyHeld();
+      this.touch = emptyHeld();
+      this.touchStickX = 0;
+      this.touchStickZ = 0;
       this.mouse = emptyHeld();
       this.dragging = false;
     });
@@ -195,6 +203,28 @@ export class Input {
     });
   }
 
+  /** A touch stick, -1..1 on each axis (screen right, screen down); its push is how fast, as a pad's stick. */
+  touchMove(x: number, z: number): void {
+    this.touchStickX = x;
+    this.touchStickZ = z;
+  }
+
+  /** A finger dragged to turn the camera, in mouse pixels. */
+  touchLook(dx: number, dy: number): void {
+    this.mouseDX += dx;
+    this.mouseDY += dy;
+  }
+
+  /** A pinch, in wheel steps (positive zooms out). */
+  touchZoom(steps: number): void {
+    this.wheelDelta += steps;
+  }
+
+  touchButton(action: 'attack' | 'use' | 'roll' | 'tool' | 'block' | 'pause', down: boolean): void {
+    this.touch[action] = down;
+    if (down) this.touchTapped[action] = true;
+  }
+
   /** Call once per frame. */
   poll(): InputFrame {
     const now = emptyHeld();
@@ -204,7 +234,12 @@ export class Input {
     let lookRateY = 0;
 
     for (const key of Object.keys(now) as Array<keyof Held>) {
-      now[key] = this.keys[key] || this.mouse[key];
+      now[key] = this.keys[key] || this.mouse[key] || this.touch[key] || this.touchTapped[key];
+    }
+    this.touchTapped = emptyHeld();
+    if (Math.hypot(this.touchStickX, this.touchStickZ) > 0) {
+      stickX = this.touchStickX;
+      stickZ = this.touchStickZ;
     }
 
     now.attack ||= this.clicked;
@@ -216,7 +251,7 @@ export class Input {
       const b = (i: number) => Boolean(pad.buttons[i]?.pressed);
       const ax = pad.axes[0] ?? 0;
       const ay = pad.axes[1] ?? 0;
-      if (Math.hypot(ax, ay) > 0.25) {
+      if (Math.hypot(ax, ay) > 0.25 && stickX === 0 && stickZ === 0) {
         stickX = ax;
         stickZ = ay;
       }

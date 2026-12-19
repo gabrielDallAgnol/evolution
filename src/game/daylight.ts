@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { QUALITY } from './quality';
 
 /** Half the width of the ground the sun's shadows cover, in metres. */
 export const SHADOW_HALF = 13;
@@ -8,7 +9,7 @@ export const SUN_OFFSET = new THREE.Vector3(-9, 18, 12);
 /** How the game's picture is developed. */
 export function setPicture(renderer: THREE.WebGLRenderer): void {
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = QUALITY.softShadows ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.1;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -19,7 +20,7 @@ export function addDaylight(scene: THREE.Scene): THREE.DirectionalLight {
   scene.add(new THREE.HemisphereLight(0xc4d0e6, 0x4a433c, 1.7));
   const sun = new THREE.DirectionalLight(0xfff0dc, 2.3);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.mapSize.set(QUALITY.shadowSize, QUALITY.shadowSize);
   const eye = sun.shadow.camera;
   eye.near = 1;
   eye.far = 55;

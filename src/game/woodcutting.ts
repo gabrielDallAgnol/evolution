@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { toWarm } from './warmup';
 import { createToonMaterial } from '../engine3d/toonMaterial';
 import { loadStaticGlb } from './assets';
 import type { Forest } from './forest';
@@ -197,6 +198,13 @@ export function createWoodcutting(level: Level, forest: Forest, effects: WoodEff
   /** Blows landing within this of a cut, in radians round the trunk, go into it and not into one of their own. */
   const SAME_SIDE = 0.75;
   const notchMaterial = new THREE.MeshToonMaterial({ vertexColors: true }); // (one-sided: not seen through a trunk that has been faded out)
+  {
+    // Its shader made under the loading screen, not at the first blow (warmup.ts): a notch's attributes, on one triangle.
+    const g = new THREE.BufferGeometry();
+    for (const name of ['position', 'normal', 'color']) g.setAttribute(name, new THREE.Float32BufferAttribute([0, 0, 0, 0, 0, 0, 0, 0, 0], 3));
+    g.setIndex([0, 1, 2]);
+    toWarm.add(new THREE.Mesh(g, notchMaterial));
+  }
   /**
    * An axe cut, laid on the bark and following it: torn bark round the edge, pale split wood sloping
    * in from above and below, and the dark crease where the blade stopped. It grows with the cutting, and
@@ -246,6 +254,16 @@ export function createWoodcutting(level: Level, forest: Forest, effects: WoodEff
       [-1.14, 0x1d140d],
     ];
     const STEPS = 18;
+    // The rays go only at the wood: not the leaves, the ink outlines or the notch itself. At the whole tree, the 209
+    // rays of one blow took 0.7-0.9 s on a phone (docs/playing-on-a-phone.md).
+    const woodMeshes: THREE.Object3D[] = [];
+    parent.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh || m.userData.notch || m.name.endsWith('_outline')) return;
+      const mats = Array.isArray(m.material) ? m.material : [m.material];
+      if (mats.some((x) => x.alphaTest > 0 || x.transparent)) return;
+      woodMeshes.push(m);
+    });
     const position: number[] = [];
     const normal: number[] = [];
     const color: number[] = [];
@@ -269,7 +287,7 @@ export function createWoodcutting(level: Level, forest: Forest, effects: WoodEff
         origin.set(target.a.x, y, target.a.y).addScaledVector(inward, -reach * 2.2);
         caster.set(origin, inward);
         caster.far = reach * 2.4;
-        const hit = caster.intersectObject(parent, true).find((h) => !h.object.userData.notch && !h.object.name.endsWith('_outline') && (h.object as THREE.Mesh).isMesh);
+        const hit = caster.intersectObjects(woodMeshes, false)[0];
         const at = hit ? hit.point : origin.addScaledVector(inward, reach * 1.2);
         at.addScaledVector(inward, -0.007);
         parent.worldToLocal(at);

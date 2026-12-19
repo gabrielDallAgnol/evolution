@@ -7,13 +7,18 @@ import { Particles3D, SlashRibbon3D } from '../engine3d/fx3d';
 import { GearMount } from '../engine3d/gearMount';
 import { createGlbLoader, loadAndToonifyGlb, setFillLight, setGlbRimLight, type ImportedGlbCharacter } from '../engine3d/glbLoader';
 import { buildHeroRig3D } from '../engine3d/heroBuilder';
-import { fetchAsset, loadStaticGlb } from './assets';
+import { fetchAsset, loadStaticGlb, loading } from './assets';
 import { HeroAudio, type SurfaceKind } from './audio';
 import { named } from './hear';
 import { clearOfBody, softFloor } from './bodyShape';
 import { Equipment, PLACEHOLDER_TOOLS } from './equipment';
 import { GEAR_SETS, type GearTierId } from './gearSets';
 import { Input, type InputFrame } from './input';
+import { addTouchControls, wantsTouchControls } from './touchControls';
+import { addReportButton, PerfReport, perfNote } from './perfReport';
+import { madeAheadLog, makeAhead } from './foley';
+import { toWarm } from './warmup';
+import { QUALITY } from './quality';
 import { measureMoves, showMoves } from './heroMoves';
 import { failed, runVerification, showReport } from './verify';
 import { startLab } from './lab';
@@ -96,7 +101,10 @@ const CAMERA_WALL_GAP = 0.32;
 /** Outfits to choose between (only the base, until outfits are drawn for the body at a person's proportions). */
 const OUTFITS = false;
 
-const HINT = 'Click to look · Wheel to zoom · Move WASD · Run Shift · Use E · Attack J or click · Roll Space · Tool Q · Mute M · Pause Esc';
+const TOUCH = wantsTouchControls();
+const HINT = TOUCH
+  ? 'Left thumb moves · Drag right to look · Pinch to zoom'
+  : 'Click to look · Wheel to zoom · Move WASD · Run Shift · Use E · Attack J or click · Roll Space · Tool Q · Mute M · Pause Esc';
 
 /** Soft radial ground contact shadow so the hero stays visually anchored even in diffuse light. */
 function makeContactShadow(): THREE.Mesh {
@@ -124,6 +132,9 @@ export function startGame(): void {
   document.getElementById('toast')?.remove();
   document.title = 'The Spire';
 
+  // The hero's file is asked for first, so it comes while the world is being built (docs/loading.md).
+  const heroFile = fetchAsset('hero/hero_master.glb');
+
   const root = document.createElement('div');
   root.id = 'game';
   root.innerHTML = `
@@ -141,12 +152,12 @@ export function startGame(): void {
     <div id="title-screen" class="overlay">
       <h1>The Spire</h1>
       <p class="tagline">An old house, and the woods around it.</p>
-      <p class="prompt">Press Enter</p>
+      <p class="prompt">${TOUCH ? 'Tap to begin' : 'Press Enter'}</p>
       <a class="studio-link" href="?studio">Character studio</a>
     </div>
     <div id="pause-screen" class="overlay hidden">
       <h2>Paused</h2>
-      <p class="prompt">Esc to resume</p>
+      <p class="prompt">${TOUCH ? 'Tap to resume' : 'Esc to resume'}</p>
       <a class="studio-link" href="?studio">Character studio</a>
     </div>`;
   document.body.appendChild(root);
@@ -164,7 +175,17 @@ export function startGame(): void {
 
   // `?hear` names each sound on screen as it is played.
   const audio = new URLSearchParams(location.search).has('hear') ? named(new HeroAudio(), root) : new HeroAudio();
-  const unlockAudio = () => audio.unlock();
+  // (Timed: a phone stalled 3.4 s at the first touch of play, and the browser's sound starting is the first suspect.)
+  const unlockAudio = (e: Event) => {
+    const from = performance.now();
+    audio.unlock();
+    const ms = performance.now() - from;
+    if (ms > 20 || !audioNoted) perfNote(`sound unlock on ${e.type}: ${Math.round(ms)} ms, ${audio.state()}`);
+    audioNoted = true;
+  };
+  let audioNoted = false;
+  // iOS lets sound start only on the end of a touch, not on its start.
+  root.addEventListener('touchend', unlockAudio, { passive: true });
   window.addEventListener('keydown', unlockAudio, { passive: true });
   root.addEventListener('pointerdown', unlockAudio, { passive: true });
 
@@ -187,7 +208,7 @@ export function startGame(): void {
   const camera = new THREE.PerspectiveCamera(CAMERA_FOV, 16 / 9, 0.1, 7000);
 
   /** Most pixels drawn per point of the window. Comes down by itself when frames take too long (see `tick`). */
-  let sharpness = 2;
+  let sharpness = QUALITY.sharpness;
   const resize = () => {
     const w = Math.max(320, window.innerWidth);
     const h = Math.max(240, window.innerHeight);
@@ -211,6 +232,8 @@ export function startGame(): void {
 
   // ----- Water and weather (see docs/water.md) -----
   const water = createWater(level);
+  // (Light quality draws no mirror: it draws the world a second time. quality.ts)
+  if (!QUALITY.mirror) water.parts.mirror.value = 0;
   for (const name of ['Ground', 'Forest_Floor']) wetGround((level.group.getObjectByName(name) as THREE.Mesh).material as THREE.MeshStandardMaterial, name === 'Forest_Floor');
   const modes = new URLSearchParams(location.search);
   const weather = createWeather(
@@ -289,6 +312,7 @@ export function startGame(): void {
   hero.shieldMesh.name = 'shield:arm';
   const slashRibbon = new SlashRibbon3D();
   const particles = new Particles3D();
+  toWarm.add(...particles.keepers());
   const contactShadow = makeContactShadow();
   const wood = createWoodcutting(level, forest, {
     chips: (point, count) => particles.spawnBits(point, count, [0xd9b37c, 0xb98d55, 0x6b4c33], 'chip'),
@@ -644,7 +668,7 @@ export function startGame(): void {
   hero.clothCape.mesh.visible = false;
 
   void (async () => {
-    const buffer = await fetchAsset('hero/hero_master.glb');
+    const buffer = await heroFile;
     if (!buffer) {
       // No shipped hero: fall back to the built-in procedural rig.
       hero.group.visible = true;
@@ -760,6 +784,9 @@ export function startGame(): void {
   let camReach = CAMERA_DISTANCE;
   let camHeight = CAMERA_FOCUS_HEIGHT;
   const input = new Input(canvas);
+  if (TOUCH) addTouchControls(hud, input);
+  /** Set when the loading screen goes: the title waits for it. */
+  let worldReady = false;
   let screen: Screen = 'title';
   const setScreen = (next: Screen) => {
     if (screen === 'title' && next === 'playing') camYaw = START_YAW; // end the title drift behind the hero
@@ -774,8 +801,9 @@ export function startGame(): void {
   // (without sending the key), so losing the capture mid-game is how Esc pauses.
   root.addEventListener('click', (e) => {
     if ((e.target as HTMLElement).closest('a, #hud-gear, #book')) return;
+    if (!worldReady) return;
     if (screen !== 'playing') setScreen('playing');
-    if (document.pointerLockElement !== canvas && !captureRefused) {
+    if (document.pointerLockElement !== canvas && !captureRefused && !TOUCH) {
       // Some hosts (an embedded preview pane) refuse mouse capture; dragging turns the camera there.
       void (async () => {
         try {
@@ -3307,7 +3335,7 @@ export function startGame(): void {
     }
 
     if (screen === 'title') {
-      if (frame.confirmPressed || frame.rollPressed) setScreen('playing');
+      if (worldReady && (frame.confirmPressed || frame.rollPressed)) setScreen('playing');
       updateHero(dt, noInput);
       // A slow drift around the hero while the title is up.
       titleTime += dt;
@@ -3389,15 +3417,41 @@ export function startGame(): void {
       hudPrompt.classList.toggle('hidden', !prompt);
     }
     if (render) {
+      const from = performance.now();
       water.reflect(renderer, scene, camera);
       renderer.render(scene, camera);
+      lastDraw = performance.now() - from;
     }
   };
+  /** How long the last frame took to hand its picture over (the mirror and the main drawing). */
+  let lastDraw = 0;
 
   let lastTs = performance.now();
   let slowFrames = 0;
+  /** The sounds made ahead between two moments, for the performance report to name in a long frame. */
+  const soundsBetween = (from: number, to: number) => {
+    // (Timers and frames interleave loosely: a sound begun just before a long frame is counted in it.)
+    const made = madeAheadLog.filter((m) => m.at >= from - 50 && m.at <= to);
+    return made.length ? `  (made sound ${made.map((m) => `${m.name} ${m.ms} ms`).join(', ')})` : '';
+  };
+  // How it runs on this device, as text to copy from the pause screen (perfReport.ts).
+  const perf = new PerfReport(renderer, (from = 0, to = 0) => ({
+    screen: book.isOpen ? 'book' : screen,
+    sharpness: Math.min(window.devicePixelRatio || 1, sharpness),
+    doing: `${task ? `${task.action} ${task.phase}` : controller.state}${to ? soundsBetween(from, to) : ''}`,
+  }));
+  addReportButton(pauseScreen, perf);
+  perf.watch(scene);
+  (window as unknown as Record<string, unknown>).__PERF__ = perf;
+  /** How long the last frame's own work took on the processor (the game and handing the drawing to the graphics chip). */
+  let lastWork = 0;
+  /** A hidden tab coming back is not a slow frame. */
+  let wasHidden = false;
+  document.addEventListener('visibilitychange', () => (wasHidden ||= document.visibilityState !== 'visible'));
   const tick = (now: number) => {
     const took = now - lastTs;
+    if (wasHidden) wasHidden = document.visibilityState !== 'visible';
+    else if (!handle.manual) perf.frame(took, lastWork, lastDraw);
     const dt = Math.min(took / 1000, 0.05);
     // Most of a forest's cost is pixels. Kept under 50 a second for a while, the picture gets a
     // little softer rather than the game slower. (A very long frame is a hidden tab, not a slow one.)
@@ -3416,11 +3470,13 @@ export function startGame(): void {
     requestAnimationFrame(tick);
     beat();
     if (!handle.manual) {
+      const from = performance.now();
       try {
         step(dt);
       } catch (e) {
         console.error('A frame failed:', e);
       }
+      lastWork = performance.now() - from;
     }
   };
   setReportState(() => ({
@@ -3431,6 +3487,12 @@ export function startGame(): void {
     carried: carried?.label ?? null,
     switching: toolSwitch ? `${toolSwitch.from} to ${toolSwitch.to}` : null,
     drawSharpness: sharpness,
+    // What a frame draws, for the frame-time reports from a phone (docs/playing-on-a-phone.md).
+    drawCalls: renderer.info.render.calls,
+    triangles: renderer.info.render.triangles,
+    shaders: renderer.info.programs?.length ?? 0,
+    pixels: `${canvas.width}x${canvas.height}`,
+    devicePixelRatio: window.devicePixelRatio,
   }));
 
   // Handle for automated checks and for poking at the game from the console.
@@ -3561,6 +3623,78 @@ export function startGame(): void {
   };
   (window as unknown as Record<string, unknown>).__GAME__ = handle;
   requestAnimationFrame(tick);
+
+  // ----- The loading screen (index.html) stays up until the world is in place (docs/loading.md) -----
+  // In place: the hero's body is on, the woods are planted, no file has been on its way for a moment, and every
+  // material's shaders are made (the first frame would otherwise stall on them). `__LOAD__` says what took how long.
+  // (Checks, labs and scripted play wait for what they need themselves, and their pictures must not show the screen.)
+  if (navigator.webdriver || ['lab', 'look', 'verify', 'moves', 'stress'].some((k) => query.has(k))) document.getElementById('loading')?.remove();
+  const loadingScreen = document.getElementById('loading');
+  const loadingFill = document.getElementById('loading-fill');
+  const loadingText = document.getElementById('loading-text');
+  const loadMarks: Record<string, number> = { script: Math.round(performance.now()) };
+  const mark = (name: string) => (loadMarks[name] = Math.round(performance.now()));
+  void forest.ready.then(() => mark('woods'));
+  const showProgress = () => {
+    if (!loadingScreen?.isConnected || worldReady) return;
+    const part = loading.started ? loading.done / loading.started : 0;
+    if (loadingFill) loadingFill.style.width = `${Math.round(8 + 82 * part)}%`;
+    if (loadingText) loadingText.textContent = `Loading the woods · ${loading.done} of ${loading.started}`;
+    setTimeout(showProgress, 150);
+  };
+  showProgress();
+  void (async () => {
+    while (!equipment || !glb) await new Promise((r) => setTimeout(r, 100));
+    mark('hero');
+    await forest.ready;
+    for (let quiet = 0; quiet < 3; ) {
+      await new Promise((r) => setTimeout(r, 100));
+      quiet = loading.count === 0 ? quiet + 1 : 0;
+    }
+    mark('files');
+    if (loadingText) loadingText.textContent = 'Putting it in place';
+    if (loadingFill) loadingFill.style.width = '94%';
+    try {
+      await renderer.compileAsync(scene, camera);
+      // What appears only later in play: dust, chips, sparks, a notch (warmup.ts).
+      await renderer.compileAsync(toWarm, camera, scene);
+    } catch (e) {
+      console.warn('shaders not made ahead:', e);
+    }
+    // compileAsync leaves out what is first made as it is drawn: shadows, the pool's mirror, what the title's view does
+    // not take in. They were made when play began, a stall of 0.3 s on a Mac and of seconds in Safari on a phone
+    // (docs/loading.md). So the view from behind the hero is drawn here, all four ways, under the loading screen.
+    const titleYaw = camYaw;
+    for (const turn of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+      camYaw = START_YAW + turn;
+      updateCamera(0, null, true);
+      water.reflect(renderer, scene, camera);
+      renderer.render(scene, camera);
+      await new Promise((r) => setTimeout(r, 0));
+    }
+    camYaw = titleYaw;
+    updateCamera(0, null, true);
+    mark('shaders');
+    worldReady = true;
+    // The sounds are made now, a little at a time while the title is up (foley.ts). (Checks and scripted play would
+    // have their luck moved by it: they make each the first time it is heard, as before.)
+    if (!navigator.webdriver && !handle.manual && !['lab', 'look', 'stress', 'trials'].some((k) => query.has(k))) {
+      void makeAhead().then((ms) => console.info(`sounds made ahead: ${ms} ms of work`));
+    }
+    if (loadingFill) loadingFill.style.width = '100%';
+    loadingScreen?.classList.add('gone');
+    setTimeout(() => loadingScreen?.remove(), 700);
+    const slowest = [...loading.files].sort((a, b) => b.ms - a.ms).slice(0, 8);
+    const bytes = loading.files.reduce((n, f) => n + f.bytes, 0);
+    const counts = new Map<string, number>();
+    for (const f of loading.files) counts.set(f.path, (counts.get(f.path) ?? 0) + 1);
+    /** Files fetched more than once: each time is the whole file again. */
+    const twice = [...counts].filter(([, n]) => n > 1).map(([path, n]) => `${path} ×${n}`);
+    const report = { marks: loadMarks, files: loading.files.length, megabytes: +(bytes / 1e6).toFixed(1), slowest, twice };
+    (window as unknown as Record<string, unknown>).__LOAD__ = report;
+    console.info(`loaded in ${(loadMarks.shaders / 1000).toFixed(1)} s: ${report.files} files, ${report.megabytes} MB`, loadMarks);
+  })();
+
 
   // `?lab` is the hero alone on a bare stage, with time and what it does under your hand (see lab.ts).
   // `?look=wrists` keeps the game as it is in a pane and shows its joints close up beside it (see look.ts).
