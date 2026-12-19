@@ -141,5 +141,50 @@
   "file": "farming_pack",
   "clip": "kneeling_idle",
   "loop": true
+ },
+ {
+  "name": "combat strike 1",
+  "file": "axe_pack",
+  "clip": "standing_melee_attack_downward",
+  "from": 0.42,
+  "to": 1.49,
+  "inPlace": true
+ },
+ {
+  "name": "combat strike 2",
+  "file": "axe_pack",
+  "clip": "standing_melee_attack_horizontal",
+  "from": 0.55,
+  "to": 1.62,
+  "inPlace": true
+ },
+ {
+  "name": "combat strike 3",
+  "file": "axe_pack",
+  "clip": "standing_melee_attack_backhand",
+  "from": 0.62,
+  "to": 1.69,
+  "inPlace": true
+ },
+ {
+  "name": "combat roll",
+  "file": "singles",
+  "clip": "quick_roll",
+  "from": 0.1,
+  "inPlace": true
+ },
+ {
+  "name": "combat hit",
+  "file": "axe_pack",
+  "clip": "standing_react_large_gut",
+  "to": 1.0,
+  "inPlace": true
+ },
+ {
+  "name": "combat block",
+  "file": "axe_pack",
+  "clip": "standing_block_idle",
+  "loop": true,
+  "inPlace": true
  }
 ]

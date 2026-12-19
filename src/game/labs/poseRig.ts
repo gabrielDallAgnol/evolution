@@ -1589,7 +1589,20 @@ export class PoseRig {
       ]);
       // Knee: how far it folds, and how far the foot is turned from where the knee points.
       const shin = ankle.clone().sub(knee).normalize();
-      const twist = -about(shin, this.legs[k].way, at(`${s}ToeBase`).sub(ankle)) * OUT[k] * clamp((bent - 5) / 20, 0, 1);
+      // How far the foot is turned from where the knee points: the turn about the shin from the knee's hinge to the
+      // ankle's, either way round (a hinge's axis has no front). Measured from the toes against the knee's way, it
+      // flipped to 171° whenever the ankle bent past square (kneeling on tucked toes, seiza), and meant nothing with the
+      // foot pointed along the shin. Fades out as the knee straightens (its hinge is then not known) and as the foot
+      // lies along the shin (the ankle's is not).
+      const thigh = knee.clone().sub(hip);
+      const toeOut = at(`${s}ToeBase`).sub(ankle);
+      const kneeHinge = new THREE.Vector3().crossVectors(thigh, shin);
+      const ankleHinge = new THREE.Vector3().crossVectors(shin, toeOut);
+      let twist = kneeHinge.lengthSq() > 1e-8 && ankleHinge.lengthSq() > 1e-8 ? about(shin, kneeHinge.normalize(), ankleHinge.normalize()) : 0;
+      if (twist > 90) twist -= 180;
+      if (twist < -90) twist += 180;
+      const offShin = Math.sqrt(Math.max(0, 1 - toeOut.normalize().dot(shin) ** 2));
+      twist *= -OUT[k] * clamp((bent - 5) / 20, 0, 1) * clamp((offShin - 0.35) / 0.3, 0, 1);
       add(`${side} knee`, knee, planted ? force * lever(knee) : kneeDown[k] ? 0 : pull(knee, [leg[k].shin, leg[k].foot]), STRENGTH.knee, [
         ['bent', bent, AX.kneeBend],
         ['foot turned out from the knee', twist, flexed(AX.kneeTwist, widen * (bent / 90), [20, 20])],

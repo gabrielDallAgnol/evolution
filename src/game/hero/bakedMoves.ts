@@ -27,7 +27,24 @@ export interface BakedMove {
 }
 
 /** Moves the game plays in place of the clips in the hero's file, by the name the game knows them by. */
-export const GAME_MOVES: Record<string, string> = { walk: 'walk', run: 'run', stand: 'idle', lift: 'pick up the log', put_down: 'put the log down', lift_slime: 'pick up the slime', put_slime: 'put the slime down' };
+export const GAME_MOVES: Record<string, string> = {
+  walk: 'walk',
+  run: 'run',
+  stand: 'idle',
+  lift: 'pick up the log',
+  put_down: 'put the log down',
+  lift_slime: 'pick up the slime',
+  put_slime: 'put the slime down',
+  // Fighting: Mixamo's axe pack and roll on his own body (docs/animation-library.md), each trimmed so that it is as long as
+  // the clip it replaces (the first hero's, hero_master.glb) and its blow lands where the game lands it (CONTACT, 42% in),
+  // and in place (the game moves him): scripts/runs/library-moves.json, bake-library.js.
+  attack1: 'combat strike 1',
+  attack2: 'combat strike 2',
+  attack3: 'combat strike 3',
+  roll: 'combat roll',
+  hit: 'combat hit',
+  block: 'combat block',
+};
 
 /**
  * A use the game plays as a baked move, and how it is begun: **he is put where and how the move was made, then the
@@ -142,7 +159,12 @@ export const TRY_KEYS: Record<string, { move: string; back?: string }> = {
   Digit7: { move: 'eat a low berry' },
   Digit8: { move: 'eat a high berry' },
   Digit9: { move: 'draw the axe', back: 'put the axe back' },
-  Digit0: { move: 'sit on the floor', back: 'stand up from the floor' },
+  // The floor sit: kneeling, sat back on the heels, upright (Mixamo's kneel bent by the warp: scripts/runs/warp-seiza.js,
+  // docs/sitting.md). It was the pose lab's sit on the floor, knees up (kept, as 'sit on the floor').
+  Digit0: { move: 'sit on his heels', back: 'stand up from his heels' },
+  // Knocked out onto his back, and B again to get up (Mixamo, the library: docs/animation-library.md): the faint in a
+  // fight, and the waking in the cave.
+  KeyB: { move: 'knocked out onto his back', back: 'get up from his back' },
   // From Mixamo's chair sit and stand, bent onto the stool's seat (43 cm): back up to a stool and press G, G again to
   // stand (scripts/runs/warp-stool.js, docs/mixamo-keys.md).
   KeyG: { move: 'sit on the stool', back: 'stand up from the stool' },

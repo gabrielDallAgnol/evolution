@@ -32,6 +32,22 @@ for (const m of list) {
   for (let n = 0; from + n / fps <= to + 1e-6; n++) frames.push(ip.flatMap((i) => [...i.evaluate(from + n / fps)].map((v) => +v.toFixed(5))));
   // (A loop's last frame is its first: left out, as a bake's loop has it.)
   if (m.loop) frames.pop();
+  // In place: the hips' travel along the ground taken out (they stay over where they began), for a move the game moves
+  // him through itself (the roll, a strike's step: game.ts sets his speed). `inPlace: true` in the list.
+  if (m.inPlace) {
+    const rig = P.rig;
+    const names = turns.map((t) => t.name.split('.')[0]);
+    rig.putFrame(names, frames[0]);
+    const start = rig.at('Hips');
+    const cols = [0, 1, 2].map((c) => { const p = [...frames[0]]; p[c] += 0.01; rig.putFrame(names, p); return rig.at('Hips').sub(start).multiplyScalar(100); });
+    const M = new THREE.Matrix3().set(cols[0].x, cols[1].x, cols[2].x, cols[0].y, cols[1].y, cols[2].y, cols[0].z, cols[1].z, cols[2].z).invert();
+    frames.forEach((f) => {
+      rig.putFrame(names, f);
+      const h = rig.at('Hips');
+      const back = new THREE.Vector3(start.x - h.x, 0, start.z - h.z).applyMatrix3(M);
+      for (let c = 0; c < 3; c++) f[c] = +(f[c] + back.getComponent(c)).toFixed(5);
+    });
+  }
   // Kept on the ground: his body is not the actor's, and where the actor kneels or lies his skin goes under the
   // ground (planting 18 cm, lying 9). Each frame the lowest point of his skin is found, and the whole body lifted by
   // what is under, eased over a quarter of a second either side (the most needed nearby, then smoothed), so that
