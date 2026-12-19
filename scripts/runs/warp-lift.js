@@ -2,7 +2,7 @@
 // docs/mixamo-keys.md step 3): the touch is found in the recording, the palm sent to the thing at each height, and
 // each result baked and judged; six pictures of each across the move, from the working hand's side, as one sheet
 // (scratch/shots/warp_<height>_sheet.jpg: start, half way down, the touch, a third and two thirds up, the end; the
-// red ball is the thing). The free hand is kept out of the body at every key, and at the start and the end.
+// red ball is the thing). Both hands are kept out of the body through the move; only the touch is a contact.
 //   npm run play -- "?pose&body=hero_base" run=scripts/runs/warp-lift.js size=700x700
 // `&file=lift_light&hand=1&heights=0.05,0.3,0.6,0.9,1.2&to=3.2&aheads=-0.1,0,0.1,0.2&every=0.3&debug`
 for (let i = 0; i < 100 && !window.__POSE__; i++) await new Promise((r) => setTimeout(r, 100));
@@ -33,6 +33,7 @@ const slot = bones.map((n) => skeleton.find((b) => b.name === n));
 const hips = skeleton.find((b) => /Hips$/.test(b.name));
 const palmAt = (n) => {
   const f = frames[n];
+  rig.solve(rig.standing); // (every bone back where it stands: a solve moves the shoulders, and the frame would be read with them there)
   hips.position.set(f[0], f[1], f[2]);
   slot.forEach((b, i) => b && b.quaternion.fromArray(f, 3 + i * 4));
   rig.root.updateMatrixWorld(true);
@@ -72,20 +73,28 @@ for (const h of heights) {
     const n = Math.round(t * fps);
     const u = t <= tTouch ? t / tTouch : 1 - (t - tTouch) / (rec.duration - tTouch);
     const w = u * u * (3 - 2 * u);
-    keys.push({ t: n / fps, palms: [[k, path[n].clone().addScaledVector(lift, w).toArray()]] });
+    // (Only the touch is a contact: at the others the hand is on its way, and gives way to his own body.)
+    keys.push({ t: n / fps, palms: [[k, path[n].clone().addScaledVector(lift, w).toArray()]], through: Math.abs(n / fps - tTouch) > 0.5 / fps });
   }
   if (!keys.some((key) => Math.abs(key.t - tTouch) < 0.5 / fps)) keys.push({ t: tTouch, palms: [[k, [there.x, h, there.z + ahead]]] });
   const b = P.warp(name, rec, keys, fps);
   const c = b.check;
-  out.heights[h] = `thing ${((there.z + ahead) * 100).toFixed(0)} cm ahead (tried ${aheads.join(', ')} further; best: ${pick.note}); fit at the touch: ${b.fits.find((f) => f.startsWith(tTouch.toFixed(2)))}; worst fit: ${b.fits.filter((f) => / palm [\d.]+ cm off/.test(f)).sort((x, y) => parseFloat(y.split('palm ')[1]) - parseFloat(x.split('palm ')[1]))[0]}; free hand: ${b.fits.filter((f) => /moved \d+ cm out/.test(f)).map((f) => f.split(';').filter((part) => /moved \d+ cm out/.test(part)).join(';').trim().replace(/^/, f.split(' s:')[0] + ' s ')).join(' | ') || 'clear at every key'}; baked: broken ${c.brokeIn}/${c.frames} ${JSON.stringify(c.byRule)}, most ${Math.round(c.mostStress * 100)}% (${c.mostAt}), skin ${c.skinCm} cm; first: ${c.first}`;
+  out.heights[h] = `thing ${((there.z + ahead) * 100).toFixed(0)} cm ahead (tried ${aheads.join(', ')} further; best: ${pick.note}); fit at the touch: ${b.fits.find((f) => f.startsWith(tTouch.toFixed(2)))}; worst fit: ${b.fits.filter((f) => / palm [\d.]+ cm off/.test(f)).sort((x, y) => parseFloat(y.split('palm ')[1]) - parseFloat(x.split('palm ')[1]))[0]}; hands kept out: ${b.cleared}; baked: broken ${c.brokeIn}/${c.frames} ${JSON.stringify(c.byRule)}, most ${Math.round(c.mostStress * 100)}% (${c.mostAt}), skin ${c.skinCm} cm; first: ${c.first}`;
+  // The move itself at the touch (the fit above is of the body alone): how far the palm is from the thing, and the wrist.
+  P.showAt(name, tTouch);
+  const wristAt = P.read().joints[`${k ? 'right' : 'left'} wrist`];
+  out.heights[h] += `; in the move at the touch: palm ${(rig.palm(k).at.distanceTo(new THREE.Vector3(there.x, h, there.z + ahead)) * 100).toFixed(1)} cm off, wrist ${Math.round(wristAt.stress * 100)}% (${wristAt.note})`;
   // What is inside what through the move, and when: each kind with its first and last frame, how many, the deepest.
   const kinds = {};
   for (let n = 0; n <= Math.round(rec.duration * fps); n++) {
+    const here = new Set(); // (one name is asked of several points: a frame is counted once for each kind)
     for (const text of P.showAt(name, n / fps)) {
       const m = text.match(/^inside: the (.+) is ([\d.]+) cm inside the (.+)$/);
       if (!m) continue;
-      const kind = (kinds[`${m[1]} in the ${m[3]}`] ??= { from: n / fps, to: n / fps, frames: 0, cm: 0 });
-      [kind.to, kind.frames, kind.cm] = [n / fps, kind.frames + 1, Math.max(kind.cm, +m[2])];
+      const what = `${m[1]} in the ${m[3]}`;
+      const kind = (kinds[what] ??= { from: n / fps, to: n / fps, frames: 0, cm: 0 });
+      [kind.to, kind.frames, kind.cm] = [n / fps, kind.frames + (here.has(what) ? 0 : 1), Math.max(kind.cm, +m[2])];
+      here.add(what);
     }
   }
   out.heights[h] += `; inside, by what: ${Object.entries(kinds).map(([what, v]) => `${what} ${v.from.toFixed(2)}-${v.to.toFixed(2)} s (${v.frames} frames, ${v.cm} cm at most)`).join(' | ') || 'nothing'}`;

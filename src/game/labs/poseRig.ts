@@ -726,7 +726,7 @@ export class PoseRig {
   /**
    * The pose the bones are in now, said the lab's way: for a body whose bones were set by hand (a frame of a
    * recording from Mixamo). `solve` of what this returns puts the body back as it was, but for what a pose cannot
-   * say (the collarbones, the turn of the hand on a hanging foot, the fingers, which are the standing pose's).
+   * say (the collarbones, the turn of the hand on a hanging foot, a finger spread or rolled: only its curl is read).
    * `npm run play -- "?pose&body=hero_base" run=scripts/runs/pose-reader.js` measures how near (docs/mixamo-keys.md).
    */
   readPose(): Pose {
@@ -787,7 +787,9 @@ export class PoseRig {
       p.palmF[k].copy(palm.fingers);
       p.palmN[k].copy(palm.facing);
       p.elbow[k].copy(this.arms[k].way).applyQuaternion(chestBack);
-      p.fingers[k] = [...this.standing.fingers[k]];
+      const read = this.readFingers(k);
+      p.fingers[k] = read.curled;
+      p.thumbRound[k] = read.round;
       // A hand at his side lies against his own hip and thigh, as a person's does (the 2 cm a hand on its knee has).
       p.rests ??= [null, null];
       p.rests[k] = ['Hips', `${s}UpLeg`];
@@ -1075,6 +1077,40 @@ export class PoseRig {
       p.palmF[k].copy(palm.fingers);
       p.palmN[k].copy(palm.facing);
     });
+  }
+
+  /**
+   * The fingers as the bones have them, said as `curlFingers` takes them: its inverse. Each joint is
+   * `rest * (thumb's first only: a turn about thumbLine, round) * (a turn about its axis, curl)`, so a joint's curl
+   * is how far it is turned about its axis from its rest turn (the twist; a turn about any other line, a finger
+   * spread or rolled, cannot be said and is left out), and the thumb's first joint is told apart into its two turns,
+   * each the twist of what the other leaves. Kept to what a hand closes within (`closeHand`): a knuckle opens back
+   * 0.3, the thumb's 0.7, the joints beyond not at all, none past FINGERS_MOST; the thumb round from -0.6 to
+   * THUMB_ROUND_MOST. `scripts/runs/fingers-read.js` measures how near the fingertips come back.
+   */
+  private readFingers(k: number): { curled: number[]; round: number } {
+    const about = (q: THREE.Quaternion, axis: V3) => {
+      const a = 2 * Math.atan2(q.x * axis.x + q.y * axis.y + q.z * axis.z, q.w);
+      return a > Math.PI ? a - 2 * Math.PI : a < -Math.PI ? a + 2 * Math.PI : a;
+    };
+    const by = (axis: V3, angle: number) => new THREE.Quaternion().setFromAxisAngle(axis, angle);
+    const curled = new Array<number>(15).fill(0);
+    let round = 0;
+    this.fingerBones[k].forEach((finger, f) =>
+      finger.forEach((joint, j) => {
+        const i = f * 3 + j;
+        const least = j > 0 ? 0 : f === 0 ? -0.7 : -0.3;
+        const turned = joint.rest.clone().invert().multiply(joint.bone.quaternion);
+        if (f === 0 && j === 0) {
+          const line = this.thumbLine[k];
+          for (let n = 0; n < 12; n++) {
+            round = clamp(about(turned.clone().multiply(by(joint.axis, -curled[i])), line), -0.6, THUMB_ROUND_MOST);
+            curled[i] = clamp(about(by(line, -round).multiply(turned), joint.axis), least, FINGERS_MOST[i]);
+          }
+        } else curled[i] = clamp(about(turned, joint.axis), least, FINGERS_MOST[i]);
+      })
+    );
+    return { curled, round };
   }
 
   private curlFingers(k: number, curled: number[], round: number): void {

@@ -44,7 +44,8 @@ Two things were added to `Pose` for it, both optional, so every pose made before
 | chair sit | 5–7° (13°) | exact | 1 cm |
 
 What it cannot say: the toes' bend; the forearm's roll split between its two bones (the lab gives the forearm half);
-the neck and head share a nod evenly. The roll counts in the turn but not in where a limb points: forearms read 20–37°
+the neck and head share a nod evenly; a finger spread or rolled (the fingers' curl is read since the fourth round,
+below; before it they were the standing pose's). The roll counts in the turn but not in where a limb points: forearms read 20–37°
 off in turn and 1–3° in line.
 
 First tried, not kept: reading the back's three turns as one Euler triple (side bends of 114° came out of a deep
@@ -229,11 +230,97 @@ All five heights again, after it (the run with no `heights` or `aheads`; sheets 
 | 120 cm | 59 cm | 21.1 cm off | 68 of 97 | 11 | 178% (right wrist) |
 
 The band is as before: good at 30 cm, the wrong recording from 60 cm up (in the sheets he crouches under a thing at his
-chest). **A fit is not the same twice.** The thing at 5 cm, 29 cm ahead, gave 59 frames inside when two distances had
+chest). **A fit is not the same twice** (the cause was found in the fourth round, below). The thing at 5 cm, 29 cm ahead, gave 59 frames inside when two distances had
 been tried before it and 62 when four had, and the free hand was moved at 0.3 s in one and not in the other: something
 of the lab's state goes from one fit into the next (the pose the search starts from is set, so it is something else
 the search reads). Until that is found, two runs are only to be compared when they make the same calls in the same
 order, as the before and after above do.
+
+### The hand that looked broken, the rest of the clearance, and fits that repeat (fourth round, the same day)
+
+The owner, on the sheet at 90 cm: the hand looks broken. It was. **A hand sent to another place kept the way it
+pointed in the world**, the recording's: fingers down, for a thing on the ground. Taken to his chest on a forearm that
+now pointed forward, it was bent back on the wrist past its range (the right wrist 145% at 90 cm, 178% at 120 cm).
+Now the hand keeps the wrist it had: in every frame its palm is turned as its forearm has turned from the recording's
+(`bent` in `warp`; the forearm's line elbow to wrist, from the recorded pose as the solver makes it, so that a frame
+nothing was changed in has its hand exactly as read; done twice, since turning the hand moves the wrist a little).
+At 90 cm: 67 broken frames of 97 became 22, the worst stress 145% (the wrist) became 77% (the shoulder), and the wrist
+at the touch reads 3%, bent 10°.
+
+**The palm's miss in the tables above was not the move's.** "Palm N cm off" is said of the fit of the body, in which
+the hand is not aimed (it lies along the forearm). In the move itself the palm is aimed at the thing, and the run now
+says that too (`in the move at the touch`): 0.0 cm off at 5 and at 30 cm.
+
+**The clearance is on a time line of its own**, as the third round asked: every tenth of a second, on the frame as it
+is eased there, each hand a rule finds inside him is moved out along the line through his shoulders (its own side
+first, the other way if that does not clear it), a centimetre at a time and 8 cm at most, and then a centimetre more;
+eased between. Only at a key that is a contact is a hand left where it was sent: a key of `warp` may be marked
+`through` (the hand is on its way), and `warp-lift.js` marks every key but the touch. A key with no palms is now left
+out (as a mark with no differences it would have undone the fits either side of it).
+
+**Why a fit was not the same twice**, found by the reviewer of the third round's change: a solve moves the upper-arm
+bones toward a far hand (the shoulder coming forward, up to 6 cm), and only the next solve puts them back. A recorded
+frame was put on the bones by setting the hips' place and the bones' turns, so it was read with the shoulders where
+the last pose solved had left them: the palm read up to 6 cm off the recording, differently each time. Every bone is
+now put back where it stands before a recorded frame is set (`recorded` in `warp`, `posed` in `bakeFrom`, and the run
+file). Also from that review: a fault printed as 0.0 cm was read as clear, and is not now; the count of frames inside
+counted a frame once for each point of a limb, and counts it once now.
+
+**The fingers are read** (`PoseRig.readFingers`, the inverse of `curlFingers`; made by an agent in a worktree of its
+own, checked by `scripts/runs/fingers-read.js`). They were the standing pose's in every recorded frame, so a hand
+never closed on what it took. Fingertips now come back within 1.9 cm at worst in Lifting (4.4 cm before) and 2.8 cm
+in Lifting Object (6.1 cm); typical 0.1 to 0.9 cm. Not within 1 cm: the recordings spread and roll the knuckles and
+the thumb (up to 31° at a thumb's first joint), which the lab's fingers cannot do; only the curl is read. The round
+trip of the limbs is the same to the byte.
+
+The same command as the third round (`heights=0.05,0.3&aheads=0,0.1`), from the start of the day to now:
+
+| Height | | Frames broken | Inside | Other rules | Worst stress |
+|---|---|---|---|---|---|
+| 5 cm | as committed in 7c6f34c | 64 of 97 | 66 | range 34, stress 39, reach 18, ground 12 | 100% |
+| | third round (cleared at the keys) | 62 | 59 | range 31, stress 41, reach 15, ground 12 | 100% |
+| | wrist kept, cleared every 0.1 s, `through` | 59 | 3 | range 49, stress 54, reach 32, ground 12 | 100% |
+| | bones put back before each recorded frame | 23 | 8 | range 6, stress 11, reach 5, ground 10 | 100% |
+| | fingers read | 21 | 9 | range 5, stress 10, reach 5, ground 10 | 100% (right shoulder, 1.00 s) |
+| 30 cm | as committed in 7c6f34c | 29 of 97 | 31 | reach 12 | 55% |
+| | third round | 24 | 18 | reach 12 | 52% |
+| | now | 12 | 0 | reach 12 (the left leg at full stretch, its foot 1 cm short) | 52% |
+
+At 30 cm nothing is inside him at any frame and the skin check finds 2.4 cm (3.2 cm before). At 5 cm, 29 cm ahead,
+what is left is the working arm on its way past his own knee (the right forearm 3.8 cm in the thigh for 3 frames, the
+thumb for 2, and the right shoulder at 100% as the hand is moved 8 cm out and is still 3.6 cm in): there the hand
+wants to go round the knee in front, not sideways, or the thing wants to be further ahead (the pick of distance still
+scores the fit of the body, not the move).
+
+All five heights (the run with no `heights` or `aheads`; made before the fingers were read, which moved 5 cm from 23
+broken frames to 21 and nothing else at 30 cm; sheets of each in `scratch/shots/`):
+
+| Height | Ahead | Palm in the move at the touch | Frames broken | Inside | Worst stress |
+|---|---|---|---|---|---|
+| 5 cm | 29 cm | 0.0 cm off | 23 of 97 (stress 11, ground 10, inside 8, range 6, reach 5) | 8 | 100% (right shoulder) |
+| 30 cm | 39 cm | 0.0 cm off | 12 (reach: the left foot 1 cm short) | 0 | 52% |
+| 60 cm | 49 cm | 0.0 cm off | **0** | 0 | 52% |
+| 90 cm | 59 cm | 0.0 cm off | 7 (reach 5, stress 2) | 0 | 77% (right shoulder) |
+| 120 cm | 59 cm | 0.0 cm off | 11 (reach 10, stress 1) | 0 | 76% (right shoulder) |
+
+**Fits repeat now**: the rows for 5 and 30 cm are the same to the last figure whether two distances were tried before
+them or four (they were 59 and 62 frames inside before the bones were put back).
+
+**This changes what was concluded above.** Most of what broke from 60 cm up was not the recording's stance: it was the
+hand pointing as recorded (the wrist) and the shoulders read where the last solve had left them. By the rules, Lifting
+now bends to a thing at 60 cm with nothing broken, and to 120 cm with a foot 1 cm short. **But the sheets show what no
+rule measures**: he still goes down into the recording's crouch to take a thing that is at his chest (the fit keeps as
+much of the recording as the body allows, and the crouch is allowed). A person would not. So a recording for each
+height band is still wanted, for how it looks and not for the rules; and a measure is missing (how far he lowers
+himself beyond what the reach asks), which is the next number to build before a height is called good.
+
+Sitting down and standing up, given to an agent for 12 minutes (it took 40): not mended, nothing changed. What it
+found: both peaks are single frames a third of the way **between** two keys (2.50 s, the left shoulder 144%; 2.67 s,
+the right shoulder 286%), not at a key: the search moves each free hand 3 cm a step, separately at each of the four
+keys of rocking back, and the straight line between two of the places it chose passes up behind the shoulder. Hands
+on the thighs at the knee all the way back (as the low berry's free hand) was tried and undone: the shoulders were
+cured (72%) but the left wrist went to 273% (the forearm rolled 175°) and 27 frames broke where 11 had. What it wants
+is the free hands eased in the chest's frame between those keys, or one place for them through all four.
 
 ### Pictures of a warped move
 
@@ -274,6 +361,7 @@ The roll range is to be checked against Mixamo once the wrist is measured from b
 | Rules against people | `npm run play -- "?pose&body=hero_base" run=scripts/runs/rules-vs-people.js` | Every rule's range beside how far Mixamo's people go on his body, and what goes inside what |
 | Mixamo as a baked move | `scripts/runs/bake-mixamo.js` (`gait=walk` added) | As before, now judged on the pose it is in |
 | A recording bent onto a thing | `npm run play -- "?pose&body=hero_base&to=3.2" run=scripts/runs/warp-lift.js` (`&heights=`, `&aheads=`, `&debug`) | The touch found in the recording, the palm sent to a thing at each height and distance, each baked and judged; where the free hand was moved out of the body; what is inside what and when; and six pictures of each height on a sheet, `scratch/shots/warp_<height>_sheet.jpg` |
+| Fingers read back | `npm run play -- "?pose&body=hero_base&file=lift_light" run=scripts/runs/fingers-read.js` | How near each fingertip comes back when a recorded frame is read and solved, beside the standing fingers, and the turn lost at each joint |
 | The back's side bend | `npm run play -- "?pose&body=hero_base" run=scripts/runs/back-side-bend.js` (`&files=`, `&all=1`) | The rule's reading of the back's side bend beside the shoulders' line over the hips' seen from the front, frame by frame |
 
 Recordings: `evolution-3d/mixamo/hero_base/` (`lift_heavy`, `lift_light`, `push`, `chair_sit`, `chair_stand`), converted
