@@ -11,6 +11,7 @@
 import * as THREE from 'three';
 import { addDaylight, setPicture, SUN_OFFSET } from '../world/daylight';
 import { rockMaterial, setRockSkin } from '../world/rocks/rockMaterial';
+import { paintedStone } from '../world/rocks/paintedStone';
 import { makeRock } from '../world/rocks/rocks';
 import { ROCK_KINDS, triangles, type RockKind } from '../world/rocks/rockShape';
 
@@ -182,14 +183,14 @@ export function startRockLab(start: string | null): void {
     turn: (to: number | null) => (to === null ? (spin = true) : ((spin = false), (turn = to))),
     wire: (on: boolean) => (material.wireframe = on),
     moss: (amount: number) => (material.userData.rock.uMoss.value = amount),
-    /** A skin from a picture's address (a painted tiling texture), `'test'` for the stand-in, or null for none. */
+    /** A skin from a picture's address (a painted tiling texture), `'painted'` for the one drawn in code, `'test'` for the stand-in, or null for none. */
     skin: async (url: string | null, metres = 3) => {
       if (url === null) {
         setRockSkin(material, null);
         material.color.set(0x6f685e);
         return;
       }
-      const tex = url === 'test' ? skin : await new THREE.TextureLoader().loadAsync(url);
+      const tex = url === 'test' ? skin : url === 'painted' ? paintedStone(1) : await new THREE.TextureLoader().loadAsync(url);
       setRockSkin(material, tex, metres);
     },
     stats: () => Object.fromEntries([...rocks].map(([k, r]) => [k, { triangles: triangles(r.geometry), size: r.geometry.boundingBox!.getSize(new THREE.Vector3()).toArray() }])),

@@ -49,6 +49,13 @@ position (triplanar): no UVs, any shape. The hollows, moss and light still go ov
 in [episodes-one-and-two.md](episodes-one-and-two.md#prompts-for-gemini) (cave wall stone, wet stone). To try one:
 open `?rock`, then in the console `__ROCK__.skin('/assets/reference/land/cave_rock.png', 3)`.
 
+**The painted stone, drawn in code** (`rocks/paintedStone.ts`, 19 December 2026): until the Gemini skins exist, a skin
+painted on a canvas: beds of uneven height broken into uneven blocks by slanted joints, each block its own warm grey,
+lighter on top and darker below, a few pale facets and cracks, dark ink round it and a pale line along its top. It tiles
+both ways (each block's details have their own luck, so the nine copies drawn for the tiling match). In the rock lab,
+`__ROCK__.skin('painted', 3.5)`. The outcrop wears it. Small and regular, it read as a built wall: blocks must be big
+and uneven, and laid large (7 m to a tile on a wall).
+
 ## The rock lab
 
 http://localhost:5173/?rock (or `?rock=ledge` to start close on one): every kind side by side in the game's light, a

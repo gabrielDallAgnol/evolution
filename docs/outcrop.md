@@ -18,14 +18,20 @@ falls over its middle into a shallow pool, and the cave's mouth behind the falls
 - **The wall** is one surface (`wallGeometry`): column by column along the crescent, up the face, over the top and
   down the back into the ground. The face is beds of stone about a metre thick, uneven and a little tilted, each in
   blocks that stand in or out, with shallow joints (`faceOut`). Its height drops at the ends and down to the falls' lip
-  at the notch (`wallHeight`). It is painted with the rock material (rocks.md): moss on what is level, so the top is green.
+  at the notch (`wallHeight`). It is painted with the rock material (rocks.md), with the painted stone skin
+  (`paintedStone`, laid 7 m to a tile on the wall, 3.2 m on the rocks): moss on what is level, so the top is green.
+- **Ivy** is the house's own (the `_ivy` cards of `house_shack.glb`, `world/ivy.ts`), grown in patches over the wall
+  and the big rocks, never on an underside.
 - **The mouth** is cut into the face at its foot, 2.6 m back, darker the further in (the vertex colour). It is closed:
   the solid boxes go across it until the cave is built (step 4).
 - **The rocks on it** are the rocks made in code (`PIECES`): pillars either side of the mouth, big ledges at the foot
   either side of the pool and on the top (the owner liked the first version, built only of big rocks), broken pieces
   on the skyline, boulders at the ends, stones fallen by the pool.
-- **The falls** are a strip from the lip, out at about 1.2 m/s and falling freely, wider as they fall; drawn as bands
-  of white over a pale green-blue that run down faster lower, thin and broken at the edges. As wide as the mouth and a
+- **The falls** are two strips from the lip, out at about 1.2 m/s and falling freely, wider as they fall: behind, the
+  body of the water, darker and slower; a hand's breadth in front, white streaks running down fast. White where the
+  water bends over the lip and where it breaks up low; torn at the edges. A ring of churning foam where they land.
+  **Their streaks run down at a steady speed**: at first the speed grew with the height, and after a few seconds that
+  turned the pattern round, so the water seemed to climb (the owner saw it). As wide as the mouth and a
   little more (2.7 m): a curtain the hero walks out through. Spray goes up where they land, and the pool is stirred there.
 - **The upper pool** reaches in under the face, so there is water from the mouth outward, edge to edge. It is as
   shallow as the stream (0.2 to 0.4 m; the hero wades to 0.62): walking out of the cave, he wades through it.
@@ -42,7 +48,11 @@ falls over its middle into a shallow pool, and the cave's mouth behind the falls
    seemed to come out of the air. The owner liked how big the rocks were.
 2. **One wall surface** with beds and blocks: a rock face. First drawn black (the triangles faced inward); then the beds
    read as planks (made uneven and tilted) and the joints as black slots (made shallower, and the blocks step less).
-3. **The wall, with big rocks on it, and trees on top**: what is built.
+3. **The wall, with big rocks on it, and trees on top.**
+4. **After the owner's look** ("the water goes upwards, too plain, the rocks don't look so good, and the house's plants on
+   the stones"): the falls' direction fixed and given two layers, a lip and foam; the painted stone skin; the house's ivy.
+   The skin was first rows of even blocks, which read as a built wall: now fewer, bigger, uneven blocks, laid large.
+   The ivy was first lone clumps, then one great mass: now many small patches.
 
 ## Checks
 

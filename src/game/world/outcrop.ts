@@ -3,7 +3,9 @@ import type { FeatureDef } from '../features';
 import { unlitLight } from './daytime';
 import { WATER_Y } from './land';
 import { FALLS, faceZ, inOutcrop, MOUTH, OUTCROP, UPPER_POOL } from './outcropPlace';
-import { rockMaterial } from './rocks/rockMaterial';
+import { rockMaterial, setRockSkin } from './rocks/rockMaterial';
+import { paintedStone } from './rocks/paintedStone';
+import { growIvy, ivyMaterial } from './ivy';
 import { makeRock } from './rocks/rocks';
 import { attachInkOutline } from '../../engine3d/toonMaterial';
 import { mergeVertices, toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -187,7 +189,7 @@ function wallGeometry(): THREE.BufferGeometry {
 // ----- The falls -----
 
 /** The way the water goes over the lip and down: out at about 1.2 m/s and falling freely, to the pool. */
-function fallsGeometry(): THREE.BufferGeometry {
+function fallsGeometry(forward = 0, wide = 1): THREE.BufferGeometry {
   const rows = 40;
   const [top, bottom] = [FALLS.lipY, WATER_Y];
   const position: number[] = [];
@@ -202,12 +204,12 @@ function fallsGeometry(): THREE.BufferGeometry {
     const drop = Math.max(0, (t - 0.08) / 0.92);
     const y = top + 0.12 * (1 - over) - (top - bottom) * drop * drop * 0.15 - (top - bottom) * drop * 0.85;
     const fallen = Math.max(0, top - y);
-    const z = FALLS.z - 0.9 + 0.9 * over + 1.2 * Math.sqrt((2 * fallen) / 9.8);
+    const z = FALLS.z - 0.9 + 0.9 * over + 1.2 * Math.sqrt((2 * fallen) / 9.8) + forward * over;
     const mid = new THREE.Vector3(FALLS.x, y, z);
     if (last) along += mid.distanceTo(last);
     last = mid;
     // Wider as it falls, and not quite straight.
-    const half = (FALLS.width / 2) * (1 + 0.35 * drop);
+    const half = (FALLS.width / 2) * wide * (1 + 0.35 * drop);
     const sway = 0.05 * Math.sin(drop * 5.1);
     for (const side of [-1, 1]) {
       position.push(FALLS.x + side * half + sway, y, z);
@@ -226,10 +228,22 @@ function fallsGeometry(): THREE.BufferGeometry {
   return g;
 }
 
-/** Falling water as it is drawn in an anime: bands of white running down over a pale green-blue, in flat tones, thinner at the edges. */
-function fallsMaterial(time: { value: number }): THREE.ShaderMaterial {
+/**
+ * Falling water as it is drawn in an anime. Two sheets: behind, the body of the water, darker and slower; in front,
+ * white streaks running down fast. Both run down at a steady speed (their speed once grew with the height, and after
+ * a few seconds that turned the pattern round so the water seemed to climb). White where the water bends over the
+ * lip and where it breaks up low down; thin and torn at the edges.
+ */
+function fallsMaterial(time: { value: number }, front: boolean): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
-    uniforms: { uTime: time, uUnlit: unlitLight, uDeep: { value: new THREE.Color(0x7fb8b9) }, uFoam: { value: new THREE.Color(0xf4f8f6) } },
+    uniforms: {
+      uTime: time,
+      uUnlit: unlitLight,
+      uDeep: { value: new THREE.Color(front ? 0x9ccfd0 : 0x4f8f95) },
+      uMid: { value: new THREE.Color(front ? 0xc9e6e4 : 0x76afb2) },
+      uFoam: { value: new THREE.Color(0xf6faf8) },
+      uFront: { value: front ? 1 : 0 },
+    },
     transparent: true,
     depthWrite: false,
     side: THREE.DoubleSide,
@@ -237,24 +251,60 @@ function fallsMaterial(time: { value: number }): THREE.ShaderMaterial {
       varying vec2 vUv;
       void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: /* glsl */ `
-      uniform float uTime; uniform float uUnlit; uniform vec3 uDeep; uniform vec3 uFoam;
+      uniform float uTime; uniform float uUnlit; uniform vec3 uDeep; uniform vec3 uMid; uniform vec3 uFoam; uniform float uFront;
       varying vec2 vUv;
       float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
         return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
       void main() {
-        // Streaks long down the fall, running down faster lower (it speeds up as it falls).
-        float run = vUv.y * 1.6 - uTime * (1.6 + 0.35 * vUv.y);
-        float streak = n(vec2(vUv.x * 11.0, run)) * 0.65 + n(vec2(vUv.x * 27.0, run * 2.3)) * 0.35;
-        // Two flat tones and a white, as painted, more white lower where it breaks up.
-        float white = step(0.62 - 0.12 * smoothstep(1.5, 5.0, vUv.y), streak);
-        float mid = step(0.45, streak);
-        vec3 c = mix(uDeep, mix(uDeep, uFoam, 0.55), mid);
-        c = mix(c, uFoam, white);
-        // Thin and broken at the edges.
-        float edge = smoothstep(0.0, 0.16, vUv.x) * smoothstep(1.0, 0.84, vUv.x);
-        float alpha = (0.55 + 0.4 * white) * edge * step(0.12, edge * (0.6 + 0.6 * n(vec2(vUv.x * 9.0, run * 0.7))));
+        // Down the fall at a steady speed: the front faster than the body behind it.
+        float speed = mix(1.1, 2.6, uFront);
+        float run = vUv.y * 0.55 - uTime * speed * 0.45;
+        // Long streaks: stretched along the fall, narrow across it.
+        float streak = n(vec2(vUv.x * mix(9.0, 16.0, uFront), run)) * 0.6 + n(vec2(vUv.x * 31.0, run * 2.7 + 3.0)) * 0.4;
+        float lip = 1.0 - smoothstep(0.15, 0.7, vUv.y);
+        float low = smoothstep(2.8, 4.8, vUv.y);
+        // Painted: two flat tones and a white, more white over the lip and lower down where it breaks up.
+        float whiteAt = mix(0.66, 0.5, max(lip, low));
+        vec3 c = mix(uDeep, uMid, step(0.46, streak));
+        c = mix(c, uFoam, step(whiteAt, streak));
+        c = mix(c, uFoam, lip * 0.6);
+        // Thin and torn at the edges, torn more lower down.
+        float edge = smoothstep(0.0, 0.18, vUv.x) * smoothstep(1.0, 0.82, vUv.x);
+        float torn = n(vec2(vUv.x * 7.0, run * 0.8 + 11.0));
+        float body = mix(0.82, 0.0, uFront) + mix(0.0, 0.92, uFront) * step(0.5 - 0.15 * low, streak);
+        float alpha = body * edge * step(0.25 + 0.2 * low, edge * (0.55 + 0.7 * torn));
+        if (alpha < 0.02) discard;
         gl_FragColor = vec4(c * uUnlit, alpha);
+      }`,
+  });
+}
+
+/** Foam where the falls come down: a churning white ring on the pool, in flat painted blobs. */
+function foamMaterial(time: { value: number }): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: { uTime: time, uUnlit: unlitLight, uFoam: { value: new THREE.Color(0xf4f8f6) } },
+    transparent: true,
+    depthWrite: false,
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: /* glsl */ `
+      uniform float uTime; uniform float uUnlit; uniform vec3 uFoam;
+      varying vec2 vUv;
+      float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+      void main() {
+        vec2 p = vUv * 2.0 - 1.0;
+        float r = length(p);
+        float a = atan(p.y, p.x);
+        // Blobs pushed out from the middle, boiling.
+        float boil = n(vec2(a * 3.0, r * 5.0 - uTime * 1.6)) * 0.6 + n(vec2(a * 7.0 + 4.0, r * 9.0 - uTime * 2.4)) * 0.4;
+        float ring = smoothstep(1.0, 0.55, r);
+        float foam = step(0.7 - 0.45 * ring, boil * ring + 0.25 * ring);
+        if (foam < 0.5) discard;
+        gl_FragColor = vec4(uFoam * uUnlit, 0.85);
       }`,
   });
 }
@@ -281,8 +331,11 @@ export const outcropFeature: FeatureDef = {
     world.level.group.add(group);
 
     // ----- The rock -----
+    // Painted stone on it all (paintedStone.ts, until the Gemini skins come: the same slot, rocks.md).
     const dry = rockMaterial({ moss: 0.75 });
     const wet = rockMaterial({ moss: 0.35, wetBelow: 2.4 });
+    setRockSkin(dry, paintedStone(1), 3.2);
+    setRockSkin(wet, paintedStone(1), 3.2);
     for (const p of PIECES) {
       const rock = makeRock(p.kind, p.wet ? wet : dry, { seed: p.seed, scale: p.scale });
       rock.position.copy(placeOf(p));
@@ -291,7 +344,9 @@ export const outcropFeature: FeatureDef = {
     }
 
     // ----- The wall, with the mouth cut into it (closed for now: the solid below goes across it) -----
-    const wall = new THREE.Mesh(wallGeometry(), rockMaterial({ moss: 0.8, wetBelow: 1.0 }));
+    const wallPaint = rockMaterial({ moss: 0.8, wetBelow: 1.0 });
+    setRockSkin(wallPaint, paintedStone(2), 7);
+    const wall = new THREE.Mesh(wallGeometry(), wallPaint);
     wall.name = 'Outcrop_Wall';
     wall.castShadow = true;
     wall.receiveShadow = true;
@@ -323,10 +378,20 @@ export const outcropFeature: FeatureDef = {
 
     // ----- The falls -----
     const time = { value: 0 };
-    const falls = new THREE.Mesh(fallsGeometry(), fallsMaterial(time));
+    const falls = new THREE.Mesh(fallsGeometry(), fallsMaterial(time, false));
     falls.name = 'Falls';
     falls.renderOrder = 2;
-    group.add(falls);
+    // The white streaks, a hand's breadth in front of the body of the water and a little narrower.
+    const streaks = new THREE.Mesh(fallsGeometry(0.08, 0.92), fallsMaterial(time, true));
+    streaks.name = 'Falls_Streaks';
+    streaks.renderOrder = 3;
+    group.add(falls, streaks);
+    // The foam where they land.
+    const foam = new THREE.Mesh(new THREE.PlaneGeometry(FALLS.width * 1.9, 2.2).rotateX(-Math.PI / 2), foamMaterial(time));
+    foam.position.set(FALLS.x, WATER_Y + 0.02, FALLS.z + 1.2);
+    foam.name = 'Falls_Foam';
+    foam.renderOrder = 4;
+    group.add(foam);
     // Where they land, and the spray that goes up from there.
     const landing = new THREE.Vector3(FALLS.x, WATER_Y, FALLS.z + 1.25);
     const SPRAY = 36;
@@ -348,6 +413,13 @@ export const outcropFeature: FeatureDef = {
       sprayVel[i].set((Math.random() - 0.5) * 0.8, 0.6 + Math.random() * 1.1, 0.3 + Math.random() * 0.9);
     };
     for (let i = 0; i < SPRAY; i++) restart(i);
+
+    // ----- Ivy over it, the house's own (ivy.ts): on the wall and the big rocks, in patches -----
+    void ivyMaterial().then((leaf) => {
+      if (!leaf) return;
+      const stones = [wall, ...group.children.filter((c): c is THREE.Mesh => (c as THREE.Mesh).isMesh && c.name.startsWith('Rock_'))];
+      group.add(growIvy(stones, leaf, { tries: 5500, seed: 3, size: [0.4, 0.8], cover: 0.3, patchScale: 0.85 }));
+    });
 
     // ----- Trees on its top, once the woods' models are in: the same trees, rooted on the rock -----
     const TOP_TREES: Array<{ kind: TreeKind; across: number; back: number; scale: number; yaw: number }> = [
