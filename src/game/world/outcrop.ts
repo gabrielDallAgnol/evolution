@@ -451,7 +451,7 @@ export const outcropFeature: FeatureDef = {
     const dry = rockMaterial({ moss: 0.75 });
     const wet = rockMaterial({ moss: 0.35, wetBelow: 2.4 });
     // (The skins: drawn by Gemini when there, else drawn in code. rocks/skins.ts, docs/gemini-art-brief.md.)
-    wearStoneSkin(dry, 'cliff', 3.2);
+    wearStoneSkin(dry, 'cliff');
     wearStoneSkin(wet, 'wet');
     for (const p of PIECES) {
       const rock = makeRock(p.kind, p.wet ? wet : dry, { seed: p.seed, scale: p.scale, fineness: QUALITY.rockFineness });
