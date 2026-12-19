@@ -35,6 +35,7 @@ Shown on a touch screen (`pointer: coarse`), or on any screen with `?touch`; `?n
 | Use, Roll, Tool | As E, Space, Q. |
 | Block | Held, as K. |
 | ❚❚ (top right) | Pause. Tap the pause screen to go on. |
+| Read, Pow (top right, left of the pause) | Press R and P as the keyboard would, for features that read keys (`KEY_BUTTONS` in `touchControls.ts`): the reader, and the impact words' test. In the reader, tap its tabs and buttons; **Close**, or a tap outside it, shuts it. |
 | Title screen | Tap to begin. |
 
 The controls feed the same `Input` as the keyboard and pad (`touchMove`, `touchLook`, `touchZoom`, `touchButton`

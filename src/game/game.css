@@ -310,6 +310,22 @@
   font-size: 13px;
 }
 
+/* Keys of features with no button of their own (the reader, the impact words), left of the pause. */
+#touch-keys {
+  position: absolute;
+  top: calc(14px + env(safe-area-inset-top));
+  right: calc(14px + 44px + 10px + env(safe-area-inset-right));
+  display: flex;
+  gap: 10px;
+  pointer-events: none;
+}
+#touch-keys .touch-btn {
+  width: 52px;
+  height: 44px;
+  border-radius: 22px;
+  font-size: 12px;
+}
+
 /* On a touch screen the HUD's corners keep clear of the notch and the rounded edges. */
 #game-hud:has(#touch-controls) #hud-place {
   top: calc(20px + env(safe-area-inset-top));

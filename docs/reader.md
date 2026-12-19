@@ -3,7 +3,7 @@
 Built 19 December 2026, as step 6 of [episodes-one-and-two.md](episodes-one-and-two.md) ("The reader"; "Levels and
 points"), **without** the asking-in-words part (no model): that is for later, and the design leaves room for it.
 
-The hero's e-reader, his one thing from home. Unbranded: it is "the reader", never a trade name. **R** opens it.
+The hero's e-reader, his one thing from home. Unbranded: it is "the reader", never a trade name. **R** opens it; on a touch screen, the **Read** button (top right), and **Close** or a tap outside it shuts it.
 
 ## What it is
 

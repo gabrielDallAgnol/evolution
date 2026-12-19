@@ -64,6 +64,7 @@ const STYLE = `
 #reader main { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 2px 6px; scrollbar-width: thin; }
 #reader main.reading { overflow: hidden; }
 #reader footer { border-top: 1px solid #1a1a1a; padding-top: 6px; font-size: 12px; display: flex; justify-content: space-between; }
+#reader footer button.close { font-size: 12px; padding: 2px 10px; }
 #reader h2 { font-weight: normal; font-size: 26px; margin: 4px 0 2px; }
 #reader h3 { font-weight: normal; font-size: 13px; letter-spacing: 0.14em; text-transform: uppercase; margin: 0 0 10px; }
 #reader .row { display: grid; grid-template-columns: 44px 1fr auto; gap: 14px; align-items: center; padding: 12px 0; border-bottom: 1px dotted #6b6b6b; }
@@ -226,7 +227,7 @@ export function createReaderScreen(root: HTMLElement, options: ReaderScreenOptio
     header.innerHTML = `<nav>${tabs.map(([t, name]) => `<button data-tab="${t}" class="${tab === t || (tab === 'read' && t === 'library') ? 'on' : ''}">${name}</button>`).join('')}</nav><span class="status">${status()}</span>`;
     main.innerHTML = tab === 'library' ? library() : tab === 'store' ? store() : tab === 'search' ? searching() : reader();
     main.classList.toggle('reading', tab === 'read');
-    footer.innerHTML = `<span>${tab === 'read' ? '← → page · ' : ''}1 Library · 2 Store · 3 Search</span><span>R or Esc closes</span>`;
+    footer.innerHTML = `<span>${tab === 'read' ? '← → page · ' : ''}1 Library · 2 Store · 3 Search</span><button class="act close" data-close="1">Close · R</button>`;
     const input = main.querySelector('input');
     if (input && tab === 'search') {
       input.focus();
@@ -278,8 +279,17 @@ export function createReaderScreen(root: HTMLElement, options: ReaderScreenOptio
   for (const type of ['click', 'mousedown', 'mouseup', 'wheel'] as const) element.addEventListener(type, (e) => e.stopPropagation());
   element.addEventListener('click', (e) => {
     const button = (e.target as HTMLElement).closest('button');
+    // A tap outside the device closes it (on a touch screen there is no R or Esc).
+    if (!button && e.target === element) {
+      close();
+      return;
+    }
     if (!button) return;
     const d = button.dataset;
+    if (d.close) {
+      close();
+      return;
+    }
     if (d.tab) show(d.tab as Tab);
     else if (d.read) read(d.read);
     else if (d.turn) turn(Number(d.turn));

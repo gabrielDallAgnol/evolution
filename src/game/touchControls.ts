@@ -4,7 +4,8 @@
  * - Left side: a stick that appears where the thumb goes down. How far it is pushed says how fast he goes,
  *   as a pad's stick does (`moveAnalog`).
  * - Right side: drag to turn the camera; pinch anywhere with two fingers to zoom.
- * - Buttons, bottom right: strike (held: swing after swing), use, roll, tool, block (held). Top: pause.
+ * - Buttons, bottom right: strike (held: swing after swing), use, roll, tool, block (held). Top: pause, and the keys of
+ *   features that have no button of their own (the reader, R; the impact words' test, P), pressed as the keyboard would.
  *
  * Shown on a touch screen (`pointer: coarse`), or anywhere with `?touch`; `?notouch` hides them.
  */
@@ -39,6 +40,15 @@ const BUTTONS: Array<{ label: string; action: 'attack' | 'use' | 'roll' | 'tool'
   { label: 'Block', action: 'block' },
 ];
 
+/**
+ * Keys that features read (features.ts: `step.input.keysPressed`), given a button: the button presses the key as the
+ * keyboard does, so the feature needs nothing for touch. Shown top right, left of the pause.
+ */
+const KEY_BUTTONS: Array<{ label: string; code: string; title: string }> = [
+  { label: 'Read', code: 'KeyR', title: 'The reader (R)' },
+  { label: 'Pow', code: 'KeyP', title: 'Impact words, to try (P)' },
+];
+
 export function addTouchControls(hud: HTMLElement, input: Input): HTMLElement {
   const layer = document.createElement('div');
   layer.id = 'touch-controls';
@@ -46,6 +56,7 @@ export function addTouchControls(hud: HTMLElement, input: Input): HTMLElement {
     <div id="touch-look"></div>
     <div id="touch-move"><div class="touch-stick hidden"><div class="touch-knob"></div></div></div>
     <button id="touch-pause" class="touch-btn" aria-label="Pause">❚❚</button>
+    <div id="touch-keys">${KEY_BUTTONS.map((b) => `<button class="touch-btn" data-code="${b.code}" aria-label="${b.title}">${b.label}</button>`).join('')}</div>
     <div id="touch-buttons">${BUTTONS.map((b) => `<button class="touch-btn" data-action="${b.action}">${b.label}</button>`).join('')}</div>`;
   hud.appendChild(layer);
 
@@ -150,6 +161,24 @@ export function addTouchControls(hud: HTMLElement, input: Input): HTMLElement {
   };
   for (const b of BUTTONS) press(layer.querySelector<HTMLElement>(`[data-action="${b.action}"]`)!, b.action);
   press(layer.querySelector<HTMLElement>('#touch-pause')!, 'pause');
+  // A key button: down and up as the key would go, on the window, where the game's input hears keys.
+  for (const b of KEY_BUTTONS) {
+    const el = layer.querySelector<HTMLElement>(`[data-code="${b.code}"]`)!;
+    const key = (type: 'keydown' | 'keyup') => window.dispatchEvent(new KeyboardEvent(type, { code: b.code, key: b.code.slice(3).toLowerCase() }));
+    el.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      el.classList.add('down');
+      key('keydown');
+    });
+    const up = () => {
+      el.classList.remove('down');
+      key('keyup');
+    };
+    el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', up);
+    el.addEventListener('click', (e) => e.stopPropagation());
+  }
 
   // Nothing on the layer should start a text selection, a callout or a page zoom.
   layer.addEventListener('contextmenu', (e) => e.preventDefault());

@@ -47,7 +47,7 @@ own would need `World` to give it the other features' api: add that to `features
 
 ## The test key
 
-Until combat calls it, **P** shows the next kind (strike, heavy, block, crit, break, growl, round again) over the
+Until combat calls it, **P** (on a touch screen, the **Pow** button) shows the next kind (strike, heavy, block, crit, break, growl, round again) over the
 nearest creature (its middle, high up) or the nearest tree's trunk at chest height on the hero's side, within 30 m.
 I was free in `input.ts`. Remove the key, or move it behind `?lab`, once combat calls the words.
 
