@@ -1,6 +1,7 @@
 import { groundTiles, TILE } from './groundCover';
 import * as THREE from 'three';
 import { WATER_LIGHT_PARS, waterUniforms } from '../../engine3d/waterLight';
+import { QUALITY } from '../quality';
 import { createToonMaterial } from '../../engine3d/toonMaterial';
 import { depthAt, flowAt, landHeight, POOL, shoreAt, streamLine, SURVEY, surveyed, WATER_Y, WET_LAND } from './land';
 import { RIPPLE_PARS, SKY_PARS, skyUniforms } from './skyLight';
@@ -427,7 +428,7 @@ void main() {
   vAt = (modelMatrix * vec4(position, 1.0)).xyz;
 }`;
 
-const surfaceFragment = /* glsl */ `
+const surfaceFragment = /* glsl */ `${QUALITY.name === 'light' ? '#define WATER_PLAIN' : ''}
 #include <common>
 #include <fog_pars_fragment>
 #include <bsdfs>
@@ -495,7 +496,11 @@ void main() {
   vec2 foot = p + down.xz / max(-down.y, 0.2) * depth;
   float focus = smoothstep(0.02, 0.22, depth) * (1.0 - 0.75 * smoothstep(0.5, 1.2, depth));
   vec2 drift = slope * 0.5;
-  float net = caustic(foot * 0.34 + drift, uWaterTime * 0.9) + 0.55 * caustic(foot * 0.21 - drift + 0.3, uWaterTime * 0.7 + 9.0);
+  #ifdef WATER_PLAIN
+    float net = 1.3 * caustic(foot * 0.34 + drift, uWaterTime * 0.9);
+  #else
+    float net = caustic(foot * 0.34 + drift, uWaterTime * 0.9) + 0.55 * caustic(foot * 0.21 - drift + 0.3, uWaterTime * 0.7 + 9.0);
+  #endif
   // Rings bend the light as well: each throws a bright line on the bed below it.
   float lens = clamp((hr + hl + hu + hd - 4.0 * h0) / (e.x * e.x) * -0.05, -0.5, 1.6) * near;
   bed *= 1.0 + (vec3(1.0, 0.96, 0.8) * net * 1.7 + lens * 1.5 - 0.16) * focus * (0.12 + 0.88 * sun) * uCaustics;
@@ -525,7 +530,11 @@ void main() {
 
   // ----- Sunlight off it -----
   vec3 halfway = normalize(uGleam - look);
-  vec2 fine = texture2D(uRipple, p * 1.9 + uWaterTime * vec2(0.05, -0.04)).xy + texture2D(uRipple, p * 3.1 - uWaterTime * vec2(0.06, 0.03)).xy;
+  #ifdef WATER_PLAIN
+    vec2 fine = texture2D(uRipple, p * 1.9 + uWaterTime * vec2(0.05, -0.04)).xy * 1.6;
+  #else
+    vec2 fine = texture2D(uRipple, p * 1.9 + uWaterTime * vec2(0.05, -0.04)).xy + texture2D(uRipple, p * 3.1 - uWaterTime * vec2(0.06, 0.03)).xy;
+  #endif
   vec3 glint = normalize(vec3(-slope.x - fine.x * 0.06, 1.0, -slope.y - fine.y * 0.06));
   float spark = pow(max(dot(glint, halfway), 0.0), 900.0) * 5.0 + pow(max(dot(n, halfway), 0.0), 90.0) * 0.22;
   color += vec3(1.0, 0.9, 0.7) * spark * sun * uGlitter * smoothstep(0.0, 0.08, depth);

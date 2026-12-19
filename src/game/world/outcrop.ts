@@ -8,6 +8,7 @@ import { rockMaterial } from './rocks/rockMaterial';
 import { wearStoneSkin } from './rocks/skins';
 import { growIvy, ivyMaterial } from './ivy';
 import { makeRock } from './rocks/rocks';
+import { QUALITY } from '../quality';
 import { attachInkOutline } from '../../engine3d/toonMaterial';
 import { mergeGeometries, mergeVertices, toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { splitForRays } from './raySplit';
@@ -453,7 +454,7 @@ export const outcropFeature: FeatureDef = {
     wearStoneSkin(dry, 'cliff', 3.2);
     wearStoneSkin(wet, 'wet');
     for (const p of PIECES) {
-      const rock = makeRock(p.kind, p.wet ? wet : dry, { seed: p.seed, scale: p.scale });
+      const rock = makeRock(p.kind, p.wet ? wet : dry, { seed: p.seed, scale: p.scale, fineness: QUALITY.rockFineness });
       rock.position.copy(placeOf(p));
       rock.rotation.y = p.yaw ?? 0;
       group.add(rock);

@@ -25,6 +25,15 @@ export const waterUniforms = {
   uCoverRect: { value: new THREE.Vector4(0, 0, 1, 0) },
 };
 
+/**
+ * `plain` is the lighter way (light quality, src/game/quality.ts sets it before any shader is made): one net of light
+ * thrown up by the water in place of two laid over each other, and the same on the water's own bed. Each net is four
+ * turns of sines and a square root for every point within reach of the water.
+ */
+export const waterLook = { plain: false };
+/** The line to put first in a fragment shader that holds WATER_LIGHT. */
+export const waterDefines = (): string => (waterLook.plain ? '#define WATER_PLAIN\n' : '');
+
 export const WATER_LIGHT_PARS = /* glsl */ `
 uniform highp sampler2D uLand;
 uniform vec4 uLandRect;
@@ -99,10 +108,17 @@ if (uWaterGlow > 0.0 || uWet > 0.0 || uSoak.x > 0.0 || uDip.x > 0.0) {
     vec2 to = -vec2(landAt(at.xz + vec2(0.5, 0.0)).r - shore, landAt(at.xz + vec2(0.0, 0.5)).r - shore) * 2.0;
     vec3 n = facesTo;
     float faces = clamp(dot(n, normalize(vec3(to.x, -0.45, to.y))) * 0.9 + 0.25, 0.0, 1.0);
-    vec2 sheet = vec2(at.x - at.z, at.y * 1.2 + (at.x + at.z) * 0.35);
-    float dance = caustic(sheet * 0.5, uWaterTime * 0.9) + 0.6 * caustic(sheet * 0.31 + 0.4, uWaterTime * 0.7 + 4.0);
     float reach = (1.0 - smoothstep(0.3, 4.5, shore)) * (1.0 - smoothstep(1.2, 6.0, at.y));
-    outgoingLight += (diffuseColor.rgb + 0.07) * vec3(1.0, 0.95, 0.78) * dance * faces * reach * uWaterGlow * 5.0;
+    // (The net is the dear part: not worked out where none of it would show.)
+    if (faces * reach > 0.002) {
+      vec2 sheet = vec2(at.x - at.z, at.y * 1.2 + (at.x + at.z) * 0.35);
+      #ifdef WATER_PLAIN
+        float dance = 1.35 * caustic(sheet * 0.5, uWaterTime * 0.9);
+      #else
+        float dance = caustic(sheet * 0.5, uWaterTime * 0.9) + 0.6 * caustic(sheet * 0.31 + 0.4, uWaterTime * 0.7 + 4.0);
+      #endif
+      outgoingLight += (diffuseColor.rgb + 0.07) * vec3(1.0, 0.95, 0.78) * dance * faces * reach * uWaterGlow * 5.0;
+    }
   }
 }
 `;

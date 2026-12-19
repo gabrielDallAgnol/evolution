@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { WATER_LIGHT, WATER_LIGHT_PARS, waterUniforms } from './waterLight';
+import { WATER_LIGHT, WATER_LIGHT_PARS, waterDefines, waterUniforms } from './waterLight';
 
 let sharedToonGradient: THREE.DataTexture | null = null;
 
@@ -115,6 +115,7 @@ export function createToonMaterial(params: {
         }
         #include <dithering_fragment>`
       );
+    shader.fragmentShader = waterDefines() + shader.fragmentShader;
   };
 
   return mat;

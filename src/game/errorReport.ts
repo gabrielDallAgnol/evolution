@@ -64,6 +64,11 @@ export function reportMiss(what: string, detail: Record<string, unknown>): void 
   send('use missed', { what, ...detail });
 }
 
+/** Something measured in the owner's own browser that whoever reads the log should have (what each part of a frame costs). */
+export function reportMeasure(what: string, detail: Record<string, unknown>): void {
+  send('measure', { what, ...detail });
+}
+
 /** What the game is doing now, for every report. Called only when a report is sent. */
 export function setReportState(fn: () => State): void {
   stateOf = fn;

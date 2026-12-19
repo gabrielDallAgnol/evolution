@@ -34,7 +34,7 @@ Shown on a touch screen (`pointer: coarse`), or on any screen with `?touch`; `?n
 | Strike | Held: swing after swing, as holding J. |
 | Use, Roll, Tool | As E, Space, Q. |
 | Block | Held, as K. |
-| ❚❚ (top right) | Pause. Tap the pause screen to go on. |
+| ❚❚ (top right) | Pause. Tap the pause screen to go on. **Copy report** and **Measure parts** are on it (below). |
 | Read, Pow (top right, left of the pause) | Press R and P as the keyboard would, for features that read keys (`KEY_BUTTONS` in `touchControls.ts`): the reader, and the impact words' test. In the reader, tap its tabs and buttons; **Close**, or a tap outside it, shuts it. |
 | Title screen | Tap to begin. |
 
@@ -150,3 +150,87 @@ of 32 ms, a hundred times less, where the processor is only some eight times fas
 The report now says, for each long frame, how much of it was the game's work and how much of that was drawing (the rest
 is the browser: an event, its sound, collecting rubbish, the graphics driver), and notes how long starting the sound
 took and in what state it was left. Sound is also started on `touchend`, the only touch iOS lets start it.
+
+## Heat: a limit on frames, and what a frame costs by part (19 December 2026)
+
+The phone (the foldable, open: 951 × 620 points) got hot. Its own log (`scratch/browser-errors.log`) said why: light
+quality drew **22 to 45 frames a second with nothing holding it back**, so the processor and the graphics chip never
+rested, and a frame was 1.4 to 2.5 million triangles. Frame time did not follow triangles: 25 ms at home with 2.5
+million, 40 to 44 ms at the pool and in the cave with 1.4 to 2.2 million. What costs there is the work for each point
+of the picture, not the shapes.
+
+Two measures were made for this, both from a command, in light quality (`?quality=low`):
+
+```bash
+npm run play -- "?fair&quality=low" run=scripts/runs/frame-parts.js
+```
+
+```bash
+npm run play -- "?fair&quality=low" size=2560x1440 run=scripts/runs/frame-cost.js
+```
+
+`frame-parts.js` counts draw calls and triangles for a whole frame (every pass: shadows, under the water) and for
+each part of the scene, at home, the pool, the woods and the cave. `frame-cost.js` times the graphics chip: a frame
+whole and with each part hidden, the chip made to finish before the clock is read; at a large size the pixels are most
+of it, as on a phone. A Mac's chip is not a phone's: read the shares. Its numbers move by 1 to 2 ms between goes on
+a busy Mac; a share under a tenth is not to be trusted.
+
+What they found (Mac, light, 2560 × 1440): the forest 35 to 45 % of a frame, of which the forest floor's overlay
+alone 3 to 5 ms of 22 to 28 (see-through, over all the ground in the picture, lit as a shiny thing is); the water 15
+to 20 %, the surface 6.7 ms at the pool; shadows 12 %. In triangles: the forest 1.0 to 1.1 million wherever he is
+(its batches are drawn all round him, behind the camera too), the outcrop's rocks 290 to 580 thousand (each rock 10
+to 15 thousand, and as many again for its ink), the ground 152 thousand.
+
+What was done:
+
+| What | Where | Effect |
+|---|---|---|
+| **At most 30 frames a second in light quality** (`?fps=60`, or `?fps=0` for no limit, on any device) | `quality.ts`, `tick` in `game.ts` | 30 drawn of the 60 the screen shows; the rest of the time the phone rests. The picture is made softer only under about 25 a second now |
+| Light quality starts at sharpness 1, not 1.25 | `quality.ts` | where the phone had brought itself within seconds |
+| Trees beyond 24 m of him are drawn only where the camera can see (a wedge wider than the picture; chosen again when the camera has turned 10° or moved 2 m, the trees only, which costs nothing measurable). `?allround` draws all as before, to compare | `forest.ts` (`View`) | forest 1104 to 919 thousand triangles at home; 24 views compared with `?allround`, the same but for where the slime stood |
+| The forest floor's overlay lit plainly in light quality (Lambert, not Standard) | `forest.ts` | the same picture; its share was 3 to 5 ms |
+| The outcrop's rocks divided 0.65 as finely in light quality | `quality.ts`, `outcrop.ts` | outcrop 580 to 301 thousand triangles at the pool; the rocks' shapes the same, the ivy on them in other places (it grows by rays at them) |
+
+In all a frame went from 2.09 to 1.78 million triangles at home, 2.28 to 1.70 at the pool, 1.86 to 1.57 at the cave.
+**On the Mac the time of a frame did not change by more than the measure's noise** (23.0 to 22.4 ms at home, 28.2 to
+26.9 at the pool): these are small. The limit is what rests the phone, and only where a frame takes under 33 ms (at
+home, in the woods); at the pool and the cave a frame took 40 to 44 ms and the phone still works all the time there.
+
+### Measured on the phone itself: "Measure parts" on the pause screen
+
+The Mac's graphics chip is not the phone's, so the measure runs on the phone: pause (❚❚) where it is slow, **Measure
+parts** (some seconds), then **Copy report**. `PerfReport.measureParts` (`perfReport.ts`) draws the frame whole, then
+with each part hidden (each thing in the level by name, the forest as its trees, its undergrowth, its ink and its
+floor, shadows, and *half the pixels*), the chip made to finish before the clock is read, and the whole frame timed
+again between every two parts, since a frame's time drifts by more than most parts cost. For each part: the ms saved by
+hiding it, how much of that was the processor handing the drawing over, and its share. The lines are in the report
+under *what each part costs*, and under `npm run phone` they also go to `scratch/browser-errors.log` as a `measure`
+line, so an agent can read them without anything being pasted. From a console: `await __PERF__.measureParts(() =>
+__GAME__.step(0, true))`.
+
+Its first go, on the Mac at the pool (1900 × 1240, light): a frame 22.5 ms; half the pixels 5.7 ms (25 %), the water
+4.8, **the forest floor's overlay 4.8, though lit plainly by then**, shadows 2.3, the ground 1.9, undergrowth 1.8, the
+outcrop 1.7; the trees themselves nothing that could be measured. The floor's overlay is a second see-through layer
+over all the ground in the picture; without it the woods' ground is flat grey-green (tried, pictures compared), so it
+stays. Painting it into the ground's own paint would save a layer: not done.
+
+### The water, the lighter way
+
+In light quality (`waterLook.plain` in `engine3d/waterLight.ts`, set by `quality.ts`; `WATER_PLAIN` in the shaders):
+one net of light thrown up by the water on what stands near it in place of two laid over each other, the same on the
+pool's bed, and one fine ripple in the glitter in place of two. In any quality the net is no longer worked out where
+none of it would show (what faces away, or is out of the water's reach). Each net is four turns of sines and a square
+root for every point within 4.5 m of the water, on every toon material. Pictures at the pool in both qualities look
+right; what it saves was not measured apart on the Mac. The surface still takes about a fifth of a frame at the pool:
+its copy of the picture behind it (to bend what is under the water) and some fourteen readings of the ripple texture
+are what is left.
+
+### A budget for a frame: `npm run check:frame`
+
+`frame-parts.js` with `&budget` fails when a frame at home, the pool, the woods or the cave draws more than it may: in
+light quality 450 draw calls and 1.97 million triangles, in full 660 and 4.4 million, a tenth over what they drew on
+19 December 2026 (light at most 407 and 1.78 million; full 602 and 3.99 million, at the cave and the pool). Run it
+after adding anything drawn in the world. Raise a number only knowing what was added, and write it here.
+
+Not done, and where the next gain is: the forest floor painted into the ground (above); the water's surface; the
+shadow pass (a tenth); and the forest's 110 draw calls. The phone's own **Measure parts** says which.

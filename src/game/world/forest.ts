@@ -199,6 +199,29 @@ interface BatchOptions {
   ink?: THREE.Group;
 }
 
+/**
+ * What the camera can see of the woods, from above: a wedge. Its point is behind the camera and it is wider than
+ * the picture, so a tree's crown at the picture's edge is in it, and the camera can turn and move a little before
+ * the copies are chosen again (`turn` counts those times).
+ */
+interface View {
+  x: number;
+  z: number;
+  fx: number;
+  fz: number;
+  /** Cosine of half the wedge's angle; -1 when everything is to be drawn (looking straight down, or up). */
+  cos: number;
+  turn: number;
+}
+/** Within this of the hero, everything is drawn whichever way the camera looks: shadows, the rain's map, his feet. */
+const VIEW_NEAR = 24;
+/** How far behind the camera the wedge's point is, and how much wider than the picture it is to each side. */
+const VIEW_BACK = 14;
+const VIEW_MARGIN = THREE.MathUtils.degToRad(16);
+/** The camera may turn this much, and move this far, before the copies are chosen again. */
+const VIEW_TURN = THREE.MathUtils.degToRad(10);
+const VIEW_MOVE = 2;
+
 /** Draws many copies of a model. Only those near the hero carry an outline and a shadow. */
 class Batch {
   private near: THREE.InstancedMesh[] = [];
@@ -206,6 +229,8 @@ class Batch {
   private outlines: Array<THREE.InstancedMesh | null> = [];
   private lastX = Infinity;
   private lastZ = Infinity;
+  /** The view (its `turn`) the copies were last chosen for. */
+  private seen = -1;
   dirty = true;
 
   constructor(
@@ -235,12 +260,15 @@ class Batch {
     }
   }
 
-  update(x: number, z: number): void {
-    if (!this.dirty && Math.hypot(x - this.lastX, z - this.lastZ) < 1.5) return;
+  update(x: number, z: number, view: View): void {
+    const { range = Infinity, detail = Infinity } = this.options;
+    // (What is drawn only near him is drawn all round: the camera turning changes nothing for it.)
+    const turned = range > VIEW_NEAR && this.seen !== view.turn;
+    if (!this.dirty && !turned && Math.hypot(x - this.lastX, z - this.lastZ) < 1.5) return;
     this.dirty = false;
+    this.seen = view.turn;
     this.lastX = x;
     this.lastZ = z;
-    const { range = Infinity, detail = Infinity } = this.options;
     const m = new THREE.Matrix4();
     this.parts.forEach((part, p) => {
       const near = this.near[p];
@@ -253,6 +281,11 @@ class Batch {
         if (item.gone) continue;
         const d = Math.hypot(item.x - x, item.z - z);
         if (d > range) continue;
+        // Beyond what stands round him, only what the camera can see (most of a frame's triangles were behind it).
+        if (d > VIEW_NEAR && view.cos > -1) {
+          const [vx, vz] = [item.x - view.x, item.z - view.z];
+          if (vx * view.fx + vz * view.fz < view.cos * Math.hypot(vx, vz)) continue;
+        }
         m.multiplyMatrices(item.matrix, part.offset);
         // Small things shrink away at the edge of their range instead of popping.
         if (range !== Infinity) {
@@ -506,7 +539,10 @@ function forestFloor(level: Level, rand: () => number): THREE.Mesh {
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 8;
-  const mat = new THREE.MeshStandardMaterial({ map, transparent: true, depthWrite: false, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  // (It lies over the whole of the ground in the picture: in light quality a plainer light on it, with no shine to
+  // work out for every point, which was 3 to 5 ms of a 22 to 28 ms frame: scripts/runs/frame-cost.js.)
+  const paint = { map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 };
+  const mat = QUALITY.name === 'light' ? new THREE.MeshLambertMaterial(paint) : new THREE.MeshStandardMaterial({ ...paint, roughness: 0.95 });
   const mesh = new THREE.Mesh(landGeometry(size / 2), mat);
   mesh.position.y = 0.008;
   mesh.receiveShadow = true;
@@ -524,6 +560,9 @@ export function createForest(level: Level): Forest {
   level.group.add(group);
   const undergrowth = new THREE.Group();
   const ink = new THREE.Group();
+  // (Named for the measure of what each part of a frame costs: perfReport.ts.)
+  undergrowth.name = 'Forest_Undergrowth';
+  ink.name = 'Forest_Ink';
   group.add(undergrowth, ink);
 
   let seed = 4211;
@@ -837,6 +876,34 @@ export function createForest(level: Level): Forest {
 
   const cam = new THREE.Vector3();
   const lastFocus = new THREE.Vector3();
+  // ----- Only what the camera can see is drawn, beyond what stands round him (`?allround` draws it all, to compare) -----
+  const view: View = { x: 0, z: 0, fx: 0, fz: 1, cos: -1, turn: 0 };
+  const allRound = typeof location !== 'undefined' && new URLSearchParams(location.search).has('allround');
+  const ahead = new THREE.Vector3();
+  /** The wedge the view was last set to: where the camera was, which way it looked, and half its angle. */
+  const set = { x: Infinity, z: Infinity, yaw: 0, half: -1 };
+  const lookRound = (camera: THREE.PerspectiveCamera) => {
+    if (allRound || !camera.isPerspectiveCamera) return;
+    camera.getWorldDirection(ahead);
+    const flat = Math.hypot(ahead.x, ahead.z);
+    // Half the picture's width as an angle on the ground: wider the more the camera looks down or up.
+    const tv = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    const reach = flat - tv * Math.abs(ahead.y);
+    const half = reach > 0.2 ? Math.atan2(tv * camera.aspect, reach) + VIEW_MARGIN : Math.PI;
+    const yaw = Math.atan2(ahead.x, ahead.z);
+    const turned = Math.abs(Math.atan2(Math.sin(yaw - set.yaw), Math.cos(yaw - set.yaw)));
+    const all = half >= Math.PI * 0.75;
+    if (all ? set.half < Math.PI : set.half >= Math.PI || turned > VIEW_TURN || Math.abs(half - set.half) > 0.05 || Math.hypot(cam.x - set.x, cam.z - set.z) > VIEW_MOVE) {
+      Object.assign(set, { x: cam.x, z: cam.z, yaw, half: all ? Math.PI : half });
+      view.fx = ahead.x / (flat || 1);
+      view.fz = ahead.z / (flat || 1);
+      view.x = cam.x - view.fx * VIEW_BACK;
+      view.z = cam.z - view.fz * VIEW_BACK;
+      // (Wider by the turn it allows, so nothing at the picture's edge is missing before the next choosing.)
+      view.cos = all ? -1 : Math.cos(Math.min(Math.PI, half + VIEW_TURN));
+      view.turn++;
+    }
+  };
   const update = (dt: number, camera: THREE.Camera, focus: THREE.Vector3, feet: { x: number; y: number; z: number }, renderer: THREE.WebGLRenderer) => {
     uniforms.uForestHero.value.set(feet.x, feet.y, feet.z);
     uniforms.uForestTime.value += dt;
@@ -852,7 +919,8 @@ export function createForest(level: Level): Forest {
         batch.dirty = true;
       }
     }
-    for (const batch of batches) batch.update(focus.x, focus.z);
+    lookRound(camera as THREE.PerspectiveCamera);
+    for (const batch of batches) batch.update(focus.x, focus.z, view);
   };
 
   const clearFor: Forest['clearFor'] = (small) =>
