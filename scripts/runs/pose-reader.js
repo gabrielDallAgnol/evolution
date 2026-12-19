@@ -19,6 +19,7 @@ const tracks = clip.tracks.filter((t) => t.name.endsWith('.quaternion') || t.nam
 const bound = tracks.map((t) => [byName(t.name.split('.')[0]), t.name.endsWith('.position'), t.createInterpolant()]);
 // The hips' place in the recording is on the body's rest: keep the rig's ground under it as bakeFrom does.
 const set = (t) => {
+  rig.solve(rig.standing); // (every bone back where it stands: the solve before moved the shoulders, and this frame would be read with them there)
   for (const [bone, isPos, f] of bound) {
     if (!bone) continue;
     const v = f.evaluate(t);

@@ -43,6 +43,11 @@ Two things were added to `Pose` for it, both optional, so every pose made before
 | Push | 3–9° (back 12°) | exact | 1 cm |
 | chair sit | 5–7° (13°) | exact | 1 cm |
 
+(The "24° arm, briefly" of Lifting was not the reader: the run file read each frame with the shoulders where the
+frame before had left them, as the warp did until the fourth round, below. With every bone put back first, Lifting's
+right arm is 12° off at worst, not 24°, its forearm 10°, not 21°, and the right hand exact, where it was 5.7 cm off at
+worst. The other rows were not made again.)
+
 What it cannot say: the toes' bend; the forearm's roll split between its two bones (the lab gives the forearm half);
 the neck and head share a nod evenly; a finger spread or rolled (the fingers' curl is read since the fourth round,
 below; before it they were the standing pose's). The roll counts in the turn but not in where a limb points: forearms read 20–37°
@@ -263,7 +268,11 @@ bones toward a far hand (the shoulder coming forward, up to 6 cm), and only the 
 frame was put on the bones by setting the hips' place and the bones' turns, so it was read with the shoulders where
 the last pose solved had left them: the palm read up to 6 cm off the recording, differently each time. Every bone is
 now put back where it stands before a recorded frame is set (`recorded` in `warp`, `posed` in `bakeFrom`, and the run
-file). Also from that review: a fault printed as 0.0 cm was read as clear, and is not now; the count of frames inside
+file). An agent set to find the cause without being told it came to the same one by measuring: the same fit asked
+three times gave the palm 3.1, 1.2 and 2.8 cm off, the upper-arm bones 2.3 cm from where they stand before the second;
+`scripts/runs/fit-twice.js` is its check, and now gives the same note and score three times to the last figure. One
+more of the kind is still there, not met yet: a straight limb keeps the way its knee or elbow pointed in the last
+solve (`wayFromBones`). Also from that review: a fault printed as 0.0 cm was read as clear, and is not now; the count of frames inside
 counted a frame once for each point of a limb, and counts it once now.
 
 **The fingers are read** (`PoseRig.readFingers`, the inverse of `curlFingers`; made by an agent in a worktree of its
@@ -367,6 +376,7 @@ The roll range is to be checked against Mixamo once the wrist is measured from b
 | Mixamo as a baked move | `scripts/runs/bake-mixamo.js` (`gait=walk` added) | As before, now judged on the pose it is in |
 | A recording bent onto a thing | `npm run play -- "?pose&body=hero_base&to=3.2" run=scripts/runs/warp-lift.js` (`&heights=`, `&aheads=`, `&debug`) | The touch found in the recording, the palm sent to a thing at each height and distance, each baked and judged; where the free hand was moved out of the body; what is inside what and when; and six pictures of each height on a sheet, `scratch/shots/warp_<height>_sheet.jpg` |
 | Fingers read back | `npm run play -- "?pose&body=hero_base&file=lift_light" run=scripts/runs/fingers-read.js` | How near each fingertip comes back when a recorded frame is read and solved, beside the standing fingers, and the turn lost at each joint |
+| A fit twice | `npm run play -- "?pose&body=hero_base" run=scripts/runs/fit-twice.js` | The same fit asked twice, and again after another: must be the same to the last figure. Run it after any change to how a recording is put on the bones or to the search |
 | The back's side bend | `npm run play -- "?pose&body=hero_base" run=scripts/runs/back-side-bend.js` (`&files=`, `&all=1`) | The rule's reading of the back's side bend beside the shoulders' line over the hips' seen from the front, frame by frame |
 
 Recordings: `evolution-3d/mixamo/hero_base/` (`lift_heavy`, `lift_light`, `push`, `chair_sit`, `chair_stand`), converted
