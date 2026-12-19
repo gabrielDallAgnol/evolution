@@ -101,3 +101,31 @@ export function makeFeatures(defs: readonly FeatureDef[], world: World): Map<str
   }
   return made;
 }
+
+/**
+ * Things the hero has done that other parts of the game may care about (the reader's experience, for one):
+ * told by whoever saw them happen, heard by whoever listens. Added for the reader (docs/reader.md), which
+ * finds builds, house steps and tools by itself; the rest have to be told:
+ *
+ * - `ate`: game.ts, where the hero swallows a fruit, `happenings.tell({ kind: 'ate', what: 'red berries' })`. Not yet told.
+ * - `defeated`: the combat, when a creature is beaten, `what` its kind. Not yet told.
+ * - `first`: anything done for the first time that is worth a little experience (`what` names it, once).
+ */
+export type Happening = { kind: 'ate' | 'defeated' | 'first'; what: string };
+const listeners = new Set<(h: Happening) => void>();
+export const happenings = {
+  tell(h: Happening): void {
+    for (const hear of listeners) {
+      try {
+        hear(h);
+      } catch (e) {
+        console.error('a listener to happenings failed:', e);
+      }
+    }
+  },
+  /** Listen; returns how to stop. */
+  hear(fn: (h: Happening) => void): () => void {
+    listeners.add(fn);
+    return () => listeners.delete(fn);
+  },
+};

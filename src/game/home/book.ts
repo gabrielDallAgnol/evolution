@@ -26,7 +26,7 @@ export interface BookOptions {
   onBuild: (plan: PlanDef) => void;
 }
 
-const NAMES: Record<Material, [string, string]> = {
+export const NAMES: Record<Material, [string, string]> = {
   log: ['log', 'logs'],
   half_log: ['half log', 'half logs'],
   rail: ['rail', 'rails'],
@@ -46,7 +46,7 @@ const STICK_WOOD = '#dccdab';
 const NOW = '#b4492c';
 
 /** A plan's parts drawn as from above and to one side, the first `upTo` of them, the last of those picked out. */
-function drawing(plan: PlanDef, width: number, height: number, upTo = plan.parts.length, pickOut = false): string {
+export function drawing(plan: PlanDef, width: number, height: number, upTo = plan.parts.length, pickOut = false): string {
   const project = (x: number, y: number, z: number): [number, number] => [(x - z) * 0.866, (x + z) * 0.5 - y];
   const ends = (part: PartDef) => {
     const [ax, ay, az] = part.along;
