@@ -1,3 +1,4 @@
+import { QUALITY } from '../../quality';
 import * as THREE from 'three';
 import { getToonGradientMap } from '../../../engine3d/toonMaterial';
 
@@ -85,7 +86,9 @@ vec3 rockSide(vec2 q, float side, out float toEdge) {
   }
   // The distance to the nearest crack, in metres (the stones' borders, measured in the side's own metres).
   float ed = 8.0;
-  for (int k = -2; k <= 2; k++) for (int j = -2; j <= 2; j++) {
+  // (Only the stones round the nearest: nine, not twenty-five. Now and then a crack is placed a little off where a
+  // stone two away would have bent it; nobody sees it, and it costs a third.)
+  for (int k = -1; k <= 1; k++) for (int j = -1; j <= 1; j++) {
     vec2 o = mg + vec2(float(j), float(k));
     vec2 r = o + 0.1 + 0.8 * rockHash2(i + o + side * 31.0) - f;
     vec2 a = mr * size, b = r * size;
@@ -105,14 +108,16 @@ vec3 rockSide(vec2 q, float side, out float toEdge) {
 float rockSkinEdge;
 /** The skin from three sides, blended by which way the surface faces; sets rockSkinEdge (metres to a crack). */
 vec3 rockSkin(vec3 p, vec3 n) {
-  vec3 w = pow(abs(n), vec3(4.0));
+  // (Sharper blending when cut into stones: each side is a search, and most of the surface then needs one.)
+  vec3 w = pow(abs(n), vec3(uCells.x > 0.0 ? 8.0 : 4.0));
   w /= (w.x + w.y + w.z);
+  float cut = uCells.x > 0.0 ? 0.12 : 0.02;
   vec3 c = vec3(0.0);
-  float e = 0.0, ex = 1e3, ey = 1e3, ez = 1e3;
-  if (w.x > 0.02) c += rockSide(p.zy, 1.0, ex) * w.x;
-  if (w.y > 0.02) c += rockSide(p.xz, 2.0, ey) * w.y;
-  if (w.z > 0.02) c += rockSide(p.xy, 3.0, ez) * w.z;
-  c /= max(w.x * step(0.02, w.x) + w.y * step(0.02, w.y) + w.z * step(0.02, w.z), 1e-3);
+  float ex = 1e3, ey = 1e3, ez = 1e3;
+  if (w.x > cut) c += rockSide(p.zy, 1.0, ex) * w.x;
+  if (w.y > cut) c += rockSide(p.xz, 2.0, ey) * w.y;
+  if (w.z > cut) c += rockSide(p.xy, 3.0, ez) * w.z;
+  c /= max(w.x * step(cut, w.x) + w.y * step(cut, w.y) + w.z * step(cut, w.z), 1e-3);
   // (The crack of whichever side shows most.)
   rockSkinEdge = w.x > w.y && w.x > w.z ? ex : (w.y > w.z ? ey : ez);
   // Big soft patches, so a wall of one stone is not one even colour.
@@ -256,7 +261,8 @@ export function setRockSkin(material: THREE.MeshToonMaterial, skin: THREE.Textur
   u.uSkin.value = skin;
   u.uSkinOn.value = skin ? 1 : 0;
   if (metres) u.uSkinMetres.value = metres;
-  u.uCells.value.set(look.stone ?? 0, look.wide ?? 1, look.ink ?? 0, look.vary ?? 0);
+  // (On a phone, light quality: the picture as drawn, only toned: cutting it into stones is three searches a pixel.)
+  u.uCells.value.set(QUALITY.stoneCells ? look.stone ?? 0 : 0, look.wide ?? 1, look.ink ?? 0, look.vary ?? 0);
   u.uTint.value.setRGB(...(look.tint ?? [1, 1, 1]));
   u.uTone.value.set(look.light ?? 1, look.contrast ?? 1);
 }
