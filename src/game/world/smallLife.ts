@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { FeatureDef } from '../features';
 import { POOL, shoreAt, WATER_Y } from './land';
 import type { Level } from './level';
 
@@ -209,3 +210,13 @@ export function createSmallLife(level: Level): { update: (dt: number, hero: { x:
   };
   return { update, butterflies };
 }
+
+/** Small life as a feature (features.ts): not in the checks and labs that want the world quiet. `__GAME__.features.smallLife.api` is what `createSmallLife` gives. */
+export const smallLifeFeature: FeatureDef = {
+  name: 'smallLife',
+  when: (world) => !world.alone,
+  create: ({ level, hero, weather }) => {
+    const life = createSmallLife(level);
+    return { api: life, update: ({ dt }) => life.update(dt, hero, weather.rain) };
+  },
+};

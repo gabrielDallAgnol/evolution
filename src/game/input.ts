@@ -41,6 +41,8 @@ export interface InputFrame {
   mutePressed: boolean;
   /** Number keys 1..5: jump directly to gear tier 0..4 (null when none pressed). */
   gearTierPressed: number | null;
+  /** Every key that went down this frame (KeyboardEvent.code, such as 'KeyR'), whether the game uses it or not: for features (features.ts). */
+  keysPressed: ReadonlySet<string>;
 }
 
 const KEY_ACTIONS: Record<string, keyof Held> = {
@@ -134,6 +136,8 @@ export class Input {
   private mouse = emptyHeld();
   private prev = emptyHeld();
   private dragging = false;
+  /** Keys that went down since the last poll, by code. */
+  private typed = new Set<string>();
   /** Where the mouse is not captured, a click that did not drag the view is an attack. Set by the game. */
   clickAttacks = false;
   private dragged = 0;
@@ -150,6 +154,7 @@ export class Input {
 
   constructor(target: HTMLElement) {
     window.addEventListener('keydown', (e) => {
+      if (!e.repeat) this.typed.add(e.code);
       const action = KEY_ACTIONS[e.code];
       if (!action) return;
       e.preventDefault();
@@ -161,6 +166,7 @@ export class Input {
     });
     // Losing focus mid-press would leave keys stuck down.
     window.addEventListener('blur', () => {
+      this.typed.clear();
       this.keys = emptyHeld();
       this.touch = emptyHeld();
       this.touchStickX = 0;
@@ -320,7 +326,9 @@ export class Input {
       zoomDelta: this.wheelDelta,
       mutePressed: now.mute && !this.prev.mute,
       gearTierPressed,
+      keysPressed: this.typed,
     };
+    this.typed = new Set();
     this.mouseDX = 0;
     this.mouseDY = 0;
     this.wheelDelta = 0;

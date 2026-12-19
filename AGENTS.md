@@ -244,8 +244,8 @@ tools/image_to_3d.sh hero_clean 1234 384 "front back left right"
 | `src/game/labs/` | Every lab and check: `?lab`, `?pose`, `?creature`, `?book`, `?sounds`, `?look`, `?verify`, the stress stage, motion measure, hair and skin checks |
 | `src/engine3d/`, `src/engine/` | Rendering and animation pieces not tied to this game |
 
-Almost every feature is still wired into `game.ts`, so two sessions adding features will both edit it: see
-[docs/episodes-one-and-two.md](docs/episodes-one-and-two.md#organising-the-code-so-several-agents-can-work-at-once).
+**A new part of the game is a feature:** its own file, and one line in `src/game/featureList.ts`. Do not wire it
+into `game.ts`. How, and what a feature is given: [docs/adding-a-feature.md](docs/adding-a-feature.md).
 
 ## Working in this folder
 

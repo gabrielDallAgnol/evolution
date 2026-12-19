@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { FeatureDef } from '../features';
 import { unlitLight } from './daytime';
 
 /**
@@ -116,3 +117,17 @@ export function mountains(): THREE.Group {
   return group;
 }
 
+
+/** The horizon as a feature (features.ts): the mountains, with no shadows, out of the pool's mirror's way as before. */
+export const horizonFeature: FeatureDef = {
+  name: 'horizon',
+  create: ({ scene }) => {
+    const group = mountains();
+    group.traverse((o) => {
+      o.castShadow = false;
+      o.receiveShadow = false;
+    });
+    scene.add(group);
+    return { api: group };
+  },
+};

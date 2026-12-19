@@ -88,10 +88,12 @@ export function startLab(game: LabGame, root: HTMLElement, joint: string): void 
     else game.camera.layers.set(0);
   };
 
-  // The first thing drawn hands over the scene. (The close views are drawn through this too.)
+  // The first scene drawn to the screen hands over the scene. (The close views are drawn through this too.) Not one
+  // drawn into a picture first: the pool's passes (water.ts) draw the same scene and put its sky and the camera's
+  // layers back afterwards, which undid the bare stage once the stream ran near the lab (19 December 2026).
   const drawn = game.renderer.render.bind(game.renderer);
   (game.renderer as { render: THREE.WebGLRenderer['render'] }).render = (drawnScene, camera) => {
-    if (!scene && (drawnScene as THREE.Scene).isScene) {
+    if (!scene && (drawnScene as THREE.Scene).isScene && game.renderer.getRenderTarget() === null) {
       scene = drawnScene as THREE.Scene;
       scene.add(floor);
       dress();

@@ -1,0 +1,83 @@
+# Adding a part of the game: features
+
+Since 19 December 2026 a new part of the game (the cave, the waterfall, the reader, the impact words...) is
+a **feature**: its own file or folder, and **one line** in `src/game/featureList.ts`. It does not edit
+`game.ts`. That is what lets several sessions work at once: two features touch two different lines of the
+list and nothing else they share.
+
+## The shape of one
+
+```ts
+// src/game/world/waterfall.ts
+import type { FeatureDef } from '../features';
+
+export const waterfallFeature: FeatureDef = {
+  name: 'waterfall',
+  when: (world) => !world.alone, // left out of ?verify, ?lab, ?moves, ?look
+  create: (world) => {
+    const falls = buildFalls();          // your own code
+    world.scene.add(falls);
+    return {
+      update: ({ dt, time, hitstop }) => animate(falls, time),
+      hideInMirror: [falls.mist],        // not drawn in the pool's mirror
+      ready: loadTextures(),             // the loading screen waits for it
+      placeName: (x, z) => (near(x, z) ? 'The falls' : null),
+      api: falls,                        // __GAME__.features.waterfall in scripts and the console
+    };
+  },
+};
+```
+
+Then add `waterfallFeature,` to the list in `featureList.ts`.
+
+## What a feature is given (`World`, in `src/game/features.ts`)
+
+The scene, renderer and camera; the level (land, solid things, `level.usables`), forest, water, weather,
+daytime, wetness and rain map, the house, the sound (`audio`); the page's switches (`modes`); `alone` (a
+check or lab that wants the world quiet); the hero's body to read (never to move); and `say(text, seconds)`
+for the place line.
+
+## What it can do (`Feature`)
+
+| Hook | What for |
+|---|---|
+| `update(step)` | Each frame while not paused: `dt`, `time`, `playing`, `hitstop`, and `input` (this frame's controls; `input.keysPressed` has every key that went down, by code, such as `KeyR`) |
+| `hideInMirror` | Objects the pool's mirror should leave out |
+| `ready` | A promise the loading screen waits for |
+| `holdsControls()` | True while it has a screen of its own open (the reader): the hero stands still, Esc does not pause, and the feature reads `step.input` and closes itself on Esc |
+| `placeName(x, z)` | A name for where the hero is, before the level's own |
+| `api` | What scripts reach as `__GAME__.features.<name>` |
+
+Anything that should get wet: `world.wetness.tend(...)` in its update ("Rain that meets everything" in
+[water.md](water.md)). Anything that should keep off the rain only has to cast a shadow.
+
+## When `World` is not enough
+
+Add what is missing to `World` or `Feature` in `features.ts`, in one place, with a line saying what it is for.
+Do not reach into `game.ts` from a feature. Things a feature cannot do yet, that the plan will need:
+
+- Be struck by the hero, or strike him (the boar fight): the hero's blows and the creatures are still in
+  `game.ts` (`herds`). The combat work should add a hook for it.
+- Add a thing to take or carry: `level.usables` takes items, but carrying and using are in `game.ts`.
+
+## Checking one
+
+`npm run build`, then `npm run play -- "?fair" run=<script>` with a script that reads
+`g.features.<name>`. A feature that throws while it is made is reported in the console and left out; the
+rest of the game goes on.
+
+## What is a feature now
+
+| Feature | File |
+|---|---|
+| `horizon` (the mountains) | `src/game/world/horizon.ts` |
+| `smallLife` (butterflies, dragonflies, falling leaves) | `src/game/world/smallLife.ts` |
+
+The camera moved out of `game.ts` too, into `src/game/hero/followCamera.ts`, but it is not a feature: the hero's
+movement needs it every frame.
+
+## What is still in `game.ts`, and could move next
+
+About 3,200 lines, nearly all of it the hero: movement, using things, tasks, reaching, the animator, combat
+with the creatures, the HUD, the loop and the loading screen. Moving the hero's parts into `src/game/hero/` is the
+next step, done piece by piece with `?verify` before and after each one (it must report the same).

@@ -107,6 +107,12 @@ __LAB__.step(5);      // five frames on
 __LAB__.goTo(x, z); __LAB__.cameraFrom(Math.PI); __LAB__.setSpeed(0.1); __LAB__.world(true);
 ```
 
+**If `?lab` shows the woods and not the bare stage** (19 December 2026): the lab takes the scene from the first
+time it is drawn to the screen, and dresses it. It used to take the first time it was drawn at all; once the stream ran
+near the lab's spot, that was the pool's underwater pass (`water.ts`), which puts the sky and the camera's layers back
+when it is done, and the stage was undone on its first frame. In a script, `g.scene.background` reads `8f96a3` on the
+stage and `8a93a6` (the sky) in the woods.
+
 ## The same views, in the real world
 
 ```

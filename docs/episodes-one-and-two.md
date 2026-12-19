@@ -173,10 +173,10 @@ features both edit it, and one of them loses. So the plan has two parts, and the
 **1. Folders by area: done 19 December 2026.** Every import and every path written in `docs/`, `scripts/` and
 `AGENTS.md` was moved with them. The map is in AGENTS.md under *Where the code is*.
 
-**2. Each feature plugs itself in (not done yet).** A small interface (`create(world)`, `update(dt)`, `dispose()`, what
-it adds to the mirror and to the rain) and a list of features in one short file. A new feature is then a new folder and
-one line in that list, and `game.ts` shrinks to the loop. The hero's movement and camera, which are most of `game.ts`,
-move to `game/hero/`.
+**2. Each feature plugs itself in: done 19 December 2026.** `src/game/features.ts` (the interface) and
+`src/game/featureList.ts` (the list); the horizon and small life are the first two, and the camera moved to
+`hero/followCamera.ts`. Every new part of this plan (cave, falls, rocks, reader, impact words) should be a
+feature: [adding-a-feature.md](adding-a-feature.md). The hero's own code is still in `game.ts`.
 
 **When.** Not while other sessions have uncommitted work: 35 files are modified in this checkout now, and moving them
 would break every session working on them. The order: commit or stash what each session has; one session does the

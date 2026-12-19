@@ -1,0 +1,13 @@
+import type { FeatureDef } from './features';
+import { horizonFeature } from './world/horizon';
+import { smallLifeFeature } from './world/smallLife';
+
+/**
+ * Every feature in the game, in the order they are made and updated each frame (features.ts).
+ * A new part of the game is one line here. Keep one line per feature, so that two sessions adding two
+ * features touch different lines of this file and nothing else they share. See docs/adding-a-feature.md.
+ */
+export const FEATURES: readonly FeatureDef[] = [
+  horizonFeature,
+  smallLifeFeature,
+];

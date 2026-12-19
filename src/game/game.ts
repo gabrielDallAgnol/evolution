@@ -42,9 +42,11 @@ import {
   type StanceId,
 } from './hero/heroBehaviour';
 import { buildLevel, groundHeight, moveBody, blocked, HOUSE, TRACK, type Body, type Usable } from './world/level';
-import { addDaylight, setPicture, SHADOW_HALF, SUN_OFFSET } from './world/daylight';
+import { addDaylight, setPicture, SUN_OFFSET } from './world/daylight';
+import { CAMERA_DISTANCE, CAMERA_FOCUS_HEIGHT, CAMERA_FOV, FollowCamera, START_YAW } from './hero/followCamera';
 import { createForest } from './world/forest';
-import { mountains } from './world/horizon';
+import { makeFeatures, type Feature, type World } from './features';
+import { FEATURES } from './featureList';
 import { depthAt, restHeight, shoreAt, WATER_Y } from './world/land';
 import { createWater, wetGround } from './world/water';
 import { createWeather } from './world/weather';
@@ -62,7 +64,6 @@ import { createFood, type Fruit } from './world/food';
 import { createWants } from './creatures/needs';
 import { createRabbits } from './creatures/rabbit';
 import { createSlimes } from './creatures/slime';
-import { createSmallLife } from './world/smallLife';
 import { createWoodcutting, makeLog, type WoodHit } from './home/woodcutting';
 
 type Screen = 'title' | 'playing' | 'paused';
@@ -81,20 +82,7 @@ const ROLL_SPEED = 6.4;
 /** Window (seconds) to remember an action press made just before the current action ends. */
 const INPUT_BUFFER_SECONDS = 0.15;
 
-// Free third-person camera: it orbits the hero, turned with the mouse, arrows or right stick.
-const CAMERA_FOV = 50;
-const CAMERA_DISTANCE = 5.2;
-const CAMERA_ZOOM_MIN = 2.6;
-const CAMERA_ZOOM_MAX = 7.8;
-const CAMERA_FOCUS_HEIGHT = 1.45;
-const CAMERA_PITCH_MIN = -0.25; // radians; negative looks up from below the hero's shoulder
-const CAMERA_PITCH_MAX = 1.25;
-const MOUSE_SENSITIVITY = 0.0026; // radians per pixel
-/** How fast the camera comes round by itself behind a hero running sideways, in radians a second. */
-const CAMERA_FOLLOW = 1.05;
-const LOOK_RATE = 2.4; // radians per second from keys or stick
-/** Keep this far from any wall the camera is pushed against. */
-const CAMERA_WALL_GAP = 0.32;
+// The camera and its numbers: hero/followCamera.ts.
 
 /** The other outfits are put away for now: the hero keeps the main one. (`?gear=<id>` still shows one, for working on it.) */
 const OUTFITS = false;
@@ -222,13 +210,7 @@ export function startGame(): void {
   const level = buildLevel({ trials: ['verify', 'lab', 'trials'].some((mode) => new URLSearchParams(location.search).has(mode)) });
   scene.add(level.group);
 
-  // The mountains far off: the horizon (horizon.ts).
-  const horizon = mountains();
-  horizon.traverse((o) => {
-    o.castShadow = false;
-    o.receiveShadow = false;
-  });
-  scene.add(horizon);
+  /** Seconds of game time, not counting pauses: what scenery and features move by. */
   let sceneryTime = 0;
   const forest = createForest(level);
 
@@ -402,7 +384,6 @@ export function startGame(): void {
         raining: () => weather.rain > 0.15,
         ...mouths(0),
       }, wants);
-  const smallLife = alone ? null : createSmallLife(level);
   /** Every kind of creature about, and how each takes a blow. */
   const herds: Array<{ herd: Herd; cry: () => void; stuff: Stuff }> = [];
   if (slimes) herds.push({ herd: slimes as unknown as Herd, cry: () => audio.slimeHurt(), stuff: STUFF.jelly });
@@ -756,27 +737,43 @@ export function startGame(): void {
   const body: Body = { ...level.spawn, vx: 0, vz: 0, radius: 0.22, height: 1.6, wades: 0.62 };
   // `?water` starts at the pool.
   if (query.has('water')) Object.assign(body, { x: -160.2, z: 1.2 });
+
+  // ----- Features: the parts of the game that add themselves (features.ts; the list is featureList.ts) -----
+  const world: World = {
+    scene, renderer, camera, level, forest, water, weather, daytime, wetness, rainMap, house, audio,
+    modes,
+    alone,
+    hero: body,
+    say: (text, seconds = 5) => (news = { text, time: seconds }),
+  };
+  const features = makeFeatures(FEATURES, world);
+  const featureList: Feature[] = [...features.values()];
+  for (const f of featureList) if (f.hideInMirror) water.hideInMirror.push(...f.hideInMirror);
+  /** The feature that has the controls now (a screen of its own is open), if any. */
+  const holding = () => featureList.find((f) => f.holdsControls?.()) ?? null;
+  /** The first name a feature gives the place the hero is in, or null. */
+  const featurePlace = (x: number, z: number) => {
+    for (const f of featureList) {
+      const name = f.placeName?.(x, z);
+      if (name) return name;
+    }
+    return null;
+  };
   /** Unit direction the hero faces on the floor plane (x, z). Starts facing the house. */
   const facing = new THREE.Vector2(-0.8, -0.6);
   const rollDir = new THREE.Vector2(1, 0);
   /** Drawn height: follows the body but eases, so stairs read as a slope rather than a judder. */
   let drawY = body.y;
 
-  /** Camera orbit: yaw 0 puts the camera on the +z side; it starts behind the hero, facing the house. */
-  const START_YAW = Math.atan2(0.8, 0.6);
-  let camYaw = START_YAW;
-  let camPitch = 0.22;
-  let camDist = CAMERA_DISTANCE;
-  /** How far back and how high the camera sits; changed only by checks that need a close look. */
-  let camReach = CAMERA_DISTANCE;
-  let camHeight = CAMERA_FOCUS_HEIGHT;
+  /** The camera that follows the hero (hero/followCamera.ts). */
+  const view = new FollowCamera(camera, keyLight, level.cameraSolids, body);
   const input = new Input(canvas);
   /** Set when the loading screen goes: the title waits for it. */
   let worldReady = false;
   if (TOUCH) addTouchControls(hud, input);
   let screen: Screen = 'title';
   const setScreen = (next: Screen) => {
-    if (screen === 'title' && next === 'playing') camYaw = START_YAW; // end the title drift behind the hero
+    if (screen === 'title' && next === 'playing') view.yaw = START_YAW; // end the title drift behind the hero
     screen = next;
     titleScreen.classList.toggle('hidden', next !== 'title');
     pauseScreen.classList.toggle('hidden', next !== 'paused');
@@ -822,8 +819,8 @@ export function startGame(): void {
   /** Stick/WASD input turned into a world direction relative to where the camera looks. */
   const move = new THREE.Vector2();
   const toWorld = (frame: InputFrame) => {
-    const sin = Math.sin(camYaw);
-    const cos = Math.cos(camYaw);
+    const sin = Math.sin(view.yaw);
+    const cos = Math.cos(view.yaw);
     move.set(cos * frame.moveX + sin * frame.moveZ, -sin * frame.moveX + cos * frame.moveZ);
   };
 
@@ -844,13 +841,7 @@ export function startGame(): void {
   let wasBlocking = false;
   /** Seconds until the next skid may be heard. */
   let skid = 0;
-  let shakeAmp = 0;
-  let shakePhase = 0;
-  let curFov = CAMERA_FOV;
-
-  const triggerShake = (amount: number) => {
-    shakeAmp = Math.max(shakeAmp, amount);
-  };
+  const triggerShake = (amount: number) => view.shake(amount);
 
   const surfaceAt = (x: number, y: number, z: number): SurfaceKind => {
     if (y > 1) return 'wood'; // the ladder
@@ -2616,7 +2607,7 @@ export function startGame(): void {
   let stood = 0;
   let glance = { until: 0, next: 4, yaw: 0, pitch: 0 };
   const lookAround = (dt: number, speed: number) => {
-    lookTarget.copy(camFocus).addScaledVector(camDir, -9);
+    lookTarget.copy(view.focus).addScaledVector(view.dir, -9);
     stood = speed < 0.2 && controller.state === 'idle' && !carried && !toolSwitch ? stood + dt : 0;
     if (stood === 0) glance = { until: 0, next: 4, yaw: 0, pitch: 0 };
     const near = speed < 2.5 && !carried ? nearestUsable() : null;
@@ -2822,94 +2813,9 @@ export function startGame(): void {
     }
   };
 
-  // ----- Camera -----
-  const camFocus = new THREE.Vector3(body.x, body.y + CAMERA_FOCUS_HEIGHT, body.z);
-  const camDir = new THREE.Vector3();
-  const camRight = new THREE.Vector3();
-  const camUp = new THREE.Vector3();
-  const rayOrigin = new THREE.Vector3();
-  const raycaster = new THREE.Raycaster();
-  let sinceLook = 0;
-  let camSteer = 0;
-  const updateCamera = (dt: number, frame: InputFrame | null, snap = false) => {
-    if (frame) {
-      camYaw -= frame.lookDX * MOUSE_SENSITIVITY + frame.lookRateX * LOOK_RATE * dt;
-      camPitch += frame.lookDY * MOUSE_SENSITIVITY + frame.lookRateY * LOOK_RATE * dt;
-      camPitch = Math.min(CAMERA_PITCH_MAX, Math.max(CAMERA_PITCH_MIN, camPitch));
-      if (Math.abs(frame.zoomDelta) > 1e-4) {
-        camReach = THREE.MathUtils.clamp(camReach + frame.zoomDelta * 0.55, CAMERA_ZOOM_MIN, CAMERA_ZOOM_MAX);
-      }
-      // Left alone, the camera comes round with the hero as they go off to one side, so a walk
-      // can be steered without it. Any touch of the view takes it back at once.
-      const looked = Math.abs(frame.lookDX) + Math.abs(frame.lookDY) > 0.5 || frame.lookRateX !== 0 || frame.lookRateY !== 0;
-      sinceLook = looked ? 0 : sinceLook + dt;
-      const going = Math.hypot(body.vx, body.vz);
-      const steer = sinceLook > 0.6 && going > 0.8 && !task ? -frame.moveX * THREE.MathUtils.clamp(going / 4, 0.35, 1) * CAMERA_FOLLOW : 0;
-      camSteer += (steer - camSteer) * (1 - Math.exp(-4 * dt));
-      if (looked) camSteer = 0;
-      camYaw += camSteer * dt;
-    }
-    // The focus follows the drawn hero closely; a little lag takes the edge off stairs and rolls.
-    const k = snap ? 1 : 1 - Math.exp(-14 * dt);
-    camFocus.x += (body.x - camFocus.x) * k;
-    camFocus.y += (drawY + camHeight - crouch * 0.28 - camFocus.y) * k;
-    camFocus.z += (body.z - camFocus.z) * k;
-
-    // Multi-ray wall avoidance (center + 4 near-plane corners) so grazing walls never clips through.
-    camDir.set(Math.cos(camPitch) * Math.sin(camYaw), Math.sin(camPitch), Math.cos(camPitch) * Math.cos(camYaw));
-    camRight.set(Math.cos(camYaw), 0, -Math.sin(camYaw));
-    camUp.crossVectors(camRight, camDir).normalize();
-    let minDist = camReach;
-    const offsets: Array<[number, number]> = [
-      [0, 0],
-      [0.2, 0.14],
-      [-0.2, 0.14],
-      [0.2, -0.14],
-      [-0.2, -0.14],
-    ];
-    raycaster.far = camReach + CAMERA_WALL_GAP;
-    for (const [ox, oy] of offsets) {
-      rayOrigin.copy(camFocus).addScaledVector(camRight, ox).addScaledVector(camUp, oy);
-      raycaster.set(rayOrigin, camDir);
-      const hit = raycaster.intersectObjects(level.cameraSolids, false)[0];
-      if (hit) minDist = Math.min(minDist, Math.max(0.55, hit.distance - CAMERA_WALL_GAP));
-    }
-    // Pull in at once (never show the inside of a wall), ease back out.
-    camDist = minDist < camDist || snap ? minDist : camDist + (minDist - camDist) * (1 - Math.exp(-6 * dt));
-
-    // Smooth framerate-independent harmonic camera shake.
-    const ctrlShake = controller.cameraShake > 0 ? controller.cameraShake * 0.08 : 0;
-    shakeAmp = Math.max(shakeAmp * Math.exp(-14 * dt), ctrlShake);
-    shakePhase += dt * 42;
-    const sx = Math.sin(shakePhase) * shakeAmp;
-    const sy = Math.cos(shakePhase * 1.37) * shakeAmp * 0.7;
-
-    // Subtle dynamic FOV framing (widens gently during sprint/roll, tightens slightly on block/inspect).
-    const speed = Math.hypot(body.vx, body.vz);
-    const targetFov =
-      controller.state === 'dodge'
-        ? CAMERA_FOV + 4.0
-        : controller.state === 'block' || task?.action === 'inspect'
-          ? CAMERA_FOV - 2.5
-          : CAMERA_FOV + THREE.MathUtils.clamp((speed - 2.5) * 1.1, 0, 2.8);
-    curFov = snap ? CAMERA_FOV : curFov + (targetFov - curFov) * (1 - Math.exp(-7 * dt));
-    if (Math.abs(camera.fov - curFov) > 0.02) {
-      camera.fov = curFov;
-      camera.updateProjectionMatrix();
-    }
-
-    camera.position.copy(camFocus).addScaledVector(camDir, camDist);
-    camera.position.addScaledVector(camRight, sx).addScaledVector(camUp, sy);
-    camera.lookAt(camFocus);
-
-    // Snap directional shadow target to texel grid to eliminate shadow-edge shimmer while moving.
-    const texel = (SHADOW_HALF * 2) / 2048;
-    const snapX = Math.round(camFocus.x / texel) * texel;
-    const snapY = Math.round(camFocus.y / texel) * texel;
-    const snapZ = Math.round(camFocus.z / texel) * texel;
-    keyLight.target.position.set(snapX, snapY, snapZ);
-    keyLight.position.set(snapX, snapY, snapZ).add(SUN_OFFSET);
-  };
+  // ----- Camera (hero/followCamera.ts) -----
+  const updateCamera = (dt: number, frame: InputFrame | null, snap = false) =>
+    view.update(dt, frame, { body, drawY, crouch, busy: !!task, shake: controller.cameraShake, state: controller.state, inspecting: task?.action === 'inspect' }, snap);
   updateCamera(0, null, true);
 
   // ----- Loop -----
@@ -2933,12 +2839,15 @@ export function startGame(): void {
       updateHero(dt, noInput);
       // A slow drift around the hero while the title is up.
       titleTime += dt;
-      camYaw = START_YAW - 0.35 + Math.sin(titleTime * 0.15) * 0.25;
+      view.yaw = START_YAW - 0.35 + Math.sin(titleTime * 0.15) * 0.25;
     } else if (screen === 'paused') {
       const stray = frame.pausePressed && performance.now() - pausedAt < 400;
       if ((frame.pausePressed && !stray) || frame.confirmPressed) setScreen('playing');
     } else if (book.isOpen) {
       if (frame.pausePressed || frame.usePressed) book.close();
+      updateHero(dt, noInput);
+    } else if (holding()) {
+      // (The feature reads this frame's controls itself, in its update below, and closes on Esc.)
       updateHero(dt, noInput);
     } else if (frame.pausePressed && house.builds.aiming) {
       house.builds.stopAiming();
@@ -2966,18 +2875,19 @@ export function startGame(): void {
       }
       syncGlb(dt);
       updateCamera(dt, screen === 'playing' ? frame : null);
-      house.update(dt, camFocus, camera.position, carriedMaterial());
-      forest.update(dt, camera, camFocus, body, renderer);
+      house.update(dt, view.focus, camera.position, carriedMaterial());
+      forest.update(dt, camera, view.focus, body, renderer);
       if (controller.hitstopTimer <= 0) stirWater(dt);
-      weather.update(dt, camera, camFocus);
+      weather.update(dt, camera, view.focus);
       daytime.update(dt);
       daytime.apply();
-      smallLife?.update(dt, body, weather.rain);
-      water.update(dt, camFocus);
+      const featureStep = { dt, time: sceneryTime, playing: screen === 'playing', hitstop: controller.hitstopTimer > 0, input: frame };
+      for (const f of featureList) f.update?.(featureStep);
+      water.update(dt, view.focus);
       sceneryTime += dt;
       // Who is in the rain, and how wet they are.
       const rains = weather.rain > 0.01;
-      if (rains || weather.held > 0 || weather.wet > 0) rainMap.update(renderer, dt, camFocus, wetness.things, handle.manual);
+      if (rains || weather.held > 0 || weather.wet > 0) rainMap.update(renderer, dt, view.focus, wetness.things, handle.manual);
       if (glb) wetness.tend(glb.root, body, STUFF.cloth, dt, weather.rain, house.warmth(body.x, body.z));
       for (const { herd, stuff } of herds) for (const one of herd.list) if (one.object.visible) wetness.tend(one.object, one.body, stuff, dt, weather.rain);
       weather.inside = rains && glb !== null && (wetness.of(glb.root)?.open ?? 1) < 0.3;
@@ -2986,8 +2896,8 @@ export function startGame(): void {
       played = screen === 'playing' ? played + dt : 0;
       hudHint.style.opacity = played > 40 ? '0' : '';
       news.time = Math.max(0, news.time - dt);
-      hudPlace.textContent = news.time > 0 ? news.text : (house.status(body.x, body.z, carriedMaterial()) ?? level.placeName(body.x, body.z));
-      const free = screen === 'playing' && !task && downTime < 0 && !book.isOpen;
+      hudPlace.textContent = news.time > 0 ? news.text : (house.status(body.x, body.z, carriedMaterial()) ?? featurePlace(body.x, body.z) ?? level.placeName(body.x, body.z));
+      const free = screen === 'playing' && !task && downTime < 0 && !book.isOpen && !holding();
       const aiming = house.builds.aiming;
       const fits = aiming ? house.builds.aim(body.x, body.z, facing.x, facing.y) : false;
       const usable = free && !carried && !aiming ? nearestUsable() : null;
@@ -3099,7 +3009,10 @@ export function startGame(): void {
     birds,
     food,
     wants,
-    smallLife,
+    get smallLife() {
+      return features.get('smallLife')?.api ?? null;
+    },
+    features: Object.fromEntries([...features].map(([name, f]) => [name, f.api ?? f])),
     forest,
     get chop() {
       return chop;
@@ -3133,10 +3046,10 @@ export function startGame(): void {
     gearSets: GEAR_SETS.map((g) => ({ id: g.id, tier: g.tier, name: g.name })),
     setGearSet: selectGearSet,
     setCamera: (yaw: number, pitch: number, distance = CAMERA_DISTANCE, height = CAMERA_FOCUS_HEIGHT) => {
-      camYaw = yaw;
-      camPitch = pitch;
-      camReach = distance;
-      camHeight = height;
+      view.yaw = yaw;
+      view.pitch = pitch;
+      view.reach = distance;
+      view.height = height;
     },
     setScreen,
     get screen() {
@@ -3194,6 +3107,8 @@ export function startGame(): void {
     while (!equipment || !glb) await new Promise((r) => setTimeout(r, 100));
     mark('hero');
     await forest.ready;
+    await Promise.all(featureList.map((f) => f.ready?.catch((e) => console.error('a feature did not get ready:', e))));
+    mark('features');
     for (let quiet = 0; quiet < 3; ) {
       await new Promise((r) => setTimeout(r, 100));
       quiet = loading.count === 0 ? quiet + 1 : 0;
@@ -3211,15 +3126,15 @@ export function startGame(): void {
     // compileAsync leaves out what is first made as it is drawn: shadows, the pool's mirror, what the title's view does
     // not take in. They were made when play began, a stall of 0.3 s on a Mac and of seconds in Safari on a phone
     // (docs/loading.md). So the view from behind the hero is drawn here, all four ways, under the loading screen.
-    const titleYaw = camYaw;
+    const titleYaw = view.yaw;
     for (const turn of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
-      camYaw = START_YAW + turn;
+      view.yaw = START_YAW + turn;
       updateCamera(0, null, true);
       water.reflect(renderer, scene, camera);
       renderer.render(scene, camera);
       await new Promise((r) => setTimeout(r, 0));
     }
-    camYaw = titleYaw;
+    view.yaw = titleYaw;
     updateCamera(0, null, true);
     mark('shaders');
     worldReady = true;
