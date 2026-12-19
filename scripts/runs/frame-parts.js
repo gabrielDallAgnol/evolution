@@ -60,7 +60,9 @@ for (const p of places) {
 // Raise a number only knowing what was added, and say so in docs/playing-on-a-phone.md.
 if (new URLSearchParams(location.search).has('budget')) {
   const light = new URLSearchParams(location.search).get('quality') === 'low';
-  const most = light ? { tris: 1_970_000, draws: 450 } : { tris: 4_400_000, draws: 660 };
+  // (Light's draws were 450 at first. Main on 19 December 2026 drew 459 at home: the house had gone from 94 draws to
+  // 146 with the same 53 thousand triangles, since the seats and the new things to build. Raised knowing that.)
+  const most = light ? { tris: 1_970_000, draws: 500 } : { tris: 4_400_000, draws: 700 };
   const over = totals.filter((t) => t.tris > most.tris || t.draws > most.draws).map((t) => `${t.name}: ${t.draws} draws, ${Math.round(t.tris / 1000)}k triangles`);
   out.push(`budget (${light ? 'light' : 'full'} quality): at most ${most.draws} draws and ${most.tris / 1000}k triangles a frame: ${over.length ? `OVER at ${over.join('; ')}` : 'kept'}`);
   if (over.length) throw new Error(`\n${out.join('\n')}`);
