@@ -790,26 +790,13 @@ export async function startPoseLab(): Promise<void> {
      * (a recording from Mixamo: scripts/runs/bake-mixamo.js).
      */
     bakeFrom: (name: string, move: { bones: string[]; frames: number[][]; duration: number; speed: number; cap: number; loop?: boolean; skip?: string[] }, fps = 30) => {
-      const skeleton = rig.mesh.skeleton.bones;
-      const slot = move.bones.map((n) => skeleton.find((b) => b.name === n) ?? null);
-      const hips = skeleton.find((b) => /Hips$/.test(b.name))!;
-      const qa = new THREE.Quaternion();
-      const qb = new THREE.Quaternion();
       const looping = move.loop ?? true;
       const posed = (t: number) => {
         const last = move.frames.length - 1;
         const f = looping ? ((((t / move.duration) % 1) + 1) % 1) * move.frames.length : Math.min(1, Math.max(0, t / move.duration)) * last;
         const [a, b] = looping ? [move.frames[Math.floor(f) % move.frames.length], move.frames[(Math.floor(f) + 1) % move.frames.length]] : [move.frames[Math.floor(f)], move.frames[Math.min(last, Math.floor(f) + 1)]];
         const u = f - Math.floor(f);
-        hips.position.set(a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u);
-        slot.forEach((bone, k) => {
-          if (!bone) return;
-          qa.fromArray(a, 3 + k * 4);
-          qb.fromArray(b, 3 + k * 4);
-          bone.quaternion.copy(qa).slerp(qb, u);
-        });
-        rig.root.updateMatrixWorld(true);
-        rig.wayFromBones();
+        rig.putFrame(move.bones, a, b, u);
       };
       posedMoves.set(name, () => ({
         duration: move.duration,
@@ -817,10 +804,289 @@ export async function startPoseLab(): Promise<void> {
         cap: move.cap,
         skip: move.skip ?? ['balance'],
         speed: move.speed,
-        at: () => ({ q: clonePose(rig.standing), held: null, offset: new THREE.Vector3(), key: name }),
+        // The rules judge the pose the bones are in, read the lab's way (PoseRig.readPose): judged as standing, a
+        // recording's raised heel or a foot in the air read as faults (Mixamo's walk, 22 of 31 frames "broken").
+        at: (t: number) => (posed(t), { q: rig.readPose(), held: null, offset: new THREE.Vector3(), key: name }),
         posed,
       }));
-      return bake(name, fps);
+      // A recording is judged against what a person can do (PoseRig.ranges).
+      const wasRanges = rig.ranges;
+      rig.ranges = 'person';
+      try {
+        return bake(name, fps);
+      } finally {
+        rig.ranges = wasRanges;
+      }
+    },
+    /**
+     * A recording bent onto a thing (docs/mixamo-keys.md, step 3): motion warping. Every frame of `rec` (as
+     * bakeFrom takes it) is read as a lab pose. At each of `keys`, the pose at that moment is fitted: the hands
+     * named are pulled so that their palms are at the places given, the body following under the rules from the
+     * recorded pose (the search charges for every change from where it starts, so it keeps as much of the recording
+     * as the body allows). What the fit changed is spread smoothly over the time between keys (none at the start and
+     * the end unless a key is there) and added to every frame, so the recording's timing and small motions stay.
+     * A hand not named keeps its place on the chest as recorded. A hand sent to another place keeps the wrist it had
+     * in the recording (its palm turns as its forearm has turned). Both hands are kept out of the body: every tenth
+     * of a second, where the frame has a hand inside him (the recording's arms on his thicker thighs), it is moved
+     * out sideways, a centimetre at a time and 8 cm at most, until it is clear, and that is eased between; only at a
+     * key that is a contact (not marked `through`) is a hand left where it was sent. A key may have no palms, and one
+     * is put at the start and at the end if none is there. Then it is baked like any move: every frame judged.
+     * Returns the bake, with `fits` (for each key, how far each palm ended from its place in the fit of the body,
+     * and the most stressed joint) and `cleared` (which hands were moved out of him, when and how far).
+     */
+    warp: (name: string, rec: { bones: string[]; frames: number[][]; duration: number; cap: number }, keys: Array<{ t: number; palms: Array<[number, [number, number, number]]>; hips?: [number, number, number]; through?: boolean }>, fps = 30, onlyFit = false) => {
+      const chest = rig.bone('Spine2');
+      /** Which way a forearm lies, elbow to wrist, as the bones are now. */
+      const forearm = (k: number) => rig.at(`${k ? 'Right' : 'Left'}Hand`).sub(rig.at(`${k ? 'Right' : 'Left'}ForeArm`)).normalize();
+      /**
+       * The recording at a time: the pose read, the chest's place and turn in it, and which way each forearm lies
+       * once that pose is solved (the solver's own arm, so that a frame nothing was changed in has its hand as read).
+       */
+      const recorded = (t: number) => {
+        const last = rec.frames.length - 1;
+        const f = Math.min(1, Math.max(0, t / rec.duration)) * last;
+        const [a, b] = [rec.frames[Math.floor(f)], rec.frames[Math.min(last, Math.floor(f) + 1)]];
+        const u = f - Math.floor(f);
+        // (PoseRig.putFrame puts every bone back first: without it a fit depended on what had been fitted before it.)
+        rig.putFrame(rec.bones, a, b, u);
+        const q = rig.readPose();
+        const chestWas = chest.matrixWorld.clone();
+        rig.solve(q);
+        return { q, chest: chestWas, fore: [forearm(0), forearm(1)] as [THREE.Vector3, THREE.Vector3] };
+      };
+      const contact = new Set(keys.flatMap((k) => k.palms.map(([n]) => n)));
+      /**
+       * The recording at a moment (`rc`, from `recorded`) with a fit's differences `d` added, and each hand moved by
+       * `clear`, which is in the chest's frame: what a frame of the warped move is, and what a key's hand is cleared on.
+       */
+      const bent = (rc: { q: Pose; chest: THREE.Matrix4; fore: [THREE.Vector3, THREE.Vector3] }, d: Pose, clear: [THREE.Vector3, THREE.Vector3]) => {
+        const q = clonePose(rc.q);
+        q.hips.add(d.hips);
+        for (const f of ['lean', 'side', 'twist', 'curl', 'nod', 'tilt', 'turn'] as const) q[f] += d[f];
+        q.yaw = (q.yaw ?? 0) + (d.yaw ?? 0);
+        q.sideCurl = (q.sideCurl ?? 0) + (d.sideCurl ?? 0);
+        for (const k of [0, 1]) {
+          q.foot[k].add(d.foot[k]);
+          q.knee[k].add(d.knee[k]);
+          q.elbow[k].add(d.elbow[k]);
+          q.footTurn[k] += d.footTurn[k];
+          q.heel[k] = Math.max(0, q.heel[k] + d.heel[k]);
+        }
+        // The hands that take the thing: their palms moved by the difference; the others carried by the chest.
+        rig.solve(q);
+        const carry = chest.matrixWorld.clone().multiply(rc.chest.clone().invert());
+        const turn = new THREE.Quaternion().setFromRotationMatrix(carry);
+        const chestTurn = chest.getWorldQuaternion(new THREE.Quaternion());
+        for (const k of [0, 1]) {
+          if (contact.has(k)) q.palmAt[k].add(d.palmAt[k]);
+          else {
+            q.palmAt[k].applyMatrix4(carry);
+            q.palmF[k].applyQuaternion(turn);
+            q.palmN[k].applyQuaternion(turn);
+          }
+          q.palmAt[k].add(clear[k].clone().applyQuaternion(chestTurn));
+        }
+        // A hand sent to another place keeps the wrist it had, not the way it pointed in the world: its palm is
+        // turned as its forearm has turned from the recording's (twice: the turn moves the wrist, and so the
+        // forearm, a little). Left pointing as recorded, a hand taken from the ground to his chest was bent back
+        // on its forearm past the wrist's range (145% at 90 cm, and broken to look at).
+        for (let pass = 0; pass < 2; pass++) {
+          rig.solve(q);
+          for (const k of [0, 1]) {
+            if (!contact.has(k)) continue;
+            const swing = new THREE.Quaternion().setFromUnitVectors(rc.fore[k], forearm(k));
+            q.palmF[k].copy(rc.q.palmF[k]).applyQuaternion(swing);
+            q.palmN[k].copy(rc.q.palmN[k]).applyQuaternion(swing);
+          }
+        }
+        return q;
+      };
+      // The keys, in time. (One with no palms asks nothing of the body, and is left out: as a mark with no
+      // differences it would undo the fits either side of it. The hands are cleared on a time line of their own.)
+      const timed = keys.filter((k) => k.palms.length || k.hips).sort((x, y) => x.t - y.t);
+      // The fits.
+      /**
+       * Hands kept out of the body on one frame of the move (the recording `rc` with the differences `d`): each of
+       * `free` that a rule finds inside him (its wrist, hand, fingers, thumb or forearm) is moved along the line
+       * through his shoulders, away from the middle of the thigh it is in, a centimetre at a time and 8 cm at most,
+       * until none does, and then a centimetre more. Returns the moves, in the chest's frame, and for each hand how
+       * deep it was and how deep it still is, in cm.
+       */
+      const clearing = (rc: ReturnType<typeof recorded>, d: Pose, free: number[]) => {
+        const clear: [THREE.Vector3, THREE.Vector3] = [new THREE.Vector3(), new THREE.Vector3()];
+        const was = [0, 0];
+        const still = [0, 0];
+        for (const k of free) {
+          const side = k ? 'right' : 'left';
+          const fault = new RegExp(`^inside: the ${side} (?:wrist|hand|fingers|thumb|forearm) is ([\\d.]+) cm inside the (.+)$`);
+          const deepest = () => {
+            let found = { cm: 0, into: '' };
+            for (const b of rig.read(bent(rc, d, clear)).broken) {
+              const m = b.rule === 'inside' ? b.text.match(fault) : null;
+              // (A fault printed as 0.0 cm is still a fault to the bake: it is never read as clear.)
+              if (m && Math.max(0.05, +m[1]) > found.cm) found = { cm: Math.max(0.05, +m[1]), into: m[2] };
+            }
+            return found;
+          };
+          const first = deepest();
+          if (!first.cm) continue;
+          // Which way is out, along the line through his shoulders: his own side first (a hand in its thigh comes
+          // out sideways), the other way if that does not clear it (a hand on the inner side of a shin).
+          const chestBack = chest.getWorldQuaternion(new THREE.Quaternion()).invert();
+          const across = rig.at('LeftArm').sub(rig.at('RightArm')).normalize().applyQuaternion(chestBack);
+          let best = { n: 0, way: 1, cm: first.cm };
+          for (const way of [k ? -1 : 1, k ? 1 : -1]) {
+            for (let n = 1; n <= 8 && best.cm > 0; n++) {
+              clear[k].copy(across).multiplyScalar(way * 0.01 * n);
+              const now = deepest();
+              if (now.cm < best.cm) best = { n, way, cm: now.cm };
+            }
+          }
+          clear[k].copy(across).multiplyScalar(best.way * 0.01 * Math.min(8, best.cm ? best.n : best.n + 1));
+          [was[k], still[k]] = [first.cm, best.cm];
+        }
+        return { clear, was, still };
+      };
+      const fits: Array<{ t: number; delta: Pose; palms: Array<[number, THREE.Vector3]>; note: string; score: number }> = [];
+      const wasFollow = follow;
+      follow = true;
+      // A whole other way of standing (up from a crouch) is tried as an action's search tries it: the touch may be at
+      // another height than the recording's, and charged as a change from the recorded crouch he stayed down.
+      const wasBold = bold;
+      bold = true;
+      // A recording, and what is bent from it, is fitted and judged against what a person can do (PoseRig.ranges).
+      const wasRanges = rig.ranges;
+      rig.ranges = 'person';
+      for (const key of timed) {
+        const r = recorded(key.t).q;
+        const start = clonePose(r);
+        const named = new Set(key.palms.map(([k]) => k));
+        // A hand not named rides on the chest as recorded while the body is fitted.
+        for (const k of [0, 1]) if (!named.has(k)) [start.aim[k], start.pinned] = [false, false];
+        pose = start;
+        reading = rig.adopt(pose);
+        // `window.WARP_DEBUG = true` (the run's `&debug`): what the recorded pose breaks, and what standing up would.
+        if ((window as unknown as { WARP_DEBUG?: boolean }).WARP_DEBUG) {
+          const r0 = rig.read(pose);
+          const up = rig.tryMove(pose, (() => { const x = clonePose(pose); x.hips.y += 0.1; x.lean *= 0.5; x.curl *= 0.5; return x; })(), enforce);
+          ((window as unknown as { WARP_LOG?: string[] }).WARP_LOG ??= []).push(`WARP ${key.t}: starts broken: ${r0.broken.map((b) => b.text).join(' | ')}; up 10 cm stopped by: ${up.stopped.map((b) => b.text).join(' | ')}; lean ${pose.lean.toFixed(2)} curl ${pose.curl.toFixed(2)} hips ${pose.hips.y.toFixed(2)}`);
+        }
+        const wrists = key.palms.map(([k, at]) => [k, new THREE.Vector3(...at).add(r.handWorld[k].clone().sub(r.palmAt[k]))] as const);
+        if ((window as unknown as { WARP_DEBUG?: boolean }).WARP_DEBUG) {
+          const st = clonePose(pose);
+          st.hips.copy(rig.standing.hips);
+          st.lean = 0;
+          st.curl = 0;
+          const hold: [THREE.Vector3 | null, THREE.Vector3 | null] = [null, null];
+          for (const [k, w] of wrists) hold[k] = w;
+          const rs = rig.read(st, hold);
+          ((window as unknown as { WARP_LOG?: string[] }).WARP_LOG ??= []).push(`stand with the hand held: broken ${rs.broken.map((b) => b.text).join(' | ')}; short ${wrists.map(([k]) => (rig.handShort(k) * 100).toFixed(0)).join(',')} cm; hand aim ${pose.aim.join(',')} hang ${pose.hang.join(',')} pinned ${pose.pinned}`);
+        }
+        let stoppedBy: string[] = [];
+        // The hips sent to a place (onto a seat), the body following from the recorded pose, the feet where they are.
+        if (key.hips) {
+          stoppedBy = api.pull('hips', ...key.hips);
+          placed.delete('hips');
+        }
+        if (!wrists.length) {
+          // (A key with no palms: nothing is pulled; only the hands are cleared, below.)
+        } else if (wrists.length === 2) {
+          const [l, rr] = [wrists.find(([k]) => k === 0)![1], wrists.find(([k]) => k === 1)![1]];
+          stoppedBy = api.pullBoth(l.toArray() as [number, number, number], rr.toArray() as [number, number, number]);
+        } else stoppedBy = api.pull(wrists[0][0] === 0 ? 'left hand' : 'right hand', ...(wrists[0][1].toArray() as [number, number, number]));
+        const fit = clonePose(pose);
+        rig.solve(fit);
+        const palms: Array<[number, THREE.Vector3]> = key.palms.map(([k, at]) => [k, new THREE.Vector3(...at)]);
+        const missed = key.palms.map(([k, at]) => `${k ? 'right' : 'left'} palm ${(rig.palm(k).at.distanceTo(new THREE.Vector3(...at)) * 100).toFixed(1)} cm off`);
+        const hipsOff = key.hips ? fit.hips.distanceTo(new THREE.Vector3(...key.hips)) * 100 : 0;
+        if (key.hips) missed.push(`hips ${hipsOff.toFixed(1)} cm off`);
+        const fitRead = rig.read(fit);
+        const worst = [...fitRead.joints].sort((x, y) => y.stress - x.stress)[0];
+        // How good a fit is, lower better: the palms' miss in cm, the worst stress, and what it breaks.
+        const score = Math.max(hipsOff, ...key.palms.map(([k, at]) => rig.palm(k).at.distanceTo(new THREE.Vector3(...at)) * 100)) + 10 * worst.stress + 20 * badness(fitRead);
+        // What the fit changed, said as a pose of differences (the hands' palms are given whole, below).
+        const d = clonePose(fit);
+        d.hips.sub(r.hips);
+        for (const f of ['lean', 'side', 'twist', 'curl', 'nod', 'tilt', 'turn'] as const) d[f] = fit[f] - r[f];
+        d.yaw = (fit.yaw ?? 0) - (r.yaw ?? 0);
+        d.sideCurl = (fit.sideCurl ?? 0) - (r.sideCurl ?? 0);
+        for (const k of [0, 1]) {
+          d.foot[k].sub(r.foot[k]);
+          d.knee[k].sub(r.knee[k]);
+          d.elbow[k].sub(r.elbow[k]);
+          d.footTurn[k] = fit.footTurn[k] - r.footTurn[k];
+          d.heel[k] = fit.heel[k] - r.heel[k];
+          d.palmAt[k].set(0, 0, 0);
+        }
+        for (const [k, at] of palms) d.palmAt[k].copy(at).sub(r.palmAt[k]);
+        fits.push({ t: key.t, delta: d, palms, score, note: `${missed.length ? missed.join(', ') : 'no palm sent'}; ${worst.name} ${(worst.stress * 100).toFixed(0)}%${stoppedBy.length ? `; stopped by ${[...new Set(stoppedBy)].slice(0, 3).join('; ')}` : ''}; hips ${(fit.hips.y * 100).toFixed(0)} cm (recorded ${(r.hips.y * 100).toFixed(0)})` });
+      }
+      follow = wasFollow;
+      bold = wasBold;
+      // (Only the fits: for choosing where the thing is before the whole move is made. Each fit's palm miss in cm, and
+      // the most stress and the rules it breaks.)
+      if (onlyFit) {
+        rig.ranges = wasRanges;
+        return { fits: fits.map((f) => `${f.t.toFixed(2)} s: ${f.note}`), score: fits.map((f) => f.score) };
+      }
+      // The differences over time: none before the first key and after the last, unless a key is there; from one key
+      // to the next, eased in and out.
+      const zero = (() => {
+        const z = clonePose(rig.standing);
+        z.hips.set(0, 0, 0);
+        for (const f of ['lean', 'side', 'twist', 'curl', 'nod', 'tilt', 'turn'] as const) z[f] = 0;
+        z.yaw = 0;
+        z.sideCurl = 0;
+        for (const k of [0, 1]) {
+          for (const v of [z.foot[k], z.knee[k], z.elbow[k], z.palmAt[k]]) v.set(0, 0, 0);
+          z.footTurn[k] = 0;
+          z.heel[k] = 0;
+        }
+        return z;
+      })();
+      const marks = [...(!fits.length || fits[0].t > 0 ? [{ t: 0, delta: zero }] : []), ...fits, ...(!fits.length || fits[fits.length - 1].t < rec.duration ? [{ t: rec.duration, delta: zero }] : [])];
+      const deltaAt = (t: number): Pose => {
+        let i = 0;
+        while (i < marks.length - 2 && t > marks[i + 1].t) i++;
+        const [a, b] = [marks[i], marks[Math.min(i + 1, marks.length - 1)]];
+        const u = b.t > a.t ? THREE.MathUtils.clamp((t - a.t) / (b.t - a.t), 0, 1) : 1;
+        return lerpPose(a.delta, b.delta, u * u * (3 - 2 * u));
+      };
+      // The hands kept out of the body, on a time line of their own: every tenth of a second, on the frame as it
+      // is eased there, and eased between. A hand is left where it was sent only at a key that is a contact (one
+      // not marked `through`): on its way to the thing and back, the place it was sent gives way to his own body.
+      // (Cleared only at the keys, 0.3 s apart, a thumb was back in the thigh between them; and the working hand,
+      // named at every key, went through the thigh on its way down.)
+      const EVERY = 0.1;
+      const firm = timed.filter((k) => !k.through);
+      const clears: Array<{ t: number; clear: [THREE.Vector3, THREE.Vector3] }> = [];
+      const moved = [{ from: -1, to: -1, cm: 0, was: 0, still: 0 }, { from: -1, to: -1, cm: 0, was: 0, still: 0 }];
+      for (let n = 0; ; n++) {
+        const t = Math.min(rec.duration, n * EVERY);
+        const sent = new Set(firm.filter((k) => Math.abs(k.t - t) < EVERY / 2).flatMap((k) => k.palms.map(([h]) => h)));
+        const c = clearing(recorded(t), deltaAt(t), [0, 1].filter((k) => !sent.has(k)));
+        clears.push({ t, clear: c.clear });
+        for (const k of [0, 1]) {
+          if (!c.was[k]) continue;
+          const m = moved[k];
+          if (m.from < 0) m.from = t;
+          [m.to, m.cm, m.was, m.still] = [t, Math.max(m.cm, c.clear[k].length() * 100), Math.max(m.was, c.was[k]), Math.max(m.still, c.still[k])];
+        }
+        if (t >= rec.duration) break;
+      }
+      const cleared = moved.map((m, k) => (m.from < 0 ? '' : `${k ? 'right' : 'left'} hand up to ${m.was.toFixed(1)} cm in him between ${m.from.toFixed(1)} and ${m.to.toFixed(1)} s, moved out ${m.cm.toFixed(0)} cm at most${m.still ? ` (still ${m.still.toFixed(1)} cm in at worst)` : ''}`)).filter(Boolean).join('; ') || 'both hands clear as recorded';
+      const at = (t: number) => {
+        const i = Math.min(clears.length - 2, Math.max(0, Math.floor(t / EVERY)));
+        const [a, b] = [clears[i], clears[i + 1]];
+        const u = b.t > a.t ? THREE.MathUtils.clamp((t - a.t) / (b.t - a.t), 0, 1) : 1;
+        const w = u * u * (3 - 2 * u);
+        return bent(recorded(t), deltaAt(t), [a.clear[0].clone().lerp(b.clear[0], w), a.clear[1].clone().lerp(b.clear[1], w)]);
+      };
+      // (A recording has no things of its own, as a loop has none: the lab's log and shelf are put away for it.)
+      posedMoves.set(name, () => ({ duration: rec.duration, loop: false, cap: rec.cap, skip: [], speed: 0, at: (t: number) => ((propsNow = {}), { q: at(t), held: null, offset: new THREE.Vector3(), key: name }) }));
+      const baked = bake(name, fps);
+      rig.ranges = wasRanges;
+      return { ...baked, fits: fits.map((f) => `${f.t.toFixed(2)} s: ${f.note}`), score: fits.map((f) => f.score), cleared };
     },
     /** Show a move at a time through it, loops included: `__POSE__.show('walk', 0.3)`. */
     showAt: (name: string, t: number) => {
@@ -832,6 +1098,7 @@ export async function startPoseLab(): Promise<void> {
       heldOffset.copy(at.offset);
       placeThings(at.held, at.offset);
       show();
+      draw();
       return reading.broken.map((b) => b.text);
     },
     /** Stand him at a time through an action, to look at it: `__POSE__.seek('pick up the log', 1.2)`. */
@@ -845,6 +1112,7 @@ export async function startPoseLab(): Promise<void> {
       heldOffset.copy(at.offset);
       placeThings(at.held, at.offset);
       show();
+      draw();
       return at.key;
     },
     /** A seat behind him, its top this many metres up; null takes it away. */
@@ -2355,30 +2623,12 @@ export async function startPoseLab(): Promise<void> {
     } else resting = true;
   };
   const handEye = new THREE.PerspectiveCamera(32, 1, 0.02, 20);
-  let before = performance.now();
-  const frame = () => {
-    const now = performance.now();
-    const dt = Math.min(0.05, (now - before) / 1000);
-    before = now;
-    if (playing) {
-      playing.t += dt;
-      const at = poseAt(playing.keys, playing.t);
-      pose = at.q;
-      reading = rig.adopt(pose);
-      shown = clonePose(pose);
-      holding = at.held;
-      heldOffset.copy(at.offset);
-      stopped = [];
-      show();
-      if (playing.t >= lengthOf(playing.keys)) playing = null;
-    }
-    if (held && wanted) {
-      settleFrame(held, wanted);
-      (held.dot.material as THREE.MeshBasicMaterial).color.set(0xffd040);
-    }
-    // What is drawn comes after the pose he is in, a part of the way each frame: a change of pose is seen as a move.
-    const apart = shown.hips.distanceTo(pose.hips) + Math.abs(shown.lean - pose.lean) + shown.handWorld[0].distanceTo(pose.handWorld[0]) + shown.handWorld[1].distanceTo(pose.handWorld[1]) + shown.foot[0].distanceTo(pose.foot[0]) + shown.foot[1].distanceTo(pose.foot[1]);
-    shown = apart > 0.6 || !smooth ? clonePose(pose) : lerpPose(shown, pose, 0.3);
+  /**
+   * Draw him as he is shown, now. A frame does it; so does anything that sets a pose to be looked at (showAt, seek):
+   * a picture taken straight after, with no frame between, showed the pose he was in before (a warped move's sheet
+   * was six pictures of him standing: the run never gave a frame the time to come).
+   */
+  const draw = () => {
     rig.solve(shown);
     place();
     placeThings(holding, heldOffset);
@@ -2418,6 +2668,32 @@ export async function startPoseLab(): Promise<void> {
     // (Everything that measures or pulls reads the bones of the pose he is really in.)
     rig.solve(pose);
     place();
+  };
+  let before = performance.now();
+  const frame = () => {
+    const now = performance.now();
+    const dt = Math.min(0.05, (now - before) / 1000);
+    before = now;
+    if (playing) {
+      playing.t += dt;
+      const at = poseAt(playing.keys, playing.t);
+      pose = at.q;
+      reading = rig.adopt(pose);
+      shown = clonePose(pose);
+      holding = at.held;
+      heldOffset.copy(at.offset);
+      stopped = [];
+      show();
+      if (playing.t >= lengthOf(playing.keys)) playing = null;
+    }
+    if (held && wanted) {
+      settleFrame(held, wanted);
+      (held.dot.material as THREE.MeshBasicMaterial).color.set(0xffd040);
+    }
+    // What is drawn comes after the pose he is in, a part of the way each frame: a change of pose is seen as a move.
+    const apart = shown.hips.distanceTo(pose.hips) + Math.abs(shown.lean - pose.lean) + shown.handWorld[0].distanceTo(pose.handWorld[0]) + shown.handWorld[1].distanceTo(pose.handWorld[1]) + shown.foot[0].distanceTo(pose.foot[0]) + shown.foot[1].distanceTo(pose.foot[1]);
+    shown = apart > 0.6 || !smooth ? clonePose(pose) : lerpPose(shown, pose, 0.3);
+    draw();
     requestAnimationFrame(frame);
   };
   frame();

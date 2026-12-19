@@ -271,5 +271,210 @@
   "thingCm": 2.3,
   "thingIn": "the log in the right thigh at 0.53 s (to the knees)",
   "rules": {}
+ },
+ "sit on the stool": {
+  "file": "sit_on_the_stool.json",
+  "duration": 2.267,
+  "loop": false,
+  "speed": 0,
+  "cap": 0.8,
+  "framesBroken": 47,
+  "frames": 69,
+  "mostStress": 1.32,
+  "mostAt": "left hip at 0.67 s (sit on the stool)",
+  "skinCm": 1.2,
+  "thingCm": 0,
+  "thingIn": "",
+  "rules": {
+   "stress": 26,
+   "reach": 7,
+   "range": 8,
+   "balance": 17,
+   "ground": 12
+  },
+  "source": "Mixamo chair_sit, warped onto the stool (seat 43.3 cm)"
+ },
+ "stand up from the stool": {
+  "file": "stand_up_from_the_stool.json",
+  "duration": 4.867,
+  "loop": false,
+  "speed": 0,
+  "cap": 0.8,
+  "framesBroken": 43,
+  "frames": 147,
+  "mostStress": 0.6,
+  "mostAt": "neck at 1.40 s (stand up from the stool)",
+  "skinCm": 2.1,
+  "thingCm": 0,
+  "thingIn": "",
+  "rules": {
+   "ground": 62,
+   "balance": 10
+  },
+  "source": "Mixamo chair_stand, warped onto the stool (seat 43.3 cm)"
+ },
+ "sit on a seat of 30 cm": {
+  "file": "sit_on_a_seat_of_30_cm.json",
+  "duration": 2.267,
+  "loop": false,
+  "speed": 0,
+  "cap": 0.8,
+  "framesBroken": 52,
+  "frames": 69,
+  "mostStress": 1.22,
+  "mostAt": "left hip at 0.63 s (sit on a seat of 30 cm)",
+  "skinCm": 0,
+  "thingCm": 0,
+  "thingIn": "",
+  "rules": {
+   "stress": 22,
+   "range": 6,
+   "balance": 16,
+   "ground": 12,
+   "inside": 14
+  },
+  "source": "Mixamo chair_sit, warped onto the stool (seat 30.0 cm)"
+ },
+ "stand up from a seat of 30 cm": {
+  "file": "stand_up_from_a_seat_of_30_cm.json",
+  "duration": 4.867,
+  "loop": false,
+  "speed": 0,
+  "cap": 0.8,
+  "framesBroken": 44,
+  "frames": 147,
+  "mostStress": 0.61,
+  "mostAt": "neck at 1.40 s (stand up from a seat of 30 cm)",
+  "skinCm": 2.1,
+  "thingCm": 0,
+  "thingIn": "",
+  "rules": {
+   "ground": 68,
+   "balance": 10
+  },
+  "source": "Mixamo chair_stand, warped onto the stool (seat 30.0 cm)"
+ },
+ "sit on a seat of 38 cm": {
+  "file": "sit_on_a_seat_of_38_cm.json",
+  "duration": 2.267,
+  "loop": false,
+  "speed": 0,
+  "cap": 0.8,
+  "framesBroken": 49,
+  "frames": 69,
+  "mostStress": 1.29,
+  "mostAt": "left hip at 0.63 s (sit on a seat of 38 cm)",
+  "skinCm": 0.8,
+  "thingCm": 0,
+  "thingIn": "",
+  "rules": {
+   "stress": 20,
+   "range": 7,
+   "balance": 16,
+   "ground": 12,
+   "inside": 5
+  },
+  "source": "Mixamo chair_sit, warped onto the stool (seat 38.0 cm)"
+ },
+ "stand up from a seat of 38 cm": {
+  "file": "stand_up_from_a_seat_of_38_cm.json",
+  "duration": 4.867,
+  "loop": false,
+  "speed": 0,
+  "cap": 0.8,
+  "framesBroken": 40,
+  "frames": 147,
+  "mostStress": 0.6,
+  "mostAt": "neck at 1.40 s (stand up from a seat of 38 cm)",
+  "skinCm": 2.1,
+  "thingCm": 0,
+  "thingIn": "",
+  "rules": {
+   "ground": 54,
+   "balance": 11
+  },
+  "source": "Mixamo chair_stand, warped onto the stool (seat 38.0 cm)"
+ },
+ "sit on a seat of 46 cm": {
+  "file": "sit_on_a_seat_of_46_cm.json",
+  "duration": 2.267,
+  "loop": false,
+  "speed": 0,
+  "cap": 0.8,
+  "framesBroken": 49,
+  "frames": 69,
+  "mostStress": 1.33,
+  "mostAt": "left hip at 0.63 s (sit on a seat of 46 cm)",
+  "skinCm": 0,
+  "thingCm": 0,
+  "thingIn": "",
+  "rules": {
+   "stress": 27,
+   "reach": 24,
+   "range": 8,
+   "ground": 20,
+   "balance": 18
+  },
+  "source": "Mixamo chair_sit, warped onto the stool (seat 46.0 cm)"
+ },
+ "stand up from a seat of 46 cm": {
+  "file": "stand_up_from_a_seat_of_46_cm.json",
+  "duration": 4.867,
+  "loop": false,
+  "speed": 0,
+  "cap": 0.8,
+  "framesBroken": 44,
+  "frames": 147,
+  "mostStress": 0.61,
+  "mostAt": "neck at 1.40 s (stand up from a seat of 46 cm)",
+  "skinCm": 2.1,
+  "thingCm": 0,
+  "thingIn": "",
+  "rules": {
+   "ground": 66,
+   "balance": 10
+  },
+  "source": "Mixamo chair_stand, warped onto the stool (seat 46.0 cm)"
+ },
+ "sit on a seat of 55 cm": {
+  "file": "sit_on_a_seat_of_55_cm.json",
+  "duration": 2.267,
+  "loop": false,
+  "speed": 0,
+  "cap": 0.8,
+  "framesBroken": 53,
+  "frames": 69,
+  "mostStress": 1.37,
+  "mostAt": "left hip at 0.67 s (sit on a seat of 55 cm)",
+  "skinCm": 0,
+  "thingCm": 0,
+  "thingIn": "",
+  "rules": {
+   "stress": 27,
+   "reach": 61,
+   "range": 11,
+   "ground": 40,
+   "balance": 19
+  },
+  "source": "Mixamo chair_sit, warped onto the stool (seat 55.0 cm)"
+ },
+ "stand up from a seat of 55 cm": {
+  "file": "stand_up_from_a_seat_of_55_cm.json",
+  "duration": 4.867,
+  "loop": false,
+  "speed": 0,
+  "cap": 0.8,
+  "framesBroken": 44,
+  "frames": 147,
+  "mostStress": 0.6,
+  "mostAt": "neck at 1.40 s (stand up from a seat of 55 cm)",
+  "skinCm": 2.1,
+  "thingCm": 0,
+  "thingIn": "",
+  "rules": {
+   "ground": 75,
+   "balance": 9
+  },
+  "source": "Mixamo chair_stand, warped onto the stool (seat 55.0 cm)"
  }
 }

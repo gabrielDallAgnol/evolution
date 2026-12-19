@@ -1,0 +1,51 @@
+# Sitting: on what is there, at its height, or on the floor
+
+Begun 19 December 2026. The owner: he should see whether there is something near to sit on and sit on it, adjusted to
+its height; otherwise sit on the floor, cross-legged, loosely ("like meditation, but not 100").
+
+## What is built
+
+| Piece | Where | State |
+|---|---|---|
+| What can be sat on | `Builds.seats()` (src/game/home/builds.ts) | Done: finished stools, benches and the old cross stool, each with its place, turn, seat height (43, 47, 54 cm) and size |
+| Which seat, where on it, which way | `chooseSeat` (src/game/hero/sitting.ts) | Done: the nearest within 1.4 m (from his feet to its edge); along a bench the nearest place to him, 18 cm in from its ends; he faces away from it on the side he came from |
+| Where his feet go | `standSpot` | Done: from where the sit ends his hips, in his own frame (`seat.hips`, kept in each baked sit) |
+| Any height | `blendForHeight`; moves `sit on a seat of N cm` and `stand up from a seat of N cm`, N = 30, 38, 46, 55 | Done: baked by `scripts/runs/warp-stool.js &seat=` from Mixamo's chair sit and stand; any height between is the two nearest blended frame by frame (they share the recording's timing) |
+| Walking there, turning, sitting, standing | game.ts | **Not yet**: waits for another session's work in game.ts to be committed. As the baked uses do (docs/baked-uses.md): walk to `standSpot`, square up to `facing`, play the blended sit, hold its last pose, and the stand-up on the key again |
+| On the floor, cross-legged | | **Not yet**: see below |
+
+`npm run play -- "?pose&body=hero_base" run=scripts/runs/seat-check.js` checks the three done pieces together: seats
+of four heights (34 to 54 cm, two of them between the heights baked), turned any way, approached from up to 1.3 m. First
+run: in all 24 his hips end **0.0 cm** from the seat's middle at the right height, and the stand-up starts 0.0 cm from
+where the sit ended.
+
+What the rules say of the bakes (judged as a person's; docs/mixamo-keys.md "Sitting on the stool"): every height lands
+0.0 cm on its seat; the sits 49 to 53 of 69 frames broken (the knees swivelled in, the weight behind the feet as he
+lowers, a hand at the seat's edge; at 55 cm also the legs near full stretch as he lowers, 61 frames "reach"), the
+stand-ups 40 to 44 of 147 (a hand at the seat's edge, "-0 cm" readings, the weight leaving the seat). The stool's own
+moves (key G) are the 43 cm ones, kept for trying.
+
+Below about 30 cm (a log on the ground, a low stump) the chair recording is the wrong start (docs/mixamo-keys.md, the
+lift): those are for the floor sit.
+
+## Trying it by hand, on a phone
+
+`?stage&play` (the move stage, src/game/labs/moveStage.ts) has a button for each seat height: 30, 38, the stool's 43,
+the bench's 47, the cross stool's 54 and 55 cm, and `floor` (the lab's floor sit). Each plays him sitting down onto a
+seat drawn at that height, a moment sat, and standing up, blended as the game will blend them (`blendForHeight`);
+`view` turns the camera round him. On a phone: build with `npx vite build --mode phone --outDir scratch/dist-phone-sit`
+and serve with `npx vite preview --outDir scratch/dist-phone-sit --host 0.0.0.0 --port 5183` (`npm run phone` does the
+same on 5182), then `http://<the Mac's address>:5183/?stage&play`. The stage draws him without hair.
+
+## Cross-legged on the floor: what was tried
+
+From the lab's floor sit (`P.preset('sit on the floor')`, his hips 10 cm up) the feet were put under the opposite shins,
+the knees turned out, the hands laid on the knees, judged as a person (`scratch/runs/cross-try.js`, three placings of
+the feet). Each time the hips **turned** (60 to 72°, at their end) and **folded** (to 125°, their end) instead of
+**opening** (the hip's "out" stayed at -5 to 14°, where a person sitting cross-legged has about 40), and the shins
+ended 3 to 7 cm in the other thigh. The lab's way of saying where a knee points does not reach that pose; working it out
+by hand would be rounds of guessing.
+
+**What would end it**: a recording of a person sitting cross-legged (Mixamo has floor sitting idles: docs/hero-moves.md,
+18 December). Read as a lab pose (`readPose`), it is the crossed pose a real body takes; he would get down as the
+lab's floor sit does and be eased into it, and the reverse to stand.
