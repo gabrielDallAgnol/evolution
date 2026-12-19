@@ -146,8 +146,13 @@ Three baked-in texture defects showed close up on the creation screen:
   feathering across UV gutters so dark seam pixels never bleed back. All 6 outfits pass `--strict` with 100% hands,
   98% head, and 2 irises.
 - **Close-up ink outline**: `createInkOutlineMaterial` (`src/engine3d/toonMaterial.ts`) now scales outline extrusion by
-  `clamp(viewDist / 3.5, 0.35, 1.0)`, keeping gameplay/whole-body silhouettes unchanged while preventing a thick black
-  outline blob around the chin and nose in Face close-ups.
+  `clamp(viewDist / 3.8, 0.22, 1.0)`, keeping gameplay/whole-body silhouettes unchanged while preventing a thick black
+  outline blob around the chin, nose and shoulders in Face close-ups.
+- **Tucked-in waists (no split skirts)**: because outfits are painted onto `set_hero_base.glb`'s separated thighs,
+  hanging tunic skirts/aprons split between the legs like painted shorts. `HeroProjector._tuck_view()` and `TUCK_Y` in
+  `tools/paint_outfit.py` replace the skirt band below each outfit's belt (`y ≈ 0.892..0.902`) down to the hem
+  (`y ≈ 0.550..0.655`) with the outfit's own trouser shading sampled just below the hem, adding a subtle belt seam and
+  cast shadow so every outfit wears cleanly tucked-in trousers.
 
 ## Not done yet
 
