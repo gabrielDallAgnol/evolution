@@ -3,20 +3,24 @@
  * the house, the pool it fills, and the bed under both. Everything that asks how high the ground is,
  * or whether a place is wet, asks here. The rest of the land is at height 0.
  *
- * (The stream runs from the north to the south, past the house on its west, and on out of the woods.)
+ * (The stream runs from the north to the south: it begins in the upper pool under the falls at the outcrop
+ * (outcropPlace.ts), passes the house on its west, fills the pool, and goes on out of the woods.)
  */
+
+import { UPPER_POOL } from './outcropPlace';
 
 /** Height of the water's surface: one level for the pool and the stream, so one mirror serves both. */
 export const WATER_Y = -0.12;
 /** The part of the land that is shaped. Nothing outside it is. */
-export const WET_LAND = { x0: -192, x1: -152, z0: -68, z1: 60 };
+export const WET_LAND = { x0: -192, x1: -152, z0: -46, z1: 60 };
 export const POOL = { x: -168, z: 2, rx: 6.6, rz: 5.8 };
 /** How far the bank slopes back from the waterline before the ground is level. */
 export const BANK = 1;
 
 /** The way the stream takes: x, z, and half its width. */
 const COURSE: Array<[number, number, number]> = [
-  [-176, -70, 1.5], [-171, -52, 1.3], [-175.5, -38, 1.5], [-170, -26, 1.25], [-173, -14, 1.35], [-169, -4, 1.7],
+  // (From the upper pool, under the falls: it used to come down from the thicket in the north.)
+  [UPPER_POOL.x, UPPER_POOL.z, 1.2], [-175, -33, 1.4], [-170, -26, 1.25], [-173, -14, 1.35], [-169, -4, 1.7],
   [-168, 3, 2], [-171, 12, 1.6], [-174, 21, 1.35], [-168, 32, 1.4], [-171, 46, 1.4], [-167, 62, 1.6],
 ];
 
@@ -53,13 +57,19 @@ function survey(x: number, z: number): [number, number, number, number] {
     }
   }
   const [px, pz] = [(x - POOL.x) / POOL.rx, (z - POOL.z) / POOL.rz];
-  const pool = (Math.hypot(px, pz) - 1) * Math.min(POOL.rx, POOL.rz);
+  const [ux, uz] = [(x - UPPER_POOL.x) / UPPER_POOL.rx, (z - UPPER_POOL.z) / UPPER_POOL.rz];
+  // The pool by the house, and the upper pool under the falls: the nearer is the one that counts.
+  const lower = (Math.hypot(px, pz) - 1) * Math.min(POOL.rx, POOL.rz);
+  const upper = (Math.hypot(ux, uz) - 1) * Math.min(UPPER_POOL.rx, UPPER_POOL.rz);
+  const pool = Math.min(lower, upper);
   // The two run together without a corner between them.
   const k = 1.6;
   const h = Math.max(k - Math.abs(stream - pool), 0) / k;
   const shore = Math.min(stream, pool) - h * h * k * 0.25 + wobble(x, z);
-  const inPool = smooth((0.8 - pool) / 2.4);
-  const running = (1 - inPool) * 0.62 + 0.05;
+  // Only the pool by the house goes deep. The upper pool is as shallow as the stream, right up to the rock: walking
+  // out of the cave, the hero wades through it under the falls.
+  const inPool = smooth((0.8 - lower) / 2.4);
+  const running = (1 - Math.max(inPool, smooth((0.8 - upper) / 2.4))) * 0.62 + 0.05;
   let height = 0;
   if (shore < 0) height = WATER_Y - 0.34 * smooth((-shore + 0.12) / 1.3) * (1 + 0.25 * Math.sin(x * 2.1 + z * 1.3)) - inPool * 0.8 * smooth((-shore - 0.5) / 4) + 0.34 * smooth(0.12 / 1.3);
   else if (shore < BANK) height = WATER_Y * (1 - smooth(shore / BANK));

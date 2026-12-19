@@ -8,6 +8,7 @@ import { Foliage, v } from './foliage';
 import type { BushPlace } from './food';
 import { plantGround } from './groundCover';
 import { landHeight, onWaterPath, POOL, shoreAt, streamLine, WATER_Y } from './land';
+import { inOutcrop } from './outcropPlace';
 import { rockMaterial } from './rocks/rockMaterial';
 import { makeRock } from './rocks/rocks';
 import type { RockKind } from './rocks/rockShape';
@@ -534,7 +535,8 @@ export function createForest(level: Level): Forest {
   const item = (x: number, z: number, yaw: number, scale: number, tint = new THREE.Color(1, 1, 1), squash = 1): Item => ({
     x,
     z,
-    matrix: new THREE.Matrix4().compose(v(x, landHeight(x, z), z), new THREE.Quaternion().setFromAxisAngle(UP, yaw), v(scale, scale * squash, scale)),
+    // (In the outcrop's rock there is nothing: made of no size, so the luck the rest of the woods grow by is not moved.)
+    matrix: new THREE.Matrix4().compose(v(x, landHeight(x, z), z), new THREE.Quaternion().setFromAxisAngle(UP, yaw), inOutcrop(x, z, 0.3) ? v(0, 0, 0) : v(scale, scale * squash, scale)),
     color: tint,
   });
 

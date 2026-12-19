@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { splitForRays } from './raySplit';
 import type { Fruit } from './food';
 import { depthAt, landHeight, onWaterPath, POOL, shoreAt, WET_LAND } from './land';
+import { inOutcrop } from './outcropPlace';
 
 /**
  * The first part of the game: an old house in a clearing, and the woods round it (X and Z across
@@ -374,7 +375,8 @@ export function buildLevel({ trials = false } = {}): Level {
     // None in the water or on its banks, nor between the yard and the pool. (Taken out afterwards, so that the rest of the woods stand as they did.)
     for (let i = trees.length - 1; i >= 0; i--) {
       const t = trees[i];
-      if (shoreAt(t.x, t.z) > 1.1 + t.radius && !onWaterPath(t.x, t.z)) continue;
+      // (Nor in the outcrop's rock, or so near its face that the crown would be in it.)
+      if (shoreAt(t.x, t.z) > 1.1 + t.radius && !onWaterPath(t.x, t.z) && !inOutcrop(t.x, t.z, 1.5 + t.radius)) continue;
       blockers.splice(blockers.indexOf(t.blocker), 1);
       trees.splice(i, 1);
     }

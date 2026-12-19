@@ -1,0 +1,58 @@
+# The outcrop, the falls and the upper pool
+
+Step 3 of [episodes-one-and-two.md](episodes-one-and-two.md), built 19 December 2026. The rock the hero walks out
+of at the start of the game: a crescent of rock at the north end of the stream, about 45 m from the house, a small
+falls over its middle into a shallow pool, and the cave's mouth behind the falls.
+
+## Where it is
+
+| File | What |
+|---|---|
+| `src/game/world/outcropPlace.ts` | Where everything is: `OUTCROP`, `FALLS`, `UPPER_POOL`, `MOUTH`, `faceZ(x)`, `inOutcrop(x, z, margin)`. Plain numbers, imported by the land, the trees, the woods and the animals |
+| `src/game/world/outcrop.ts` | The feature (`outcrop` in `featureList.ts`): the wall, the rocks on it, the falls and their spray, the trees on top, what is solid, the sound, the place name |
+| `src/game/world/land.ts` | The upper pool, and the stream starting from it |
+| `scripts/runs/outcrop.js`, `outcrop-walk.js` | Pictures from four places; walking at the face |
+
+## How it is made
+
+- **The wall** is one surface (`wallGeometry`): column by column along the crescent, up the face, over the top and
+  down the back into the ground. The face is beds of stone about a metre thick, uneven and a little tilted, each in
+  blocks that stand in or out, with shallow joints (`faceOut`). Its height drops at the ends and down to the falls' lip
+  at the notch (`wallHeight`). It is painted with the rock material (rocks.md): moss on what is level, so the top is green.
+- **The mouth** is cut into the face at its foot, 2.6 m back, darker the further in (the vertex colour). It is closed:
+  the solid boxes go across it until the cave is built (step 4).
+- **The rocks on it** are the rocks made in code (`PIECES`): pillars either side of the mouth, big ledges at the foot
+  either side of the pool and on the top (the owner liked the first version, built only of big rocks), broken pieces
+  on the skyline, boulders at the ends, stones fallen by the pool.
+- **The falls** are a strip from the lip, out at about 1.2 m/s and falling freely, wider as they fall; drawn as bands
+  of white over a pale green-blue that run down faster lower, thin and broken at the edges. As wide as the mouth and a
+  little more (2.7 m): a curtain the hero walks out through. Spray goes up where they land, and the pool is stirred there.
+- **The upper pool** reaches in under the face, so there is water from the mouth outward, edge to edge. It is as
+  shallow as the stream (0.2 to 0.4 m; the hero wades to 0.62): walking out of the cave, he wades through it.
+- **Trees on top** are the woods' own models, rooted where a ray down meets the wall, once the woods have loaded.
+- **Solid**: boxes along the face, to its line and a little in front, for walking and the camera; the big rocks at
+  the foot by their own size. The hero stops about 0.8 m from the face's line.
+- **Nothing grows in the rock**: trees are taken out of it (`level.ts`), the woods' small things there are drawn at no
+  size (`forest.ts`), and animals do not walk or drink there (`needs.ts`).
+- **Sound**: the cliff's falls sound, heard as a small fall (`audio.cliff` at 1.7 times the distance).
+
+## What was tried
+
+1. **Built only of big rocks** (ledges, pillars, slabs): read as a pile of loaves with sky between them, and the water
+   seemed to come out of the air. The owner liked how big the rocks were.
+2. **One wall surface** with beds and blocks: a rock face. First drawn black (the triangles faced inward); then the beds
+   read as planks (made uneven and tilted) and the joints as black slots (made shallower, and the blocks step less).
+3. **The wall, with big rocks on it, and trees on top**: what is built.
+
+## Checks
+
+`?verify` reports as before the outcrop (13 of 29, the same findings), the creature check passes. A first version that
+changed the stream's course and took the trees out of the rock moved the woods' luck: a stump came onto the check's
+running path, and the hero's foot went 34 cm into its roots. (See *Next*.)
+
+## Next
+
+- The cave inside, through the mouth (step 4).
+- Getting wet walking through the falls (the wetness system: the falls as rain, in a box).
+- The painted skins from Gemini for the wall (rocks.md).
+- The woods' luck in streams of their own, so a change to the land does not move every bush and stump after it.

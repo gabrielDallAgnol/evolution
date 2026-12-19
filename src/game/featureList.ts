@@ -1,6 +1,7 @@
 import type { FeatureDef } from './features';
 import { horizonFeature } from './world/horizon';
 import { smallLifeFeature } from './world/smallLife';
+import { outcropFeature } from './world/outcrop';
 import { impactWordsFeature } from './combat/impactWords';
 import { readerFeature } from './reader/reader';
 
@@ -14,4 +15,5 @@ export const FEATURES: readonly FeatureDef[] = [
   smallLifeFeature,
   impactWordsFeature,
   readerFeature,
+  outcropFeature,
 ];

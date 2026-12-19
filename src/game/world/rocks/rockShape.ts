@@ -44,7 +44,7 @@ const RECIPES: Record<RockKind, Recipe> = {
   // Tall and broken: stands up out of the ground, for the outcrop's foot and the cave's mouth.
   pillar: { size: [1.3, 3.2, 1.2], detail: 22, cuts: 9, cutDepth: [0.5, 0.8], lumps: 0.04, grain: 0.01, layers: 5, layerStep: 0.03, cracks: 1, crackDepth: 0.04, base: 0.2 },
   // A wide piece of wall, in beds: the outcrop and the inside of the cave are built of these.
-  ledge: { size: [4, 2.2, 1.8], detail: 26, cuts: 10, cutDepth: [0.5, 0.8], lumps: 0.018, grain: 0.008, layers: 4, layerStep: 0.07, cracks: 1, crackDepth: 0.045, base: 0.25 },
+  ledge: { size: [4, 2.2, 1.8], detail: 26, cuts: 14, cutDepth: [0.42, 0.72], lumps: 0.014, grain: 0.008, layers: 4, layerStep: 0.07, cracks: 1, crackDepth: 0.045, base: 0.25 },
 };
 
 export const ROCK_KINDS = Object.keys(RECIPES) as RockKind[];

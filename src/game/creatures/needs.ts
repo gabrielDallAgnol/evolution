@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { inOutcrop } from '../world/outcropPlace';
 import type { Food, Fruit } from '../world/food';
 import { landHeight, POOL, shoreAt, streamLine, WATER_Y } from '../world/land';
 import { FOREST, type Body, type Level } from '../world/level';
@@ -71,7 +72,7 @@ export function createWants(level: Level, food: Food): Wants {
       if (shoreAt(px, pz) < 0) continue;
       const [gx, gz] = [shoreAt(px + 0.1, pz) - shoreAt(px - 0.1, pz), shoreAt(px, pz + 0.1) - shoreAt(px, pz - 0.1)];
       const g = Math.hypot(gx, gz);
-      if (g < 0.05 || Math.hypot(px - FOREST.x, pz - FOREST.z) > 48) return;
+      if (g < 0.05 || Math.hypot(px - FOREST.x, pz - FOREST.z) > 48 || inOutcrop(px, pz, 1)) return;
       const s = { x: px, z: pz, nx: -gx / g, nz: -gz / g };
       // (No stone where it would stand, or at its nose.)
       const free = level.blockers.every((b) => Math.hypot(Math.max(b.x0 - (px - s.nx * 0.35), 0, px - s.nx * 0.35 - b.x1), Math.max(b.z0 - (pz - s.nz * 0.35), 0, pz - s.nz * 0.35 - b.z1)) > 0.42);
@@ -92,7 +93,7 @@ export function createWants(level: Level, food: Food): Wants {
     for (let j = 0; j < SIDE; j++) {
       for (let i = 0; i < SIDE; i++) {
         const [x, z] = [CORNER.x + (i + 0.5) * CELL, CORNER.z + (j + 0.5) * CELL];
-        if (shoreAt(x, z) < 0.3 || Math.hypot(x - FOREST.x, z - FOREST.z) > 50) cells[j * SIDE + i] = 1;
+        if (shoreAt(x, z) < 0.3 || Math.hypot(x - FOREST.x, z - FOREST.z) > 50 || inOutcrop(x, z, 0.5)) cells[j * SIDE + i] = 1;
       }
     }
     const room = radius + 0.12;

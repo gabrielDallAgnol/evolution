@@ -78,6 +78,7 @@ rest of the game goes on.
 |---|---|
 | `horizon` (the mountains) | `src/game/world/horizon.ts` |
 | `smallLife` (butterflies, dragonflies, falling leaves) | `src/game/world/smallLife.ts` |
+| `outcrop` (the rock, falls and upper pool at the head of the stream; [outcrop.md](outcrop.md)) | `src/game/world/outcrop.ts` |
 | `impactWords` (drawn manga sound effects over hits; [impact-words.md](impact-words.md)) | `src/game/combat/impactWords.ts` |
 | `reader` (the e-reader, experience, levels, points: [reader.md](reader.md)) | `src/game/reader/reader.ts` |
 

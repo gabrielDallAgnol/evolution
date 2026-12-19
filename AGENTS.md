@@ -243,6 +243,7 @@ tools/image_to_3d.sh hero_base 1234 384 "front back left right"
 - [docs/interactions.md](docs/interactions.md): how the hero takes, holds and uses things: mass and strength, the posture it asks for, and uses written as key poses. Read it before adding a new thing to pick up or use.
 - [docs/loading.md](docs/loading.md): the loading screen, `npm run load-time`, and what makes the start slow.
 - [docs/playing-on-a-phone.md](docs/playing-on-a-phone.md): playing on a phone over Wi-Fi, the touch controls, light quality and the performance report.
+- [docs/outcrop.md](docs/outcrop.md): the outcrop at the head of the stream, its falls over the cave's mouth, the shallow upper pool, and how they are made.
 - [docs/rocks.md](docs/rocks.md): rocks made in code: the shapes, the paint, the skin to come from Gemini, and the rock lab.
 - [docs/water.md](docs/water.md): the pool, the stream and the rain: how they are made, how deep the hero wades, and what swimming will need.
 - [docs/house-building.md](docs/house-building.md): building for the house: books as the only screen, step-by-step making, free placing by the hero, the first book (Simple Furniture, built: stool and low table), and how to have the book's ink drawings made.
