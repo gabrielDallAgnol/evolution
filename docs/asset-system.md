@@ -80,7 +80,7 @@ The house is built to be upgraded for the whole game, in three independent ways.
 
 **Changed on 13 December 2026: it is built by hand.** A part of the house is not bought and swapped; the hero carries each big piece to it and puts it in place. So a part that can be built or mended is delivered in pieces, with a `slot_<n>` point for each, in the order they go in. Expansions stay fixed ones; furniture is to be placed freely.
 
-The first house is working: `home/house_shack.glb`, one poor room of short logs, made from the trees' own paint by `tools/blender/build_shack.py` and run by `src/game/house.ts`.
+The first house is working: `home/house_shack.glb`, one poor room of short logs, made from the trees' own paint by `tools/blender/build_shack.py` and run by `src/game/home/house.ts`.
 
 | | |
 |---|---|

@@ -190,6 +190,123 @@ not where the hero could walk to. The hands at the house want the reach to stop 
 3. Give it a number and put it in the report, so the next body is checked for it without anyone
    having to look.
 
+## The skin in a crouch: why eating and drinking look like clay
+
+Measured on 15 December 2026 with `npm run play -- run=scripts/runs/skin-strain.js`, on `Hero_clean_Mesh`
+(19,825 vertices, 21,148 triangles). The script skins the body on the CPU every sixth frame and counts the
+triangles whose area falls under half of the bind pose's or goes over 1.6 times, by the bone each follows most.
+
+| | crushed (< ½ area) | stretched (> 1.6×) | where, over standing still |
+|---|---|---|---|
+| standing still | 194 | 257 | armpits and shoulders (the bind pose has the arms straight out) |
+| eating from a bush | 628 | 829 | thighs +205 / +164, shins +111 / +93, right hand +105, lower spine +96, hips +53 |
+| drinking at the pool | 806 | 995 | thighs +334 / +330, lower spine +169, hips +113, shins +113 / +96 |
+
+So the clay look is the skin, not the animation's angles: every joint stays inside its range, but in a crouch
+the hips, thighs and belly fold into one another. Listing the bones each crushed triangle follows showed why:
+much of the skin round the hips followed **the left thigh, the pelvis and the right thigh at once**. The trousers
+are one closed shell across the crotch, so Blender's bone heat (`skin()` in `tools/blender/rig_for_mixamo.py`)
+let each thigh pull the far side of the body; in a squat the thighs turn apart and tear that skin between them.
+Bone heat also spreads each bone wide, and a linear blend over a wide band loses volume as the joint folds.
+
+### What was tried
+
+Scored on four poses taken from the game (standing, eating low, drinking low, drinking with the hand up), as the
+crushed and stretched triangles of the three moving poses added up. 4,419 to start with.
+
+| Tried | Total | |
+|---|---|---|
+| Dual-quaternion skinning (in the shader) | 5,585 | Crushes less, but bulges the joints out much more with weights this wide. A 25/75 mix: 4,520. Taken out again. |
+| Smoothing the weights, 5 to 60 rounds | 5,678 to 7,788 | Wider bands: worse. |
+| Half-joint helper bones at hips, knees, spine, elbows | 4,394 to 5,010 | Nothing at the hips (the crushed skin is not where hips and thigh share), worse at the knees. |
+| Sharpening the weights (each to the power 1.5, then renormalised) | 3,780 | Narrower bands. |
+| A leg's weight on the far side of the middle given to the near thigh | 4,196 | |
+| **Both: far-side legs to the near thigh, then sharpen 1.5** | **3,431** | **In use**: `tidySkinWeights` in `src/game/hero/skinWeights.ts`, as each body loads. |
+
+The weights in the hero's own file (`?body=file`) were measured as a possible donor: they are worse (drinking:
+1,560 crushed), so there was nothing good to copy from.
+
+With the tidied weights, the most crushed at once (the animation check's measure): eating 455, drinking 397, as
+against 628 and 803. `?verify` now fails a scenario over 550 (`SKIN_CRUSHED_LIMIT`); with the weights as built
+(`?rawweights`) it fails five: picking up from the ground 816, lifting a log 704, putting it down 747, drinking
+802 and 882.
+
+The posture asked the most of the skin that any posture could: a full squat with the back bent too. How the body
+goes down to a thing now depends on its weight: see [interactions.md](interactions.md).
+
+### Still to do
+
+- The tidying belongs in the build (`build_tier.py`), with the count in the body report, so a body is checked
+  before it ever reaches the game. It runs at load for now because that could be measured on the game's own poses
+  at once.
+- The front of the hip and the back of the knee still crush in a deep squat, as skin does. Corrective shapes, or
+  helper bones with weights made for them (not moved over from the old ones, as was tried), are the next step.
+
+## A body of other proportions
+
+*17 December 2026.* The hero was built about 3.5 heads tall, with legs and arms about 70% of a person's, and every
+source of motion (Mixamo, CMU, Uthana, the gait from real people) assumes a person's proportions. Squats crushed the
+skin, forearms went into shins, and a run looked as if he were sitting. So a new base body was drawn at about
+6.25 heads, and the skeleton made to fit it.
+
+| | Old hero | hero_base | A person |
+|---|---|---|---|
+| Heads tall | 3.5 | about 6.25 | 7 to 7.5 |
+| Hip joints, of the height | 0.40 | 0.50 | about 0.50 |
+| Knees | 0.23 | 0.265 | about 0.285 |
+| Shoulder to wrist | 0.23 | 0.30 | about 0.33 |
+
+**The drawing.** Gemini would not draw these proportions, from numbers (pixel landmarks), from an edit ("make the
+head 25% smaller" changed 1% of the pixels) or with the hero's picture attached (which pulls back to the big head).
+Its sheet was corrected instead, by measure:
+
+- `tools/sheet/reproportion.py`: per view, the head scaled about the neck (blending to 1 through the neck), bands of
+  the legs stretched (thigh and shin apart: Gemini draws the shins long), then the figure fitted to its quarter.
+- `tools/sheet/arms.py`: each arm lifted off along its outline, stretched along its own line, the hand carried with it,
+  and what was behind filled in from each side.
+- `tools/sheet/mannequin.py <heads> <out.png>`: a plain mannequin sheet at that many heads, to attach as a body to
+  follow.
+
+The result is `public/assets/reference/hero_base/` (the sheet, and the four views); `tools/check_turnaround_sheet.py`
+passes it.
+
+**The skeleton.** `build_tier.py --fit-skeleton` (with `--name hero_base --bare-wrists`):
+
+1. Finds every joint on the shape, not only the arms (`fit_body_joints`): the hip joints at 0.50 of the height (the
+   generated shape fills in between the thighs below the drawn crotch, at 0.42, so that is only where the legs part),
+   knees at 0.265, ankles at 0.047; spine shares between hips and neck as the old table had them; the arm's joints
+   where the drawing has them. Each is centred in the body's own cross-section there. The head turns over the neck,
+   not in the middle of the face.
+2. Rigs and weights the body to those joints, and straightens the arms to the T-pose.
+3. Writes `public/assets/armour/set_<name>.joints.json`: each joint, in the body's space as the game reads it.
+4. Moves the hero's skeleton onto them (`refit_skeleton`): each bone moved whole, so it keeps its direction and roll
+   (clips turn bones in their own frames); the fingers move with the hand, and the hero's hands, which every body
+   takes, are carried out to the new wrists (+15 cm out and +14 cm up on hero_base). Without this they were grafted
+   at the old wrists, cutting the forearm short.
+5. Writes `raw/<name>_rigged_for_mixamo.fbx`: the body on that skeleton, to upload to Mixamo.
+
+**In the game** (`src/game/hero/bodySkeleton.ts`), `?body=hero_base` picks the body. As the hero's file loads, before
+the animator measures anything, the skeleton's joints are moved to the file's, each bone keeping its orientation;
+the clips, which carry a position for every bone, get the new ones, and the hips' travel is scaled by how much
+higher they stand (1.25). The speeds at which a recorded stride keeps its feet still (`CLIP_SPEED`) grow with the
+legs. With no joints file (the hero now), nothing changes: `check=moves` gives the same numbers to the digit.
+
+`npm run play -- "?lab&body=hero_base" run=scripts/runs/body-look.js size=700x700` shows it standing, walking and
+running from the side; `play` passes `body=` on to `check=`.
+
+**What the checks say** (`npm run play -- "?body=hero_base" check=moves`), with the old Mixamo walk and run:
+
+| | Old hero | hero_base |
+|---|---|---|
+| Running, usual slide | 2.8 cm | 3.2 cm |
+| Walking, usual slide | 2.9 cm | 16.8 cm (limit 4) |
+| Running, under the ground | 2.1 cm | 4.5 cm (limit 2.5) |
+
+The walk recorded for the old legs, stretched over these, does not plant its feet: no single speed helps (scaled by
+1.0 to 1.8 it slid 8 to 33 cm, best near 1.2), and measuring each clip's standstill speed on the skeleton did worse
+than scaling by the legs (walk 23 cm). A walk and run recorded for this body (Mixamo, from the file above) are the
+answer; measure their standstill speeds when they come.
+
 ## Not covered yet
 
 - **A wrist turned a long way.** All of a hand's turn about the arm is taken up at the wrist,
@@ -198,3 +315,76 @@ not where the hero could walk to. The hands at the house want the reach to stop 
 - **Elbows, shoulders, knees and neck** are looked at in the lab but have no numbers in the
   report.
 - **The report's limits** come from one body.
+
+### Real people's walk and run on the new body (`?gait`, 17 December 2026)
+
+`?gait` (with `?body=hero_base`) replaces the walk and run with loops cut from CMU recordings (default 16_15 walk,
+16_35 run; `?gait=16_15@1,16_35@0.6` picks others), converted onto the skeleton *after* it is moved to the body,
+so the stride is that body's. `src/game/hero/gaitClips.ts` cuts one stride where the end pose is closest to the start,
+takes the travel out, turns it straight ahead, and starts it with the left foot furthest forward a quarter in
+(where the game sounds the left step). The speed at which its planted foot stands still is measured from the
+stride, and replaces CLIP_SPEED for it. `npm run play -- "?body=hero_base&gait" check=moves` passes it through.
+
+Usual slide on the soles, cm (limit 4):
+
+| Move | hero_clean, old clips | hero_base, old clips | hero_base, `?gait` |
+|---|---|---|---|
+| Walking | 2.9 | 18.5 | 3.6 |
+| Running | 2.8 | 3.3 (4.5 under) | 2.8 |
+| Walk, run, walk | 2.9 | 9.8 | 4.8 |
+| Walking in a circle | 8.7 | 28.1 | 5.2 |
+| Running in a circle | 7.4 | 10.0 | 4.3 |
+
+Turning on the spot and punching slide 16–50 cm on every body: an old fault of those moves, not of the body.
+
+**A bug this found:** `refitSkeleton` moved the joints after the mixer had kept their old places to give back
+wherever no playing clip sets them. A stand with no positions in it then had the old legs, 20 cm short, and the
+new body stood 20 cm in the air. It now lets go of the mixer's kept places before moving anything. Earlier
+hero_base numbers measured before that (walking 16.8) were taken partly with floating feet.
+
+Mixamo was not tried: the account had been signed out.
+
+Other walks tried with the 16_35 run (usual slide, cm: walking / walk-run-walk / walking in a circle / running in a circle):
+16_16 3.1 / 4.2 / 5.9 / 2.5; 07_01 6 / 3 / 1.4 / 4.4; 08_01 3.9 / 12.7 / 8.2 / 2.5; 16_21 4.9 / 6 / 4.1 / 5.7;
+02_01 10 / 6 / 3.3 / 3.3; 16_31 14.8 / 13.4 / 11.1 / 4. None is better everywhere than 16_15, which stays. Taking the
+planted foot's creep in the recording off the speed made 16_15 worse (walking 8.9) and helped no other clearly: the
+game's foot placing (STEP_WIDTH, stride lengthening in heroAnimator.ts) changes the planted foot after the clip, so
+the speed wants measuring in the game, not in the recording. A tool that would end this guessing: play each loop
+at a row of speeds in `?moves` and keep the one where the planted sole stands still.
+
+### The streaks on the new body's legs (17 December 2026)
+
+Two different things, told apart by hiding the ink outline (`_outline` meshes) in the lab:
+
+- **The line down the shin** was the game's ink outline showing through a crease in the generated mesh. It went
+  with the knee bar (below), since the paint no longer changes there.
+- **The bar across the side of each knee** was in the texture. From the side the arm hangs over the body, so the side
+  drawings are kept off a strip where the arm hangs. That strip was placed by the old hero's arm
+  (`rig_for_mixamo.SIDE`) and ended at 38 cm, under hero_base's knee. Above it the paint came from the front and back,
+  below it from the sides: a hard line. With `--fit-skeleton` the strip now follows the drawing's own arm
+  (BODY_JOINTS: it ends at 57 cm, above the knee), and the side drawings come back over 8 cm under it (ARM_FADE).
+  The wrist fade for `--bare-wrists` also uses the drawing's own arm now.
+- Also added, and found **not** to be the cause: the ink drawn inside a side drawing's outline (the near leg's back
+  edge, the arm, the hand) is painted over before projecting (`drop_inner_ink`). It is kept as it removes about
+  6,700 pixels of ink that would otherwise land wherever a side drawing paints.
+
+Still there: reddish marks on the side of the upper arms, and a dark patch on the side of the face.
+The old body is kept in `evolution-3d/backup/`.
+
+### The run limped (17 December 2026)
+
+The first `?gait` run (16_35, a jog) never closed into a loop: its best stride ended 5.1 (sum of joint angles,
+radians) from where it began, against 1.2 to 2 for other recordings. Closing it by force kept the left foot within
+19 cm of the ground while the right rose 36 (the actor lifted both about 35 cm): a limp. The run is now 09_01, which
+closes at 1.2 and lifts the feet 46 and 39 cm. `gaitClips.ts` now warns in the console when a stride does not close
+(gap over 3). Moves on hero_base with 09_01, usual slide cm: running 2.8 (worst 11.3, was 20.5), running in a circle
+1.5, running about turn 5.8, walk-run-walk 7.1 (was 4.8: the two loops' rhythms now differ more).
+
+Recorded runs, as loops on hero_base: 09_01 2.86 m/s, gap 1.18; 09_05 2.80, 1.42; 09_02 2.82, 3.00; 16_55 2.66, 2.01
+(feet lift only 20 cm in the loop); 35_17 2.48, 0.93; 35_22 2.78, 1.67; 02_03 2.21, 1.41; 16_36 2.21, 1.38. In
+every one the hands swing from about level with the hip joint to 30–50 cm ahead of it: the forward carried arms
+are how people run, not a fault of the conversion (`?noclear` changes nothing).
+
+Every recording here runs at 2.2 to 2.9 m/s; the game's run is 4.6, so the clip is played about 1.6 times as fast
+(the stride drawn out 1.3 times, the steps 1.2 times quicker). A faster recorded run, or a slower game run, would
+need less stretching.

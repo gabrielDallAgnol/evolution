@@ -1,5 +1,7 @@
 # Story and world: the main ideas
 
+**19 December 2026: the opening, the books and levels are being changed.** He wakes in a cave with an e-reader, earns levels and buys books; the cliff and valley go. See [episodes-one-and-two.md](episodes-one-and-two.md), which wins where the two disagree.
+
 Agreed with the owner up to 14 December 2026, unless marked open or proposed. Where an older document disagrees, this one wins. None of it is built yet except the house, the forest, and the first slimes, horned rabbits and boar, which do no harm yet.
 
 ## The feeling

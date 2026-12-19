@@ -1,6 +1,6 @@
 # The songbird
 
-`public/assets/creatures/bird.glb`, built 14 December 2026 from the drawings in `public/assets/reference/bird/`. Five live round the yard and the wood's edge, moved by `src/game/bird.ts`. One alone: http://localhost:5173/?creature=bird.
+`public/assets/creatures/bird.glb`, built 14 December 2026 from the drawings in `public/assets/reference/bird/`. Five live round the yard and the wood's edge, moved by `src/game/creatures/bird.ts`. One alone: http://localhost:5173/?creature=bird.
 
 | | |
 |---|---|

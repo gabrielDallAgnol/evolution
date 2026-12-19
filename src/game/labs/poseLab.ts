@@ -1,0 +1,1309 @@
+/**
+ * The pose lab: `?pose`.
+ *
+ * The hero's own body alone on a floor, put in a pose by hand. Drag a white dot (hips, chest, head, a hand, its
+ * fingers, an elbow, a foot, its toes, a knee) and the body follows as far as the rules of poseRig.ts let it: joint ranges, folds, reach,
+ * no limb inside the body or the ground, balance, strength. What stopped it is written at the right. Each joint
+ * wears a spot that goes from green to red with its stress: the turning force gravity asks of it over its strength,
+ * or how far it is from where a person keeps that joint at ease, whichever is more. On the floor are what he stands on and the point under
+ * his centre of mass.
+ *
+ * Nothing is animated and no clip is played: every pose is solved from where the dots are.
+ *
+ * From a script: `__POSE__` (see the end of this file).
+ */
+import * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { addDaylight, setPicture, SUN_OFFSET } from '../world/daylight';
+import { loadBodyGlb } from '../assets';
+import { tidySkinWeights } from '../hero/skinWeights';
+import { SkinStrain } from './skinStrain';
+import { BODY_LIMITS, TWO_HAND_HOLD } from '../hero/bodyModel';
+import { PoseRig, SEAT_FRONT, badness, clonePose, lerpPose, type Broken, type Pose, type Reading } from './poseRig';
+import { SkinInside } from './poseSkin';
+
+const DEG = THREE.MathUtils.RAD2DEG;
+const PRESETS = ['stand', 'squat', 'bend', 'reach up', 'reach forward', 'one leg', 'sit', 'sit on the floor', 'take from the floor'];
+
+interface Handle {
+  name: string;
+  /** The bone the dot sits on. */
+  bone: string;
+  /** Change the pose so that the dot would be at `point`. */
+  pull: (pose: Pose, point: THREE.Vector3, rig: PoseRig) => void;
+  dot: THREE.Mesh;
+}
+
+export async function startPoseLab(): Promise<void> {
+  document.getElementById('app')?.remove();
+  document.getElementById('toast')?.remove();
+  document.title = 'Pose lab';
+  document.body.style.cssText = 'margin:0;overflow:hidden;background:#8f96a3';
+  const font = 'font:13px/1.35 ui-monospace,Menlo,monospace;color:#fff';
+  const bar = document.createElement('div');
+  bar.id = 'pose-bar';
+  bar.style.cssText = `position:fixed;left:0;top:0;padding:8px;display:flex;flex-direction:column;gap:6px;${font};z-index:2;max-width:330px;user-select:none;text-shadow:0 1px 2px #0008`;
+  const panel = document.createElement('div');
+  panel.id = 'pose-panel';
+  panel.style.cssText = `position:fixed;right:0;top:0;bottom:0;width:min(380px,46vw);padding:10px;box-sizing:border-box;overflow:auto;background:#1c2028e0;${font};z-index:2`;
+  document.body.append(bar, panel);
+
+  const body = await loadBodyGlb('armour/set_hero_clean.glb');
+  if (!body) {
+    bar.textContent = 'The hero body (public/assets/armour/set_hero_clean.glb) could not be loaded.';
+    return;
+  }
+  body.traverse((o) => {
+    const m = o as THREE.SkinnedMesh;
+    if (!m.isSkinnedMesh) return;
+    tidySkinWeights(m);
+    m.castShadow = true;
+    m.frustumCulled = false;
+  });
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  setPicture(renderer);
+  renderer.domElement.style.cssText = 'display:block';
+  document.body.appendChild(renderer.domElement);
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x8f96a3);
+  const sun = addDaylight(scene);
+  sun.target.position.set(0, 0.8, 0);
+  sun.position.copy(sun.target.position).add(SUN_OFFSET);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(12, 12), new THREE.MeshStandardMaterial({ color: 0x767d6c, roughness: 1 }));
+  floor.rotation.x = -Math.PI / 2;
+  floor.receiveShadow = true;
+  const grid = new THREE.GridHelper(12, 120, 0x4c5246, 0x686e5f);
+  grid.position.y = 0.001;
+  scene.add(floor, grid, body);
+
+  const rig = new PoseRig(body);
+  const strain = new SkinStrain(rig.mesh);
+  const skin = new SkinInside(rig.mesh);
+  let pose = rig.pose;
+  let enforce = true;
+  /** The rest of the body goes where it is least stressed as a dot is dragged; what was dragged itself stays put. */
+  let follow = true;
+  const placed = new Set<string>();
+  rig.cap = 0.7;
+  const isPlaced = (name: string) => placed.has(name) || (name === 'left hand' && !pose.hang[0]) || (name === 'right hand' && !pose.hang[1]);
+
+  // ----- The view -----
+  const camera = new THREE.PerspectiveCamera(30, 1, 0.05, 60);
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.target.set(0, 0.8, 0);
+  /** Look from a place, at the middle of him or at a place given: `view(x, y, z, tx, ty, tz)`. */
+  const lookFrom = (x: number, y: number, z: number, tx = 0, ty = 0.8, tz = 0) => {
+    camera.position.set(x, y, z);
+    controls.target.set(tx, ty, tz);
+    controls.update();
+  };
+  lookFrom(2.6, 1.3, 3.6);
+  const fit = () => {
+    const w = Math.max(200, window.innerWidth - panel.offsetWidth);
+    renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    renderer.setSize(w, window.innerHeight);
+    camera.aspect = w / window.innerHeight;
+    camera.updateProjectionMatrix();
+  };
+  fit();
+  window.addEventListener('resize', fit);
+
+  // ----- What is drawn over the body -----
+  const over = (color: number, opacity: number) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthTest: false, depthWrite: false });
+  const ball = new THREE.SphereGeometry(1, 20, 14);
+  const spots = new Map<string, THREE.Mesh>();
+  const spotFor = (name: string) => {
+    let spot = spots.get(name);
+    if (!spot) {
+      spot = new THREE.Mesh(ball, over(0x44cc44, 0.8));
+      spot.renderOrder = 5;
+      scene.add(spot);
+      spots.set(name, spot);
+    }
+    return spot;
+  };
+  const stressColor = (s: number) => (s > 1 ? new THREE.Color(0xd020c0) : new THREE.Color().setHSL(0.33 * (1 - Math.min(1, s)), 0.9, 0.48));
+
+  const chestBone = () => rig.bone('Spine2');
+  const chestBack = () => chestBone().getWorldQuaternion(new THREE.Quaternion()).invert();
+  const hand = (k: number) => (p: Pose, at: THREE.Vector3) => {
+    p.hang[k] = false;
+    p.aim[k] = false;
+    p.handWorld[k].copy(at);
+    p.hand[k].copy(chestBone().worldToLocal(at.clone()));
+  };
+  const elbow = (k: number, side: string) => (p: Pose, at: THREE.Vector3, r: PoseRig) => {
+    const way = at.clone().sub(r.at(`${side}Arm`).lerp(r.at(`${side}Hand`), 0.5));
+    if (way.length() > 0.02) p.elbow[k].copy(way.normalize().applyQuaternion(chestBack()));
+  };
+  const foot = (k: number) => (p: Pose, at: THREE.Vector3, r: PoseRig) => {
+    p.foot[k].copy(at);
+    // Near the ground it is on the ground.
+    if (p.foot[k].y < r.ankleUp + 0.025) p.foot[k].y = r.ankleUp;
+  };
+  const knee = (k: number, side: string) => (p: Pose, at: THREE.Vector3, r: PoseRig) => {
+    const way = at.clone().sub(r.at(`${side}UpLeg`).lerp(r.at(`${side}Foot`), 0.5));
+    if (way.length() > 0.02) p.knee[k].copy(way.normalize());
+  };
+  const fingers = (k: number, side: string) => (p: Pose, at: THREE.Vector3, r: PoseRig) => {
+    const way = at.clone().sub(r.at(`${side}Hand`));
+    if (way.length() > 0.02) p.palm[k].copy(way.normalize().applyQuaternion(r.bone(`${side}ForeArm`).getWorldQuaternion(new THREE.Quaternion()).invert()));
+  };
+  // Turning a foot turns the knee with it: the leg turns at the hip.
+  const toes = (k: number) => (p: Pose, at: THREE.Vector3, r: PoseRig) => {
+    const way = at.clone().sub(p.foot[k]);
+    if (Math.hypot(way.x, way.z) < 0.03) return;
+    const turn = Math.atan2(way.x, way.z) - r.footWay[k];
+    p.knee[k].applyAxisAngle(new THREE.Vector3(0, 1, 0), turn - p.footTurn[k]);
+    p.footTurn[k] = turn;
+  };
+  const made: Array<Omit<Handle, 'dot'>> = [
+    { name: 'hips', bone: 'Hips', pull: (p, at) => p.hips.copy(at) },
+    {
+      name: 'chest',
+      bone: 'Neck',
+      pull: (p, at, r) => {
+        const u = at.clone().sub(p.hips);
+        const lean = Math.atan2(u.z, u.y);
+        p.side = Math.atan2(u.x, Math.hypot(u.y, u.z));
+        // The pelvis goes with the lean as far as the hips let it; past that the back rounds by itself. Worked out
+        // from where the dot is asked to be and not from the pose he is in, so that it comes out the same each time.
+        const hipsStop = (with_: number) => {
+          const tried = clonePose(p);
+          [tried.lean, tried.curl] = [with_, 0];
+          return r.read(tried).broken.some((b) => b.rule === 'range' && / hip /.test(b.text));
+        };
+        let far = lean;
+        if (lean > 0 && hipsStop(lean)) {
+          let [lo, hi] = [Math.min(0, lean), lean];
+          for (let n = 0; n < 6; n++) {
+            const mid = (lo + hi) / 2;
+            if (hipsStop(mid)) hi = mid;
+            else lo = mid;
+          }
+          far = lo;
+        }
+        r.solve(pose);
+        [p.lean, p.curl] = [far, Math.min(0.85, (lean - far) * 1.6)];
+      },
+    },
+    {
+      name: 'head',
+      bone: 'HeadTop_End',
+      pull: (p, at, r) => {
+        const v = at.clone().sub(r.at('Neck')).applyQuaternion(chestBack());
+        p.nod = Math.atan2(v.z, v.y);
+        p.tilt = Math.atan2(v.x, Math.hypot(v.y, v.z));
+      },
+    },
+    { name: 'left hand', bone: 'LeftHand', pull: hand(0) },
+    { name: 'right hand', bone: 'RightHand', pull: hand(1) },
+    { name: 'left fingers', bone: 'LeftHandMiddle1', pull: fingers(0, 'Left') },
+    { name: 'right fingers', bone: 'RightHandMiddle1', pull: fingers(1, 'Right') },
+    { name: 'left toes', bone: 'LeftToeBase', pull: toes(0) },
+    { name: 'right toes', bone: 'RightToeBase', pull: toes(1) },
+    { name: 'left elbow', bone: 'LeftForeArm', pull: elbow(0, 'Left') },
+    { name: 'right elbow', bone: 'RightForeArm', pull: elbow(1, 'Right') },
+    { name: 'left foot', bone: 'LeftFoot', pull: foot(0) },
+    { name: 'right foot', bone: 'RightFoot', pull: foot(1) },
+    { name: 'left knee', bone: 'LeftLeg', pull: knee(0, 'Left') },
+    { name: 'right knee', bone: 'RightLeg', pull: knee(1, 'Right') },
+  ];
+  const handles: Handle[] = made.map((h) => {
+    const dot = new THREE.Mesh(ball, over(0xffffff, 1));
+    dot.renderOrder = 9;
+    dot.scale.setScalar(0.017);
+    const rim = new THREE.Mesh(ball, over(0x14161a, 1));
+    rim.renderOrder = 8;
+    rim.scale.setScalar(1.45);
+    dot.add(rim);
+    scene.add(dot);
+    return { ...h, dot };
+  });
+
+  // On the floor: what he stands on, and the point under his centre of mass.
+  const ring = new THREE.LineLoop(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0x40e060, depthTest: false }));
+  ring.renderOrder = 4;
+  const drop = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0x40a0ff, depthTest: false }));
+  drop.renderOrder = 4;
+  const comDot = new THREE.Mesh(ball, over(0x40a0ff, 1));
+  comDot.renderOrder = 6;
+  comDot.scale.setScalar(0.022);
+  const underDot = new THREE.Mesh(new THREE.CircleGeometry(0.025, 20), over(0x40a0ff, 1));
+  underDot.renderOrder = 6;
+  underDot.rotation.x = -Math.PI / 2;
+  const seatBox = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1, 0.5), new THREE.MeshStandardMaterial({ color: 0x8a6a48, roughness: 0.9 }));
+  seatBox.castShadow = seatBox.receiveShadow = true;
+  seatBox.visible = false;
+  scene.add(ring, drop, comDot, underDot, seatBox);
+
+  // ----- The bar -----
+  const row = (label: string) => {
+    const el = document.createElement('div');
+    el.style.cssText = 'display:flex;flex-wrap:wrap;gap:4px;align-items:center';
+    if (label) el.append(Object.assign(document.createElement('span'), { textContent: label }));
+    bar.appendChild(el);
+    return el;
+  };
+  const button = (host: HTMLElement, label: string, press: () => void) => {
+    const b = document.createElement('button');
+    b.textContent = label;
+    b.style.cssText = 'font:inherit;padding:3px 8px;border:1px solid #0006;border-radius:4px;background:#2a2f3a;color:#fff;cursor:pointer';
+    b.onclick = press;
+    host.appendChild(b);
+    return b;
+  };
+  const slider = (label: string, min: number, max: number, step: number, get: (p: Pose) => number, set: (p: Pose, v: number) => void, unit: string) => {
+    const el = row(label);
+    const input = Object.assign(document.createElement('input'), { type: 'range', min: String(min), max: String(max), step: String(step) });
+    input.style.width = '130px';
+    const value = document.createElement('span');
+    el.append(input, value);
+    input.oninput = () => move((p) => set(p, Number(input.value)));
+    return () => {
+      input.value = String(get(pose));
+      value.textContent = `${get(pose).toFixed(0)}${unit}`;
+    };
+  };
+  const title = row('');
+  title.innerHTML = '<b>Pose lab</b>&nbsp; drag a white dot; drag elsewhere to turn the view';
+  const poses = row('pose');
+  for (const name of PRESETS) button(poses, name, () => api.preset(name));
+  const views = row('view');
+  button(views, 'corner', () => lookFrom(2.6, 1.3, 3.6));
+  button(views, 'front', () => lookFrom(0, 0.9, 4.6));
+  button(views, 'side', () => lookFrom(-4.6, 0.9, 0));
+  button(views, 'top', () => lookFrom(0, 5.4, 0.01));
+  const handButton = button(views, 'hand: auto', () => {
+    handView = handView === 'auto' ? 'left' : handView === 'left' ? 'right' : handView === 'right' ? 'off' : 'auto';
+    handButton.textContent = `hand: ${handView}`;
+  });
+  const rules = row('rules');
+  const rulesButton = button(rules, 'stop me', () => api.enforce(!enforce));
+  const pinButton = button(rules, 'hands go with the body', () => move((p) => (p.pinned = !p.pinned)));
+  const bodyRow = row('body');
+  const followButton = button(bodyRow, 'follows', () => {
+    follow = !follow;
+    show();
+  });
+  button(bodyRow, 'let go of all', () => api.letGo());
+  const capRow = row('most stress');
+  const capInput = Object.assign(document.createElement('input'), { type: 'range', min: '20', max: '100', step: '5', value: '70' });
+  capInput.style.width = '130px';
+  const capValue = document.createElement('span');
+  capRow.append(capInput, capValue);
+  capInput.oninput = () => api.cap(Number(capInput.value) / 100);
+  const sliders = [
+    slider('carried', 0, 60, 1, (p) => p.load, (p, v) => (p.load = v), ' kg'),
+    slider('turn chest', -70, 70, 1, (p) => p.twist * DEG, (p, v) => (p.twist = v / DEG), '°'),
+    slider('round back', -20, 50, 1, (p) => p.curl * DEG, (p, v) => (p.curl = v / DEG), '°'),
+    slider('turn head', -90, 90, 1, (p) => p.turn * DEG, (p, v) => (p.turn = v / DEG), '°'),
+  ];
+  sliders.push(
+    slider('heels up', 0, 60, 1, (p) => Math.max(p.heel[0], p.heel[1]) * DEG, (p, v) => (p.heel = [v / DEG, v / DEG]), '°'),
+    slider('seat', 0, 60, 1, () => (rig.seat ?? 0) * 100, (_p, v) => api.seat(v < 15 ? null : v / 100), ' cm')
+  );
+  const hands = row('carried in');
+  const handButtons = (['both', 'left', 'right'] as const).map((which) => button(hands, which, () => move((p) => (p.loadIn = which))));
+
+  // ----- Moving -----
+  let reading: Reading;
+  let stopped: Broken[] = [];
+  let crushed = 0;
+  const show = () => {
+    for (const j of reading.joints) {
+      const spot = spotFor(j.name);
+      spot.scale.setScalar(0.03 + 0.035 * Math.min(1.2, j.stress));
+      (spot.material as THREE.MeshBasicMaterial).color.copy(stressColor(j.stress));
+    }
+    place();
+    const fine = reading.margin >= 0;
+    (ring.material as THREE.LineBasicMaterial).color.set(fine ? 0x40e060 : 0xff3030);
+    ring.geometry.setFromPoints(reading.support.map((q) => new THREE.Vector3(q.x, 0.004, q.y)));
+    comDot.position.copy(reading.com);
+    underDot.position.set(reading.com.x, 0.005, reading.com.z);
+    (underDot.material as THREE.MeshBasicMaterial).color.set(fine ? 0x40a0ff : 0xff3030);
+    drop.geometry.setFromPoints([reading.com, new THREE.Vector3(reading.com.x, 0.004, reading.com.z)]);
+
+    seatBox.visible = rig.seat !== null;
+    if (rig.seat !== null) {
+      seatBox.scale.y = rig.seat;
+      seatBox.position.set(0, rig.seat / 2, SEAT_FRONT - 0.25);
+    }
+    rulesButton.textContent = enforce ? 'rules: stop me' : 'rules: only show';
+    followButton.textContent = follow ? 'follows the dot' : 'stays as put';
+    capInput.value = String(Math.round(rig.cap * 100));
+    capValue.textContent = rig.cap < 1 ? `${Math.round(rig.cap * 100)}%` : 'no cap';
+    for (const h of handles) if (h !== lit) (h.dot.material as THREE.MeshBasicMaterial).color.set(isPlaced(h.name) ? 0x8fd0ff : 0xffffff);
+    pinButton.textContent = pose.pinned ? 'hands: stay in place' : 'hands: go with the body';
+    handButtons.forEach((b, i) => (b.style.background = ['both', 'left', 'right'][i] === pose.loadIn ? '#4a6fa5' : '#2a2f3a'));
+    for (const set of sliders) set();
+
+    const css = (s: number) => `#${stressColor(s).getHexString()}`;
+    const lines = reading.joints
+      .map((j) => {
+        const width = Math.round(Math.min(1, j.stress) * 100);
+        return `<tr title="${j.note}"><td>${j.name}</td><td style="text-align:right">${j.torque.toFixed(0)}</td><td style="text-align:right">${(j.effort * 100).toFixed(0)}%</td><td style="text-align:right">${(j.used * 100).toFixed(0)}%</td><td style="width:90px"><div style="height:9px;background:#0006"><div style="height:9px;width:${width}%;background:${css(j.stress)}"></div></div></td></tr>`;
+      })
+      .join('');
+    const list = (items: Broken[], head: string, color: string) =>
+      items.length ? `<div style="margin:8px 0;padding:6px;border-left:3px solid ${color};background:#0004"><b>${head}</b><br>${[...new Set(items.map((b) => b.text))].join('<br>')}</div>` : '';
+    const worst = [...reading.joints].sort((a, b) => b.stress - a.stress)[0];
+    panel.innerHTML =
+      list(stopped, 'Stopped by', '#ffb020') +
+      list(reading.broken, 'Rules broken', '#ff3030') +
+      `<div>most stressed: <b style="color:${css(worst.stress)}">${worst.name}</b> (${worst.note})</div>` +
+      `<div>balance: centre of mass ${fine ? `${(reading.margin * 100).toFixed(0)} cm inside` : `<b style="color:#ff5050">${(-reading.margin * 100).toFixed(0)} cm outside</b>`} what he stands on${reading.propped ? '; a hand or knee is on the ground, so the leg and back numbers are too high' : ''}</div>` +
+      `<div>skin crushed: <span style="color:${crushed > BODY_LIMITS.skinCrushed ? '#ff5050' : '#fff'}">${crushed}</span> triangles (limit ${BODY_LIMITS.skinCrushed}; counted when a drag ends)</div>` +
+      `<table style="border-collapse:collapse;margin-top:8px;width:100%"><thead><tr style="text-align:left;color:#aab"><th>joint</th><th style="text-align:right">N·m</th><th style="text-align:right">of strength</th><th style="text-align:right">from ease</th><th>stress</th></tr></thead><tbody>${lines}</tbody></table>` +
+      '<div style="color:#aab;margin-top:8px">Hover a row for the angles. From ease: 0% where a person keeps that joint without thinking, 100% at the end of its range. Stress is the larger of the two shares.</div>';
+  };
+  /** The dots and spots go where the bones are now. */
+  const SPOT_BONE = (name: string) => {
+    const side = name.startsWith('left') ? 'Left' : name.startsWith('right') ? 'Right' : '';
+    const part = name.replace(/^(left|right) /, '');
+    return side + ({ neck: 'Neck', back: 'Spine', shoulder: 'Arm', elbow: 'ForeArm', wrist: 'Hand', hip: 'UpLeg', knee: 'Leg', ankle: 'Foot' }[part] ?? 'Hips');
+  };
+  const place = () => {
+    for (const [name, spot] of spots) spot.position.copy(rig.at(SPOT_BONE(name)));
+    for (const h of handles) h.dot.position.copy(rig.at(h.bone));
+  };
+  /** Change the pose as far as the rules let it be changed. */
+  const move = (change: (p: Pose) => void): Broken[] => {
+    const to = clonePose(pose);
+    change(to);
+    const result = rig.tryMove(pose, to, enforce);
+    pose = result.pose;
+    reading = result.reading;
+    stopped = result.stopped;
+    show();
+    return stopped;
+  };
+  /**
+   * With a dot pulled to a place, let the parts of the body nobody has placed go where the whole is least stressed:
+   * the hips, the lean of the trunk, its turn, the nod of the head. Each is tried a step either way, a few times
+   * round, and a change is kept when the cost comes down. The cost is every joint's stress squared, with what is
+   * asked for besides: a hand as near where it was pulled as it can come, the centre of mass well inside the feet,
+   * the head level. A pose that breaks a rule is never taken.
+   */
+  const FREE: Array<{ of: string; step: number; get: (p: Pose) => number; set: (p: Pose, v: number) => void }> = [
+    { of: 'hips', step: 0.02, get: (p) => p.hips.y, set: (p, v) => (p.hips.y = v) },
+    { of: 'hips', step: 0.02, get: (p) => p.hips.z, set: (p, v) => (p.hips.z = v) },
+    { of: 'hips', step: 0.02, get: (p) => p.hips.x, set: (p, v) => (p.hips.x = v) },
+    { of: 'chest', step: 0.04, get: (p) => p.lean, set: (p, v) => (p.lean = v) },
+    { of: 'chest', step: 0.04, get: (p) => p.side, set: (p, v) => (p.side = v) },
+    { of: 'chest', step: 0.04, get: (p) => p.twist, set: (p, v) => (p.twist = v) },
+    { of: 'back', step: 0.05, get: (p) => p.curl, set: (p, v) => (p.curl = v) },
+    { of: 'head', step: 0.04, get: (p) => p.nod, set: (p, v) => (p.nod = v) },
+    // Each hand bent at the wrist, two ways: so that fingers can lie along the ground and not go into it.
+    ...[0, 1].flatMap((k) =>
+      [new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0, 1)].map((axis) => ({
+        of: k ? 'right fingers' : 'left fingers',
+        step: 0.15,
+        get: () => 0,
+        set: (p: Pose, v: number) => void p.palm[k].applyAxisAngle(axis, v).normalize(),
+      }))
+    ),
+    // Each heel off the ground (never under it).
+    { of: 'left heel', step: 0.1, get: (p) => p.heel[0], set: (p, v) => (p.heel[0] = Math.max(0, v)) },
+    { of: 'right heel', step: 0.1, get: (p) => p.heel[1], set: (p, v) => (p.heel[1] = Math.max(0, v)) },
+    // Which way each elbow points: swung about the line ahead of the chest, and about the line up it.
+    ...[0, 1].flatMap((k) =>
+      [new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 1, 0)].map((axis) => ({
+        of: k ? 'right elbow' : 'left elbow',
+        step: 0.1,
+        get: () => 0,
+        set: (p: Pose, v: number) => void p.elbow[k].applyAxisAngle(axis, v),
+      }))
+    ),
+  ];
+  /** How far down and back the hips go, the lean of the trunk and the lift of the heels, for each way of getting low. */
+  const WAYS = [
+    { name: 'stand', down: 0, back: 0, lean: 0, heels: 0 },
+    { name: 'stoop', down: -0.03, back: -0.12, lean: 1.2, heels: 0 },
+    { name: 'half squat', down: -0.2, back: -0.14, lean: 0.6, heels: 0 },
+    { name: 'squat', down: -0.33, back: -0.15, lean: 0.85, heels: 0 },
+    { name: 'squat on the toes', down: -0.4, back: -0.04, lean: 0.7, heels: 0.5 },
+  ];
+  let luck = 12345;
+  let bold = false;
+  const chance = () => (luck = (Math.imul(luck, 1664525) + 1013904223) >>> 0) / 4294967296;
+  /** With `both`, the two hands are held at two places at once (and `handle` and `at` are the left one's). */
+  const settleRound = (handle: Handle, at: THREE.Vector3, rounds: number, both?: [THREE.Vector3, THREE.Vector3]): boolean => {
+    const k = handle.name === 'left hand' ? 0 : handle.name === 'right hand' ? 1 : -1;
+    const hold: [THREE.Vector3 | null, THREE.Vector3 | null] = both ?? [k === 0 ? at : null, k === 1 ? at : null];
+    const base = enforce ? badness(rig.read(pose)) + 1e-6 : Infinity;
+    const weigh = (q: Pose, still = true) => {
+      const made = clonePose(q);
+      if (k < 0) handle.pull(made, at, rig);
+      const r = rig.read(made, hold);
+      // What it breaks costs most of all, so that from a pose that breaks a rule (a weight just taken that tips him
+      // forward) the body goes where it breaks less; and nothing is taken that breaks more than he does now.
+      const bad = enforce ? badness(r) : 0;
+      const over = Math.max(0, bad - base);
+      // Every joint's stress squared, and the worst of them counted three times: a person spreads the work.
+      let cost = r.joints.reduce((sum, j) => sum + j.stress * j.stress, 0) + 2 * Math.max(...r.joints.map((j) => j.stress)) ** 2 + 50 * bad;
+      // Past 70% a joint costs steeply more, so that no one joint is run to its end while others have room.
+      cost += r.joints.reduce((sum, j) => sum + 40 * Math.max(0, j.stress - 0.7) ** 2, 0);
+      for (const n of [0, 1]) if (hold[n] || made.aim[n]) cost += (rig.handShort(n) / 0.03) ** 2;
+      cost += Math.max(0, (0.04 - r.margin) / 0.04) ** 2;
+      cost += 0.5 * (made.lean + made.curl + made.nod) ** 2;
+      // Standing on the toes is for when it is needed.
+      cost += 3 * (made.heel[0] ** 2 + made.heel[1] ** 2);
+      // Moving at all costs a little: a change that gains next to nothing is not made, so the body does not wander.
+      if (still) cost += 0.15 * ((q.hips.distanceTo(pose.hips) / 0.04) ** 2 + ((q.lean - pose.lean) ** 2 + (q.side - pose.side) ** 2 + (q.twist - pose.twist) ** 2 + (q.curl - pose.curl) ** 2 + (q.nod - pose.nod) ** 2) / 0.15 ** 2);
+      if (still) cost += 0.15 * (q.palm[0].angleTo(pose.palm[0]) ** 2 + q.palm[1].angleTo(pose.palm[1]) ** 2 + q.elbow[0].angleTo(pose.elbow[0]) ** 2 + q.elbow[1].angleTo(pose.elbow[1]) ** 2 + (q.heel[0] - pose.heel[0]) ** 2 + (q.heel[1] - pose.heel[1]) ** 2) / 0.3 ** 2;
+      return { cost, made, fine: over === 0 };
+    };
+    const free = FREE.filter((f) => f.of !== handle.name && !placed.has(f.of));
+    let best = weigh(pose);
+    const first = best.cost;
+    let base0 = clonePose(pose);
+    /**
+     * Working out an action (`bold`), a whole other way of standing is not charged for the moving, and is taken
+     * only for a gain of a tenth: or he stays squatting with a log at his chest because standing up is a long way.
+     * Under a dragged dot it is charged like any move, or the body jumps about.
+     */
+    const attempt = (change: (q: Pose) => void, way = false) => {
+      const q = clonePose(base0);
+      change(q);
+      const free = way && bold;
+      const tried = weigh(q, !free);
+      if (tried.cost < (free ? best.cost * 0.9 : best.cost - 2e-3)) {
+        best = tried;
+        base0 = q;
+      }
+    };
+    // The ways a person gets low or stands back up, each tried part of the way and all the way from where he is:
+    // small steps alone get caught (the knees go forward until the ankles stop them, and sitting back is then
+    // uphill both ways).
+    const loose = (of: string) => of !== handle.name && !placed.has(of);
+    for (const way of WAYS) {
+      for (const t of [0.3, 0.6, 1]) {
+        attempt((q) => {
+          if (loose('hips')) q.hips.lerp(new THREE.Vector3(q.hips.x, rig.standing.hips.y + way.down, rig.standing.hips.z + way.back), t);
+          if (loose('chest')) q.lean += (way.lean - q.lean) * t;
+          q.heel = [q.heel[0] + (way.heels - q.heel[0]) * t, q.heel[1] + (way.heels - q.heel[1]) * t];
+        }, true);
+      }
+    }
+    for (let round = 0; round < rounds; round++) {
+      // Each part by itself, a step either way.
+      for (const f of free) for (const way of [1, -1]) attempt((q) => f.set(q, f.get(q) + way * f.step * (round % 2 ? 0.5 : 1)));
+      // And several at once, by chance: sitting back takes the hips going down and back while the trunk leans, and
+      // no one of those is better by itself.
+      for (let i = 0; i < 24; i++) {
+        const size = [0.5, 1, 2.5][Math.floor(chance() * 3)];
+        const parts = free.map((f) => (chance() < 0.5 ? (chance() * 2 - 1) * f.step * size : 0));
+        attempt((q) => free.forEach((f, n) => parts[n] && f.set(q, f.get(q) + parts[n])));
+      }
+    }
+    if (best.cost >= first - 2e-3) {
+      rig.solve(pose);
+      return false;
+    }
+    if (best.fine) {
+      reading = rig.adopt(best.made, hold);
+      pose = best.made;
+      return true;
+    }
+    // The dot cannot be all the way there yet, but the body has found a way to give: take that much, with the dot
+    // where it is, if that by itself breaks nothing. The next pull then goes further.
+    if (enforce && badness(rig.read(base0)) > base) {
+      rig.solve(pose);
+      return false;
+    }
+    reading = rig.adopt(base0);
+    pose = base0;
+    return true;
+  };
+  /** Pull a dot toward a place, as one move of the mouse does. */
+  const dragTo = (handle: Handle, at: THREE.Vector3): void => {
+    if (/^(hips|chest|head|left elbow|right elbow)$/.test(handle.name)) placed.add(handle.name);
+    const first = move((p) => handle.pull(p, at, rig));
+    if (follow && settleRound(handle, at, 2)) {
+      // The body gave way: what stopped the dot may not stop it now.
+      stopped = move((p) => handle.pull(p, at, rig));
+      return show();
+    }
+    if (first.length === 0) return;
+    // Stopped on the way: go on along each direction by itself, so that the dot slides along what stopped it.
+    for (const axis of ['x', 'y', 'z'] as const) {
+      const along = handle.dot.position.clone();
+      along[axis] = at[axis];
+      move((p) => handle.pull(p, along, rig));
+    }
+    stopped = first;
+    show();
+  };
+  const countSkin = () => {
+    crushed = strain.sample().crushed;
+    show();
+  };
+
+  // ----- Dragging -----
+  const ray = new THREE.Raycaster();
+  const plane = new THREE.Plane();
+  const pointer = new THREE.Vector2();
+  let held: Handle | null = null;
+  /** The dot the pointer is over, and where the held dot was last pulled to. */
+  let lit: Handle | null = null;
+  let wanted: THREE.Vector3 | null = null;
+  /** The body has settled under the held dot: nothing more is tried until the dot moves again. */
+  let resting = false;
+  /** The small close view of a hand: of whichever hand is aimed at a grip, of one hand always, or none. */
+  let handView: 'auto' | 'left' | 'right' | 'off' = 'auto';
+  /** The pose as drawn, which follows the pose he is in. */
+  let shown = clonePose(pose);
+  const smooth = true;
+  const nearest = (e: PointerEvent): Handle | null => {
+    const box = renderer.domElement.getBoundingClientRect();
+    let best: Handle | null = null;
+    let least = 20;
+    for (const h of handles) {
+      const s = h.dot.position.clone().project(camera);
+      const d = Math.hypot(((s.x + 1) / 2) * box.width + box.left - e.clientX, ((1 - s.y) / 2) * box.height + box.top - e.clientY);
+      if (d < least) [least, best] = [d, h];
+    }
+    return best;
+  };
+  const tint = (h: Handle | null) => {
+    lit = h;
+    for (const each of handles) (each.dot.material as THREE.MeshBasicMaterial).color.set(each === h ? 0xffd040 : isPlaced(each.name) ? 0x8fd0ff : 0xffffff);
+    renderer.domElement.style.cursor = h ? 'grab' : '';
+  };
+  renderer.domElement.addEventListener(
+    'pointerdown',
+    (e) => {
+      held = nearest(e);
+      e.preventDefault();
+      if (!held) return;
+      controls.enabled = false;
+      plane.setFromNormalAndCoplanarPoint(camera.getWorldDirection(new THREE.Vector3()), held.dot.position);
+      renderer.domElement.setPointerCapture(e.pointerId);
+    },
+    true
+  );
+  renderer.domElement.addEventListener('pointermove', (e) => {
+    if (!held) return tint(nearest(e));
+    const box = renderer.domElement.getBoundingClientRect();
+    pointer.set(((e.clientX - box.left) / box.width) * 2 - 1, 1 - ((e.clientY - box.top) / box.height) * 2);
+    ray.setFromCamera(pointer, camera);
+    const at = ray.ray.intersectPlane(plane, new THREE.Vector3());
+    if (!at) return;
+    wanted = at;
+    resting = false;
+    dragTo(held, at);
+  });
+  const release = () => {
+    if (!held) return;
+    held = null;
+    wanted = null;
+    controls.enabled = true;
+    countSkin();
+  };
+  renderer.domElement.addEventListener('pointerup', release);
+  renderer.domElement.addEventListener('pointercancel', release);
+
+  // ----- From a script -----
+  const api = {
+    rig,
+    /** The pose now. */
+    pose: () => clonePose(pose),
+    /** Change the pose: `__POSE__.move((p) => { p.hips.y -= 0.2 })`. Returns the rules that stopped it. */
+    move: (change: (p: Pose) => void) => {
+      const by = move(change).map((b) => b.text);
+      countSkin();
+      return by;
+    },
+    /** Pull a dot to a place, as a drag does: `__POSE__.pull('left hand', 0.2, 1.4, 0.3)`. */
+    pull: (name: string, x: number, y: number, z: number) => {
+      const handle = handles.find((h) => h.name === name);
+      if (!handle) return [`there is no dot called ${name}: ${handles.map((h) => h.name).join(', ')}`];
+      const at = new THREE.Vector3(x, y, z);
+      // As a drag held there does: pulled again and again until the dot no longer moves.
+      luck = 12345;
+      for (let i = 0, still = 0; i < 150 && still < 4; i++) {
+        const was = JSON.stringify(pose);
+        dragTo(handle, at);
+        still = was === JSON.stringify(pose) ? still + 1 : 0;
+      }
+      countSkin();
+      return stopped.map((b) => b.text);
+    },
+    /**
+     * A drag played back, to measure how steadily the body follows: the dot is pulled along a straight line from
+     * where it is to a place in `steps` moves of the mouse, with `frames` frames after each, and then held still
+     * for 60 frames. Returns how far the hips travelled over how far they ended from where they began (1 is a
+     * straight, steady move; much more is flicker), the same for the trunk's lean, and how many of the last 60
+     * frames still changed the pose.
+     */
+    replay: (name: string, x: number, y: number, z: number, steps = 30, frames = 2) => {
+      const handle = handles.find((h) => h.name === name)!;
+      const from = rig.at(handle.bone);
+      const to = new THREE.Vector3(x, y, z);
+      const start = clonePose(pose);
+      let [hipsPath, leanPath, last] = [0, 0, clonePose(pose)];
+      const note = () => {
+        hipsPath += pose.hips.distanceTo(last.hips);
+        leanPath += Math.abs(pose.lean - last.lean) + Math.abs(pose.twist - last.twist) + Math.abs(pose.side - last.side);
+        last = clonePose(pose);
+      };
+      for (let i = 1; i <= steps; i++) {
+        const at = from.clone().lerp(to, i / steps);
+        resting = false;
+        dragTo(handle, at);
+        note();
+        for (let f = 0; f < frames; f++) {
+          settleFrame(handle, at);
+          note();
+        }
+      }
+      let moving = 0;
+      for (let f = 0; f < 60; f++) {
+        const was = JSON.stringify(pose);
+        settleFrame(handle, to);
+        note();
+        if (was !== JSON.stringify(pose)) moving++;
+      }
+      countSkin();
+      const net = pose.hips.distanceTo(start.hips);
+      const turn = Math.abs(pose.lean - start.lean) + Math.abs(pose.twist - start.twist) + Math.abs(pose.side - start.side);
+      return { hips: Number((hipsPath / Math.max(net, 0.01)).toFixed(1)), trunk: Number((leanPath / Math.max(turn, 0.02)).toFixed(1)), stillMoving: moving, hipsCm: Math.round(net * 100) };
+    },
+    /** Both hands pulled to two places at once, the body following: as taking a thing in two hands. */
+    pullBoth: (left: [number, number, number], right: [number, number, number]) => {
+      const both: [THREE.Vector3, THREE.Vector3] = [new THREE.Vector3(...left), new THREE.Vector3(...right)];
+      const [l, r] = [handles.find((h) => h.name === 'left hand')!, handles.find((h) => h.name === 'right hand')!];
+      luck = 12345;
+      for (let i = 0, still = 0; i < 200 && still < 4; i++) {
+        const was = JSON.stringify(pose);
+        move((p) => {
+          l.pull(p, both[0], rig);
+          r.pull(p, both[1], rig);
+        });
+        settleRound(l, both[0], 2, both);
+        still = was === JSON.stringify(pose) ? still + 1 : 0;
+      }
+      stopped = move((p) => {
+        l.pull(p, both[0], rig);
+        r.pull(p, both[1], rig);
+      });
+      countSkin();
+      return stopped.map((b) => b.text);
+    },
+    /**
+     * Aim a hand: its palm at a place, the fingers pointing one way and the palm facing another, in the world.
+     * `__POSE__.aim('left', [0.2, 1, 0.3], [0, 0, 1], [0, 1, 0])` is a left hand held out palm up.
+     */
+    aim: (side: 'left' | 'right', at: number[], fingers: number[], facing: number[]) => {
+      const k = side === 'left' ? 0 : 1;
+      return api.move((p) => {
+        p.aim[k] = true;
+        p.hang[k] = false;
+        p.palmAt[k].fromArray(at);
+        p.palmF[k].fromArray(fingers).normalize();
+        p.palmN[k].fromArray(facing).normalize();
+      });
+    },
+    /** The rest of the body follows a dragged dot (true) or stays as put. */
+    follow: (on: boolean) => {
+      follow = on;
+      show();
+    },
+    /** The most stress any joint may be under, 0 to 1; 1 is no cap. */
+    cap: (most: number) => {
+      rig.cap = most;
+      move(() => {});
+    },
+    /** Do an action in time, on the page: 'pick up the log', 'put the log down', 'pick a mushroom', 'take from the shelf', 'sit down'. */
+    play: (name: string) => {
+      const keys = keysOf(name);
+      said.textContent = `${name}:\n` + keys.slice(1).map((k) => `  ${k.name} (${k.seconds} s): ${k.note}`).join('\n');
+      playing = { keys, t: 0, name };
+    },
+    /**
+     * Go through an action frame by frame without drawing it, and say how it went: each key pose as the solver
+     * left it; then, over every frame between, how many broke a rule (and the first that did), the most stress and
+     * when, and the deepest a limb was in the body's real skin (asked every fourth frame).
+     */
+    rehearse: (name: string) => {
+      const keys = keysOf(name);
+      const total = lengthOf(keys);
+      const out = { keys: keys.slice(1).map((k) => `${k.name}: ${k.note}`), frames: 0, brokeIn: 0, first: '', mostStress: '', skinCm: 0 };
+      const broke = new Map<string, number>();
+      let most = 0;
+      for (let t = 0, n = 0; t <= total + 1e-6; t += 1 / 30, n++) {
+        const at = poseAt(keys, t);
+        const r = rig.adopt(at.q);
+        out.frames++;
+        if (r.broken.length) {
+          out.brokeIn++;
+          if (!out.first) out.first = `${t.toFixed(2)} s (${at.key}): ${r.broken[0].text}`;
+          for (const b of r.broken) broke.set(b.rule, (broke.get(b.rule) ?? 0) + 1);
+        }
+        const worst = [...r.joints].sort((a, b) => b.stress - a.stress)[0];
+        if (worst.stress > most) [most, out.mostStress] = [worst.stress, `${worst.name} ${(worst.stress * 100).toFixed(0)}% at ${t.toFixed(2)} s (${at.key})`];
+        if (n % 4 === 0) for (const h of skin.measure()) out.skinCm = Math.max(out.skinCm, Number(h.cm.toFixed(1)));
+      }
+      const end = poseAt(keys, total);
+      pose = end.q;
+      reading = rig.adopt(pose);
+      holding = end.held;
+      heldOffset.copy(end.offset);
+      placeThings(end.held, end.offset);
+      show();
+      // And of the hands, over every key at which they closed on the thing: fingers taking part and not on it,
+      // fingertips bent and turned away from it, thumbs not on it, and how deep a finger is in the thing and in what is beside it.
+      const g = gripFaults.get(name === 'put the log down' ? 'pick up the log' : name);
+      const hands = g ? `not reaching ${g.onAir}, turned away ${g.astray}, thumbs off ${g.thumbOff}, in the thing ${g.inThingCm.toFixed(1)} cm, in what is beside it ${g.inOtherCm.toFixed(1)} cm` : '';
+      return { ...out, byRule: Object.fromEntries(broke), hands };
+    },
+    /** Stand him at a time through an action, to look at it: `__POSE__.seek('pick up the log', 1.2)`. */
+    seek: (name: string, t: number) => {
+      const keys = acts.get(name) ?? keysOf(name);
+      const at = poseAt(keys, t);
+      pose = at.q;
+      reading = rig.adopt(pose);
+      shown = clonePose(pose);
+      holding = at.held;
+      heldOffset.copy(at.offset);
+      placeThings(at.held, at.offset);
+      show();
+      return at.key;
+    },
+    /** A seat behind him, its top this many metres up; null takes it away. */
+    seat: (height: number | null) => {
+      rig.seat = height;
+      move(() => {});
+    },
+    /** Let go of what was placed by hand (hips, chest, head), so that it follows again. */
+    letGo: () => {
+      placed.clear();
+      move((p) => (p.hang = [true, true]));
+    },
+    preset: (name: string): string[] => {
+      placed.clear();
+      if (name === 'sit') {
+        // On the seat: the hips go back and down onto it, and the body follows.
+        if (rig.seat === null) api.seat(0.28);
+        api.preset('stand');
+        return api.pull('hips', 0, (rig.seat ?? 0.28) + 0.095, SEAT_FRONT - 0.2);
+      }
+      if (name === 'sit on the floor') {
+        // Put there and not led there: between standing and sitting on the ground there is no pose that balances
+        // without the hands, which is how a person gets down. Then the body settles under the hips.
+        api.seat(null);
+        api.preset('stand');
+        const down = clonePose(rig.standing);
+        down.hips.set(0, 0.097, -0.2);
+        down.lean = -0.2;
+        for (const k of [0, 1]) down.foot[k].z = down.hips.z + 0.52;
+        api.put(down);
+        placed.add('hips');
+        const hips = handles.find((h) => h.name === 'hips')!;
+        luck = 12345;
+        for (let i = 0; follow && i < 80 && settleRound(hips, down.hips, 2); i++);
+        show();
+        countSkin();
+        return reading.broken.map((b) => b.text);
+      }
+      if (name === 'take from the floor') {
+        // Both hands to a thing on the ground ahead of his feet: one, which then stays there, and the other.
+        api.preset('stand');
+        return api.pullBoth([0.14, 0.14, 0.3], [-0.14, 0.14, 0.3]);
+      }
+      const steps = name === 'stand' ? [clonePose(rig.standing)] : rig.preset(name);
+      return steps.flatMap((to) => api.move((p) => Object.assign(p, { ...clonePose(to), load: p.load, loadIn: p.loadIn, pinned: p.pinned })));
+    },
+    enforce: (on: boolean) => {
+      enforce = on;
+      move(() => {});
+    },
+    /** What the pose costs, as plain numbers. */
+    read: () => ({
+      broken: reading.broken.map((b) => b.text),
+      stopped: stopped.map((b) => b.text),
+      balanceCm: Math.round(reading.margin * 100),
+      skinCrushed: crushed,
+      joints: Object.fromEntries(reading.joints.map((j) => [j.name, { torque: Math.round(j.torque), effort: Number(j.effort.toFixed(2)), used: Number(j.used.toFixed(2)), stress: Number(j.stress.toFixed(2)), note: j.note }])),
+    }),
+    view: lookFrom,
+    /** The small close view of a hand: 'auto' (whichever is aimed at a grip), 'left', 'right' or 'off'. */
+    handView: (which: 'auto' | 'left' | 'right' | 'off') => {
+      handView = which;
+      handButton.textContent = `hand: ${which}`;
+    },
+    /** Show or hide the dots and the spots of stress, to see the body and hands bare. */
+    marks: (on: boolean) => {
+      for (const h of handles) h.dot.visible = on;
+      for (const spot of spots.values()) spot.visible = on;
+      comDot.visible = drop.visible = on;
+    },
+    /** Look closely at a hand from the side its palm faces: `__POSE__.lookAtHand('left')`. */
+    lookAtHand: (side: 'left' | 'right', far = 0.55) => {
+      const palm = rig.palm(side === 'left' ? 0 : 1);
+      const from = palm.at.clone().addScaledVector(palm.facing, far * 0.5).addScaledVector(new THREE.Vector3().crossVectors(palm.fingers, palm.facing), far * 0.7).add(new THREE.Vector3(0, far * 0.35, 0));
+      lookFrom(from.x, from.y, from.z, palm.at.x, palm.at.y, palm.at.z);
+    },
+    /** How deep each forearm, hand, shin and foot is inside the rest of the body's real skin, now. */
+    skin: () => skin.measure().map((h) => ({ ...h, cm: Number(h.cm.toFixed(1)) })),
+    /**
+     * The rules tried against the real skin: many pulls of dots chosen by chance (the same chance for the same
+     * `seed`) to places in and round the body, with the rules stopping them, and after each the skin asked whether
+     * a limb is inside the body. Returns the worst cases over `overCm`, deepest first, each with the pose that made
+     * it (`__POSE__.put(found[0].pose)` shows it), and any pull after which a rule was left broken.
+     */
+    fuzz: (steps = 200, seed = 1, overCm: number = BODY_LIMITS.insideCm) => {
+      let state = seed >>> 0 || 1;
+      const chance = () => ((state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 4294967296);
+      const was = enforce;
+      enforce = true;
+      const worst = new Map<string, { cm: number; limb: string; part: string; into: string; dot: string; pose: Pose }>();
+      const left: string[] = [];
+      move((p) => Object.assign(p, clonePose(rig.standing)));
+      for (let i = 0; i < steps; i++) {
+        if (i % 30 === 29) move((p) => Object.assign(p, clonePose(rig.standing)));
+        const handle = handles[Math.floor(chance() * handles.length)];
+        // Half the pulls go at the body itself, the rest anywhere he could reach.
+        const at = chance() < 0.5 ? rig.at(['Head', 'Neck', 'Spine2', 'Spine', 'Hips', 'LeftUpLeg', 'RightLeg', 'RightUpLeg', 'LeftLeg', 'LeftForeArm', 'RightForeArm'][Math.floor(chance() * 11)]) : new THREE.Vector3();
+        at.add(new THREE.Vector3((chance() - 0.5) * (at.lengthSq() ? 0.2 : 1.4), at.lengthSq() ? (chance() - 0.5) * 0.2 : chance() * 1.9, (chance() - 0.5) * (at.lengthSq() ? 0.2 : 1.3)));
+        move((p) => handle.pull(p, at, rig));
+        if (reading.broken.length) left.push(`${handle.name}: ${reading.broken[0].text}`);
+        for (const hit of skin.measure()) {
+          const key = `${hit.limb} in ${hit.into}`;
+          if (hit.cm > overCm && hit.cm > (worst.get(key)?.cm ?? 0)) worst.set(key, { ...hit, cm: Number(hit.cm.toFixed(1)), dot: handle.name, pose: clonePose(pose) });
+        }
+      }
+      enforce = was;
+      move((p) => Object.assign(p, clonePose(rig.standing)));
+      countSkin();
+      return { found: [...worst.values()].sort((a, b) => b.cm - a.cm), left };
+    },
+    /** Take a pose as it is, rules or not: to look at one the random test found. */
+    put: (to: Pose) => {
+      const was = enforce;
+      enforce = false;
+      move((p) => Object.assign(p, clonePose(to)));
+      enforce = was;
+      countSkin();
+    },
+    /** Where each dot is on the page, in pixels: for a script that drags with the mouse. */
+    dots: () => {
+      const box = renderer.domElement.getBoundingClientRect();
+      camera.updateMatrixWorld();
+      return Object.fromEntries(
+        handles.map((h) => {
+          const s = h.dot.position.clone().project(camera);
+          return [h.name, [Math.round(((s.x + 1) / 2) * box.width + box.left), Math.round(((1 - s.y) / 2) * box.height + box.top)]];
+        })
+      );
+    },
+  };
+  (window as unknown as { __POSE__: typeof api }).__POSE__ = api;
+
+
+  // ----- Grips -----
+  // A thing says where a hand can take it, by its shape; nothing says how the hand is held. A grip is where the
+  // palm goes, which way it faces and which way the fingers point. A shape gives many (anywhere round a log, any
+  // way round on top of a small thing) and the one taken is the one that costs the arm least.
+  interface Grip {
+    at: THREE.Vector3;
+    fingers: THREE.Vector3;
+    facing: THREE.Vector3;
+    /** Taken in the fingertips: thumb, index and middle close on it and the other two curl in out of the way. */
+    tips?: boolean;
+  }
+  type Away = (at: THREE.Vector3) => number;
+  /** Whatever else is there that a hand may not be in, while an action is worked out: a shelf, the log beside a mushroom. */
+  let inTheWay: Away | null = null;
+  /** The grips last taken, by hand. */
+  let lastTaken: Array<Grip | null> = [null, null];
+  /** How far off a thing's surface the middle of the palm sits. */
+  const PALM_OFF = 0.012;
+  /**
+   * Round a cylinder (a log, a handle, a jar): the palm on its side at `along` from its middle and `round` from its
+   * top (radians, toward the +z side for an axis along x), the fingers wrapping one way or the other.
+   */
+  const wrap = (middle: THREE.Vector3, axis: THREE.Vector3, radius: number, along: number, round: number, flip: 1 | -1): Grip => {
+    const up = new THREE.Vector3(0, 1, 0).addScaledVector(axis, -axis.y).normalize();
+    const side = new THREE.Vector3().crossVectors(axis, up);
+    const out = up.multiplyScalar(Math.cos(round)).addScaledVector(side, Math.sin(round));
+    return { at: middle.clone().addScaledVector(axis, along).addScaledVector(out, radius + PALM_OFF), facing: out.clone().negate(), fingers: new THREE.Vector3().crossVectors(axis, out).multiplyScalar(flip) };
+  };
+  /** On a small round thing (a mushroom, an apple): the palm on it from `from`'s side, the fingers `turn` round. */
+  const cup = (middle: THREE.Vector3, radius: number, from: THREE.Vector3, turn: number): Grip => {
+    const out = from.clone().normalize();
+    const a = Math.abs(out.y) > 0.9 ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(0, 1, 0);
+    const u = a.addScaledVector(out, -a.dot(out)).normalize();
+    const v = new THREE.Vector3().crossVectors(out, u);
+    return { at: middle.clone().addScaledVector(out, radius + PALM_OFF), facing: out.clone().negate(), fingers: u.multiplyScalar(Math.cos(turn)).addScaledVector(v, Math.sin(turn)) };
+  };
+  /** A small thing taken in the fingertips: the fingers pointing at it from `from`'s side, the palm facing `turn` round. */
+  const pinch = (k: number, middle: THREE.Vector3, radius: number, from: THREE.Vector3, turn: number): Grip => {
+    // The thing's near side ends where this hand's thumb and first finger meet when they pinch (measured on the
+    // hand): the hand stands off by most of the thing's size, so that the fingertips come down on it and not past it.
+    const g = cup(middle, 0, from, turn);
+    const [fingers, facing] = [g.facing, g.fingers];
+    const meet = rig.pinchIn[k];
+    const at = middle.clone().addScaledVector(fingers, -meet.x - radius * 0.8).addScaledVector(facing, -meet.y).addScaledVector(new THREE.Vector3().crossVectors(fingers, facing), -meet.z);
+    return { at, fingers, facing, tips: true };
+  };
+  const setAim = (p: Pose, k: number, g: Grip) => {
+    p.aim[k] = true;
+    p.hang[k] = false;
+    p.palmAt[k].copy(g.at);
+    p.palmF[k].copy(g.fingers);
+    p.palmN[k].copy(g.facing);
+  };
+  /** Of the grips a shape offers one hand, the one that costs that arm least in the pose he is in. */
+  const choose = (k: number, offered: Grip[]): Grip => {
+    const side = k ? 'right' : 'left';
+    let [best, least] = [offered[0], Infinity];
+    for (const g of offered) {
+      const q = clonePose(pose);
+      setAim(q, k, g);
+      const r = rig.read(q);
+      const arm = r.joints.filter((j) => j.name.startsWith(side) && /shoulder|elbow|wrist/.test(j.name));
+      // The arm's own stress, how far short the hand falls, and whether the hand ends inside something.
+      let cost = arm.reduce((sum, j) => sum + j.stress * j.stress, 0) + (rig.handShort(k) / 0.1) ** 2 + 5 * r.broken.filter((b) => (b.rule === 'inside' || b.rule === 'ground' || b.rule === 'range') && b.text.includes(side)).length;
+      // And whether the hand, laid open as it comes, would be in something else that is there.
+      if (inTheWay) {
+        const s = k ? 'Right' : 'Left';
+        const deepest = Math.min(...['Hand', 'HandIndex1', 'HandPinky1', 'HandMiddle3', 'HandIndex3', 'HandPinky3', 'HandThumb3'].map((bone) => inTheWay!(rig.at(s + bone))));
+        if (deepest < 0.012) cost += 5 + (0.012 - deepest) * 200;
+      }
+      if (cost < least) [best, least] = [g, cost];
+    }
+    rig.solve(pose);
+    return best;
+  };
+  const noDot = { name: 'grip', bone: 'Hips', pull: () => {}, dot: new THREE.Mesh() } as Handle;
+  /** Take what each hand is offered (null leaves that hand be), the body following: chosen, followed, and chosen again from where that left him. */
+  const takeHold = (offered: [Grip[] | null, Grip[] | null]): Array<Grip | null> => {
+    let taken: Array<Grip | null> = [null, null];
+    bold = true;
+    for (let pass = 0; pass < 2; pass++) {
+      taken = offered.map((list, k) => (list ? choose(k, list) : null));
+      const aimAll = (p: Pose) => taken.forEach((g, k) => g && setAim(p, k, g));
+      luck = 12345;
+      for (let i = 0, still = 0; i < 160 && still < 4; i++) {
+        const was = JSON.stringify(pose);
+        move(aimAll);
+        settleRound(noDot, new THREE.Vector3(), 2);
+        still = was === JSON.stringify(pose) ? still + 1 : 0;
+      }
+      stopped = move(aimAll);
+    }
+    bold = false;
+    countSkin();
+    lastTaken = taken;
+    return taken;
+  };
+  /** One hand to a thing by way of a place half way there, the hand already turned as it will take it; two keys. */
+  const reachTo = (keys: Key[], k: number, offered: Grip[], name: string, seconds: number) => {
+    const g = choose(k, offered);
+    const half = [{ ...g, at: rig.palm(k).at.lerp(g.at, 0.5) }];
+    const only = (list: Grip[]): [Grip[] | null, Grip[] | null] => (k ? [null, list] : [list, null]);
+    keys.push(keyNow(`toward ${name}`, seconds / 2, null, new THREE.Vector3(), palmShort(takeHold(only(half)))));
+    keys.push(keyNow(name, seconds / 2, null, new THREE.Vector3(), palmShort(takeHold(only(offered)))));
+  };
+  /** A hand holding a small thing brought to a place: palm up, or palm in with the thumb up, whichever is easier. */
+  const holdAt = (k: number, at: THREE.Vector3): Grip[] => {
+    const side = k ? -1 : 1;
+    return [
+      { at, fingers: new THREE.Vector3(0, 0, 1), facing: new THREE.Vector3(0, 1, 0) },
+      { at, fingers: new THREE.Vector3(0, 0.3, 1).normalize(), facing: new THREE.Vector3(-side, 0.3, 0).normalize() },
+      { at, fingers: new THREE.Vector3(-side * 0.4, 0.2, 1).normalize(), facing: new THREE.Vector3(-side * 0.5, 1, 0).normalize() },
+    ];
+  };
+  /** How far a place is from a thing's surface (negative inside it), by the thing's shape. */
+  const roundThing = (middle: THREE.Vector3, radius: number) => (at: THREE.Vector3) => at.distanceTo(middle) - radius;
+  const cylinder = (middle: THREE.Vector3, axis: THREE.Vector3, radius: number, length: number) => (at: THREE.Vector3) => {
+    const from = at.clone().sub(middle);
+    const along = from.dot(axis);
+    return Math.max(from.addScaledVector(axis, -along).length() - radius, Math.abs(along) - length / 2);
+  };
+  const boxThing = (middle: THREE.Vector3, half: THREE.Vector3) => (at: THREE.Vector3) => {
+    const d = new THREE.Vector3(Math.abs(at.x - middle.x) - half.x, Math.abs(at.y - middle.y) - half.y, Math.abs(at.z - middle.z) - half.z);
+    return Math.min(Math.max(d.x, d.y, d.z), 0) + new THREE.Vector3(Math.max(d.x, 0), Math.max(d.y, 0), Math.max(d.z, 0)).length();
+  };
+  const ground: Away = (at) => at.y;
+  /** What the closings of the hands in the action being worked out have come to: the faults a grip can have. */
+  const faults = { onAir: 0, astray: 0, thumbOff: 0, inThingCm: 0, inOtherCm: 0 };
+  const gripFaults = new Map<string, typeof faults>();
+  /** The thing last held and what was beside it: what may be between the hand and the small view of it. */
+  let seen: Away | null = null;
+  /** Close the aimed hands on a thing, keeping out of the ground and whatever else is in the way; says how it went. */
+  const grasp = (away: Away): string => {
+    rig.solve(pose);
+    const blocked: Away = (at) => Math.min(ground(at), inTheWay ? inTheWay(at) : Infinity);
+    seen = (at) => Math.min(away(at), inTheWay ? inTheWay(at) : Infinity);
+    const said = [0, 1].filter((k) => pose.aim[k]).map((k) => {
+      const got = rig.closeHand(pose, k, away, blocked, lastTaken[k]?.tips === true);
+      faults.onAir += got.onAir;
+      faults.astray += got.astray;
+      faults.thumbOff += got.thumb ? 0 : 1;
+      faults.inThingCm = Math.max(faults.inThingCm, got.deepCm);
+      faults.inOtherCm = Math.max(faults.inOtherCm, got.inOtherCm);
+      return `${k ? 'right' : 'left'} hand ${got.on} fingers on it${got.thumb ? ', the thumb across from them' : ', the thumb not on it'}${got.onAir ? `, ${got.onAir} not reaching it` : ''}${got.astray ? `, ${got.astray} FINGERTIPS TURNED AWAY` : ''}${got.deepCm > 0.3 ? `, ${got.deepCm.toFixed(1)} cm into it` : ''}${got.inOtherCm > 0.3 ? `, ${got.inOtherCm.toFixed(1)} cm into what is beside it` : ''}`;
+    });
+    reading = rig.adopt(pose);
+    show();
+    return said.join('; ');
+  };
+  /** How far each palm is from the grip it took, in metres. */
+  const palmShort = (taken: Array<Grip | null>) => Math.max(0, ...taken.map((g, k) => (g ? rig.palm(k).at.distanceTo(g.at) : 0)));
+
+  // ----- Things, and what he does with them -----
+  // An action is a few key poses, each worked out by the solver from where the thing is (no pose is written down
+  // and no clip is played), gone through in time with the ease of a hand's own movement. `rehearse` goes through
+  // one frame by frame and says where a rule broke on the way.
+  const LOG = { kg: 17, length: 0.62, across: 0.22, at: new THREE.Vector3(0, 0.11, 0.36) };
+  const MUSHROOM = new THREE.Vector3(0.43, 0.05, 0.3);
+  const APPLE = new THREE.Vector3(-0.16, 1.47, 0.42);
+  const wood = new THREE.MeshStandardMaterial({ color: 0x7a5a3a, roughness: 0.9 });
+  const logMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.62, 16), wood);
+  logMesh.rotation.z = Math.PI / 2;
+  const mushroomMesh = new THREE.Mesh(new THREE.SphereGeometry(0.04, 12, 8), new THREE.MeshStandardMaterial({ color: 0xc8503c, roughness: 0.7 }));
+  const appleMesh = new THREE.Mesh(new THREE.SphereGeometry(0.04, 12, 8), new THREE.MeshStandardMaterial({ color: 0xb8c040, roughness: 0.6 }));
+  const shelf = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.03, 0.2), wood);
+  shelf.position.set(APPLE.x, APPLE.y - 0.055, APPLE.z + 0.03);
+  for (const m of [logMesh, mushroomMesh, appleMesh, shelf]) {
+    m.castShadow = true;
+    scene.add(m);
+  }
+  type Thing = 'log' | 'mushroom' | 'apple' | null;
+  interface Key {
+    name: string;
+    /** How long he takes to come to this pose from the one before. */
+    seconds: number;
+    pose: Pose;
+    /** What is in his hands in this pose, and where the log is. */
+    held: Thing;
+    offset: THREE.Vector3;
+    /** What the solver left: the most stressed joint, rules broken, and how far the hands are from where they were sent. */
+    note: string;
+  }
+  let holding: Thing = null;
+  const heldOffset = new THREE.Vector3();
+  let playing: { keys: Key[]; t: number; name: string } | null = null;
+  const acts = new Map<string, Key[]>();
+  const inHand = new THREE.Vector3();
+  const inPalmFrame = (k: number, thing: THREE.Vector3) => {
+    const palm = rig.palm(k);
+    const from = thing.clone().sub(palm.at);
+    return new THREE.Vector3(from.dot(palm.fingers), from.dot(palm.facing), from.dot(new THREE.Vector3().crossVectors(palm.fingers, palm.facing)));
+  };
+  /** Where each thing is drawn: in his hands, or where it lies. */
+  const placeThings = (held: Thing, offset: THREE.Vector3) => {
+    // The log is where its key says it is; a small thing is in the palm that holds it.
+    logMesh.position.copy(held === 'log' ? offset : LOG.at);
+    // (Where it was in the hand when the fingers closed on it: along the fingers, off the palm, and across.)
+    const inPalm = (k: number) => {
+      const palm = rig.palm(k);
+      return palm.at.addScaledVector(palm.fingers, inHand.x).addScaledVector(palm.facing, inHand.y).addScaledVector(new THREE.Vector3().crossVectors(palm.fingers, palm.facing), inHand.z);
+    };
+    mushroomMesh.position.copy(held === 'mushroom' ? inPalm(0) : MUSHROOM);
+    appleMesh.position.copy(held === 'apple' ? inPalm(1) : APPLE);
+  };
+  const keyNow = (name: string, seconds: number, held: Thing, offset: THREE.Vector3, sent: Array<[string, THREE.Vector3]> | number = []): Key => {
+    const worst = [...reading.joints].sort((a, b) => b.stress - a.stress)[0];
+    const short = typeof sent === 'number' ? [sent] : sent.map(([bone, to]) => rig.at(bone).distanceTo(to));
+    const note = `${worst.name} ${(worst.stress * 100).toFixed(0)}%${held === 'log' ? `, carrying ${pose.load.toFixed(0)} of ${LOG.kg} kg` : ''}${reading.broken.length ? `, BROKEN ${reading.broken[0].text}` : ''}${short.length ? `, hands ${(Math.max(...short) * 100).toFixed(0)} cm short` : ''}`;
+    return { name, seconds, pose: clonePose(pose), held, offset: offset.clone(), note: fingersSaid ? `${note}; ${fingersSaid}` : note };
+  };
+  /** What the last closing of the hands said, for the next key's note. */
+  let fingersSaid = '';
+  const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+  const both = (l: THREE.Vector3, r: THREE.Vector3) => api.pullBoth(l.toArray() as [number, number, number], r.toArray() as [number, number, number]);
+  /** Work out an action's key poses, from standing. */
+  const build = (name: string): Key[] => {
+    const none = V(0, 0, 0);
+    Object.assign(faults, { onAir: 0, astray: 0, thumbOff: 0, inThingCm: 0, inOtherCm: 0 });
+    api.seat(name === 'sit down' ? 0.28 : null);
+    // Taking a log from the ground asks more of him than 70%: under that he reaches it and cannot bring his weight
+    // back far enough to balance it (docs/pose-lab.md, eighth round).
+    if (name === 'pick up the log' && rig.cap < 0.8) api.cap(0.8);
+    api.preset('stand');
+    move((p) => (p.load = 0));
+    const keys: Key[] = [keyNow('stands', 0, null, none)];
+    if (name === 'pick up the log') {
+      // Where a hand can take a log lying across in front of him: wrapped round it near an end (over it while it
+      // is low, under it once it is at the chest, where a weight wants a hand beneath it), or flat on an end face.
+      const AXIS = V(1, 0, 0);
+      const offered = (at: THREE.Vector3, high: boolean) => (k: number): Grip[] => {
+        const side = k ? -1 : 1;
+        const rounds = high ? [Math.PI, 2.5, -2.5, -2.0] : [-1.3, -0.7, 0, 0.5];
+        const wraps = rounds.flatMap((round) => ([1, -1] as const).map((flip) => wrap(at, AXIS, LOG.across / 2, side * 0.2, round, flip)));
+        const end = at.clone().addScaledVector(AXIS, side * (LOG.length / 2 + PALM_OFF));
+        const ends = (high ? [0.3, 1.0] : [-1.57, -0.8, 0]).map((tilt) => ({ at: end.clone(), facing: AXIS.clone().multiplyScalar(-side), fingers: V(0, Math.sin(tilt), Math.cos(tilt)) }));
+        return [...wraps, ...ends];
+      };
+      const hold = (at: THREE.Vector3, high: boolean) => takeHold([offered(at, high)(0), offered(at, high)(1)]);
+      /** The log carried somewhere by way of places between, so that the way there is solved too and not only its end. */
+      const carry = (name: string, seconds: number, to: THREE.Vector3, high: boolean, steps: number) => {
+        const from = keys[keys.length - 1].offset.clone();
+        for (let n = 1; n <= steps; n++) {
+          const at = from.clone().lerp(to, n / steps);
+          const short = palmShort(hold(at, high));
+          fingersSaid = grasp(cylinder(at, AXIS, LOG.across / 2, LOG.length));
+          keys.push(keyNow(n === steps ? name : `toward ${name}`, seconds / steps, 'log', at, short));
+        }
+      };
+      keys[0].offset.copy(LOG.at);
+      // The hands go to it by way of a place half way there.
+      const first = [0, 1].map((k) => choose(k, offered(LOG.at, false)(k)));
+      const half = first.map((g, k) => [{ ...g, at: rig.palm(k).at.lerp(g.at, 0.5) }]) as [Grip[], Grip[]];
+      keys.push(keyNow('toward hands on the log', 0.6, null, LOG.at, palmShort(takeHold(half))));
+      keys.push(keyNow('hands on the log', 0.6, null, LOG.at, palmShort(hold(LOG.at, false))));
+      // Its weight comes into the hands whether he is ready or not; the body then finds how to carry it (the hips go
+      // back to bring the centre of mass over the feet again).
+      api.enforce(false);
+      move((p) => (p.load = LOG.kg));
+      api.enforce(true);
+      const short = palmShort(hold(LOG.at, false));
+      const logShape = (at: THREE.Vector3) => cylinder(at, AXIS, LOG.across / 2, LOG.length);
+      fingersSaid = grasp(logShape(LOG.at));
+      keys.push(keyNow('takes its weight', 0.35, 'log', LOG.at, short));
+      // Up close to the shins and knees, the arms long, before it goes to the chest.
+      carry('to the knees', 0.7, V(0, 0.5, 0.32), false, 1);
+      carry('to the chest', 0.9, TWO_HAND_HOLD.carried.clone(), true, 3);
+    } else if (name === 'pick a mushroom') {
+      // One hand to a small thing on the ground: in the fingertips from above, or the palm laid on it. The log lies beside it.
+      inTheWay = cylinder(LOG.at, V(1, 0, 0), LOG.across / 2, LOG.length);
+      const offered = [0, 1.57, 3.14, -1.57].flatMap((turn) => [pinch(0, MUSHROOM, 0.04, V(0, 1, 0), turn), pinch(0, MUSHROOM, 0.04, V(0, 1, -0.6), turn), pinch(0, MUSHROOM, 0.04, V(0.4, 1, -0.4), turn), cup(MUSHROOM, 0.04, V(0, 1, 0), turn)]);
+      reachTo(keys, 0, offered, 'reaches it', 1.0);
+      fingersSaid = grasp(roundThing(MUSHROOM, 0.04));
+      inHand.copy(inPalmFrame(0, MUSHROOM));
+      keys.push(keyNow('takes it', 0.25, 'mushroom', none));
+      fingersSaid = '';
+      keys.push(keyNow('stands with it', 0.9, 'mushroom', none, palmShort(takeHold([holdAt(0, V(0.22, 0.95, 0.26)), null]))));
+    } else if (name === 'take from the shelf') {
+      // One hand to a small thing on a shelf: the palm on it from the front, from a little under or from its side, or in the fingertips.
+      // The shelf it stands on is in the way of a hand from under it.
+      inTheWay = boxThing(shelf.position, V(0.3, 0.015, 0.1));
+      const from = [V(0, 0, -1), V(0, 0.6, -1), V(0, 1, -0.3), V(-1, 0.3, -0.5), V(-0.6, 0.8, -0.4)];
+      const offered = [0, 1.57, 3.14, -1.57].flatMap((turn) => from.flatMap((f) => [cup(APPLE, 0.04, f, turn), pinch(1, APPLE, 0.04, f, turn)]));
+      reachTo(keys, 1, offered, 'reaches it', 0.9);
+      fingersSaid = grasp(roundThing(APPLE, 0.04));
+      inHand.copy(inPalmFrame(1, APPLE));
+      keys.push(keyNow('takes it', 0.25, 'apple', none));
+      fingersSaid = '';
+      keys.push(keyNow('brings it down', 0.8, 'apple', none, palmShort(takeHold([null, holdAt(1, V(-0.2, 1.0, 0.28))]))));
+    } else if (name === 'sit down') {
+      api.preset('sit');
+      keys.push(keyNow('sits', 1.4, null, none));
+    }
+    fingersSaid = '';
+    inTheWay = null;
+    gripFaults.set(name, { ...faults });
+    acts.set(name, keys);
+    return keys;
+  };
+  /** The pose at a time through an action: between two keys, with the ease of a hand's own movement. */
+  const poseAt = (keys: Key[], t: number): { q: Pose; held: Thing; offset: THREE.Vector3; key: string } => {
+    let i = 1;
+    let from = 0;
+    while (i < keys.length - 1 && t > from + keys[i].seconds) from += keys[i++].seconds;
+    const [a, b] = [keys[i - 1], keys[i]];
+    const u = Math.min(1, Math.max(0, (t - from) / Math.max(b.seconds, 1e-3)));
+    const ease = u * u * u * (10 - 15 * u + 6 * u * u);
+    return { q: lerpPose(a.pose, b.pose, ease), held: ease > 0.5 ? b.held : a.held, offset: a.offset.clone().lerp(b.offset, ease), key: b.name };
+  };
+  const lengthOf = (keys: Key[]) => keys.reduce((sum, k) => sum + k.seconds, 0);
+  /** An action's keys, built if they are not yet; putting the log down is picking it up gone through backwards. */
+  const keysOf = (name: string): Key[] => {
+    if (name === 'put the log down') {
+      const up = acts.get('pick up the log') ?? build('pick up the log');
+      if (rig.cap < 0.8) api.cap(0.8);
+      return up.map((k, i) => ({ ...up[up.length - 1 - i], seconds: i === 0 ? 0 : up[up.length - i].seconds }));
+    }
+    return build(name);
+  };
+  const doRow = row('do');
+  for (const name of ['pick up the log', 'put the log down', 'pick a mushroom', 'take from the shelf', 'sit down']) button(doRow, name, () => api.play(name));
+  const said = document.createElement('div');
+  said.style.cssText = 'white-space:pre-wrap;max-width:320px';
+  bar.appendChild(said);
+
+
+  move(() => {});
+  countSkin();
+  /** What one frame does while a dot is held: the body goes on settling under it, until it has. */
+  const settleFrame = (handle: Handle, at: THREE.Vector3) => {
+    if (!follow || resting) return;
+    if (settleRound(handle, at, 1)) {
+      stopped = move((p) => handle.pull(p, at, rig));
+      show();
+    } else resting = true;
+  };
+  const handEye = new THREE.PerspectiveCamera(32, 1, 0.02, 20);
+  let before = performance.now();
+  const frame = () => {
+    const now = performance.now();
+    const dt = Math.min(0.05, (now - before) / 1000);
+    before = now;
+    if (playing) {
+      playing.t += dt;
+      const at = poseAt(playing.keys, playing.t);
+      pose = at.q;
+      reading = rig.adopt(pose);
+      shown = clonePose(pose);
+      holding = at.held;
+      heldOffset.copy(at.offset);
+      stopped = [];
+      show();
+      if (playing.t >= lengthOf(playing.keys)) playing = null;
+    }
+    if (held && wanted) {
+      settleFrame(held, wanted);
+      (held.dot.material as THREE.MeshBasicMaterial).color.set(0xffd040);
+    }
+    // What is drawn comes after the pose he is in, a part of the way each frame: a change of pose is seen as a move.
+    const apart = shown.hips.distanceTo(pose.hips) + Math.abs(shown.lean - pose.lean) + shown.handWorld[0].distanceTo(pose.handWorld[0]) + shown.handWorld[1].distanceTo(pose.handWorld[1]) + shown.foot[0].distanceTo(pose.foot[0]) + shown.foot[1].distanceTo(pose.foot[1]);
+    shown = apart > 0.6 || !smooth ? clonePose(pose) : lerpPose(shown, pose, 0.3);
+    rig.solve(shown);
+    place();
+    placeThings(holding, heldOffset);
+    controls.update();
+    renderer.setScissorTest(false);
+    renderer.setViewport(0, 0, renderer.domElement.clientWidth, renderer.domElement.clientHeight);
+    renderer.render(scene, camera);
+    // The hand, close: from the side its palm faces, with no dots on it.
+    const watched = handView === 'off' ? -1 : handView === 'left' ? 0 : handView === 'right' ? 1 : shown.aim[1] && !shown.aim[0] ? 1 : shown.aim[0] || shown.aim[1] ? 0 : -1;
+    if (watched >= 0) {
+      const palm = rig.palm(watched);
+      const across = new THREE.Vector3().crossVectors(palm.fingers, palm.facing);
+      // From behind the hand and to one side of it (from the palm's side the thing it holds is in the way): the
+      // first of a few places from which nothing stands between the eye and the hand.
+      const side = watched ? 0.26 : -0.26;
+      const places = [
+        palm.facing.clone().multiplyScalar(-0.2).addScaledVector(across, side).addScaledVector(palm.fingers, 0.1),
+        palm.facing.clone().multiplyScalar(-0.2).addScaledVector(across, -side).addScaledVector(palm.fingers, 0.1),
+        palm.facing.clone().multiplyScalar(-0.3).addScaledVector(palm.fingers, 0.14),
+        palm.facing.clone().multiplyScalar(-0.12).addScaledVector(palm.fingers, -0.3).addScaledVector(across, side * 0.5),
+        new THREE.Vector3(0, 0.34, 0).addScaledVector(across, side * 0.4),
+      ];
+      const clear = (from: THREE.Vector3) => seen === null || [0.3, 0.5, 0.7, 0.85].every((t) => seen!(palm.at.clone().add(from.clone().multiplyScalar(1 - t))) > 0.005);
+      handEye.position.copy(palm.at).add(places.find(clear) ?? places[0]);
+      handEye.lookAt(palm.at.clone().addScaledVector(palm.fingers, 0.03));
+      const size = Math.round(Math.min(300, renderer.domElement.clientHeight * 0.42));
+      const shownMarks = handles[0].dot.visible;
+      api.marks(false);
+      renderer.setScissorTest(true);
+      const left = renderer.domElement.clientWidth - size - 8;
+      renderer.setViewport(left, 8, size, size);
+      renderer.setScissor(left, 8, size, size);
+      renderer.render(scene, handEye);
+      renderer.setScissorTest(false);
+      api.marks(shownMarks);
+    }
+    // (Everything that measures or pulls reads the bones of the pose he is really in.)
+    rig.solve(pose);
+    place();
+    requestAnimationFrame(frame);
+  };
+  frame();
+}

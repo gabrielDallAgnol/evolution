@@ -5,11 +5,16 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 5173",
+    "dev:phone": "vite --host 0.0.0.0 --port 5173",
+    "phone": "vite build --mode phone --outDir scratch/dist-phone --emptyOutDir && vite preview --outDir scratch/dist-phone --host 0.0.0.0 --port 5182 --strictPort",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 127.0.0.1 --port 4173",
     "check:assets": "node scripts/check_assets.mjs",
     "check:creatures": "node scripts/check_creatures.mjs",
-    "play": "node scripts/play.mjs"
+    "play": "node scripts/play.mjs",
+    "load-time": "node scripts/load-time.mjs",
+    "stress": "node scripts/stress.mjs",
+    "fit:lift": "node scripts/play.mjs \"?trials&clips\" run=scripts/fit/lift.js"
   },
   "devDependencies": {
     "@types/three": "^0.187.0",
@@ -17,6 +22,7 @@
     "vite": "^6.0.0"
   },
   "dependencies": {
+    "leafthrough": "^0.1.8",
     "three": "^0.187.0"
   }
 }

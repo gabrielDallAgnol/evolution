@@ -215,3 +215,130 @@
 #verify-report tr.bad td {
   color: #ff9d8a;
 }
+
+/* ----- Touch controls (touchControls.ts): a phone or tablet ----- */
+#game {
+  touch-action: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+}
+
+#touch-controls {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+#touch-move,
+#touch-look {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  pointer-events: auto;
+  touch-action: none;
+}
+#touch-move {
+  left: 0;
+  width: 45%;
+}
+#touch-look {
+  right: 0;
+  width: 55%;
+}
+
+.touch-stick {
+  position: absolute;
+  width: 128px;
+  height: 128px;
+  margin: -64px 0 0 -64px;
+  border-radius: 50%;
+  border: 2px solid rgba(239, 231, 214, 0.35);
+  background: rgba(13, 15, 20, 0.25);
+}
+.touch-knob {
+  position: absolute;
+  left: 39px;
+  top: 39px;
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  background: rgba(239, 231, 214, 0.55);
+}
+
+#touch-buttons {
+  position: absolute;
+  right: calc(14px + env(safe-area-inset-right));
+  bottom: calc(18px + env(safe-area-inset-bottom));
+  display: grid;
+  grid-template-columns: repeat(3, 64px);
+  grid-template-areas:
+    'tool use block'
+    '. roll attack';
+  gap: 10px;
+  pointer-events: none;
+}
+#touch-buttons [data-action='attack'] { grid-area: attack; width: 76px; height: 76px; margin: -6px; }
+#touch-buttons [data-action='roll'] { grid-area: roll; }
+#touch-buttons [data-action='use'] { grid-area: use; }
+#touch-buttons [data-action='tool'] { grid-area: tool; }
+#touch-buttons [data-action='block'] { grid-area: block; }
+
+.touch-btn {
+  pointer-events: auto;
+  touch-action: none;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(239, 231, 214, 0.4);
+  background: rgba(13, 15, 20, 0.42);
+  color: rgba(239, 231, 214, 0.9);
+  font: 600 12px ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: 0.03em;
+  -webkit-tap-highlight-color: transparent;
+}
+.touch-btn.down {
+  background: rgba(201, 156, 78, 0.45);
+  border-color: rgba(226, 186, 108, 0.95);
+}
+
+#touch-pause {
+  position: absolute;
+  top: calc(14px + env(safe-area-inset-top));
+  right: calc(14px + env(safe-area-inset-right));
+  width: 44px;
+  height: 44px;
+  font-size: 13px;
+}
+
+/* On a touch screen the HUD's corners keep clear of the notch and the rounded edges. */
+#game-hud:has(#touch-controls) #hud-place {
+  top: calc(20px + env(safe-area-inset-top));
+  left: calc(24px + env(safe-area-inset-left));
+  right: calc(70px + env(safe-area-inset-right));
+}
+
+#game-hud:has(#touch-controls) #hud-hint {
+  bottom: calc(196px + env(safe-area-inset-bottom));
+  padding: 0 16px;
+}
+
+/* The pause screen's performance report (perfReport.ts). */
+#perf-copy {
+  margin-top: 8px;
+  padding: 10px 18px;
+  border-radius: 8px;
+  border: 1px solid rgba(239, 231, 214, 0.45);
+  background: rgba(13, 15, 20, 0.6);
+  color: #efe7d6;
+  font: 600 14px ui-sans-serif, system-ui, sans-serif;
+}
+#perf-text {
+  width: min(92vw, 720px);
+  height: 34vh;
+  font: 11px ui-monospace, Menlo, monospace;
+  background: rgba(13, 15, 20, 0.85);
+  color: #efe7d6;
+  border: 1px solid rgba(239, 231, 214, 0.3);
+  -webkit-user-select: text;
+  user-select: text;
+}

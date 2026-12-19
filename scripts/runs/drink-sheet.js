@@ -1,5 +1,5 @@
 // npm run play -- run=scripts/runs/drink-sheet.js   Drinking at the pool with the axe in the other hand: hand jumps printed, and scratch/shots/dr_sheet.jpg
-const { PLACEHOLDER_TOOLS } = await import('/src/game/equipment.ts');
+const { PLACEHOLDER_TOOLS } = await import('/src/game/hero/equipment.ts');
 const tap = (code) => { window.dispatchEvent(new KeyboardEvent('keydown', { code, key: code })); go(1 / 60); window.dispatchEvent(new KeyboardEvent('keyup', { code, key: code })); };
 const key = (code, down) => window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code, key: code }));
 if (!g.equipment.carried.includes('axe')) { g.equipment.carry(PLACEHOLDER_TOOLS.find((t) => t.id === 'axe')); g.animator.setObstacles(g.equipment.obstacles()); }

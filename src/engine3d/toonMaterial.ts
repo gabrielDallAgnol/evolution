@@ -62,7 +62,7 @@ export function createToonMaterial(params: {
     /** Light the thing has whatever falls on it, as a share of its own colour (see `setFillLight`). */
     uFill: { value: 0 },
     uGlint: { value: params.glint ?? 0 },
-    /** For what carries its own wetness (see src/game/wetness.ts): how soaked, its feet, its height, and 1 if it does. */
+    /** For what carries its own wetness (see src/game/world/wetness.ts): how soaked, its feet, its height, and 1 if it does. */
     uSoak: { value: new THREE.Vector4(0, 0, 1, 0) },
     /** Wet from wading: how much, and up to what height. */
     uDip: { value: new THREE.Vector2(0, 0) },

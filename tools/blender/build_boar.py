@@ -1,6 +1,6 @@
 """
 Build public/assets/creatures/boar.glb. How it is done is in _animal.py; this says what a boar is.
-Its bones are moved by src/game/boar.ts.
+Its bones are moved by src/game/creatures/boar.ts.
 
   /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python-exit-code 1 \
       --python tools/blender/build_boar.py [-- --eyes ember]

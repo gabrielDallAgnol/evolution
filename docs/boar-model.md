@@ -1,6 +1,6 @@
 # The boar
 
-`public/assets/creatures/boar.glb`, built 14 December 2026 from the drawings in `public/assets/reference/boar/`. One lives well along the track, about 33 m from the house, moved by `src/game/boar.ts`.
+`public/assets/creatures/boar.glb`, built 14 December 2026 from the drawings in `public/assets/reference/boar/`. One lives well along the track, about 33 m from the house, moved by `src/game/creatures/boar.ts`.
 
 | | |
 |---|---|
@@ -28,7 +28,7 @@ tools/image_to_3d.sh boar 1234 384 "front back left right"
 
 ## How it moves
 
-`src/game/walker.ts` walks any animal with three lengths to each leg. A hoof that is down stays at its spot in the world. It comes down as far ahead of its resting place as the ground will have carried it behind by its next turn to lift, worked out from how that corner of the body is moving. So walking, trotting, curving and turning on the spot are one thing, and a gait is only an order and a share of time on the ground. The wolf can use it as it is.
+`src/game/creatures/walker.ts` walks any animal with three lengths to each leg. A hoof that is down stays at its spot in the world. It comes down as far ahead of its resting place as the ground will have carried it behind by its next turn to lift, worked out from how that corner of the body is moving. So walking, trotting, curving and turning on the spot are one thing, and a gait is only an order and a share of time on the ground. The wolf can use it as it is.
 
 It is heavy: it gathers speed at 2.6 to 8.5 m/s² and brakes at 9, and turns at 1.1 radians a second at full charge against 1.7 standing.
 

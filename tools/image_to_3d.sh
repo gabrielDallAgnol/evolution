@@ -5,6 +5,7 @@
 #   tools/image_to_3d.sh <name> [seed] [octree resolution] [views]
 #   tools/image_to_3d.sh --key      save a Hugging Face key, for more free runs a day (asks for it)
 #   tools/image_to_3d.sh --check    say whether the saved key works; uses up no run
+#   STEPS=30 tools/image_to_3d.sh ...   more steps than Turbo's 5 (the page's Standard mode is 30): slower, finer
 #
 # The key is kept in ~/.config/spire/hf_key, outside the project, readable by you alone. It is sent
 # to Hugging Face and to the Space below, so give it no permissions. With no key it runs as a guest.
@@ -53,7 +54,7 @@ file_json() {
 }
 FRONT=$(file_json front); BACK=$(file_json back); LEFT=$(file_json left); RIGHT=$(file_json right)
 # caption, image, front, back, left, right, steps, guidance, seed, octree, remove background, chunks, random seed
-BODY="{\"data\":[null,null,$FRONT,$BACK,$LEFT,$RIGHT,5,5.0,$SEED,$OCTREE,true,8000,false]}"
+BODY="{\"data\":[null,null,$FRONT,$BACK,$LEFT,$RIGHT,${STEPS:-5},5.0,$SEED,$OCTREE,true,8000,false]}"
 EVENT=$(curl -sS -m 60 -H @"$HEADERS" -H 'Content-Type: application/json' -d "$BODY" "$HOST/call/shape_generation" | python3 -c 'import json,sys; print(json.load(sys.stdin)["event_id"])')
 echo "queued as $EVENT" >&2
 RESULT=$(curl -sS -N -m 600 -H @"$HEADERS" "$HOST/call/shape_generation/$EVENT")

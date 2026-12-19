@@ -6,11 +6,11 @@
 | **Listen to one** | http://localhost:5173/?sounds: every sound at a button, once or in the rhythm of play, with its picture and numbers |
 | **Measure them** | `npm run play -- sounds=all` (or `sounds=water,hit`). Prints the numbers, says what is broken, and saves recordings and a picture in `scratch/sounds/` |
 
-The same code makes the sound in the game and in the lab. A new sound needs a line in `SOUNDS` in `src/game/soundLab.ts`.
+The same code makes the sound in the game and in the lab. A new sound needs a line in `SOUNDS` in `src/game/labs/soundLab.ts`.
 
 ## How they are made
 
-`src/game/foley.ts` builds the sounds of feet, swings, blows and water out of what they are: water is bubbles (short notes that rise, the small ones high and quiet), wood rings at several pitches that do not belong together, grass and grit are many small scrapes over a soft thud. Each has six versions, picked so that none comes twice running, each time a little higher or lower. `src/game/audio.ts` says when and how loud. A real recording can take the place of any of them there.
+`src/game/sound/foley.ts` builds the sounds of feet, swings, blows and water out of what they are: water is bubbles (short notes that rise, the small ones high and quiet), wood rings at several pitches that do not belong together, grass and grit are many small scrapes over a soft thud. Each has six versions, picked so that none comes twice running, each time a little higher or lower. `src/game/sound/audio.ts` says when and how loud. A real recording can take the place of any of them there.
 
 The falls and the wind on the cliff are made the same way: the falls a deep roar under many low bubbles, the wind air rising and falling in gusts, both as loops whose swells fit them exactly so the seam is not heard. Every one to three minutes the village's bell rings three times, faint and dulled by the distance, heard only out by the edge and not in rain (`bell` in `foley.ts`, `villageBell` in `audio.ts`): the village is there to be heard as well as seen.
 

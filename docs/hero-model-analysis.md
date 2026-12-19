@@ -39,7 +39,7 @@ Observed from the high-rear-quarter camera angle during idle/walk/run:
   tools/image_to_3d.sh hero_clean 1234 384 "front back left right"
   blender -b --factory-startup --python-exit-code 1 --python tools/blender/build_tier.py -- --name hero_clean --bare-wrists --preview
   ```
-- The game uses it as the hero's body when no gear is on (`BASE_BODY` in `src/game/equipment.ts`), in
+- The game uses it as the hero's body when no gear is on (`BASE_BODY` in `src/game/hero/equipment.ts`), in
   place of the body in `hero_master.glb`, which still carries the skeleton, the clips and the sockets.
 
 ### Case C — Upcoming Villager Clothes & Gear Tiers (`t1`–`t4`)

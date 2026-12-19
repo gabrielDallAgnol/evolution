@@ -18,10 +18,10 @@ From the console: `__GAME__.weather.set(1)` brings rain on as it would come, `we
 
 | File | What |
 |---|---|
-| `src/game/land.ts` | The shape: course, pool, bed, banks, flow. `landHeight`, `depthAt`, `shoreAt` and `flowAt` answer for any place |
-| `src/game/water.ts` | The surface, mirror, rings, bed, wet ground, puddles, lilies and floating leaves |
-| `src/game/weather.ts` | Showers, light, haze, falling rain and splashes |
-| `src/game/skyLight.ts` | One sky, used by the dome, the pool and the puddles |
+| `src/game/world/land.ts` | The shape: course, pool, bed, banks, flow. `landHeight`, `depthAt`, `shoreAt` and `flowAt` answer for any place |
+| `src/game/world/water.ts` | The surface, mirror, rings, bed, wet ground, puddles, lilies and floating leaves |
+| `src/game/world/weather.ts` | Showers, light, haze, falling rain and splashes |
+| `src/game/world/skyLight.ts` | One sky, used by the dome, the pool and the puddles |
 | `src/engine3d/waterLight.ts` | Light thrown from the water on to trunks, leaves and people, in every toon material |
 
 The stream runs north to south, so that it can fall over the cliff of [home-hill-plan.md](home-hill-plan.md). `landHeight` is the function that plan asks for. The water is all at one level (`WATER_Y`), because one mirror can only serve one level: a fall or a second pool needs its own.
@@ -49,8 +49,8 @@ The stream runs north to south, so that it can fall over the cliff of [home-hill
 
 Built 14 December 2026, so that nothing has to be told about the rain one by one.
 
-1. **The rain map** (`src/game/rainMap.ts`). 2.5 times a second while it is wet, the 28 m round the hero are drawn from straight above, keeping only heights: of the first thing that stops rain, and of the first leaf. **Whatever casts a shadow keeps off the rain**; that is the whole rule. A hole in the roof lets it in, and mending the roof stops it, with no code for either. Falling rain, splashes, the ground, puddles and all toon materials read it (`coverAt`, `openAt` in `waterLight.ts`), and so does the game (`rainMap.openAt(x, y, z)`: 1 open, 0.45 under leaves, 0 under cover).
-2. **Wetness** (`src/game/wetness.ts`). What moves has its own: `wetness.tend(object, body, STUFF.cloth, ...)` each frame is all it takes. It soaks from the top down, is wet up to where it waded, drips, and dries under cover, up to 8 times faster by a fire. What stands still has no number and reads the map where it is.
+1. **The rain map** (`src/game/world/rainMap.ts`). 2.5 times a second while it is wet, the 28 m round the hero are drawn from straight above, keeping only heights: of the first thing that stops rain, and of the first leaf. **Whatever casts a shadow keeps off the rain**; that is the whole rule. A hole in the roof lets it in, and mending the roof stops it, with no code for either. Falling rain, splashes, the ground, puddles and all toon materials read it (`coverAt`, `openAt` in `waterLight.ts`), and so does the game (`rainMap.openAt(x, y, z)`: 1 open, 0.45 under leaves, 0 under cover).
+2. **Wetness** (`src/game/world/wetness.ts`). What moves has its own: `wetness.tend(object, body, STUFF.cloth, ...)` each frame is all it takes. It soaks from the top down, is wet up to where it waded, drips, and dries under cover, up to 8 times faster by a fire. What stands still has no number and reads the map where it is.
 3. **What it is made of** (`STUFF`). Seconds to soak and to dry, how much darker, how much shine, and whether it drips. A new kind is one line. A creature gets its stuff where its herd is listed in `game.ts`.
 4. **What is held.** Leaves and eaves go on dripping for about 100 seconds after a shower (`weather.held`).
 

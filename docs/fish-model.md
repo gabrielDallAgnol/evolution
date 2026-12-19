@@ -1,6 +1,6 @@
 # The fish
 
-`public/assets/creatures/fish.glb`, a river trout built 14 December 2026 from the drawings in `public/assets/reference/fish/`. Five live in the pool west of the house, moved by `src/game/fish.ts`. See them at http://localhost:5173/?water, or one alone in a tank at `?creature=fish`.
+`public/assets/creatures/fish.glb`, a river trout built 14 December 2026 from the drawings in `public/assets/reference/fish/`. Five live in the pool west of the house, moved by `src/game/creatures/fish.ts`. See them at http://localhost:5173/?water, or one alone in a tank at `?creature=fish`.
 
 | | |
 |---|---|

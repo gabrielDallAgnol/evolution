@@ -1,6 +1,6 @@
 // npm run play -- run=scripts/runs/axe-trace.js   (window.mode = "stow" in a line before, or edit, to trace putting it away)
 // Frame by frame through taking the axe from the hip while running: where the hand jumps and the tool turns.
-const { PLACEHOLDER_TOOLS } = await import('/src/game/equipment.ts');
+const { PLACEHOLDER_TOOLS } = await import('/src/game/hero/equipment.ts');
 const tap = (code) => { window.dispatchEvent(new KeyboardEvent('keydown', { code, key: code })); go(1 / 60); window.dispatchEvent(new KeyboardEvent('keyup', { code, key: code })); };
 const key = (code, down) => window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code, key: code }));
 if (!g.equipment.carried.includes('axe')) { g.equipment.carry(PLACEHOLDER_TOOLS.find((t) => t.id === 'axe')); g.animator.setObstacles(g.equipment.obstacles()); }

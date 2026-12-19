@@ -169,7 +169,7 @@ def mouth_shape(kind, u):
 
 # A face pulled into one of these looks about less, here and in the game.
 STRONG = {'happy': 0.35, 'hurt': 0.35, 'angry': 0.35, 'open': 0.6}
-# What each shape key changes: (eyes, mouth, across, up). The game mixes them (src/game/slime.ts).
+# What each shape key changes: (eyes, mouth, across, up). The game mixes them (src/game/creatures/slime.ts).
 KEYS = {
     'blink': ('blink', '', 0, 0), 'wide': ('wide', '', 0, 0), 'happy': ('happy', '', 0, 0),
     'hurt': ('hurt', '', 0, 0), 'angry': ('angry', '', 0, 0),

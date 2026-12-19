@@ -3,7 +3,7 @@ import * as THREE from 'three';
 /**
  * What the water and the weather do to everything else: the light thrown up by the water on trunks,
  * leaves and people near it, and the wet. The values are shared by every toon material, and stay at
- * "no water, dry" until src/game/water.ts and weather.ts set them, so the studio and the labs are as before.
+ * "no water, dry" until src/game/world/water.ts and weather.ts set them, so the studio and the labs are as before.
  */
 
 const nothing = new THREE.DataTexture(new Float32Array([50, 0, 0, 0]), 1, 1, THREE.RGBAFormat, THREE.FloatType);
@@ -19,7 +19,7 @@ export const waterUniforms = {
   uWaterGlow: { value: 0 },
   /** 0 dry .. 1 soaked: the world under the open sky. */
   uWet: { value: 0 },
-  /** The rain map: height of what stops the rain, and of leaves (see src/game/rainMap.ts). */
+  /** The rain map: height of what stops the rain, and of leaves (see src/game/world/rainMap.ts). */
   uCover: { value: nothing as THREE.Texture },
   /** The corner it starts at, one over its size, and 1 once there is one. */
   uCoverRect: { value: new THREE.Vector4(0, 0, 1, 0) },

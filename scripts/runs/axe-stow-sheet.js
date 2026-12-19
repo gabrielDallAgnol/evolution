@@ -1,7 +1,7 @@
 // npm run play -- run=scripts/runs/axe-stow-sheet.js   Putting the axe away while running, every other frame: scratch/shots/stow_sheet.jpg
 const tap = (code) => { window.dispatchEvent(new KeyboardEvent('keydown', { code, key: code })); go(1 / 60); window.dispatchEvent(new KeyboardEvent('keyup', { code, key: code })); };
 const key = (code, down) => window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code, key: code }));
-const { PLACEHOLDER_TOOLS } = await import('/src/game/equipment.ts');
+const { PLACEHOLDER_TOOLS } = await import('/src/game/hero/equipment.ts');
 if (!g.equipment.carried.includes('axe')) { g.equipment.carry(PLACEHOLDER_TOOLS.find((t) => t.id === 'axe')); g.animator.setObstacles(g.equipment.obstacles()); }
 g.teleport(-122, 0, -1.5);
 g.setCamera(-Math.PI / 2, 0.2, 4);

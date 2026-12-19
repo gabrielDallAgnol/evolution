@@ -4,7 +4,7 @@ This branch (`gear-concepts`) contains four progression-tier gear concepts for W
 
 1. **Full 4-view orthographic turnarounds** (`turnaround_4view.png`: Front | Left | Back | Right) + **1024×1024 individual multi-view PNGs** (`front.png`, `left.png`, `back.png`, `right.png`) ready for multi-view 2D→3D generation (Meshy / Tripo3D / Hunyuan3D).
 2. **Multi-perspective isolated modular part sheets** (`parts_sheet.png` front + `parts_alt_sheet.png` back/3/4 side) + **48 standalone 1024×1024 piece PNGs** (`parts/<name>.png` front + `parts/<name>_alt.png` back/side) so individual helmets, chests, pauldrons, packs, shields, and swords can be reconstructed cleanly from multiple angles.
-3. **Playable 3D gear sets** (`src/game/gearSets.ts`, switchable in-game via `T`, `1`–`5`, or the top-right HUD pills) with **automatic `.glb` override loading** in `src/game/equipment.ts`.
+3. **Playable 3D gear sets** (`src/game/hero/gearSets.ts`, switchable in-game via `T`, `1`–`5`, or the top-right HUD pills) with **automatic `.glb` override loading** in `src/game/hero/equipment.ts`.
 4. **Blender extraction & weight-transfer helper** (`tools/blender/extract_gear_parts.py`) to transfer `hero_master.glb`'s exact 53-bone Mixamo joints onto either whole armored 2D→3D meshes or sliced anatomical regions (`head`, `chest`, `shoulders`, `forearms`, `legs`, `shins`).
 
 ---
@@ -47,5 +47,5 @@ Because `Equipment.wearSoft()` binds any skinned `.glb` directly to `hero_master
      --region chest \
      --out public/assets/armour/t4_relic_cuirass.glb
    ```
-2. Drop the resulting `.glb` at `public/assets/armour/<wearable_id>.glb` (matching the wearable IDs in `src/game/gearSets.ts`, e.g. `t3_iron_helm.glb`, `t3_steel_breastplate.glb`, `t4_warden_helm.glb`, `t4_relic_cuirass.glb`).
+2. Drop the resulting `.glb` at `public/assets/armour/<wearable_id>.glb` (matching the wearable IDs in `src/game/hero/gearSets.ts`, e.g. `t3_iron_helm.glb`, `t3_steel_breastplate.glb`, `t4_warden_helm.glb`, `t4_relic_cuirass.glb`).
 3. The game automatically swaps each present `.glb` over its procedural counterpart (`wearSoft()` for skinned pieces, `wear()` for rigid pieces).

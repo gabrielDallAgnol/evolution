@@ -73,6 +73,7 @@ ARM_REACH = 0.085   # metres at the hero's size: this close to an arm's middle i
 ARM_SHADOW = 0.03   # metres: how much wider than itself an arm hides the body behind it from a side drawing
 GLANCE = 0.12       # a drawing looking at a surface no more squarely than this only glances off it
 HEAD_FROM = 0.77    # of the body's height: above this is the head
+ARM_FADE = 0.08     # metres at the hero's size: under the arm strip, the side drawings come back over this
 INK_LINE = 9        # pixels: the outline's ink, which the colour fill starts inside of
 
 
@@ -84,6 +85,10 @@ def extra_args(p):
                    help="the character has no wrist wraps hiding where the hands go on: join hand and arm as one surface")
     p.add_argument("--tris", type=int, default=18500,
                    help="triangles to thin the generated shape down to; with the hands on, this default lands under the asset check's 22,000")
+    p.add_argument("--fit-skeleton", action="store_true",
+                   help="a body with proportions of its own (docs/character-checks.md, 'A body of other proportions'): "
+                        "find every joint on its shape, not only the arms, and write them to set_<name>.joints.json "
+                        "for the game to move the skeleton's joints there")
 
 
 def only(objs, kind):
@@ -224,7 +229,52 @@ def sample(px, u, w):
     return top * (1 - fy) + bottom * fy
 
 
-def paint(body, name, raw_dir, height, bare_wrists=False):
+def _slide(a, r, f):
+    """`f` (np.maximum or np.minimum) over a square of side 2r+1 round each pixel."""
+    out = a
+    for ax in (0, 1):
+        b = out.copy()
+        for d in range(1, r + 1):
+            b = f(b, np.roll(out, d, ax))
+            b = f(b, np.roll(out, -d, ax))
+        out = b
+    return out
+
+
+def drop_inner_ink(px, mask, top, r=5, dark=0.10, iterations=30):
+    """The ink lines drawn inside a side drawing's outline, painted over with the colour beside them.
+
+    From the side the legs overlap and the arm hangs over the hip, so the drawing has lines inside
+    the body: the near leg's back edge against the far leg, the arm's edge, the hand. Projected onto
+    the side of a leg or an arm they were dark streaks down it. A thin line is what a grey closing
+    (brightest, then darkest, over 2r+1 pixels) lifts by more than `dark`; a dark area wider than
+    that (the shorts) stays. The outline itself is left to the trim in bleed(), and the head (above
+    `top`, a row) to the drawing: its lines are the face.
+    """
+    lum = px[..., :3] @ np.array([0.3, 0.59, 0.11], np.float32)
+    ink = (_slide(_slide(lum, r, np.maximum), r, np.minimum) - lum > dark) & mask
+    ink[:top] = False
+    inner = mask.copy()
+    for _ in range(12):
+        inner &= np.roll(inner, 1, 0) & np.roll(inner, -1, 0) & np.roll(inner, 1, 1) & np.roll(inner, -1, 1)
+    ink &= inner
+    ink = _slide(ink.astype(np.float32), 1, np.maximum) > 0
+    px = px.copy()
+    filled = ~ink
+    for _ in range(iterations):
+        acc = np.zeros(px.shape[:2] + (3,), np.float32)
+        cnt = np.zeros(px.shape[:2], np.float32)
+        for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            sh = np.roll(filled, (dy, dx), axis=(0, 1))
+            acc += np.roll(px[..., :3], (dy, dx), axis=(0, 1)) * sh[..., None]
+            cnt += sh
+        grow = (~filled) & (cnt > 0)
+        px[grow, :3] = acc[grow] / cnt[grow, None]
+        filled |= grow
+    return px, int(ink.sum())
+
+
+def paint(body, name, raw_dir, height, bare_wrists=False, drawn_arm=None):
     """Paint the body from its drawings, onto a texture of its own. Returns the image.
 
     Every point of the surface takes the drawings that look at it squarely and are not hidden
@@ -256,6 +306,9 @@ def paint(body, name, raw_dir, height, bare_wrists=False):
         mask = ~outer_background(px)
         ys, xs = np.nonzero(mask)
         iy0, iy1 = ys.min(), ys.max() + 1
+        if view in ("left", "right"):
+            px, dropped = drop_inner_ink(px, mask, int(iy0 + (1 - HEAD_FROM) * (iy1 - iy0)))
+            log(f"paint: {view} drawing, {dropped} pixels of ink inside the outline painted over")
         if view == "front":
             to_cam, axis = (0, -1, 0), np.array([1.0, 0, 0], np.float32)
         elif view == "back":
@@ -316,17 +369,26 @@ def paint(body, name, raw_dir, height, bare_wrists=False):
     # and the drawn arm never lies exactly where this body's arm does: a side drawing would put
     # tunic on the arm's edge and arm on the tunic beside it. So the arms are left to the front and
     # back drawings, and so is the strip of the body the arm hangs in front of.
+    # `drawn_arm` is where the drawing's own arm is (a body of other proportions, --fit-skeleton);
+    # without it, the old hero's arm. (On hero_base the old arm's strip ended at 38 cm, under the new
+    # knee: the paint changed drawing there along a hard line, a dark bar across the side of each knee.)
     scale = height / 1.65
+    arm_at = drawn_arm or {n: np.array(rig_for_mixamo.SIDE[n], np.float32) * scale for n in ("Arm", "ForeArm", "Hand", "HandEnd")}
     on_arm = np.zeros(len(co), bool)
+    # Under the strip's foot the side drawings come back over a short stretch, not along a line.
+    arm_fade = np.zeros(len(co), np.float32)
     for sign in (1.0, -1.0):
-        at = [np.array(rig_for_mixamo.SIDE[n], np.float32) * np.array([sign, 1, 1], np.float32) * scale
+        at = [np.array(arm_at[n], np.float32) * np.array([sign, 1, 1], np.float32)
               for n in ("Arm", "ForeArm", "Hand", "HandEnd")]
         line = [at[0] + (at[1] - at[0]) * 0.25, at[1], at[2], at[3] + (at[3] - at[2])]  # the shoulder cap stays
         # Drawn from the side the arm may hang anywhere from its true foreshortened length to
         # straight down, so the strip runs from under the shoulder cap to where a straight arm ends.
         length = sum(float(np.linalg.norm(b - a)) for a, b in zip(line, line[1:]))
         top = at[0][2] - 0.05 * scale
-        on_arm |= (np.abs(co[:, 1] - at[0][1]) < ARM_REACH * scale) & (co[:, 2] < top) & (co[:, 2] > top - length)
+        in_strip = (np.abs(co[:, 1] - at[0][1]) < ARM_REACH * scale) & (co[:, 2] < top)
+        on_arm |= in_strip & (co[:, 2] > top - length)
+        below = in_strip & (co[:, 2] <= top - length)
+        arm_fade[below] = np.maximum(arm_fade[below], 1 - (top - length - co[below, 2]) / (ARM_FADE * scale))
         for a, b in zip(line, line[1:]):
             d = b - a
             t = np.clip(((co - a) @ d) / (d @ d), 0, 1)
@@ -359,6 +421,7 @@ def paint(body, name, raw_dir, height, bare_wrists=False):
         w[to_neighbours(hidden)] = 0
         if side_view:
             w[on_arm] = 0
+            w *= 1 - np.clip(arm_fade, 0, 1)
             # On the head a side drawing paints the hair behind the ear and nothing in front of
             # it. A profile has to land on the face to the centimetre or the face shows twice
             # from an angle, and a drawn profile never matches a generated head that well.
@@ -468,7 +531,7 @@ def paint(body, name, raw_dir, height, bare_wrists=False):
         # forearm has shading and ink that would stop dead at the wrist, so over its last stretch
         # they ease out into the wrist's own colour, and the hand is tinted to that same colour.
         for sign in (1.0, -1.0):
-            fore, hand = (np.array(rig_for_mixamo.SIDE[n], np.float32) * np.array([sign, 1, 1], np.float32) * scale
+            fore, hand = (np.array(arm_at[n], np.float32) * np.array([sign, 1, 1], np.float32)
                           for n in ("ForeArm", "Hand"))
             axis = (hand - fore) / np.linalg.norm(hand - fore)
             rel = point - hand
@@ -562,8 +625,166 @@ def fit_arm_joints(body, scale):
     return fitted
 
 
-def build_fitted_armature(body, scale):
-    fitted = fit_arm_joints(body, scale)
+# Where the joints are, as shares of the height, on a body drawn with human proportions in the hero's A-pose
+# (docs/character-checks.md, 'A body of other proportions'). Read off the corrected base sheet
+# (public/assets/reference/hero_base/turnaround_drawn.png): x across from the middle, z up from the floor.
+# Each is then moved to the middle of the body's own cross-section there.
+BODY_JOINTS = {
+    "Neck": (0.0, 0.815), "Head": (0.0, 0.862),
+    "Shoulder": (0.025, 0.800), "Arm": (0.113, 0.778), "ForeArm": (0.181, 0.643), "Hand": (0.258, 0.511),
+    "HandEnd": (0.296, 0.455),
+    "Hip": (None, 0.500), "Knee": (None, 0.265), "Ankle": (None, 0.047),
+}
+
+
+def slice_centre(co, z, band, keep=None):
+    """The middle (x, y) of the body's cross-section at height z, of the vertices `keep` allows."""
+    sel = np.abs(co[:, 2] - z) < band
+    if keep is not None:
+        sel &= keep
+    if sel.sum() < 6:
+        return None
+    s = co[sel]
+    return np.array([(s[:, 0].min() + s[:, 0].max()) / 2, (s[:, 1].min() + s[:, 1].max()) / 2])
+
+
+def fit_body_joints(body, height):
+    """Every joint of the rig placed on this body: what fit_arm_joints does for the arms, for the whole body.
+
+    The rig's table was measured on the old hero, whose legs were 70% of a person's: on a body of other
+    proportions its hips and knees fall far from the body's own. The crotch is found on the shape (the
+    lowest height at which the middle is filled); the hips are a little above it, the knee and ankle at a
+    person's shares of the height; the arm's joints where the drawing has them. Each is centred in the
+    body's own cross-section there.
+    """
+    co = coords(body)
+    H = height
+    band = 0.006 * H
+    fitted = {}
+    # The crotch: going up from the knees, the first height at which there is body in the middle.
+    crotch = None
+    for z in np.arange(0.30 * H, 0.65 * H, 0.002 * H):
+        mid = (np.abs(co[:, 0]) < 0.012 * H) & (np.abs(co[:, 2] - z) < 0.003 * H)
+        if mid.sum() >= 3:
+            crotch = z
+            break
+    if crotch is None:
+        raise SystemExit("rig: no crotch found on the shape")
+    # The hip joints at a person's share of the height, as drawn: the generated shape fills in between the
+    # thighs a little below the drawn crotch (0.42 of the height against 0.47 drawn on hero_base), so the
+    # crotch found on it only says where the legs part.
+    hip_joint = max(BODY_JOINTS["Hip"][1] * H, crotch + 0.040 * H)
+    torso = np.abs(co[:, 0]) < 0.10 * H
+    log(f"rig: crotch at {crotch / H:.3f} of the height, hip joints at {hip_joint / H:.3f}")
+
+    def centre_of(z, keep):
+        c = slice_centre(co, z, band, keep)
+        return c if c is not None else np.array([0.0, 0.0])
+
+    # The middle of the body: hips, spine, neck and head, centred front to back.
+    hips_z = hip_joint + 0.015 * H
+    neck_z = BODY_JOINTS["Neck"][1] * H
+    head_z = BODY_JOINTS["Head"][1] * H
+    for name, z in (("Hips", hips_z), ("Spine", hips_z + 0.20 * (neck_z - hips_z)),
+                    ("Spine1", hips_z + 0.44 * (neck_z - hips_z)), ("Spine2", hips_z + 0.68 * (neck_z - hips_z)),
+                    ("Neck", neck_z), ("Head", head_z)):
+        keep = torso if name not in ("Neck", "Head") else np.abs(co[:, 0]) < 0.05 * H
+        fitted[(None, name)] = Vector((0.0, centre_of(z, keep)[1], z))
+    # The head turns on the top of the neck, not in the middle of the face, which pulls its slice forward.
+    fitted[(None, "Head")].y = fitted[(None, "Neck")].y
+    fitted[(None, "HeadTop_End")] = Vector((0.0, fitted[(None, "Head")].y, co[:, 2].max()))
+
+    for side, sign in (("Left", 1.0), ("Right", -1.0)):
+        this_side = co[:, 0] * sign > 0.004 * H
+        # The legs: each in its own half, below the crotch.
+        leg = this_side & (np.abs(co[:, 0]) < 0.16 * H)
+        knee_z, ankle_z = BODY_JOINTS["Knee"][1] * H, BODY_JOINTS["Ankle"][1] * H
+        thigh = centre_of(crotch - 0.03 * H, leg)
+        fitted[(side, "UpLeg")] = Vector((thigh[0], thigh[1], hip_joint))
+        k = centre_of(knee_z, leg)
+        fitted[(side, "Leg")] = Vector((k[0], k[1], knee_z))
+        a = centre_of(ankle_z + 0.02 * H, leg)
+        fitted[(side, "Foot")] = Vector((a[0], a[1], ankle_z))
+        foot = leg & (co[:, 2] < 0.03 * H)
+        tip_y = co[foot, 1].min()  # the front of the foot (forward is -y here, as in the rig's table)
+        fitted[(side, "ToeBase")] = Vector((a[0], a[1] + 0.62 * (tip_y - a[1]), 0.016 * H))
+        fitted[(side, "Toe_End")] = Vector((a[0], tip_y, 0.016 * H))
+        # The arms: where the drawing has the joints, then centred across the arm (fit_arm_joints).
+        sh = BODY_JOINTS["Shoulder"]
+        fitted[(side, "Shoulder")] = Vector((sign * sh[0] * H, fitted[(None, "Neck")].y, sh[1] * H))
+        for name in ("Arm", "ForeArm", "Hand", "HandEnd"):
+            x, z = BODY_JOINTS[name]
+            ring = this_side & (np.abs(co[:, 0] - sign * x * H) < 0.03 * H)
+            c = slice_centre(co, z * H, band, ring)
+            fitted[(side, name)] = Vector((sign * x * H, c[1] if c is not None else 0.0, z * H))
+    for (side, name), p in sorted(fitted.items(), key=lambda kv: (kv[0][0] or "", kv[1].z)):
+        log(f"rig: {side or ''}{name} at {p.x:+.3f} {p.y:+.3f} {p.z:.3f} ({p.z / H:.3f} of the height)")
+    return fitted
+
+
+def write_joints(rig, body, path):
+    """The fitted rig's joints, after the arms are straightened, in the body's own space as the game reads it
+    (glTF: y up, z toward the front)."""
+    to_body = body.matrix_world.inverted() @ rig.matrix_world
+    joints = {}
+    for b in rig.data.bones:
+        if b.name.endswith("HandIndex1"):  # the rig's marker at the end of the hand; the hero's is a finger joint
+            continue
+        p = to_body @ b.head_local
+        joints[b.name.replace(P_PREFIX, "")] = [round(p.x, 5), round(p.z, 5), round(-p.y, 5)]
+    with open(path, "w") as f:
+        json.dump({"joints": joints, "note": "build_tier.py --fit-skeleton: where each bone's joint is, in the body's space"}, f, indent=1)
+    log(f"joints -> {path}")
+
+
+P_PREFIX = "mixamorig:"
+
+
+def refit_skeleton(hero_arm, hero_mesh, rig):
+    """Move the hero's skeleton onto the fitted rig's joints, as the game does from set_<name>.joints.json.
+
+    Each bone is moved whole (head and tail together), so it keeps the direction and roll it had: the clips
+    turn bones in their own frames, and those must not change. A bone the rig has not got (the fingers)
+    moves with its parent. The hero's hands, which the body takes as its own, move with their wrists.
+    """
+    world = {b.name: rig.matrix_world @ b.head_local for b in rig.data.bones if not b.name.endswith("HandIndex1")}
+    to_arm = hero_arm.matrix_world.inverted()
+    old_wrist = {s: hero_arm.matrix_world @ hero_arm.data.bones[f"{P_PREFIX}{s}Hand"].head_local for s in ("Left", "Right")}
+    activate(hero_arm)
+    bpy.ops.object.mode_set(mode="EDIT")
+    eb = hero_arm.data.edit_bones
+    for b in eb:
+        b.use_connect = False
+    moved = {}
+
+    def place(b):
+        if b.name in world:
+            d = to_arm @ world[b.name] - b.head
+        else:
+            d = moved.get(b.parent.name, Vector()) if b.parent else Vector()
+        moved[b.name] = d.copy()
+        b.head += d
+        b.tail += d
+        for c in b.children:
+            place(c)
+
+    for root in [b for b in eb if b.parent is None]:
+        place(root)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    new_wrist = {s: hero_arm.matrix_world @ hero_arm.data.bones[f"{P_PREFIX}{s}Hand"].head_local for s in ("Left", "Right")}
+    # The hands are pieces of their own past the old wrists: carry each out to its new wrist.
+    co = coords(hero_mesh)
+    for s, sign in (("Left", 1.0), ("Right", -1.0)):
+        past = co[:, 0] * sign > abs(old_wrist[s].x) + 0.004
+        co[past] += np.array(new_wrist[s] - old_wrist[s])
+    hero_mesh.data.vertices.foreach_set("co", co.ravel())
+    hero_mesh.data.update()
+    d = new_wrist["Left"] - old_wrist["Left"]
+    log(f"skeleton: moved onto this body's joints; the left wrist {d.x:+.3f} {d.y:+.3f} {d.z:+.3f} m, and the hands with it")
+
+
+def build_fitted_armature(body, scale, whole=None):
+    fitted = whole if whole is not None else fit_arm_joints(body, scale)
     table_joint = rig_for_mixamo.joint
     rig_for_mixamo.joint = lambda name, side, s: fitted.get((side, name)) or table_joint(name, side, s)
     try:
@@ -1230,12 +1451,20 @@ def main():
     body = load_shape(os.path.join(raw, f"{name}_shape_white.glb"), args.tris)
     body.name = body.data.name = f"{name.capitalize()}_Mesh"
     height = fit_to_hero(body, hero_mesh)
-    paint(body, name, raw, height, args.bare_wrists)
+    # A body drawn with its own proportions has its arm where BODY_JOINTS says (shares of its height).
+    drawn_arm = ({n: np.array([BODY_JOINTS[n][0] * height, 0.0, BODY_JOINTS[n][1] * height], np.float32)
+                  for n in ("Arm", "ForeArm", "Hand", "HandEnd")} if args.fit_skeleton else None)
+    paint(body, name, raw, height, args.bare_wrists, drawn_arm)
 
     # Rig it as the hero was rigged, in the pose it was drawn in, and straighten the arms.
-    rig = build_fitted_armature(body, height / 1.65)
+    whole = fit_body_joints(body, height) if args.fit_skeleton else None
+    rig = build_fitted_armature(body, height / 1.65, whole)
     skin(body, rig)
     straighten_arms_to_t_pose(body, rig)
+    if args.fit_skeleton:
+        base = os.path.splitext(out)[0]
+        write_joints(rig, body, base + ".joints.json")
+        refit_skeleton(hero_arm, hero_mesh, rig)
     for mod in [m for m in body.modifiers if m.type == "ARMATURE"]:
         body.modifiers.remove(mod)
     mw = body.matrix_world.copy()
@@ -1282,6 +1511,21 @@ def main():
                               export_apply=False, export_animations=False,
                               export_image_format="JPEG", export_jpeg_quality=88)
     log(f"exported {out} ({os.path.getsize(out) / 1e6:.1f} MB)")
+    if args.fit_skeleton:
+        # For Mixamo: the body on the game's own skeleton, moved to its joints. Mixamo keeps a skeleton with its
+        # bone names and fits every animation to it, so what it gives back is for this body and this skeleton
+        # (docs/animation-pipeline.md, the third round). As rig_for_mixamo.py exports the hero's.
+        fbx = os.path.join(raw, f"{name}_rigged_for_mixamo.fbx")
+        bpy.ops.object.select_all(action="DESELECT")
+        body.select_set(True)
+        hero_arm.select_set(True)
+        bpy.context.view_layer.objects.active = hero_arm
+        bpy.ops.export_scene.fbx(
+            filepath=fbx, use_selection=True, object_types={"MESH", "ARMATURE"},
+            path_mode="COPY", embed_textures=True, apply_scale_options="FBX_SCALE_ALL",
+            add_leaf_bones=False, bake_anim=False, use_armature_deform_only=False,
+        )
+        log(f"for Mixamo: {fbx} ({os.path.getsize(fbx) / 1e6:.1f} MB)")
 
     if args.preview:
         prev = ensure_dir(os.path.join(args.project, "export", "previews", name))

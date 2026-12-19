@@ -43,9 +43,9 @@ clumps, bark and cut wood are the drawings' own paint:
 
 - **Scale:** grounded at `y = 0`, `+Y` up, 1 unit = 1 m (trees 5-7 m against the 1.65 m hero).
 - **Tree:** `stump` (up to the cut at `y = 0.65`), and `upper` pivoted at the cut, holding `trunk` and `leaves`.
-- **Leaves:** cards the game turns to face the camera about `_CENTER` (see `addForestShader` in `src/game/forest.ts`).
+- **Leaves:** cards the game turns to face the camera about `_CENTER` (see `addForestShader` in `src/game/world/forest.ts`).
 
-## Cutting (`src/game/woodcutting.ts`)
+## Cutting (`src/game/home/woodcutting.ts`)
 Any swing that meets wood does damage: axe 1, sword 0.5, pick and hammer 0.34, bare hands 0.2. An oak
 takes 4, a pine 3, a birch or dead tree 2. It falls whole; hitting the trunk breaks it into two or three
 timbers, and each timber splits into two logs to carry.

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * The movement check (`npm run check:creatures`, or `npm run check:creatures -- horned_rabbit`).
- * Runs the game's own creature code (src/game/creatureCheck.ts) without a browser, and fails when a
+ * Runs the game's own creature code (src/game/labs/creatureCheck.ts) without a browser, and fails when a
  * creature is dragged, skates, floats, or moves differently at another frame rate.
  */
 import fs from 'node:fs';
@@ -25,7 +25,7 @@ globalThis.fetch = async (url, options) => {
 const server = await createServer({ server: { middlewareMode: true, hmr: false, ws: false, watch: null }, appType: 'custom', logLevel: 'error', optimizeDeps: { noDiscovery: true } });
 let failed = 0;
 try {
-  const { checkAll, selfTest, LIMITS } = await server.ssrLoadModule('/src/game/creatureCheck.ts');
+  const { checkAll, selfTest, LIMITS } = await server.ssrLoadModule('/src/game/labs/creatureCheck.ts');
   const missed = await selfTest();
   if (missed.length) {
     console.log(`The check itself is broken: a block dragged about passed ${missed.join(', ')}.`);

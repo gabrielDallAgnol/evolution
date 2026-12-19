@@ -4,9 +4,9 @@ Animals get thirsty and hungry and see to it themselves; the hero can do both wi
 
 | File | What |
 |---|---|
-| `src/game/food.ts` | The fruit: where it hangs, plucking, swallowing, growing again |
-| `src/game/needs.ts` | Thirst and hunger, places to drink, the way there, and `MouthTo` |
-| `fruitBushes` in `src/game/forest.ts` | Where the 13 bushes stand: round the yard, by the pool, along the track and in the woods |
+| `src/game/world/food.ts` | The fruit: where it hangs, plucking, swallowing, growing again |
+| `src/game/creatures/needs.ts` | Thirst and hunger, places to drink, the way there, and `MouthTo` |
+| `fruitBushes` in `src/game/world/forest.ts` | Where the 13 bushes stand: round the yard, by the pool, along the track and in the woods |
 | `eat` and `drink` in `src/game/game.ts` | The hero's |
 
 ## Fruit

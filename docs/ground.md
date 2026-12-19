@@ -4,10 +4,10 @@ Worked over on 15 December 2026, because it looked unfinished: one painted sheet
 
 | Part | Where |
 |---|---|
-| The big sheet: tones, the track, shade under trees | `forestFloor` in `src/game/forest.ts` |
-| What it is close up: turf, earth, leaf mould | `groundTiles` in `src/game/groundCover.ts`, laid on in `wetGround` in `src/game/water.ts` |
-| What grows and lies on it | `plantGround` in `src/game/groundCover.ts` |
-| Butterflies, dragonflies, falling leaves | `src/game/smallLife.ts` |
+| The big sheet: tones, the track, shade under trees | `forestFloor` in `src/game/world/forest.ts` |
+| What it is close up: turf, earth, leaf mould | `groundTiles` in `src/game/world/groundCover.ts`, laid on in `wetGround` in `src/game/world/water.ts` |
+| What grows and lies on it | `plantGround` in `src/game/world/groundCover.ts` |
+| Butterflies, dragonflies, falling leaves | `src/game/world/smallLife.ts` |
 
 **The sheet says what the ground is, and the tiles say what that looks like.** Where the sheet is green there is turf, where it is brown there is earth with stones, and where the trees keep it dark there is leaf mould. So to change what the ground is somewhere, paint the sheet.
 

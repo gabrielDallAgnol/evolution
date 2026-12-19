@@ -6,7 +6,7 @@ npm run check:creatures
 
 About a second, no browser. `npm run check:creatures -- horned_rabbit` tries one. It fails (exit 1) when something is wrong. **Run it after any change to a creature's movement or skeleton, and before saying a new creature is done.**
 
-It plays every creature through every act on open ground with the game's own code (`src/game/creatureCheck.ts`), strings its hops and runs together, makes it turn about and swerve, strikes it, and measures:
+It plays every creature through every act on open ground with the game's own code (`src/game/labs/creatureCheck.ts`), strings its hops and runs together, makes it turn about and swerve, strikes it, and measures:
 
 | Column | What it is | At most |
 |---|---|---|
@@ -28,7 +28,7 @@ The last three are for the fish and the bird, and were set on those two alone.
 
 ## Adding a creature
 
-1. List it in `CREATURES` in `src/game/creatures.ts`. The lab and this check both read that list.
+1. List it in `CREATURES` in `src/game/creatures/creatures.ts`. The lab and this check both read that list.
 2. Give it `contacts()`: where its feet really are, read back from its **bones**, and which are holding the ground. Not where the code sent them: that is the mistake below.
 3. If it swims or flies, give it `pushes()` (the end of its tail or wing, as drawn) and `falling()` (nothing holds it up). In water, set `tank` as well; the lab then shows it in one.
 4. If it is meant to break a limit, say so in `allowed`, with how far and why.
@@ -48,7 +48,7 @@ The rabbit's own measure had said 1 mm of slip. It compared the paws with where 
 
 ## The hero
 
-He only exists inside the whole game, so he has a page and not a command: http://localhost:5173/?moves. The results are also in `__MOVES__`. He is driven by the game's keys, and his feet are measured on the skin of the soles, under each heel and ball, while they are within 1.2 cm of the ground (`src/game/heroMoves.ts`).
+He only exists inside the whole game, so he has a page and not a command: http://localhost:5173/?moves. The results are also in `__MOVES__`. He is driven by the game's keys, and his feet are measured on the skin of the soles, under each heel and ball, while they are within 1.2 cm of the ground (`src/game/hero/heroMoves.ts`).
 
 First measured 14 December 2026. **None of this is fixed yet.**
 

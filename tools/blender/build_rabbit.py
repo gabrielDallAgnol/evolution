@@ -1,6 +1,6 @@
 """
 Build public/assets/creatures/horned_rabbit.glb. How it is done is in _animal.py; this says what a
-horned rabbit is. Its bones are moved by src/game/rabbit.ts.
+horned rabbit is. Its bones are moved by src/game/creatures/rabbit.ts.
 
   /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python-exit-code 1 \
       --python tools/blender/build_rabbit.py

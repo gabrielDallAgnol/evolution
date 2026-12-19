@@ -1,6 +1,6 @@
 """
 Build public/assets/creatures/bird.glb. How it is done is in _animal.py; this says what a woodland
-songbird is. Its bones are moved by src/game/bird.ts.
+songbird is. Its bones are moved by src/game/creatures/bird.ts.
 
 The drawings show it twice: from the front and behind with its wings spread, and from the side with
 them folded. The shape has them spread. `fold` is a shape of the same skin with the wings laid along

@@ -1,6 +1,6 @@
 // npm run play -- run=scripts/runs/wade.js   Wades into the middle of the pool and stands: contact sheet (scratch/shots/wade_sheet.jpg)
 // and how deep the water is and how high each hand is over it.
-const { depthAt, WATER_Y } = await import('/src/game/land.ts');
+const { depthAt, WATER_Y } = await import('/src/game/world/land.ts');
 const key = (code, down) => window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code, key: code }));
 const V = g.camera.position.constructor;
 g.teleport(-160.6, 0, 2.2);

@@ -51,8 +51,8 @@ If a player reaches step 3 and wants to keep going before the tower has appeared
 | Have | Where |
 |---|---|
 | Third-person game shell: title, pause, mouse and stick camera that avoids walls, keyboard and gamepad | `src/game/game.ts`, `input.ts` |
-| The world: the house and its yard, 560 trees, an overgrown track, a thicket all round | `src/game/level.ts` |
-| Movement in every direction with walls, obstacles, ramps and edges; roll, three-hit combo, block | `src/game/level.ts`, `game.ts` |
+| The world: the house and its yard, 560 trees, an overgrown track, a thicket all round | `src/game/world/level.ts` |
+| Movement in every direction with walls, obstacles, ramps and edges; roll, three-hit combo, block | `src/game/world/level.ts`, `game.ts` |
 | Hero mesh, rigged, 14k tris, combat clips only (`idle walk run attack1 attack2 attack3 block roll jump hit`) | `public/assets/hero/hero_master.glb` |
 | Toon ramp and ink outline for any GLB; slash trail, dust, sparks | `src/engine3d/` |
 | Asset route for any two-legged character: A-pose image → image-to-3D → Blender → Mixamo → GLB, with a checker | `tools/blender/` (`--name`) |

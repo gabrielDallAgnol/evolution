@@ -14,7 +14,7 @@ what has been built:
   patch1_* .. patch6_*            the boughs that close the hole in the roof, from the eave up
   bedding1_* bedding2_*           the boughs on the bed
   slot_<step>_<n>                 where each thing that is brought goes, in order
-Sizes here are repeated in src/game/house.ts, which stops the hero at the walls.
+Sizes here are repeated in src/game/home/house.ts, which stops the hero at the walls.
 Also builds
   land/branches.glb    the armful of boughs a felled spruce gives
   home/workbench.glb   the old bench beside the house, with its chopping block

@@ -1,6 +1,6 @@
 # The horned rabbit
 
-`public/assets/creatures/horned_rabbit.glb`, built 14 December 2026 from the drawings in `public/assets/reference/horned_rabbit/`. Three live in the woods round the yard, moved by `src/game/rabbit.ts`.
+`public/assets/creatures/horned_rabbit.glb`, built 14 December 2026 from the drawings in `public/assets/reference/horned_rabbit/`. Three live in the woods round the yard, moved by `src/game/creatures/rabbit.ts`.
 
 | | |
 |---|---|

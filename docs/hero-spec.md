@@ -87,7 +87,7 @@ Nobody says which tool goes where. The body has a few places things can hang, an
 - **Length is measured from the model,** along its working axis.
 - **Longest first, each tool takes the free place that is best for it** among those long enough. Best is how much of the arm's length is left over with the hand on the grip, less a cost for the left-hand places, since tools are used in the right hand and have to be passed across.
 - **A tool that comes with a shield hangs on the right,** because the left hand is busy with the shield.
-- **Chopping has its own movement** (13 December 2026), not the sword slash. The axe is a small hatchet swung in one hand. `src/game/chop.ts` builds the stroke in one plane through the shoulder: hips first, then chest, arm, and last the axe, which whips through as it lands. The axe stays rigid in the fist and the wrist keeps to its natural range; the blow is arranged round that, never the other way. The hips turn and tip, the chest leans into it, the eyes stay on the cut, the body overshoots and is thrown back when the blade stops, and each stroke differs a little from the last. Trees are cut round from the side, the forearm rolling to lay the axe over. A cut is a notch that follows the bark and lies the way the edge did; each side struck gets its own, and they all count toward felling it.
+- **Chopping has its own movement** (13 December 2026), not the sword slash. The axe is a small hatchet swung in one hand. `src/game/hero/chop.ts` builds the stroke in one plane through the shoulder: hips first, then chest, arm, and last the axe, which whips through as it lands. The axe stays rigid in the fist and the wrist keeps to its natural range; the blow is arranged round that, never the other way. The hips turn and tip, the chest leans into it, the eyes stay on the cut, the body overshoots and is thrown back when the blade stops, and each stroke differs a little from the last. Trees are cut round from the side, the forearm rolling to lay the axe over. A cut is a notch that follows the bark and lies the way the edge did; each side struck gets its own, and they all count toward felling it.
 - **A load is held by the arms, not fixed to the chest** (13 December 2026): level and square ahead at chest height, sinking a little on each step, and lifted and set down by the legs and back.
 - **No sword or shield for now** (decided 13 December 2026): nothing in the game needs them yet. The hero starts with empty hands and finds the axe at the workbench. `?armed` hands over all three, and the animation checks still use them.
 - **The hero carries little** (decided 12 December 2026): the sword and shield, and one working tool, the axe. Everything carried hangs in plain sight, so the list is short. It is `STARTING_TOOLS` in `src/game/game.ts`; the pick and the hammer still exist and can be handed over with `equipment.carry`.
@@ -98,7 +98,7 @@ Nobody says which tool goes where. The body has a few places things can hang, an
 - **Hanging things rest against the body as it moves.** Each hangs where it was placed on its bone, but where the bending body comes up through it, it is lifted off and tipped about the point it hangs from, as a strapped shield tips on a bent back. A tool at the hip hangs from the belt, and the thigh coming up under it swings it outward. (`Equipment.settle`)
 - **The arms go round what hangs on the body.** A hand may touch only the thing it is reaching for.
 
-A new place is one more row in `STOW_SLOTS` in `src/game/equipment.ts`.
+A new place is one more row in `STOW_SLOTS` in `src/game/hero/equipment.ts`.
 
 ### Switching tools
 
@@ -163,7 +163,7 @@ Friends and two-legged monsters share the skeleton, so they can wear and carry t
 
 ## Animation
 
-Built on the current hero, with its ten existing clips. All of it is computed in the game on top of the clips (`src/game/heroAnimator.ts`, `src/game/ik.ts`), so it carries over unchanged to a new model, to new clips, and to any two-legged character on the same skeleton.
+Built on the current hero, with its ten existing clips. All of it is computed in the game on top of the clips (`src/game/hero/heroAnimator.ts`, `src/game/hero/ik.ts`), so it carries over unchanged to a new model, to new clips, and to any two-legged character on the same skeleton.
 
 | What | How it works | State |
 |---|---|---|
@@ -176,7 +176,7 @@ Built on the current hero, with its ten existing clips. All of it is computed in
 | **Reach** | The right arm bends to bring the hand to a point in the world, blended in and out | Working |
 | **Use something** | `E` near a tree: walk to the right spot, turn to face it, then act. With a tool in hand the act is a swing that lands on the trunk; with empty hands it is a reach to the trunk | Working on trees only |
 | **Nothing inside the body** | After the clips and the reaches, each arm, the tool in the hand and the shield on the forearm are moved out of the body and off what hangs on it: the wrist turns a held tool away, the elbow swings round, the hand is drawn back, or the arm turns at the shoulder or elbow. If that leaves more in the way than the clips had, the arm is put back | Working; see the animation check |
-| **A body measured from the mesh** | The body is known as one shape per bone: a tube with an oval cross-section read from the hero's own mesh at five stations along the bone. A different hero gets its own shapes with no typing (`src/game/bodyCollider.ts`) | Working |
+| **A body measured from the mesh** | The body is known as one shape per bone: a tube with an oval cross-section read from the hero's own mesh at five stations along the bone. A different hero gets its own shapes with no typing (`src/game/hero/bodyCollider.ts`) | Working |
 | **Joints have ranges** | An elbow or knee folds no tighter than 30° between its bones. A wrist bends at most 60° from the forearm's line and turns at most 86°, whatever put the hand where it is | Working |
 | **Arms that hang and swing** | In any stance that is not a fighting one, the arms hang from the shoulders by their own weight (straight down, however the chest is tipped) and swing against the legs, read from where the feet are. Running bends the elbows. An arm carrying something swings less, by its weight | Working; replaces the guard arms of the fighting walk when relaxed |
 | **The body follows a reach** | When a target is further than the arm is long, the collar bone carries the shoulder toward it, the chest turns, and the back bends, each only as far as still needed and within its range. With both hands reaching, the body is placed for both before either arm | Working |
@@ -187,7 +187,7 @@ Built on the current hero, with its ten existing clips. All of it is computed in
 
 ### Stances, tools and actions
 
-What the hero does is three tables in `src/game/heroBehaviour.ts`, with no code per activity:
+What the hero does is three tables in `src/game/hero/heroBehaviour.ts`, with no code per activity:
 
 | Table | A row says | Rows today |
 |---|---|---|
@@ -252,7 +252,7 @@ A rule the code now keeps, worth knowing when adding clips: every frame starts a
 
 ## Animation check
 
-Open the game with `?verify` (for example `http://localhost:5173/?verify`). It plays the hero through every stance, action and tool change and reports what is wrong in each. It takes about two minutes. `?verify=roll,change` measures only the scenarios whose names contain one of those words. The code is `src/game/verify.ts`.
+Open the game with `?verify` (for example `http://localhost:5173/?verify`). It plays the hero through every stance, action and tool change and reports what is wrong in each. It takes about two minutes. `?verify=roll,change` measures only the scenarios whose names contain one of those words. The code is `src/game/labs/verify.ts`.
 
 - **Meshes inside the body:** points on every tool in hand or hanging, the shield, and each forearm and hand and each shin and foot, against the skinned body mesh as posed that frame. A limb is tested against the rest of the body with its own skin left out. The report names the bone of the body each thing was deepest in. Deeper than 2 cm fails.
 - **How "inside" is decided:** by how many times the body's surface wraps round the point, which holds up on a mesh with holes and loose pieces. Depth is the distance to the nearest body vertex.
@@ -393,7 +393,7 @@ Replaced on 12 December 2026, without remaking the hero. The old fused hands are
 
 A first attempt the same day built the hands from simple tubes (thumb, index, and three fingers as one). It worked but looked crude and was replaced by this.
 
-In the game (`src/game/heroAnimator.ts`, `equipment.ts`):
+In the game (`src/game/hero/heroAnimator.ts`, `equipment.ts`):
 
 | Hand shape | When |
 |---|---|

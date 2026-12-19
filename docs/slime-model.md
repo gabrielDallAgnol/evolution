@@ -1,6 +1,6 @@
 # The slime
 
-`public/assets/creatures/slime.glb`, built 14 December 2026 from the drawings in `public/assets/reference/slime/`. Three live in the woods by the house, moved by `src/game/slime.ts`.
+`public/assets/creatures/slime.glb`, built 14 December 2026 from the drawings in `public/assets/reference/slime/`. Three live in the woods by the house, moved by `src/game/creatures/slime.ts`.
 
 | | |
 |---|---|

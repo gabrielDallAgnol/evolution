@@ -1,0 +1,176 @@
+{
+  "body": "hero_clean",
+  "window": {
+    "x0": -0.1068,
+    "x1": 0.1032,
+    "y0": 1.30325,
+    "y1": 1.51325
+  },
+  "cols": 4,
+  "rows": 4,
+  "cells": {
+    "frown": 0,
+    "calm": 1,
+    "blink": 2,
+    "sleepy": 3,
+    "glance": 4,
+    "glance_slight": 5,
+    "effort": 6,
+    "breath": 7,
+    "pain": 8,
+    "happy": 9,
+    "surprised": 10,
+    "chew": 11,
+    "glance_other": 12
+  },
+  "keep": 13,
+  "eyes": [
+    [
+      0.2259,
+      0.4011
+    ],
+    [
+      0.7741,
+      0.4084
+    ]
+  ],
+  "mask": {
+    "cx": 0.5,
+    "cy": 0.55,
+    "rx": 0.53,
+    "ry": 0.44,
+    "feather": 0.12
+  },
+  "split": 0.74,
+  "split_band": 0.04,
+  "report": {
+    "cells": {
+      "frown": {
+        "moved_px": [
+          -0.2,
+          -0.0
+        ],
+        "hair_mismatch": 0.034
+      },
+      "calm": {
+        "moved_px": [
+          0.0,
+          0.0
+        ],
+        "hair_mismatch": 0.0
+      },
+      "blink": {
+        "moved_px": [
+          0.1,
+          0.0
+        ],
+        "hair_mismatch": 0.039
+      },
+      "sleepy": {
+        "moved_px": [
+          0.0,
+          0.0
+        ],
+        "hair_mismatch": 0.037
+      },
+      "glance": {
+        "moved_px": [
+          -0.3,
+          0.0
+        ],
+        "hair_mismatch": 0.038
+      },
+      "glance_slight": {
+        "moved_px": [
+          -0.0,
+          0.1
+        ],
+        "hair_mismatch": 0.031
+      },
+      "effort": {
+        "moved_px": [
+          0.1,
+          -0.0
+        ],
+        "hair_mismatch": 0.046
+      },
+      "breath": {
+        "moved_px": [
+          0.1,
+          0.0
+        ],
+        "hair_mismatch": 0.03
+      },
+      "pain": {
+        "moved_px": [
+          -0.3,
+          -0.0
+        ],
+        "hair_mismatch": 0.054
+      },
+      "happy": {
+        "moved_px": [
+          -0.0,
+          0.0
+        ],
+        "hair_mismatch": 0.043
+      },
+      "surprised": {
+        "moved_px": [
+          0.1,
+          -0.1
+        ],
+        "hair_mismatch": 0.046
+      },
+      "chew": {
+        "moved_px": [
+          0.0,
+          0.5
+        ],
+        "hair_mismatch": 0.035
+      }
+    },
+    "eyes": {
+      "sheet_px": [
+        [
+          170.5,
+          299.7
+        ],
+        [
+          295.7,
+          299.9
+        ]
+      ],
+      "body_px": [
+        [
+          343.1,
+          315.2
+        ],
+        [
+          670.6,
+          319.5
+        ]
+      ],
+      "scale": 2.616,
+      "tilt_deg": -0.66
+    },
+    "skin": {
+      "sheet": [
+        0.979,
+        0.776,
+        0.625
+      ],
+      "body": [
+        0.967,
+        0.761,
+        0.616
+      ],
+      "gain": [
+        0.987,
+        0.98,
+        0.984
+      ]
+    },
+    "brow_cut_v": 0.2234
+  }
+}

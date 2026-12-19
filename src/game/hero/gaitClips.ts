@@ -1,0 +1,280 @@
+/**
+ * The walk and run from real people (CMU recordings, docs/animation-pipeline.md), as loops for the hero: `?gait`.
+ *
+ * `?gait` takes the default recordings; `?gait=16_15@2,16_35@1` names them (walk, run), each with the second
+ * to look for its stride from. A recording is converted onto the hero's skeleton as it stands (after a body of
+ * other proportions has moved its joints, bodySkeleton.ts), so the stride is that body's: the hips' travel is
+ * scaled by its hip height. From it one stride is cut, where the pose at its end is closest to the pose at its
+ * start; the travel is taken out (the game moves him) and what is left of the difference is spread over the
+ * stride, so it loops. It is started where the left foot is furthest ahead, a quarter of the way in, where the
+ * game's own clips put the left foot down (heroAnimator.ts sounds a step there).
+ *
+ * The ground speed at which the planted foot stands still is the stride's travel over its time: that is
+ * `GAIT_SPEED`, which the animator uses in place of CLIP_SPEED for these clips.
+ */
+import * as THREE from 'three';
+import { createGlbLoader } from '../../engine3d/glbLoader';
+import type { ImportedGlbCharacter } from '../../engine3d/glbLoader';
+import { BASE_BODY, refitSkeleton } from './bodySkeleton';
+import { retargetBvh } from './clipRetarget';
+import { fetchAsset } from '../assets';
+
+const PARAM = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('gait') : null;
+export const GAIT_WANTED = PARAM !== null;
+
+/** m/s at which the planted foot of each loop made here stands still, by clip name. */
+export const GAIT_SPEED: Record<string, number> = {};
+
+/**
+ * Whether the walk and run are the body's own (made in Mixamo on it, loadBodyClips): then they are played as made,
+ * arms and lean included, and not with the swinging arms and straightened back laid over the old clips, which were
+ * recorded with sword and shield up (heroBehaviour.ts, locomotionFor).
+ */
+export const BODY_GAIT = { own: false };
+
+/** Recording, the second to search from, and the shortest and longest a stride may be, in seconds. */
+// (The run was 16_35, a jog: its stride never closed (gap 5.1, against 1.2 to 2 for others), and closing it by force
+// kept the left foot within 19 cm of the ground while the right rose 36: a limp. 09_01 closes at 1.2 and lifts both feet
+// as the actor did, 46 and 39 cm.)
+const DEFAULTS = { walk: '16_15@1', run: '09_01@0.3' };
+/** A stride whose end is further than this from its start (sum of joint angles, radians) does not loop: said in the console. */
+const GAP_LIMIT = 3;
+const PERIOD = { walk: [0.85, 1.4], run: [0.55, 0.95] } as const;
+
+const short = (n: string) => n.replace(/^mixamorig:?/, '');
+const LEGS = ['Hips', 'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'RightUpLeg', 'RightLeg', 'RightFoot', 'Spine', 'LeftArm', 'RightArm'];
+
+export interface GaitMade {
+  name: string;
+  source: string;
+  seconds: number;
+  speed: number;
+  /** How far the pose at the stride's end was from its start before it was closed (sum of joint angles, radians). */
+  gap: number;
+}
+
+/** Make the loops and give them to the animator under the names it walks and runs by. */
+export async function loadGait(buffer: ArrayBuffer, add: (clip: THREE.AnimationClip) => void): Promise<GaitMade[]> {
+  const fresh = await createGlbLoader().parseAsync(buffer.slice(0), '');
+  const hero = fresh.scene;
+  await refitSkeleton({ root: hero, clips: [] } as unknown as ImportedGlbCharacter);
+  hero.updateMatrixWorld(true);
+  const picked = (PARAM ?? '').split(',').filter(Boolean);
+  const made: GaitMade[] = [];
+  for (const [i, name] of (['walk', 'run'] as const).entries()) {
+    const spec = picked[i] ?? DEFAULTS[name];
+    const [id, at] = spec.split('@');
+    const from = Number(at ?? 0);
+    const text = await (await fetch(`/evolution-3d/cmu/data/${id.split('_')[0].padStart(3, '0')}/${id}.bvh`)).text();
+    const raw = retargetBvh(text, hero, { name, from, to: from + 2 * PERIOD[name][1] + 0.4, fps: 60 });
+    const loop = makeLoop(raw, hero, PERIOD[name]);
+    loop.clip.name = name;
+    GAIT_SPEED[name] = loop.speed;
+    add(loop.clip);
+    made.push({ name, source: spec, seconds: loop.clip.duration, speed: loop.speed, gap: loop.gap });
+    if (!(loop.gap <= GAP_LIMIT)) console.warn(`gait: the ${name} from ${spec} does not close into a loop (gap ${loop.gap.toFixed(2)}, limit ${GAP_LIMIT}): the cut will distort it; pick another recording or second`);
+  }
+  return made;
+}
+
+/**
+ * A walk and run made for this body in Mixamo (tools/blender/body_clips.py writes public/assets/hero/clips/<body>.glb),
+ * cut into loops the same way as the recordings above and given to the animator in place of the hero's own.
+ * Null: the body has no such file, nothing changed.
+ */
+export async function loadBodyClips(buffer: ArrayBuffer, add: (clip: THREE.AnimationClip) => void, body = BASE_BODY): Promise<GaitMade[] | null> {
+  if (body === 'none') return null;
+  const file = await fetchAsset(`hero/clips/${body}.glb`);
+  if (!file) return null;
+  const clips = (await createGlbLoader().parseAsync(file, '')).animations;
+  const fresh = await createGlbLoader().parseAsync(buffer.slice(0), '');
+  const hero = fresh.scene;
+  await refitSkeleton({ root: hero, clips: [] } as unknown as ImportedGlbCharacter, body);
+  hero.updateMatrixWorld(true);
+  const made: GaitMade[] = [];
+  // For scripts and the console: the speeds the loops stand still at.
+  (globalThis as unknown as Record<string, unknown>).__GAIT__ = GAIT_SPEED;
+  for (const name of ['walk', 'run'] as const) {
+    const source = clips.find((c) => c.name === name);
+    if (!source) continue;
+    // Mixamo's walk is two strides long (2.8 s): one is cut from it, as from a recording.
+    const loop = makeLoop(resample(source, 60), hero, MIXAMO_PERIOD[name]);
+    loop.clip.name = name;
+    GAIT_SPEED[name] = loop.speed;
+    add(loop.clip);
+    made.push({ name, source: `${body}.glb`, seconds: loop.clip.duration, speed: loop.speed, gap: loop.gap });
+    BODY_GAIT.own = true;
+    if (!(loop.gap <= GAP_LIMIT)) console.warn(`body clips: the ${name} of ${body}.glb does not close into a loop (gap ${loop.gap.toFixed(2)})`);
+  }
+  return made;
+}
+const MIXAMO_PERIOD = { walk: [0.85, 1.6], run: [0.5, 0.95] } as const;
+
+/**
+ * Every bone's turn, and the hips' place, on one even row of times (the exporter leaves out keys it can, and
+ * makeLoop reads frame k of every track). Other bones' places are left out: the body's own joints hold them.
+ */
+function resample(clip: THREE.AnimationClip, fps: number): THREE.AnimationClip {
+  const n = Math.round(clip.duration * fps) + 1;
+  const times = Array.from({ length: n }, (_, k) => Math.min(clip.duration, k / fps));
+  const tracks: THREE.KeyframeTrack[] = [];
+  const keep = clip.tracks.filter((t) => t.name.endsWith('.quaternion') || (t.name.endsWith('.position') && short(t.name.split('.')[0]) === 'Hips'));
+  // The hips' place first: makeLoop takes the first place it finds for the hips.
+  keep.sort((a, b) => Number(b.name.endsWith('.position')) - Number(a.name.endsWith('.position')));
+  for (const t of keep) {
+    const size = t.getValueSize();
+    const at = (t as unknown as { createInterpolant(): THREE.Interpolant }).createInterpolant();
+    const values: number[] = [];
+    for (const time of times) values.push(...Array.from(at.evaluate(time) as ArrayLike<number>));
+    const Track = size === 4 ? THREE.QuaternionKeyframeTrack : THREE.VectorKeyframeTrack;
+    tracks.push(new Track(t.name, times, values.slice(0, n * size)));
+  }
+  return new THREE.AnimationClip(clip.name, clip.duration, tracks);
+}
+
+export function makeLoop(clip: THREE.AnimationClip, hero: THREE.Object3D, period: readonly [number, number]) {
+  const tracks = clip.tracks;
+  const times = tracks[0].times;
+  const n = times.length;
+  const dt = times[1] - times[0];
+  const quat = tracks.filter((t) => t.name.endsWith('.quaternion'));
+  const hipsPos = tracks.find((t) => t.name.endsWith('.position'))!;
+  const weigh = quat.map((t) => (LEGS.includes(short(t.name.split('.')[0])) ? 1 : 0.3));
+  const _a = new THREE.Quaternion();
+  const _b = new THREE.Quaternion();
+  const angle = (t: THREE.KeyframeTrack, i: number, j: number) => {
+    _a.fromArray(t.values, i * 4);
+    _b.fromArray(t.values, j * 4);
+    return 2 * Math.acos(Math.min(1, Math.abs(_a.dot(_b))));
+  };
+  const gapOf = (i: number, j: number) => {
+    let s = 0;
+    // The pose, and where it is going (a frame on).
+    for (let k = 0; k < quat.length; k++) s += weigh[k] * (angle(quat[k], i, j) + 0.5 * angle(quat[k], Math.min(n - 1, i + 3), Math.min(n - 1, j + 3)));
+    const y = (k: number) => hipsPos.values[k * 3 + 1];
+    return s + 4 * Math.abs(y(i) - y(j));
+  };
+  // The stride whose end is most like its start.
+  let best = { i: 0, j: 1, gap: Infinity };
+  const lo = Math.round(period[0] / dt);
+  const hi = Math.round(period[1] / dt);
+  for (let i = 0; i < Math.min(n - lo - 4, Math.round(0.5 / dt)); i++)
+    for (let j = i + lo; j <= Math.min(n - 4, i + hi); j++) {
+      const g = gapOf(i, j);
+      if (g < best.gap) best = { i, j, gap: g };
+    }
+  const { i: i0, j: j0 } = best;
+  const frames = j0 - i0;
+  const seconds = frames * dt;
+
+  // The travel, in the hips' parent's space and in the world, to take out.
+  const parent = hero.getObjectByName(hipsPos.name.split('.')[0])!.parent!;
+  const toWorld = parent.matrixWorld;
+  const p = (k: number) => new THREE.Vector3().fromArray(hipsPos.values, k * 3);
+  const travelWorld = p(j0).applyMatrix4(toWorld).sub(p(i0).applyMatrix4(toWorld));
+  const travelSpeed = Math.hypot(travelWorld.x, travelWorld.z) / seconds;
+
+  // Where the left foot is furthest ahead of the hips: there the loop is a quarter in.
+  const mixer = new THREE.AnimationMixer(hero);
+  const action = mixer.clipAction(clip);
+  action.play();
+  const foot = hero.getObjectByName('mixamorigLeftFoot') ?? hero.getObjectByName('mixamorig:LeftFoot');
+  const hips = hero.getObjectByName(hipsPos.name.split('.')[0])!;
+  // A clip made in place (Mixamo's run) has no travel: it goes the way the hero faces.
+  const inPlace = Math.hypot(travelWorld.x, travelWorld.z) < 0.05;
+  const ahead = inPlace ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(travelWorld.x, 0, travelWorld.z).normalize();
+  let lead = 0;
+  let most = -Infinity;
+  // Each foot over the ground (the ankle and the ball, halfway), to find how fast a planted foot creeps: on this
+  // body's legs the actor's planted foot need not stand still, and the stride's travel alone then misjudged the
+  // speed (walks of other actors slid 3 to 15 cm).
+  const ends = (['Left', 'Right'] as const).map((side) => ['Foot', 'ToeBase'].map((n) => hero.getObjectByName(`mixamorig${side}${n}`)!));
+  const track = ends.map(() => [] as THREE.Vector3[]);
+  for (let k = 0; k <= frames; k++) {
+    mixer.setTime(times[i0 + k]);
+    hero.updateMatrixWorld(true);
+    ends.forEach(([a, b], s) => track[s].push(a.getWorldPosition(new THREE.Vector3()).add(b.getWorldPosition(new THREE.Vector3())).multiplyScalar(0.5)));
+    if (k === frames) break;
+    const d = foot!.getWorldPosition(new THREE.Vector3()).sub(hips.getWorldPosition(new THREE.Vector3())).dot(ahead);
+    if (d > most) {
+      most = d;
+      lead = k;
+    }
+  }
+  // Planted: the lower foot, within 3 cm of its lowest. Its creep forward over the ground, in m/s.
+  let creep = 0;
+  let planted = 0;
+  for (let k = 0; k < frames; k++) {
+    const s = track[0][k].y < track[1][k].y ? 0 : 1;
+    const low = Math.min(...track[s].map((v) => v.y));
+    if (track[s][k].y > low + 0.03) continue;
+    creep += track[s][k + 1].clone().sub(track[s][k]).dot(ahead) / dt;
+    planted++;
+  }
+  // (Taking the creep off the travel was tried: the walk slid more, 8.9 cm against 3.6, and other actors' walks
+  // no better. The game's own foot placing changes the planted foot after this; the travel is kept.)
+  // In place, the planted foot goes back under the hips as fast as the ground would go by: that is the speed.
+  const speed = inPlace && planted > 0 ? Math.max(0.1, -creep / planted) : travelSpeed;
+  action.stop();
+  mixer.uncacheRoot(hero);
+  hero.traverse((o) => {
+    // Back to the bind pose for whoever converts next.
+    if ((o as THREE.SkinnedMesh).isSkinnedMesh) (o as THREE.SkinnedMesh).skeleton.pose();
+  });
+  hero.updateMatrixWorld(true);
+  const shift = (lead - Math.round(frames / 4) + frames) % frames;
+
+  // Turn the stride to go straight ahead where the hero faces (the actor may have veered a little).
+  const facing = new THREE.Vector3(0, 0, 1);
+  const yaw = Math.atan2(facing.x, facing.z) - Math.atan2(ahead.x, ahead.z);
+  const R = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
+  const P = parent.getWorldQuaternion(new THREE.Quaternion());
+  const Rlocal = P.clone().invert().multiply(R).multiply(P);
+  const toLocal = toWorld.clone().invert();
+  // Where the stride starts, over the ground, and where the hips stand at rest: the loop is put back over the latter.
+  const centre = p(i0).applyMatrix4(toWorld);
+  const rest = hips.position.clone().applyMatrix4(toWorld);
+
+  const out: THREE.KeyframeTrack[] = [];
+  const newTimes = Array.from({ length: frames + 1 }, (_, k) => k * dt);
+  const src = (k: number) => i0 + ((k + shift) % frames);
+  // How far round the stride each frame is from where the source was cut (for spreading what does not close).
+  const cut = (k: number) => ((k + shift) % frames) / frames;
+  for (const t of quat) {
+    const isHips = short(t.name.split('.')[0]) === 'Hips';
+    const v: number[] = [];
+    const end = new THREE.Quaternion().fromArray(t.values, j0 * 4);
+    const start = new THREE.Quaternion().fromArray(t.values, i0 * 4);
+    if (end.dot(start) < 0) end.set(-end.x, -end.y, -end.z, -end.w);
+    // start = fix · end: the turn that closes the loop, spread over the stride.
+    const fix = start.clone().multiply(end.clone().invert());
+    const prev = new THREE.Quaternion();
+    for (let k = 0; k <= frames; k++) {
+      const q = new THREE.Quaternion().fromArray(t.values, src(k % frames) * 4);
+      const part = new THREE.Quaternion().slerp(fix, cut(k % frames));
+      q.premultiply(part);
+      if (isHips) q.premultiply(Rlocal);
+      if (k > 0 && q.dot(prev) < 0) q.set(-q.x, -q.y, -q.z, -q.w);
+      prev.copy(q);
+      v.push(q.x, q.y, q.z, q.w);
+    }
+    out.push(new THREE.QuaternionKeyframeTrack(t.name, newTimes, v));
+  }
+  {
+    const v: number[] = [];
+    const rise = p(j0).applyMatrix4(toWorld).y - p(i0).applyMatrix4(toWorld).y;
+    for (let k = 0; k <= frames; k++) {
+      const s = src(k % frames);
+      // In place: the straight travel out, the sway left; then turned straight ahead about where it started.
+      const w = p(s).applyMatrix4(toWorld).sub(travelWorld.clone().setY(rise).multiplyScalar((s - i0) / frames));
+      w.sub(centre).applyQuaternion(R);
+      w.x += rest.x;
+      w.z += rest.z;
+      w.y += centre.y;
+      w.applyMatrix4(toLocal);
+      v.push(w.x, w.y, w.z);
+    }
+    out.push(new THREE.VectorKeyframeTrack(hipsPos.name, newTimes, v));
+  }
+  return { clip: new THREE.AnimationClip('loop', seconds, out), speed, gap: best.gap };
+}
