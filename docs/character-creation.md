@@ -137,7 +137,8 @@ Three baked-in texture defects showed close up on the creation screen:
   `y ≈ 1.345..1.360` in `front.png` and its back hair starting at `y ≈ 1.355..1.390` in `back.png`. A single scalar
   `neck_y` (e.g. `1.395` for `villager_a`) projected both onto the 3D neck. `NECK_Y` in `tools/paint_outfit.py` now
   uses per-outfit `(front_y, back_y)` cutoffs interpolated by vertex normal Z (`1.325..1.332` in front,
-  `1.335..1.372` in back), stopping right above each collar/scarf.
+  `1.335..1.372` in back), gated to the neck cylinder (`|x| <= 0.064..0.078`) or above the shoulders (`y >= 1.365`) so
+  the tops of the shoulders (`y = 1.31..1.36, |x| > 0.078`) always keep their outfit cloth.
 - **Baked chin/jawline black line and two brown cheek marks** on `set_hero_base.glb`'s own head texture:
   `HeroProjector._clean_base_head()` now inpaints dark pixels (`lum < 178`) in the chin/jaw zone (`y <= 1.408`, plus
   outer jaw, with the mouth strictly protected at `|x| < 0.032, y ∈ [1.409, 1.460], z > 0.105`) and the two cheek-mark

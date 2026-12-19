@@ -778,10 +778,16 @@ class HeroProjector:
         keep_orig = (ctypes.c_float * self.n_verts)()
         keep_head = (ctypes.c_float * self.n_verts)()
         for i in range(self.n_verts):
+            vx = self.posed_pos[i * 3 + 0]
+            vy = self.v_y[i]
             nz = self.posed_nrm[i * 3 + 2]
             t_back = max(0.0, min(1.0, (-nz + 0.3) / 0.6))
             cut = front_y * (1.0 - t_back) + back_y * t_back
-            ko_head = max(0.0, min(1.0, (self.v_y[i] - cut) / 0.014))
+            # Only apply the lower neck cutoff inside the neck cylinder (|x| <= 0.064..0.078) or above the shoulders
+            # (y >= 1.365..1.379), so the tops of the shoulders (y = 1.31..1.36, |x| > 0.078) always keep outfit cloth.
+            neck_r = max(0.0, min(1.0, (0.078 - abs(vx)) / 0.014))
+            above_sh = max(0.0, min(1.0, (vy - 1.365) / 0.014))
+            ko_head = max(0.0, min(1.0, (vy - cut) / 0.014)) * max(neck_r, above_sh)
             ko_hand = max(0.0, min(1.0, (self.v_handw[i] - 0.15) / 0.35))
             keep_head[i] = ko_head
             keep_orig[i] = max(ko_head, ko_hand)

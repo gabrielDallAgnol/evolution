@@ -157,7 +157,7 @@ export function createInkOutlineMaterial(
         '#include <begin_vertex>',
         `#include <begin_vertex>
         float outlineViewDist = length((modelViewMatrix * vec4(transformed, 1.0)).xyz);
-        float outlineDistScale = clamp(outlineViewDist / 3.5, 0.35, 1.0);
+        float outlineDistScale = clamp(outlineViewDist / 3.8, 0.22, 1.0);
         transformed += normalize(normal) * (uOutlineThickness * outlineDistScale);`
         // 'normal' (the attribute) rather than 'objectNormal': MeshBasicMaterial only declares
         // objectNormal for skinned/env-mapped meshes, so static props failed to compile.
