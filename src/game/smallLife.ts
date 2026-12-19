@@ -60,7 +60,7 @@ export function createSmallLife(level: Level): { update: (dt: number, hero: { x:
   const colours = [0xf3e36b, 0xf4f1e6, 0xe98a3a, 0x8fb4ea, 0xf3e36b, 0xe98a3a, 0xf4f1e6, 0x8fb4ea, 0xd96a4a];
   const body = new THREE.CapsuleGeometry(0.0032, 0.03, 2, 5).rotateX(Math.PI / 2);
   const bodies = copies(body, COUNT.butterflies, new THREE.MeshLambertMaterial({ color: 0x2c2420 }));
-  const gauze = copies(wing([[0, 0.006], [0.05, 0.016], [0.062, 0.008], [0.05, 0.001], [0, 0.0]], 0xffffff), COUNT.dragonflies * 4, new THREE.MeshLambertMaterial({ color: 0xd6ecf2, side: THREE.DoubleSide, transparent: true, opacity: 0.55, depthWrite: false }));
+  const gauze = copies(wing([[0, 0.006], [0.05, 0.016], [0.062, 0.008], [0.05, 0.001], [0, 0.0]], 0xffffff), COUNT.dragonflies * 4, new THREE.MeshLambertMaterial({ color: 0xd6ecf2, side: THREE.DoubleSide, transparent: true, opacity: 0.55, depthWrite: false, forceSinglePass: true /* (see fx3d.ts) */ }));
   const darts = copies(new THREE.CapsuleGeometry(0.005, 0.085, 2, 6).rotateX(Math.PI / 2).translate(0, 0, -0.026), COUNT.dragonflies, new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x10262c }));
   const leafShape = wing([[-0.052, 0], [-0.03, 0.013], [-0.008, 0.02], [0.016, 0.0165], [0.035, 0.0075], [0.056, 0], [0.035, -0.0075], [0.016, -0.0165], [-0.008, -0.02], [-0.03, -0.013]], 0xc8c8c8);
   // (Light comes through a leaf: it is not dark from below.)

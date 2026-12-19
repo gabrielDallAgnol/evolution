@@ -39,8 +39,16 @@ function candidateAssetUrls(path: string): string[] {
   return [...urls];
 }
 
-/** How many files are on their way. */
-export const loading = { count: 0 };
+/**
+ * How many files are on their way (`count`), how many have been asked for and have come, and each one's size
+ * and time, for the loading screen and for `__LOAD__` (docs/loading.md).
+ */
+export const loading = {
+  count: 0,
+  started: 0,
+  done: 0,
+  files: [] as Array<{ path: string; bytes: number; ms: number; from: number }>,
+};
 
 /**
  * Fetch an asset that may not exist yet. Returns null when the file is missing, so the caller
@@ -48,11 +56,35 @@ export const loading = { count: 0 };
  * content-type check.)
  */
 export async function fetchAsset(path: string): Promise<ArrayBuffer | null> {
+  // Asked for again while on its way, or just after it came, a file is not fetched again (at the start the trees and
+  // logs were each fetched two or three times: docs/loading.md). Each caller gets a copy of its own to parse.
+  let shared = recent.get(path);
+  if (!shared) {
+    shared = fetchCounted(path);
+    recent.set(path, shared);
+    void shared.finally(() => setTimeout(() => recent.delete(path), KEEP_MS));
+  }
+  const buf = await shared;
+  return buf ? buf.slice(0) : null;
+}
+
+/** Files on their way or just come, kept this long after they came for whoever asks next. */
+const recent = new Map<string, Promise<ArrayBuffer | null>>();
+const KEEP_MS = 20_000;
+
+async function fetchCounted(path: string): Promise<ArrayBuffer | null> {
   loading.count++;
+  loading.started++;
+  const from = performance.now();
+  let bytes = 0;
   try {
-    return await fetchOne(path);
+    const buf = await fetchOne(path);
+    bytes = buf?.byteLength ?? 0;
+    return buf;
   } finally {
     loading.count--;
+    loading.done++;
+    loading.files.push({ path, bytes, ms: Math.round(performance.now() - from), from: Math.round(from) });
   }
 }
 

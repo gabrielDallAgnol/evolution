@@ -2,14 +2,39 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <title>Evolution · 2.5D Dead Cells / Hades Engine</title>
     <link
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='%23181b22' stroke='%23e0a458' stroke-width='3'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%2362e3c8'/%3E%3C/svg%3E"
     />
+    <style>
+      /* The studio's markup below is for ?studio only: hidden until it starts (main.ts), so the game never flashes it. */
+      #app { display: none; }
+      body.studio #app { display: revert; }
+      /* The loading screen: plain HTML, so it is up before any script has arrived (docs/loading.md). */
+      html, body { margin: 0; background: #0d0f14; }
+      #loading {
+        position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column; align-items: center; justify-content: center;
+        gap: 18px; background: #0d0f14; color: #efe7d6; font-family: ui-serif, Georgia, 'Times New Roman', serif;
+        transition: opacity 0.6s ease; touch-action: none; user-select: none; -webkit-user-select: none;
+      }
+      #loading.gone { opacity: 0; pointer-events: none; }
+      #loading h1 { margin: 0; font-size: clamp(40px, 9vw, 96px); font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; }
+      #loading-bar { width: min(320px, 70vw); height: 3px; background: rgba(239, 231, 214, 0.15); border-radius: 2px; overflow: hidden; }
+      #loading-fill { width: 4%; height: 100%; background: rgba(226, 186, 108, 0.9); transition: width 0.3s ease; }
+      #loading-text { font: 13px ui-sans-serif, system-ui, sans-serif; color: rgba(239, 231, 214, 0.65); letter-spacing: 0.04em; }
+    </style>
   </head>
   <body>
+    <div id="loading">
+      <h1>The Spire</h1>
+      <div id="loading-bar"><div id="loading-fill"></div></div>
+      <div id="loading-text">Loading</div>
+    </div>
     <div id="app">
       <header class="topbar">
         <div class="brand">

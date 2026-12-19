@@ -11,14 +11,19 @@
  *   state; when the beats come back it says how long the freeze lasted. A freeze with no error before it is a
  *   loop that does not end; with an error before it, the error stopped the game.
  * - **Slow frames**: a frame of over SLOW_MS (that is not a hidden tab coming back) is reported with the state.
+ * - **Frame times**: every FRAMES_EVERY_MS while the page is seen, the middle, the 90th in a hundred and the longest
+ *   frame of that time, and how many took over 50 ms: how smooth play is on a device no one can measure from here
+ *   (a phone). The state then says what the frame drew (docs/playing-on-a-phone.md).
  *
  * Each report carries what the game says it is doing (`setReportState`): the task and its phase, where the hero
  * is, what he holds and carries. See docs/error-reports.md.
  */
-const ON = import.meta.env.DEV && typeof window !== 'undefined' && typeof Worker !== 'undefined';
+// (Also in the build `npm run phone` makes, with `--mode phone`: the phone's errors come to the Mac too.)
+const ON = (import.meta.env.DEV || import.meta.env.MODE === 'phone') && typeof window !== 'undefined' && typeof Worker !== 'undefined';
 const FROZEN_MS = 3000;
 const SLOW_MS = 400;
 const SAME_AGAIN_MS = 60_000;
+const FRAMES_EVERY_MS = 10_000;
 
 type State = Record<string, unknown>;
 let stateOf: () => State = () => ({});
@@ -67,6 +72,8 @@ export function setReportState(fn: () => State): void {
 let worker: Worker | null = null;
 let lastBeat = 0;
 let lastState = 0;
+let gaps: number[] = [];
+let gapsFrom = 0;
 
 /** Call once a frame from the game's loop. */
 export function beat(): void {
@@ -74,6 +81,15 @@ export function beat(): void {
   const now = performance.now();
   const gap = now - lastBeat;
   if (lastBeat && gap > SLOW_MS && gap < FROZEN_MS && document.visibilityState === 'visible') send('slow frame', { ms: Math.round(gap) }, 'slow');
+  if (lastBeat && gap < FROZEN_MS) gaps.push(gap);
+  if (!gapsFrom || !lastBeat) gapsFrom = now;
+  if (now - gapsFrom > FRAMES_EVERY_MS && gaps.length > 10) {
+    const sorted = [...gaps].sort((a, b) => a - b);
+    const at = (q: number) => +sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))].toFixed(1);
+    send('frames', { frames: gaps.length, perSecond: +((gaps.length * 1000) / (now - gapsFrom)).toFixed(1), middleMs: at(0.5), p90Ms: at(0.9), longestMs: at(1), over50ms: gaps.filter((g) => g > 50).length });
+    gaps = [];
+    gapsFrom = now;
+  }
   lastBeat = now;
   // The state is copied for the watchdog four times a second: a frozen page cannot answer it.
   let snapshot: State | undefined;

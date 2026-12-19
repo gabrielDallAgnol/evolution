@@ -596,7 +596,12 @@ function bootstrap3D() {
 }
 
 // The game is the default; the character studio (for checking assets) lives at ?studio.
+// Only the game waits behind the loading screen (game.ts takes it away); the studio and the labs take it away now.
+const route = new URLSearchParams(location.search);
+if (['studio', 'book', 'sounds', 'stage', 'pose', 'creature'].some((k) => route.has(k))) document.getElementById('loading')?.remove();
+
 if (new URLSearchParams(location.search).has('studio')) {
+  document.body.classList.add('studio');
   bootstrap3D();
 } else if (new URLSearchParams(location.search).has('book')) {
   void import('./game/bookLab').then((m) => m.startBookLab());

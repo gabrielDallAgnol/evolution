@@ -8,9 +8,7 @@ import { defineConfig, type Plugin } from 'vite';
  */
 const LOG = path.resolve(__dirname, process.env.REPORT_LOG ?? 'scratch/browser-errors.log');
 function report(): Plugin {
-  return {
-    name: 'report',
-    configureServer(server) {
+  const take = (server: { middlewares: { use: (path: string, fn: (req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse) => void) => void } }) => {
       server.middlewares.use('/__report', (req, res) => {
         if (req.method !== 'POST') {
           res.statusCode = 405;
@@ -34,8 +32,9 @@ function report(): Plugin {
           res.end();
         });
       });
-    },
   };
+  // (Also under `vite preview`, which `npm run phone` serves the built game with: docs/playing-on-a-phone.md.)
+  return { name: 'report', configureServer: take, configurePreviewServer: take };
 }
 
 export default defineConfig({

@@ -317,11 +317,18 @@ export function groundTiles(): { turf: THREE.Texture; earth: THREE.Texture; moul
     };
     draw(g, each);
     // Brought to the middle, so that the tile changes nothing from far off.
+    // (By tables of the 256 values a channel can have: the same numbers as working each pixel out, at a fraction of
+    // the time. Worked out per pixel it was 0.7 s of the game's start: docs/loading.md.)
     const image = g.getImageData(0, 0, PX, PX);
+    const linear = new Float64Array(256).map((_, v) => (v / 255) ** 2.2);
     const mean = [0, 0, 0];
-    for (let i = 0; i < image.data.length; i += 4) for (let c = 0; c < 3; c++) mean[c] += (image.data[i + c] / 255) ** 2.2;
+    for (let i = 0; i < image.data.length; i += 4) for (let c = 0; c < 3; c++) mean[c] += linear[image.data[i + c]];
     const lift = mean.map((m) => (0.5 ** 2.2 * 1) / (m / (PX * PX)));
-    for (let i = 0; i < image.data.length; i += 4) for (let c = 0; c < 3; c++) image.data[i + c] = Math.min(255, ((image.data[i + c] / 255) ** 2.2 * (0.4 * lift[c] + 0.2 * (lift[0] + lift[1] + lift[2]))) ** (1 / 2.2) * 255);
+    const out = [0, 1, 2].map((c) => {
+      const k = 0.4 * lift[c] + 0.2 * (lift[0] + lift[1] + lift[2]);
+      return new Uint8ClampedArray(256).map((_, v) => Math.min(255, (linear[v] * k) ** (1 / 2.2) * 255));
+    });
+    for (let i = 0; i < image.data.length; i += 4) for (let c = 0; c < 3; c++) image.data[i + c] = out[c][image.data[i + c]];
     g.putImageData(image, 0, 0);
     const map = new THREE.CanvasTexture(canvas);
     map.wrapS = map.wrapT = THREE.RepeatWrapping;

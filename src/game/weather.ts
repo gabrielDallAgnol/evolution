@@ -142,6 +142,7 @@ export function createWeather(scene: THREE.Scene, sun: THREE.DirectionalLight, e
       transparent: true,
       depthWrite: false,
       side: THREE.DoubleSide,
+      forceSinglePass: true, // (see fx3d.ts: two passes mark it changed twice a frame)
       toneMapped: false,
     })
   );

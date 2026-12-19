@@ -35,6 +35,11 @@ export class HeroAudio {
     return this.muted;
   }
 
+  /** The sound's state, for the performance report: none, suspended, running, interrupted, closed. */
+  state(): string {
+    return this.ctx ? (this.ctx as AudioContext).state : 'none';
+  }
+
   /** Lazily initialize / resume Web Audio on first user interaction. */
   unlock(): void {
     if (this.muted || typeof window === 'undefined') return;

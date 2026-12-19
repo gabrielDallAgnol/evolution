@@ -645,6 +645,8 @@ export function createWater(level: { group: THREE.Group }): Water {
   let pending = 0;
   let clock = 0;
 
+  /** Frames until the lights are looked for again, to be put on the swimmers' layer (a light may be added). */
+  let lightsChecked = 0;
   /** How deep what swims is, for each point of the picture. */
   const drawSunk = (renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera) => {
     frustum.setFromProjectionMatrix(_turn.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
@@ -655,6 +657,13 @@ export function createWater(level: { group: THREE.Group }): Water {
     const [w, h] = [Math.max(16, _size.x >> 1), Math.max(16, _size.y >> 1)];
     if (sunk.width !== w || sunk.height !== h) sunk.setSize(w, h);
     for (const o of near) if (!o.userData.swims) (o.userData.swims = true), o.traverse((m) => m.layers.enable(SWIMS));
+    // The lights are seen on the swimmers' layer too, though what draws them here takes no light: with none there,
+    // three.js finds the lights changed, and again for the next picture, and looks up the shader of every lit thing
+    // in the world twice a frame (a fifth of a frame's work, the most of it on a phone: docs/playing-on-a-phone.md).
+    if (lightsChecked-- <= 0) {
+      lightsChecked = 120;
+      scene.traverse((o) => (o as THREE.Light).isLight && o.layers.enable(SWIMS));
+    }
     const [before, alpha, auto, mask] = [renderer.getRenderTarget(), renderer.getClearAlpha(), renderer.shadowMap.autoUpdate, camera.layers.mask];
     const { background, overrideMaterial } = scene;
     const color = renderer.getClearColor(new THREE.Color());
