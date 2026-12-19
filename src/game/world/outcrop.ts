@@ -189,10 +189,16 @@ function wallGeometry(): THREE.BufferGeometry {
 
 // ----- The falls -----
 
-/** The way the water goes over the lip and down: out at about 1.2 m/s and falling freely, to the pool. */
-function fallsGeometry(forward = 0, wide = 1): THREE.BufferGeometry {
+/**
+ * The way the water goes over the lip and down: out at about 1.2 m/s and falling freely, to the pool. A rounded column,
+ * not a flat strip: an oval across, as wide as the falls and about half a metre deep, wider as it falls, so that from
+ * the side it is still water (a flat strip, seen from the side, was two thin lines: the owner's picture). `grow`
+ * makes it a little bigger all round, for the streaks drawn over the body.
+ */
+function fallsGeometry(grow = 1): THREE.BufferGeometry {
   const rows = 40;
-  const [top, bottom] = [FALLS.lipY, WATER_Y];
+  const around = 20;
+  const [top, bottom] = [FALLS.lipY, WATER_Y - 0.1];
   const position: number[] = [];
   const uv: number[] = [];
   const index: number[] = [];
@@ -205,20 +211,25 @@ function fallsGeometry(forward = 0, wide = 1): THREE.BufferGeometry {
     const drop = Math.max(0, (t - 0.08) / 0.92);
     const y = top + 0.12 * (1 - over) - (top - bottom) * drop * drop * 0.15 - (top - bottom) * drop * 0.85;
     const fallen = Math.max(0, top - y);
-    const z = FALLS.z - 0.9 + 0.9 * over + 1.2 * Math.sqrt((2 * fallen) / 9.8) + forward * over;
-    const mid = new THREE.Vector3(FALLS.x, y, z);
+    const z = FALLS.z - 0.9 + 0.9 * over + 1.2 * Math.sqrt((2 * fallen) / 9.8);
+    const mid = new THREE.Vector3(FALLS.x + 0.05 * Math.sin(drop * 5.1), y, z);
     if (last) along += mid.distanceTo(last);
     last = mid;
-    // Wider as it falls, and not quite straight.
-    const half = (FALLS.width / 2) * wide * (1 + 0.35 * drop);
-    const sway = 0.05 * Math.sin(drop * 5.1);
-    for (const side of [-1, 1]) {
-      position.push(FALLS.x + side * half + sway, y, z);
-      uv.push(side * 0.5 + 0.5, along);
+    // (Not ruler-straight down its sides: it swells and narrows a little as it falls.)
+    const halfW = (FALLS.width / 2) * grow * (1 + 0.3 * drop) * (1 + 0.025 * Math.sin(along * 2.3 + 0.7) + 0.015 * Math.sin(along * 5.9));
+    // Thin over the lip, rounder as it falls and the water spreads.
+    const halfD = (0.12 + 0.2 * drop) * grow * over;
+    for (let k = 0; k <= around; k++) {
+      const a = (k / around) * Math.PI * 2;
+      position.push(mid.x + Math.cos(a) * halfW, y, mid.z + Math.sin(a) * halfD);
+      uv.push(k / around, along);
     }
     if (r < rows) {
-      const a = r * 2;
-      index.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
+      for (let k = 0; k < around; k++) {
+        const i = r * (around + 1) + k;
+        const j = i + around + 1;
+        index.push(i, j, i + 1, i + 1, j, j + 1);
+      }
     }
   }
   const g = new THREE.BufferGeometry();
@@ -249,7 +260,7 @@ function fallsMaterial(time: { value: number }, front: boolean, through: Water['
     },
     transparent: true,
     depthWrite: false,
-    side: THREE.DoubleSide,
+    side: THREE.FrontSide,
     vertexShader: /* glsl */ `
       varying vec2 vUv;
       varying vec3 vNormal;
@@ -275,7 +286,8 @@ function fallsMaterial(time: { value: number }, front: boolean, through: Water['
         float speed = mix(1.1, 2.6, uFront);
         float run = vUv.y * 0.55 - uTime * speed * 0.45;
         // Long streaks: stretched along the fall, narrow across it.
-        float streak = n(vec2(vUv.x * mix(9.0, 16.0, uFront), run)) * 0.6 + n(vec2(vUv.x * 31.0, run * 2.7 + 3.0)) * 0.4;
+        // (Round the oval: uv.x goes once round it, about six metres.)
+        float streak = n(vec2(vUv.x * mix(28.0, 44.0, uFront), run)) * 0.6 + n(vec2(vUv.x * 80.0, run * 2.7 + 3.0)) * 0.4;
         float lip = 1.0 - smoothstep(0.15, 0.7, vUv.y);
         float low = smoothstep(2.8, 4.8, vUv.y);
         float whiteAt = mix(0.66, 0.5, max(lip, low));
@@ -287,23 +299,30 @@ function fallsMaterial(time: { value: number }, front: boolean, through: Water['
           vec2 here = gl_FragCoord.xy / uScreen;
           vec2 bend = vec2(n(vec2(vUv.x * 6.0, run * 1.4)) - 0.5, n(vec2(vUv.x * 5.0 + 7.0, run)) - 0.5) * 0.014;
           vec3 behind = texture2D(uBehind, clamp(here + bend, 0.001, 0.999)).rgb;
-          vec3 water = behind * vec3(0.5, 0.78, 0.76) + vec3(0.04, 0.12, 0.11) * uUnlit;
+          // (Half its own colour: all clear, the column read as a block of glass.)
+          vec3 water = mix(behind * vec3(0.5, 0.78, 0.76) + vec3(0.04, 0.12, 0.11) * uUnlit, uDeep * uUnlit, 0.7);
           float facing = abs(dot(normalize(vNormal), normalize(vToEye)));
-          water = mix(water, vec3(0.78, 0.86, 0.88) * uUnlit, 0.08 + 0.5 * pow(1.0 - facing, 3.0));
           // The painted tones over it, lighter where the streaks are.
-          c = mix(water, mix(water, uMid * uUnlit, 0.5), step(0.46, streak));
-          c = mix(c, uFoam, step(whiteAt, streak) * 0.8);
-          c = mix(c, uFoam, lip * 0.55);
+          c = mix(water, mix(water, uMid * uUnlit, 0.6), step(0.46, streak));
+          c = mix(c, uFoam, step(whiteAt, streak) * 0.85);
+          // White where the column turns away from the eye, and over the lip: anime falls have white edges, and a
+          // clear edge read as glass.
+          float side = 1.0 - smoothstep(0.18, 0.55, facing);
+          c = mix(c, uFoam * mix(0.92, 1.0, step(0.5, streak)), max(side * step(0.3, streak + 0.25 * side), lip * 0.85));
         } else {
           c = mix(uDeep, uMid, step(0.46, streak));
           c = mix(c, uFoam, step(whiteAt, streak));
           c = mix(c, uFoam, lip * 0.6);
         }
         // Thin and torn at the edges, torn more lower down.
-        float edge = smoothstep(0.0, 0.18, vUv.x) * smoothstep(1.0, 0.82, vUv.x);
-        float torn = n(vec2(vUv.x * 7.0, run * 0.8 + 11.0));
+        // Torn: open only low down, where the water breaks up (the column's sides are its own edges).
+        float edge = 1.0;
+        float torn = n(vec2(vUv.x * 20.0, run * 0.8 + 11.0));
         float body = mix(0.96, 0.0, uFront) + mix(0.0, 0.92, uFront) * step(0.5 - 0.15 * low, streak);
-        float alpha = body * edge * step(0.25 + 0.2 * low, edge * (0.55 + 0.7 * torn));
+        float alpha = body * step(0.2 * low, 0.55 * torn + 0.3);
+        // Ragged where the column turns away from the eye: torn into threads at its edges, not cut by a ruler.
+        float turned = 1.0 - smoothstep(0.1, 0.45, abs(dot(normalize(vNormal), normalize(vToEye))));
+        alpha *= step(turned * 0.85, torn * 0.7 + streak * 0.45);
         if (alpha < 0.02) discard;
         gl_FragColor = vec4(uFront < 0.5 ? c : c * uUnlit, alpha);
       }`,
@@ -331,10 +350,42 @@ function foamMaterial(time: { value: number }): THREE.ShaderMaterial {
         float a = atan(p.y, p.x);
         // Blobs pushed out from the middle, boiling.
         float boil = n(vec2(a * 3.0, r * 5.0 - uTime * 1.6)) * 0.6 + n(vec2(a * 7.0 + 4.0, r * 9.0 - uTime * 2.4)) * 0.4;
-        float ring = smoothstep(1.0, 0.55, r);
-        float foam = step(0.7 - 0.45 * ring, boil * ring + 0.25 * ring);
-        if (foam < 0.5) discard;
-        gl_FragColor = vec4(uFoam * uUnlit, 0.85);
+        // Broken patches, thickest at the middle and gone by the rim (a solid disc filled the screen up close).
+        float ring = smoothstep(1.0, 0.2, r);
+        float foam = step(0.78 - 0.3 * ring, boil) * ring;
+        if (foam < 0.05) discard;
+        gl_FragColor = vec4(uFoam * uUnlit, 0.8 * smoothstep(0.0, 0.5, ring));
+      }`,
+  });
+}
+
+/**
+ * The splash where the falls hit the pool: an open ring of foam thrown up round them, blobs boiling upward and thinning
+ * out toward its top, cut out hard (as painted) and not faded.
+ */
+function splashMaterial(time: { value: number }): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: { uTime: time, uUnlit: unlitLight, uFoam: { value: new THREE.Color(0xf4f8f6) }, uShade: { value: new THREE.Color(0xb9d6d6) } },
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: /* glsl */ `
+      uniform float uTime; uniform float uUnlit; uniform vec3 uFoam; uniform vec3 uShade;
+      varying vec2 vUv;
+      float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+      void main() {
+        vec2 q = vec2(vUv.x * 18.0, vUv.y * 2.2 - uTime * 1.3);
+        float boil = n(q) * 0.65 + n(q * 2.1 + 7.0) * 0.35;
+        // Thick at the water, thin and broken toward the top.
+        float keep = step(0.35 + 0.5 * vUv.y, boil);
+        if (keep < 0.5) discard;
+        vec3 c = mix(uShade, uFoam, step(0.5 + 0.45 * vUv.y, boil));
+        gl_FragColor = vec4(c * uUnlit, 0.9 * (1.0 - vUv.y * 0.6));
       }`,
   });
 }
@@ -367,7 +418,7 @@ function mistMaterial(time: { value: number }, seed: number): THREE.ShaderMateri
         float billow = n(q) * 0.6 + n(q * 2.3 + 5.0) * 0.4;
         float a = soft * smoothstep(0.3, 0.8, billow) * uFade;
         // In two soft steps, as painted, not smooth smoke.
-        a = 0.26 * smoothstep(0.05, 0.12, a) + 0.18 * smoothstep(0.22, 0.32, a);
+        a = 0.18 * smoothstep(0.05, 0.12, a) + 0.12 * smoothstep(0.22, 0.32, a);
         if (a < 0.01) discard;
         gl_FragColor = vec4(vec3(0.94, 0.97, 0.97) * uUnlit, a);
       }`,
@@ -433,17 +484,24 @@ export const outcropFeature: FeatureDef = {
     falls.name = 'Falls';
     // (After the pool, which copies what is behind it just before it is drawn: the falls read that copy.)
     falls.renderOrder = 3;
-    // The white streaks, a hand's breadth in front of the body of the water and a little narrower.
-    const streaks = new THREE.Mesh(fallsGeometry(0.08, 0.92), fallsMaterial(time, true, world.water.seeThrough));
+    // The white streaks, round the body of the water, a little outside it.
+    const streaks = new THREE.Mesh(fallsGeometry(1.06), fallsMaterial(time, true, world.water.seeThrough));
     streaks.name = 'Falls_Streaks';
     streaks.renderOrder = 4;
     group.add(falls, streaks);
     // The foam where they land.
-    const foam = new THREE.Mesh(new THREE.PlaneGeometry(FALLS.width * 1.9, 2.2).rotateX(-Math.PI / 2), foamMaterial(time));
-    foam.position.set(FALLS.x, WATER_Y + 0.02, FALLS.z + 1.2);
+    const foam = new THREE.Mesh(new THREE.PlaneGeometry(FALLS.width * 2.0, 3.2).rotateX(-Math.PI / 2), foamMaterial(time));
+    foam.position.set(FALLS.x, WATER_Y + 0.02, FALLS.z + 1.3);
     foam.name = 'Falls_Foam';
     foam.renderOrder = 5;
     group.add(foam);
+    // The splash thrown up round them: an open ring, wider at its top, as wide as the falls where they land.
+    const splash = new THREE.Mesh(new THREE.CylinderGeometry(1, 0.8, 0.9, 32, 1, true), splashMaterial(time));
+    splash.scale.set(FALLS.width * 0.72, 1, 0.75);
+    splash.position.set(FALLS.x, WATER_Y + 0.4, FALLS.z + 1.25);
+    splash.name = 'Falls_Splash';
+    splash.renderOrder = 5;
+    group.add(splash);
     // Where they land, and the spray that goes up from there.
     const landing = new THREE.Vector3(FALLS.x, WATER_Y, FALLS.z + 1.25);
     // The mist: veils that rise from where the water lands, grow and thin away, one after another.

@@ -50,6 +50,26 @@ falls over its middle into a shallow pool, and the cave's mouth behind the falls
   size (`forest.ts`), and animals do not walk or drink there (`needs.ts`).
 - **Sound**: the cliff's falls sound, heard as a small fall (`audio.cliff` at 1.7 times the distance).
 
+## The falls, after the owner's picture from the side (19 December 2026)
+
+Seen from the side, the falls were two thin lines (two flat strips edge on), and the foam where they land was a solid
+white disc that filled the screen up close. Rebuilt the way stylized waterfalls are made in games, from these:
+
+- RiME's waterfall, as rebuilt in Unity: water mostly opaque, a pattern scrolling down it, hard-edged gaps where it breaks
+  up, white foam bands ([80.lv, part 4](https://80.lv/articles/creating-a-stylized-waterfall-in-unity-part-4);
+  [The Rookies](https://discover.therookies.co/2019/11/05/stylized-vfx-in-unity-a-rime-inspired-waterfall/)).
+- Unity's nature shaders: the falls and the ripples at their foot as separate meshes, the ripples cut by noise
+  ([Unity blog](https://unity.com/blog/engine-platform/nature-shaders-with-shader-graph-in-2022-lts)).
+- Splash and mist as their own layers rising from the impact
+  ([Roblox, waterfalls](https://create.roblox.com/docs/tutorials/use-case-tutorials/vfx/create-waterfalls)).
+
+What is built: the falls are a **rounded column** (an oval across, as wide as the falls and about half a metre deep),
+not a strip, so from the side they are a body of water; **more of the water's own colour** and less of what is behind
+(all clear, it read as glass); **torn into threads** where the column turns away from the eye, and not ruler-straight
+down its sides; an **open ring of foam** thrown up round the foot, boiling upward and thinning, cut out hard; the foam on
+the water **broken into patches** that are gone by the rim; the mist lighter. `scripts/runs/falls.js` takes the four
+views.
+
 ## What was tried
 
 1. **Built only of big rocks** (ledges, pillars, slabs): read as a pile of loaves with sky between them, and the water
