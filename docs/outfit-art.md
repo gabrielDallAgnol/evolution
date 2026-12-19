@@ -13,6 +13,8 @@ Prompts and records for Gemini (Nano Banana) full-body outfit turnaround sheets 
 | [`villager_a`](#villager_a) | `public/assets/reference/outfits/villager_a/` | `hero_base/sheet_2048.png`, `outfits/hero_start/sheet.png` | v1 | PASS (`h_spread=0.53%`, `sym=0.946/0.981`, `mirror=0.982`) |
 | [`villager_b`](#villager_b) | `public/assets/reference/outfits/villager_b/` | `hero_base/sheet_2048.png`, `outfits/hero_start/sheet.png` | v1 | PASS (`h_spread=0.27%`, `sym=0.987/0.983`, `mirror=0.980`) |
 
+Each painted atlas has a mask beside it, `mask_2k.png` (skin and irises), made by the same painter so the hero's skin and eye colours can be chosen in any outfit: see [character-creation.md](character-creation.md).
+
 All six sheets are saved at `public/assets/reference/outfits/<name>/sheet.png` and sliced into `front.png`, `back.png`, `left.png`, and `right.png` via:
 
 ```bash

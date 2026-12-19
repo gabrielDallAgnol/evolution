@@ -8,6 +8,7 @@ import { GearMount } from './engine3d/gearMount';
 import { loadAndToonifyGlb, type ImportedGlbCharacter } from './engine3d/glbLoader';
 import { buildHeroRig3D } from './engine3d/heroBuilder';
 import { createDungeonStage } from './engine3d/stage3d';
+import { savedLook } from './game/heroLook';
 
 type WorkspaceMode = 'arena' | 'studio';
 type RenderStyle = 'hades' | 'deadcells';
@@ -607,8 +608,22 @@ if (new URLSearchParams(location.search).has('studio')) {
   void import('./game/poseLab').then((m) => m.startPoseLab());
 } else if (new URLSearchParams(location.search).has('creature')) {
   void import('./game/creatureLab').then((m) => m.startCreatureLab(new URLSearchParams(location.search).get('creature') || 'slime'));
+} else if (makingHero()) {
+  void import('./game/creationScreen').then((m) => m.startCreation());
 } else {
   void import('./game/game')
     .then((m) => m.startGame())
     .catch((err) => console.error('Failed to start game:', err));
+}
+
+/**
+ * The creation screen comes first at `?create`, and before play when no hero has been made yet (or `?fresh` starts a new
+ * game). Never before a check or a lab, nor in `npm run play` (its pages carry `still`): see docs/character-creation.md.
+ */
+function makingHero(): boolean {
+  const q = new URLSearchParams(location.search);
+  if (q.has('create')) return true;
+  if (['lab', 'look', 'verify', 'moves', 'trials', 'still', 'soak', 'water', 'armed'].some((s) => q.has(s))) return false;
+  if (q.has('fresh')) return true;
+  return savedLook() === null;
 }

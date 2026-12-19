@@ -41,8 +41,8 @@ It writes the hair (`.glb`), the head under it (`.json`) and five pictures of th
 
 ## In the game (`src/game/heroHairMesh.ts`)
 
-- **Colour:** the texture's light and dark are kept as a pattern and coloured with the hero's browns (`ROOT`, `TIP`,
-  `SHINE`), so any VRoid hair becomes his colour; the shine texture is laid on; tips are cut by alpha; both sides of a
+- **Colour:** the texture's light and dark are kept as a pattern and coloured with the hero's hair colour (root, tip
+  and shine, from `public/assets/palettes.json`, as chosen on the creation screen: docs/character-creation.md), so any VRoid hair becomes his colour; the shine texture is laid on; tips are cut by alpha; both sides of a
   lock are drawn; VRoid's normals are kept. The same ink line as the body's.
 - **Movement:** two springs (3.1 Hz and 1.7 Hz) mixed from lock to lock, the head's turn, gravity and a light breeze,
   scaled by `MOVE`. The owner asked for 40% less than the springs give, so `MOVE = 0.6`: 2.7 cm at most in a run,

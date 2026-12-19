@@ -7,12 +7,17 @@ replacing only the body texture (neck to feet, shoulders to wrists) from:
 
 Outputs:
   public/assets/outfits/<name>/atlas_2k.jpg    (2048x2048 painted UV atlas)
+  public/assets/outfits/<name>/mask_2k.png     (r: skin that shows in this outfit, g: irises; tools/outfit_masks.py)
+  --check-dir <path>                           (optional: the mask laid over the outfit, 3D views and atlas)
   --glb <path>                                 (optional drop-in GLB with new embedded atlas)
   --preview <path>                             (optional 4-view 3D turntable render with VRoid hair)
 
 Usage:
   python3 tools/paint_outfit.py hero_start
   python3 tools/paint_outfit.py --all --preview-dir scratch/outfit_previews
+  python3 tools/paint_outfit.py --all --check-dir scratch/outfit_masks --strict
+
+Needs Pillow, and numpy and scipy for the masks.
 """
 
 from __future__ import annotations
@@ -379,10 +384,11 @@ def get_c_lib() -> ctypes.CDLL:
     if not so_path.exists():
         c_path = Path(tempfile.gettempdir()) / f"paint_outfit_{h}.c"
         c_path.write_text(C_SOURCE)
-        subprocess.run(
-            ["gcc", "-O3", "-shared", "-fPIC", str(c_path), "-o", str(so_path), "-lm"],
-            check=True,
-        )
+        cmd = ["gcc", "-O3", "-shared", "-fPIC", str(c_path), "-o", str(so_path), "-lm"]
+        if subprocess.run(cmd).returncode != 0:
+            # A Command Line Tools SDK the linker cannot read (19 December 2026: its macOS 27 SDK): try Xcode's own.
+            sdk = subprocess.run(["xcrun", "--sdk", "macosx", "--show-sdk-path"], capture_output=True, text=True).stdout.strip()
+            subprocess.run(cmd, check=True, env={**__import__("os").environ, "SDKROOT": sdk})
     return ctypes.CDLL(str(so_path))
 
 
@@ -667,12 +673,15 @@ class HeroProjector:
     def bake(self, outfit: str, neck_y: float = 1.365, trim: int = 7) -> Tuple[Image.Image, ctypes.Array]:
         ref_dir = OUTFITS_REF_DIR / outfit
         view_bufs = []
+        raw_views: List[Image.Image] = []
+        self.last_trim = trim
         for vname in ("front", "back", "left", "right"):
             im = Image.open(ref_dir / f"{vname}.png").convert("RGB")
             vw, vh = im.size
             dst_b = (ctypes.c_uint8 * (vw * vh * 3))()
             self.lib.bleed_view_c(im.tobytes(), vw, vh, 242, trim, 42, dst_b)
             view_bufs.append(bytes(dst_b))
+            raw_views.append(im)
 
         keep_orig = (ctypes.c_float * self.n_verts)()
         for i in range(self.n_verts):
@@ -680,17 +689,76 @@ class HeroProjector:
             ko_hand = max(0.0, min(1.0, (self.v_handw[i] - 0.15) / 0.35))
             keep_orig[i] = max(ko_head, ko_hand)
 
+        self.last_views = view_bufs
+        self.last_raw = raw_views
+        self.last_keep = keep_orig
+        self.last_keep_head = (ctypes.c_float * self.n_verts)(
+            *[max(0.0, min(1.0, (self.v_y[i] - neck_y) / 0.022)) for i in range(self.n_verts)]
+        )
+        out_atlas = self.project(view_bufs, keep_orig, self.orig_bytes)
+        return Image.frombytes("RGB", (self.AW, self.AH), bytes(out_atlas)), out_atlas
+
+    def project(self, view_bufs: List[bytes], keep: ctypes.Array, orig: bytes) -> ctypes.Array:
+        """Lay four 1024 x 1024 RGB views onto the atlas as the outfit is laid on, keeping `orig` where `keep` is 1."""
         view_ptrs = (ctypes.c_char_p * 4)(*view_bufs)
         out_atlas = (ctypes.c_uint8 * (self.AW * self.AH * 3))()
         out_mask = (ctypes.c_uint8 * (self.AW * self.AH))()
         self.lib.bake_atlas(
             self.n_tris, self.tris_arr, self.posed_pos, self.posed_nrm, self.uv_arr,
-            keep_orig, self.is_arm, self.orig_bytes, self.AW, self.AH,
+            keep, self.is_arm, orig, self.AW, self.AH,
             view_ptrs, 1024, 1024, self.fits,
             ctypes.c_float(self.min_y), ctypes.c_float(self.max_y),
             out_atlas, out_mask,
         )
-        return Image.frombytes("RGB", (self.AW, self.AH), bytes(out_atlas)), out_atlas
+        return out_atlas
+
+    def bake_masks(self) -> Tuple[Image.Image, dict]:
+        """
+        The mask beside the last outfit baked (docs/character-creation.md): r, the skin that shows in that outfit;
+        g, the irises. The game recolours skin and eyes through it, keeping the drawn shading.
+
+        Skin is found by colour, measured on the body's own painted head: on each drawing for what the outfit paints, on the
+        body's texture for what is kept (the head and hands), and laid on the atlas exactly as the paint is.
+        The irises are on the head, which every outfit keeps as the body has it.
+        """
+        import outfit_masks as om
+
+        n = self.AW * self.AH
+        black = [bytes(1024 * 1024 * 3)] * 4
+        white = bytes([255]) * (n * 3)
+        as_array = lambda buf: om.np.frombuffer(bytes(buf), dtype=om.np.uint8).reshape(self.AH, self.AW, 3)
+        # Where the body's own paint is kept: all of it (head and hands) and the head alone.
+        keep = as_array(self.project(black, self.last_keep, white))[..., 0] / 255.0
+        head = as_array(self.project(black, self.last_keep_head, white))[..., 0] / 255.0
+        # The texels the body uses (the rest is filler round its islands).
+        used = as_array(self.project([white[: 1024 * 1024 * 3]] * 4, (ctypes.c_float * self.n_verts)(), bytes(n * 3)))[..., 0] > 127
+        base = om.np.frombuffer(self.orig_bytes, dtype=om.np.uint8).reshape(self.AH, self.AW, 3)
+        if not hasattr(self, "skin_model"):
+            self.skin_model = om.skin_model(base, head > 0.99)
+            self.iris, self.irises = om.find_irises(base, head > 0.99)
+            self.base_skin = om.kept_skin(base, self.iris)
+        grey = lambda m: om.np.repeat((m * 255).astype(om.np.uint8)[..., None], 3, -1)
+        # Skin is found on each drawing as drawn, and then spread past its outline exactly as its paint is (bleed_view_c,
+        # on a picture of flags: white background, red skin, black cloth). Found on the spread paint instead, the thin
+        # forearms were lost in the smears (19 December 2026).
+        views = []
+        for im in self.last_raw:
+            rgb = om.np.asarray(im)
+            skin = om.classify(rgb, self.skin_model)
+            flags = om.np.zeros_like(rgb)
+            flags[..., 0] = (skin * 200).astype(om.np.uint8)
+            flags[rgb.min(-1) >= 242] = 255
+            vw, vh = im.size
+            spread = (ctypes.c_uint8 * (vw * vh * 3))()
+            self.lib.bleed_view_c(flags.tobytes(), vw, vh, 242, self.last_trim, 42, spread)
+            red = om.np.frombuffer(bytes(spread), dtype=om.np.uint8).reshape(vh, vw, 3)[..., 0].astype(om.np.float32)
+            views.append(grey(om.np.clip(red / 200.0, 0, 1)).tobytes())
+        skin = as_array(self.project(views, self.last_keep, grey(self.base_skin).tobytes()))[..., 0]
+        mask = om.np.zeros((self.AH, self.AW, 3), om.np.uint8)
+        mask[..., 0] = skin
+        mask[..., 1] = (self.iris * 255).astype(om.np.uint8)
+        report = om.report(mask, keep, head, used, self.irises)
+        return Image.fromarray(mask, "RGB"), report
 
     def render_turntable(self, outfit: str, out_atlas: ctypes.Array, rw: int = 440, rh: int = 620) -> Image.Image:
         panels = [
@@ -741,6 +809,8 @@ def main() -> int:
     ap.add_argument("--out-dir", type=Path, default=OUTFITS_OUT_DIR, help="Output root for <name>/atlas_2k.jpg")
     ap.add_argument("--glb-dir", type=Path, default=None, help="Optional directory to write drop-in painted <name>.glb files")
     ap.add_argument("--preview-dir", type=Path, default=None, help="Optional directory to write 4-view 3D turntable previews")
+    ap.add_argument("--check-dir", type=Path, default=None, help="Write, per outfit, the mask laid over the outfit: 3D views and the atlas")
+    ap.add_argument("--strict", action="store_true", help="Exit 1 when a mask fails its check (hands, head or irises)")
     args = ap.parse_args()
 
     names = sorted(p.name for p in OUTFITS_REF_DIR.iterdir() if p.is_dir() and (p / "front.png").exists()) if args.all else args.outfits
@@ -749,6 +819,7 @@ def main() -> int:
 
     t0 = time.time()
     proj = HeroProjector()
+    failed = 0
     for name in names:
         ts = time.time()
         neck_y = NECK_Y.get(name, 1.365)
@@ -756,15 +827,34 @@ def main() -> int:
         out_path = args.out_dir / name / "atlas_2k.jpg"
         out_path.parent.mkdir(parents=True, exist_ok=True)
         atlas_im.save(out_path, format="JPEG", quality=92, optimize=True)
+        mask_im, rep = proj.bake_masks()
+        mask_im.save(args.out_dir / name / "mask_2k.png", optimize=True)
+        line = "  ".join(f"{k} {v}" for k, v in rep.items() if k != "ok")
+        print(f"  {name:14s}    mask: {line}{'' if rep['ok'] else '  FAILED'}")
+        failed += 0 if rep["ok"] else 1
+        if args.check_dir:
+            import outfit_masks as om
+            args.check_dir.mkdir(parents=True, exist_ok=True)
+            over = om.overlay(om.np.asarray(atlas_im), om.np.asarray(mask_im))
+            over_buf = (ctypes.c_uint8 * len(over.tobytes())).from_buffer_copy(over.tobytes())
+            top = proj.render_turntable(name, raw_atlas)
+            low = proj.render_turntable(name + " skin (magenta) and irises (cyan)", over_buf)
+            sheet = Image.new("RGB", (top.width, top.height * 2))
+            sheet.paste(top, (0, 0))
+            sheet.paste(low, (0, top.height))
+            sheet.save(args.check_dir / f"{name}_mask.png", optimize=True)
+            Image.fromarray(over).resize((1024, 1024)).save(args.check_dir / f"{name}_mask_atlas.jpg", quality=88)
         if args.glb_dir:
             save_glb_with_new_image(BASE_GLB, args.glb_dir / f"{name}.glb", atlas_im, f"{name}_atlas_2k")
         if args.preview_dir:
             args.preview_dir.mkdir(parents=True, exist_ok=True)
             prev = proj.render_turntable(name, raw_atlas)
             prev.save(args.preview_dir / f"{name}_3d.png", optimize=True)
-        print(f"  {name:14s} -> {out_path.relative_to(REPO_ROOT)} ({time.time() - ts:.2f}s)")
+        print(f"  {name:14s} -> {out_path.resolve().relative_to(REPO_ROOT) if out_path.resolve().is_relative_to(REPO_ROOT) else out_path} ({time.time() - ts:.2f}s)")
     print(f"Baked {len(names)} outfit(s) in {time.time() - t0:.2f}s.")
-    return 0
+    if failed:
+        print(f"{failed} mask(s) failed their check (see above).")
+    return 1 if failed and args.strict else 0
 
 
 if __name__ == "__main__":

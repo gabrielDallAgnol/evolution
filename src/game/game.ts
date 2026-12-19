@@ -118,7 +118,8 @@ function makeContactShadow(): THREE.Mesh {
   return mesh;
 }
 
-export function startGame(): void {
+/** Start the game; `awake` goes straight into play (from the creation screen), past the title. */
+export function startGame(options: { awake?: boolean } = {}): void {
   // The studio's markup shares index.html; the game replaces it on screen.
   document.getElementById('app')?.remove();
   document.getElementById('toast')?.remove();
@@ -233,6 +234,7 @@ export function startGame(): void {
 
   // What is built is kept between visits. `?fresh` starts from the ruin again; checks neither read nor keep anything.
   const query = new URLSearchParams(location.search);
+  // (A new hero is made first, by the creation screen: main.ts.)
   if (query.has('fresh')) forgetHouse();
   const house = createHouse(level, {
     save: !query.has('verify') && !query.has('moves'),
@@ -769,6 +771,9 @@ export function startGame(): void {
     hud.classList.toggle('hidden', next === 'title');
     if (next !== 'playing' && document.pointerLockElement === canvas) document.exitPointerLock();
   };
+
+  // From the creation screen, he is already waking: no title between.
+  if (options.awake) setScreen('playing');
 
   // Clicking the view captures the mouse for looking around. The browser releases it on Esc
   // (without sending the key), so losing the capture mid-game is how Esc pauses.

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { createGlbLoader } from '../engine3d/glbLoader';
 import { attachInkOutline, createToonMaterial } from '../engine3d/toonMaterial';
+import { wearHairColour } from './heroLook';
 
 /**
  * Modelled hair: a hairstyle fitted to one body's bald head, today from VRoid Studio by tools/blender/fit_vrm_hair.py
@@ -15,10 +16,6 @@ import { attachInkOutline, createToonMaterial } from '../engine3d/toonMaterial';
  */
 const STYLE = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('hair') ?? 'vroid_male' : 'vroid_male';
 
-/** The drawing's browns, as the toon light shows them: at the roots, at the tips, and the shine. */
-const ROOT = new THREE.Color(0x34241a);
-const TIP = new THREE.Color(0x5a3e2c);
-const SHINE = new THREE.Color(0x76583f);
 
 interface Fit {
   centre: [number, number, number];
@@ -315,12 +312,14 @@ export async function hairMeshFor(body: string, head: THREE.Bone, place: THREE.M
       // The head, a little smaller than its box: the hair at rest may lie inside the box's ellipsoid.
       uCentre: { value: V(...fit.centre) },
       uAxes: { value: V(...fit.axes).multiplyScalar(0.92) },
-      uRoot: { value: ROOT.clone() },
-      uTip: { value: TIP.clone() },
-      uShine: { value: SHINE.clone() },
+      // Coloured as the hero's look has it, from the palette (public/assets/palettes.json; heroLook.ts).
+      uRoot: { value: new THREE.Color() },
+      uTip: { value: new THREE.Color() },
+      uShine: { value: new THREE.Color() },
       uShineMap: { value: srcMat.emissiveMap ?? null },
       uPatternMean: { value: pattern ? meanBrightness(pattern) : 1 },
     };
+    await wearHairColour(u);
     const material = pattern
       ? createToonMaterial({ color: 0xffffff, map: pattern, alphaTest: 0.5, side: THREE.DoubleSide, rimColor: 0xffd9b0, rimStrength: 0.14 })
       : createToonMaterial({ color: 0xffffff, rimColor: 0xffd9b0, rimStrength: 0.14 });

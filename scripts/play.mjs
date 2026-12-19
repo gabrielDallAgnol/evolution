@@ -216,7 +216,7 @@ const LAB_HANDS = `
     window.shots[prefix + '_sheet'] = canvas.toDataURL('image/jpeg', 0.88);
   };
 `;
-const LAB_PAGE = /^\?(pose|stage)\b/.test(switches);
+const LAB_PAGE = /^\?(pose|stage|create)\b/.test(switches);
 
 /** One of the hero's checks, in a browser of its own. */
 async function check(base, what) {
