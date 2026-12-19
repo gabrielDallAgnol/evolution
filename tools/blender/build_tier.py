@@ -1,15 +1,15 @@
-"""Build a gear tier as a whole character on the hero's own skeleton.
+"""Build a body (the hero's, or an outfit drawn whole over it) as a whole character on the hero's own skeleton.
 
-A tier is not armour put on the hero piece by piece: it is another body, drawn whole, that takes
+An outfit is not armour put on the hero piece by piece: it is another body, drawn whole, that takes
 the hero's place. It shares the hero's skeleton bone for bone, so every clip and everything the
 game does to the bones works on it unchanged.
 
-    blender -b --factory-startup --python-exit-code 1 --python tools/blender/build_tier.py -- --name scavenger --preview
+    blender -b --factory-startup --python-exit-code 1 --python tools/blender/build_tier.py -- --name hero_base --bare-wrists --fit-skeleton --preview
 
 Inputs:
   <project>/raw/<name>_shape_white.glb          the shape, from tools/image_to_3d.sh
   <project>/raw/<name>_{front,back,left,right}.png   the drawings, copied as they are from
-                                                 public/assets/reference/gear/<tier>/. They show the
+                                                 public/assets/reference/<name>/. They show the
                                                  body alone, with no weapon, shield or tool on it.
                                                  Front and back are needed; a missing side drawing
                                                  leaves that side to the front and back ones.

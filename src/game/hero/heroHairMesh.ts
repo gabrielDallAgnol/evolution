@@ -1,6 +1,10 @@
 import * as THREE from 'three';
 import { createGlbLoader } from '../../engine3d/glbLoader';
 import { attachInkOutline, createToonMaterial } from '../../engine3d/toonMaterial';
+import { wearHairColour } from './heroLook';
+// (Where a hairstyle hangs from the head: one function for grown and modelled hair, kept in heroHair.ts. The creation
+// screen and the game take it from here.)
+export { hairPlace } from './heroHair';
 
 /**
  * Modelled hair: a hairstyle made by the 3D generator from a drawing, cut down to the hair and fitted to one
@@ -36,7 +40,9 @@ export const HAIR_COLOURS: Record<string, [number, number, number]> = {
 const LENGTH = typeof location !== 'undefined' ? Number(new URLSearchParams(location.search).get('hairlength') ?? 1) || 1 : 1;
 /** The lengths fit_vrm_hair.py grows the hair to, in hundredths of the style as made. */
 const GROWN = ['075', '125', '150', '175', '200', '225', '250', '275', '300'];
-const COLOUR = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('haircolor') ?? 'brown' : 'brown';
+/** `?haircolor=` to try a colour; without it the hair takes the colour of the hero's look (heroLook.ts, the creation screen). */
+const COLOUR_ASKED = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('haircolor') : null;
+const COLOUR = COLOUR_ASKED ?? 'brown';
 
 /** A colour by name, or as three hex numbers; brown when it is neither. */
 function hairColours(c: string): [THREE.Color, THREE.Color, THREE.Color] {
@@ -267,7 +273,8 @@ function addSwing(material: THREE.Material, u: Uniforms, paint: boolean | 'textu
         }`
       );
   };
-  material.customProgramCacheKey = () => `hair-mesh-${paint === 'textured' ? 'tex' : paint ? 'paint' : 'line'}-${material.type}`;
+  const hasMap = Boolean((material as THREE.MeshBasicMaterial).map);
+  material.customProgramCacheKey = () => `hair-mesh-${paint === 'textured' ? 'tex' : paint ? 'paint' : hasMap ? 'cutline' : 'line'}-${material.type}`;
   material.needsUpdate = true;
 }
 
@@ -583,12 +590,14 @@ export async function hairMeshFor(body: string, head: THREE.Bone, place: THREE.M
       uFollowLow: { value: new THREE.Matrix4() },
       uFollowY: { value: new THREE.Vector4(fit.centre[1] - fit.axes[1] + 0.01, fit.centre[1] - fit.axes[1] - 0.08, 0, -1) },
       uShapeBind: { value: fit.restShapes?.length === NS ? fit.restShapes.map((e) => new THREE.Matrix4().fromArray(e)) : shapeSet.bind },
+      // Coloured as the hero's look has it (heroLook.ts), unless `?haircolor=` asks for one to try.
       uRoot: { value: ROOT.clone() },
       uTip: { value: TIP.clone() },
       uShine: { value: SHINE.clone() },
       uShineMap: { value: srcMat.emissiveMap ?? null },
       uPatternMean: { value: pattern ? meanBrightness(pattern) : 1 },
     };
+    if (COLOUR_ASKED === null) await wearHairColour(u);
     // The upper and lower chest's middles at rest, in the hair's frame: where long hair goes over from one to the other.
     const mid = (i: number) => new THREE.Vector3().applyMatrix4(u.uShapeBind.value[i].clone().invert()).y;
     const y2 = mid(BODY_SHAPES.indexOf('Spine2')), y1 = mid(BODY_SHAPES.indexOf('Spine1'));
@@ -609,8 +618,15 @@ export async function hairMeshFor(body: string, head: THREE.Bone, place: THREE.M
     const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: pattern, alphaTest: pattern ? 0.5 : 0 });
     addSwing(depth, u, false);
     mesh.customDepthMaterial = depth;
-    // The same ink line as the grown hair's, swinging with it.
-    const outline = attachInkOutline(mesh, 0.0048, 0x16100d, 0.02);
+    // The same ink line, swinging with it; alpha-cut by the hair texture so transparent tips do not draw black V-shapes,
+    // and thinner with a deeper push so inner VRoid locks do not poke through outer locks as black specks.
+    const outline = attachInkOutline(
+      mesh,
+      pattern ? 0.0028 : 0.0048,
+      0x16100d,
+      pattern ? 0.035 : 0.02,
+      pattern ? { alphaCutMap: pattern, alphaTest: 0.5 } : undefined
+    );
     outline.geometry.setAttribute('hairData', geometry.getAttribute('hairData'));
     for (const k of GROWN) outline.geometry.setAttribute(`hairG${k}`, geometry.getAttribute(`hairG${k}`));
     addSwing(outline.material as THREE.Material, u, false);

@@ -629,9 +629,8 @@ export class Equipment {
    */
   async applyGearSet(set: GearSetDef): Promise<boolean> {
     this.activeGearSetId = set.id;
-    // With no gear on, the hero wears the clean clothes-only body; the body in the hero's own
-    // file (bag and rope modelled on) only shows if that one is missing.
-    const bodyId = set.tier > 0 ? set.id : BASE_BODY;
+    // The hero's body (bodySkeleton.ts BASE_BODY); the body in the hero's own file only shows if that one is missing.
+    const bodyId = BASE_BODY;
     const body = await this.bodyOf(bodyId);
     if (this.activeGearSetId !== set.id) return false;
     this.unwearAll();
@@ -722,45 +721,7 @@ export class Equipment {
 
     this.arrange();
     this.setShieldStowed(!this.usesShield(this.heldId));
-    if (set.tier > 0 && !body) void this.loadGearGlbOverrides(set);
     return true;
-  }
-
-  /**
-   * For a tier that has no body yet: look for a model of each stand-in piece under
-   * `public/assets/armour/<wearableId>.glb` and wear it in place of the procedural one
-   * (skinned via `wearSoft`, rigid via `wear`). Missing files are ignored.
-   */
-  private async loadGearGlbOverrides(set: GearSetDef): Promise<void> {
-    const requestedId = set.id;
-
-    const slotBone: Record<WearSlot, string> = {
-      head: 'Head',
-      chest: 'Spine2',
-      shoulders: 'Spine2',
-      forearms: 'Spine2',
-      hands: 'Spine2',
-      legs: 'Hips',
-      shins: 'Hips',
-      feet: 'Hips',
-      back: 'Spine2',
-    };
-    await Promise.all(
-      set.wearables.map(async (w) => {
-        const loaded = await loadWearableGlb(`armour/${w.id}.glb`);
-        if (!loaded || this.activeGearSetId !== requestedId) return;
-        if (loaded.skinned) {
-          this.wearSoft({ id: w.id, slot: w.slot, root: loaded.root, hides: w.hides });
-        } else {
-          this.wear({
-            id: w.id,
-            slot: w.slot,
-            hides: w.hides,
-            build: () => [{ bone: slotBone[w.slot], object: loaded.root }],
-          });
-        }
-      })
-    );
   }
 
   /** Gently billow worn capes backward with movement speed so cloaks stay lively and clear of legs. */

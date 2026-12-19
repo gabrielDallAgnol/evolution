@@ -120,6 +120,12 @@ export function createToonMaterial(params: {
   return mat;
 }
 
+export interface InkOutlineOptions {
+  /** Optional texture whose alpha channel cuts out the outline (e.g. alpha-tested hair cards). */
+  alphaCutMap?: THREE.Texture;
+  alphaTest?: number;
+}
+
 /**
  * Inverted-hull dark ink outline material that supports BOTH static meshes AND SkinnedMesh!
  * Extrudes vertices along objectNormal BEFORE bone skinning so outlines bend seamlessly around every joint.
@@ -127,11 +133,14 @@ export function createToonMaterial(params: {
 export function createInkOutlineMaterial(
   thickness = 0.024,
   color: THREE.ColorRepresentation = 0x151113,
-  depthPush = 0
+  depthPush = 0,
+  opts?: InkOutlineOptions
 ): THREE.MeshBasicMaterial {
+  const alphaCut = Boolean(opts?.alphaCutMap);
   const mat = new THREE.MeshBasicMaterial({
     color,
     side: THREE.BackSide,
+    ...(alphaCut ? { map: opts!.alphaCutMap, alphaTest: opts?.alphaTest ?? 0.5 } : {}),
   });
 
   mat.onBeforeCompile = (shader) => {
@@ -147,7 +156,9 @@ export function createInkOutlineMaterial(
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
-        transformed += normalize(normal) * uOutlineThickness;`
+        float outlineViewDist = length((modelViewMatrix * vec4(transformed, 1.0)).xyz);
+        float outlineDistScale = clamp(outlineViewDist / 3.8, 0.22, 1.0);
+        transformed += normalize(normal) * (uOutlineThickness * outlineDistScale);`
         // 'normal' (the attribute) rather than 'objectNormal': MeshBasicMaterial only declares
         // objectNormal for skinned/env-mapped meshes, so static props failed to compile.
       )
@@ -162,7 +173,17 @@ export function createInkOutlineMaterial(
           gl_Position = projectionMatrix * mvPosition;
         }`
       );
+    if (alphaCut) {
+      // Keep solid ink color, using only the texture's alpha channel for cutout discard.
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <map_fragment>',
+        `#ifdef USE_MAP
+          diffuseColor.a *= texture2D( map, vMapUv ).a;
+        #endif`
+      );
+    }
   };
+  mat.customProgramCacheKey = () => `ink-outline-${alphaCut ? 'cut' : 'solid'}`;
 
   return mat;
 }
@@ -178,6 +199,8 @@ function buildSmoothOutlineGeometry(src: THREE.BufferGeometry): THREE.BufferGeom
 
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', pos);
+  const uv = src.getAttribute('uv');
+  if (uv) geo.setAttribute('uv', uv);
   const skinIndex = src.getAttribute('skinIndex');
   const skinWeight = src.getAttribute('skinWeight');
   if (skinIndex) geo.setAttribute('skinIndex', skinIndex);
@@ -221,9 +244,10 @@ export function attachInkOutline(
   mesh: THREE.Mesh | THREE.SkinnedMesh,
   thickness = 0.022,
   color: THREE.ColorRepresentation = 0x141013,
-  depthPush = 0
+  depthPush = 0,
+  opts?: InkOutlineOptions
 ): THREE.Mesh {
-  const outlineMat = createInkOutlineMaterial(thickness, color, depthPush);
+  const outlineMat = createInkOutlineMaterial(thickness, color, depthPush, opts);
   const outlineGeo = buildSmoothOutlineGeometry(mesh.geometry);
   let outline: THREE.Mesh;
 

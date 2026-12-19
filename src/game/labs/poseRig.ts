@@ -125,6 +125,8 @@ const FINGERS_MOST = [0.7, 0.8, 0.9, 1.4, 1.6, 1.1, 1.4, 1.6, 1.1, 1.4, 1.6, 1.1
 const ELBOW_WAY = [new THREE.Vector3(0.5, -0.6, -1), new THREE.Vector3(-0.5, -0.6, -1)] as const;
 
 /** A seat's front edge, behind his heels, and how far under the hip bone the skin he sits on is, in metres. */
+/** How far a hand laid on his own body may be into the shape of the part it rests on, in metres (see `Pose.rests`). */
+const REST_GIVE = 0.02;
 export const SEAT_FRONT = -0.1;
 export const SEAT_UNDER = 0.09;
 
@@ -186,6 +188,19 @@ export interface Pose {
   /** What is carried, in kilograms, and in which hands. */
   load: number;
   loadIn: 'both' | 'left' | 'right';
+  /**
+   * In motion only (a stride): the pelvis turned to his left about the upright, in radians, the trunk turning with
+   * it unless `twist` takes it back; and a lifted foot's pitch, in radians (toes down positive, as a heel raised),
+   * so that it can strike with the heel and leave from the toes. A foot with a pitch is in the air.
+   */
+  yaw?: number;
+  pitch?: Pair<number | null>;
+  /**
+   * A hand laid on a part of his own body (a hand on its knee) rests on it: that hand may be this far into those
+   * parts' shapes, which are only ovals round the skin, and clothes and flesh give. The names are the bones whose
+   * slices it rests on. Every other limb is kept out as before.
+   */
+  rests?: Pair<string[] | null>;
 }
 
 export interface JointReading {
@@ -226,7 +241,7 @@ export const badness = (r: Reading) => r.broken.reduce((sum, b) => sum + b.exces
 
 export function clonePose(p: Pose): Pose {
   const two = (v: Pair<V3>): Pair<V3> => [v[0].clone(), v[1].clone()];
-  return { ...p, hips: p.hips.clone(), hand: two(p.hand), handWorld: two(p.handWorld), elbow: two(p.elbow), foot: two(p.foot), knee: two(p.knee), footTurn: [p.footTurn[0], p.footTurn[1]], heel: [p.heel[0], p.heel[1]], palm: two(p.palm), aim: [p.aim[0], p.aim[1]], fingers: [[...p.fingers[0]], [...p.fingers[1]]], thumbRound: [p.thumbRound[0], p.thumbRound[1]], palmAt: two(p.palmAt), palmF: two(p.palmF), palmN: two(p.palmN), hang: [p.hang[0], p.hang[1]] };
+  return { ...p, hips: p.hips.clone(), hand: two(p.hand), handWorld: two(p.handWorld), elbow: two(p.elbow), foot: two(p.foot), knee: two(p.knee), footTurn: [p.footTurn[0], p.footTurn[1]], heel: [p.heel[0], p.heel[1]], palm: two(p.palm), aim: [p.aim[0], p.aim[1]], fingers: [[...p.fingers[0]], [...p.fingers[1]]], thumbRound: [p.thumbRound[0], p.thumbRound[1]], palmAt: two(p.palmAt), palmF: two(p.palmF), palmN: two(p.palmN), hang: [p.hang[0], p.hang[1]], pitch: p.pitch ? [p.pitch[0], p.pitch[1]] : undefined, rests: p.rests ? [p.rests[0], p.rests[1]] : undefined };
 }
 
 export function lerpPose(a: Pose, b: Pose, t: number): Pose {
@@ -259,6 +274,9 @@ export function lerpPose(a: Pose, b: Pose, t: number): Pose {
     palmN: [a.palmN[0].clone().lerp(b.palmN[0], t).normalize(), a.palmN[1].clone().lerp(b.palmN[1], t).normalize()],
     load: lerp(a.load, b.load, t),
     loadIn: b.loadIn,
+    yaw: a.yaw === undefined && b.yaw === undefined ? undefined : lerp(a.yaw ?? 0, b.yaw ?? 0, t),
+    rests: b.rests ?? a.rests,
+    pitch: a.pitch || b.pitch ? ([0, 1].map((k) => (a.pitch?.[k] == null && b.pitch?.[k] == null ? null : lerp(a.pitch?.[k] ?? 0, b.pitch?.[k] ?? 0, t))) as Pair<number | null>) : undefined,
   };
 }
 
@@ -294,6 +312,7 @@ interface LimbChain {
   /** After the last solve: the world turn of the second bone, and the way the joint between them points. */
   nowB: THREE.Quaternion;
   way: V3;
+
   /** And the world turn of the first bone, and the line of the second. */
   nowA: THREE.Quaternion;
   axisB: V3;
@@ -352,15 +371,15 @@ export class PoseRig {
   private readonly bind: Array<{ bone: THREE.Object3D; p: V3; q: THREE.Quaternion }> = [];
   private readonly arms: Pair<LimbChain>;
   private readonly legs: Pair<LimbChain>;
-  private readonly footFlat: Pair<THREE.Quaternion>;
+  readonly footFlat: Pair<THREE.Quaternion>;
   /** Standing: the turn of each toe bone in the world, and the joint of the toes from the ankle. */
   private readonly toeFlat: Pair<THREE.Quaternion>;
-  private readonly toeFrom: Pair<V3>;
+  readonly toeFrom: Pair<V3>;
   /** A seat behind him, as the height of its top in metres, or none. Its front edge is at SEAT_FRONT. */
   seat: number | null = null;
   private readonly volumes: Volume[] = [];
   /** Each sole, from its ankle: x0, x1, z0, z1. */
-  private readonly sole: Pair<[number, number, number, number]>;
+  readonly sole: Pair<[number, number, number, number]>;
   /** How high an ankle is with the foot on the ground, and the angle between shin and foot standing. */
   readonly ankleUp: number;
   private readonly ankleRest: Pair<number>;
@@ -398,6 +417,12 @@ export class PoseRig {
   private hair = 0.002;
   /** The most stress any joint may be under, as a rule of its own: 1 leaves it to the ranges and strengths. */
   cap = 1;
+  /**
+   * The things in his hands or under them, each as how far a place is from its surface (negative inside): no part of
+   * an arm may go into one, only the fingers closing on it (16 December 2026: a forearm went 10 cm into the log as he
+   * lifted it, and nothing measured it). Set by whoever poses him with a thing (poseLab.ts).
+   */
+  things: Array<{ name: string; away: (at: V3) => number }> = [];
   readonly standing: Pose;
 
   constructor(readonly root: THREE.Object3D) {
@@ -612,8 +637,53 @@ export class PoseRig {
     this.last = clonePose(this.standing);
   }
 
+  /**
+   * For a body whose bones were set by hand (a move given as the bones' turns, poseLab bakeFrom): the way each knee
+   * and elbow points, from where the joint is, which a solve writes down and nothing else does. Measured
+   * against the way left from the last solve, a foot was read as turned 35° out from its knee.
+   */
+  wayFromBones(): void {
+    for (const limb of [...this.legs, ...this.arms]) {
+      // Where the joint is, away from the straight line between the ends of the limb: exact while it bends at all.
+      const [a, b, c] = [limb.a, limb.b, limb.c].map((o) => new THREE.Vector3().setFromMatrixPosition(o.matrixWorld));
+      const line = c.clone().sub(a).normalize();
+      const out = b.clone().sub(a);
+      out.addScaledVector(line, -out.dot(line));
+      // (Straight, it has no way of its own: the last one is kept.)
+      if (out.length() > 0.004) limb.way.copy(out.normalize());
+    }
+  }
+
   bone(name: string): THREE.Object3D {
     return this.bones.get(name)!;
+  }
+
+  /** How deep a ball at a point is in the body as it is posed now (its slices), in metres, and in which part. */
+  inBody(point: V3, radius: number): { depth: number; into: string } {
+    let best = { depth: 0, into: '' };
+    const local = new THREE.Vector3();
+    for (const v of this.volumes) {
+      local.copy(point);
+      v.bone.worldToLocal(local);
+      if (local.y < v.y0 - radius || local.y > v.y1 + radius) continue;
+      const s = Math.hypot((local.x - v.cx) / (v.rx + radius), (local.z - v.cz) / (v.rz + radius));
+      const depth = s < 1 ? (1 - s) * (Math.min(v.rx, v.rz) + radius) : 0;
+      if (depth > best.depth) best = { depth, into: VOLUME_NAMES[v.name] ?? v.name };
+    }
+    return best;
+  }
+
+  /**
+   * The point on the outside of a bone's slice of the body (its oval, as the skin has it), `along` of the way down
+   * the slice, in the direction `way` from its middle: where a hand laid on that part of him goes.
+   */
+  onSurface(name: string, along: number, way: V3): V3 {
+    const v = this.volumes.find((x) => x.name === name)!;
+    const q = v.bone.getWorldQuaternion(new THREE.Quaternion()).invert();
+    const d = way.clone().applyQuaternion(q);
+    const t = 1 / Math.max(1e-6, Math.hypot(d.x / v.rx, d.z / v.rz));
+    const local = new THREE.Vector3(v.cx + d.x * t, lerp(v.y0, v.y1, along), v.cz + d.z * t);
+    return v.bone.localToWorld(local);
   }
 
   /** Where a bone is now. */
@@ -673,6 +743,7 @@ export class PoseRig {
 
   /** A foot is planted when its ankle is no higher than a standing ankle. */
   planted(p: Pose, k: number): boolean {
+    if (p.pitch?.[k] != null) return false;
     return p.foot[k].y < this.ankleUp + 0.015;
   }
 
@@ -692,7 +763,7 @@ export class PoseRig {
     const spineLean = shared + p.curl;
     const hips = this.bones.get('Hips')!;
     hips.position.copy(hips.parent!.worldToLocal(p.hips.clone()));
-    hips.quaternion.premultiply(turn(0, p.lean - shared, p.side * (1 - SPINE_SIDE_SHARE)));
+    hips.quaternion.premultiply(turn(p.yaw ?? 0, p.lean - shared, p.side * (1 - SPINE_SIDE_SHARE)));
     for (const name of ['Spine', 'Spine1', 'Spine2']) this.bones.get(name)!.quaternion.multiply(turn(p.twist / 3, spineLean / 3, (p.side * SPINE_SIDE_SHARE) / 3));
     for (const name of ['Neck', 'Head']) this.bones.get(name)!.quaternion.multiply(turn(p.turn / 2, p.nod / 2, p.tilt / 2));
     this.root.updateMatrixWorld(true);
@@ -748,6 +819,16 @@ export class PoseRig {
       }
       // A planted foot is flat, turned on the ground; a lifted one hangs from its shin as it does standing.
       this.onHeel[k] = false;
+      const pitch = p.pitch?.[k];
+      if (pitch != null) {
+        // A foot in a stride: held at its pitch (the heel down to strike, the toes down as they leave the ground).
+        const yaw = new THREE.Quaternion().setFromAxisAngle(Y, p.footTurn[k]);
+        const held = yaw.clone().multiply(new THREE.Quaternion().setFromAxisAngle(X, pitch));
+        const footTurn = held.clone().multiply(this.footFlat[k]);
+        this.miss.foot[k] = this.twoBone(this.legs[k], p.foot[k], kneeWay(p.knee[k]), footTurn);
+        this.bones.get(`${SIDES[k]}ToeBase`)!.quaternion.copy(footTurn.invert().multiply(held.multiply(this.toeFlat[k])));
+        continue;
+      }
       if (!this.planted(p, k)) {
         this.miss.foot[k] = this.twoBone(this.legs[k], p.foot[k], kneeWay(p.knee[k]));
         continue;
@@ -1258,10 +1339,11 @@ export class PoseRig {
       const s = Math.hypot((local.x - v.cx) / (v.rx + radius), (local.z - v.cz) / (v.rz + radius));
       return s < 1 ? (1 - s) * (Math.min(v.rx, v.rz) + radius) : 0;
     };
-    const test = (what: string, point: V3, radius: number, skip: RegExp) => {
+    const test = (what: string, point: V3, radius: number, skip: RegExp, rests: string[] | null = null) => {
       for (const v of this.volumes) {
         if (skip.test(v.name)) continue;
         const deep = depthIn(v, point, radius);
+        if (rests && rests.includes(v.name) && deep < REST_GIVE) continue;
         if (deep > Math.max(0, hair / 2)) broken.push({ rule: 'inside', text: `inside: the ${what} is ${(deep * 100).toFixed(1)} cm inside the ${VOLUME_NAMES[v.name] ?? v.name}`, excess: 0.2 + deep / 0.03 });
       }
     };
@@ -1272,13 +1354,14 @@ export class PoseRig {
       const side = s.toLowerCase();
       const other = SIDES[1 - k];
       const none = /^$/;
-      test(`${side} wrist`, at(`${s}Hand`), 0.03, none);
-      test(`${side} hand`, at(`${s}HandMiddle1`), 0.035, none);
-      test(`${side} fingers`, at(`${s}HandMiddle3`), 0.025, none);
-      test(`${side} fingers`, at(`${s}HandPinky2`), 0.02, none);
-      test(`${side} thumb`, at(`${s}HandThumb3`), 0.02, none);
+      const rests = p.rests?.[k] ?? null;
+      test(`${side} wrist`, at(`${s}Hand`), 0.03, none, rests);
+      test(`${side} hand`, at(`${s}HandMiddle1`), 0.035, none, rests);
+      test(`${side} fingers`, at(`${s}HandMiddle3`), 0.025, none, rests);
+      test(`${side} fingers`, at(`${s}HandPinky2`), 0.02, none, rests);
+      test(`${side} thumb`, at(`${s}HandThumb3`), 0.02, none, rests);
       // The forearm along its length, and not only at its ends.
-      for (const along of [0.25, 0.5, 0.75]) test(`${side} forearm`, mid(at(`${s}ForeArm`), at(`${s}Hand`), along), 0.035, none);
+      for (const along of [0.25, 0.5, 0.75]) test(`${side} forearm`, mid(at(`${s}ForeArm`), at(`${s}Hand`), along), 0.035, none, rests);
       // (The elbow hangs against the side of the body by nature: only its middle is kept out.)
       test(`${side} elbow`, at(`${s}ForeArm`), 0, /UpLeg|Leg|Foot/);
       const notOwn = new RegExp(`^(${s}UpLeg|${s}Leg|${s}Foot|Hips|Spine)$`);
@@ -1306,6 +1389,24 @@ export class PoseRig {
       }
     }
     under('head', at('Head'), 0.1);
+    // ----- An arm inside a thing he holds -----
+    for (const thing of this.things) {
+      SIDES.forEach((s) => {
+        const side = s.toLowerCase();
+        const points: Array<[string, V3, number]> = [
+          [`${side} upper arm`, mid(at(`${s}Arm`), at(`${s}ForeArm`)), 0.04],
+          [`${side} elbow`, at(`${s}ForeArm`), 0.035],
+          ...[0.25, 0.5, 0.75].map((t): [string, V3, number] => [`${side} forearm`, mid(at(`${s}ForeArm`), at(`${s}Hand`), t), 0.03]),
+          [`${side} wrist`, at(`${s}Hand`), 0.025],
+          // The middle of the palm is on the surface when it holds: only its back half is kept out.
+          [`${side} hand`, mid(at(`${s}Hand`), at(`${s}HandMiddle1`), 0.6), 0.008],
+        ];
+        for (const [what, point, radius] of points) {
+          const deep = radius - thing.away(point);
+          if (deep > Math.max(0.004, hair / 2)) broken.push({ rule: 'inside', text: `inside: the ${what} is ${(deep * 100).toFixed(1)} cm inside the ${thing.name}`, excess: 0.2 + deep / 0.03 });
+        }
+      });
+    }
 
     return { joints, broken, com, support, margin, propped };
   }

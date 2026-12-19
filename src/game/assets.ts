@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { createGlbLoader } from '../engine3d/glbLoader';
 import { attachInkOutline, createToonMaterial } from '../engine3d/toonMaterial';
+import { OUTFIT_BODY, wearLook } from './hero/heroLook';
 
 function baseWithTrailingSlash(): string {
   const u = new URL(document.baseURI);
@@ -197,6 +198,8 @@ export async function loadWearableGlb(path: string): Promise<{ root: THREE.Group
 /**
  * Load a whole body for the hero: a skinned mesh on the hero's own skeleton (tools/blender/build_tier.py),
  * toon-shaded like the hero. Its ink outline is added once it is bound to the hero's bones.
+ * The body the outfits are painted on (hero_base) wears the hero's look: his outfit's atlas in place of its own, and
+ * his skin and eye colours (heroLook.ts; `?outfit=<name>` to try another outfit).
  * Returns null when the file does not exist or holds no skinned mesh.
  */
 export async function loadBodyGlb(path: string): Promise<THREE.Group | null> {
@@ -207,13 +210,14 @@ export async function loadBodyGlb(path: string): Promise<THREE.Group | null> {
     const root = gltf.scene;
     root.name = path;
     let skinned = false;
+    const dressed: Promise<void>[] = [];
     root.traverse((obj) => {
       const m = obj as THREE.SkinnedMesh;
       if (!m.isSkinnedMesh) return;
       skinned = true;
       const orig = m.material as THREE.MeshStandardMaterial;
       if (Array.isArray(orig)) return;
-      m.material = createToonMaterial({
+      const toon = createToonMaterial({
         color: orig?.color ? orig.color.clone() : 0xffffff,
         map: orig?.map ?? undefined,
         transparent: orig?.transparent,
@@ -222,7 +226,10 @@ export async function loadBodyGlb(path: string): Promise<THREE.Group | null> {
         rimColor: 0xffe9c8,
         rimStrength: 0.16,
       });
+      m.material = toon;
+      if (path === `armour/set_${OUTFIT_BODY}.glb` && toon.map) dressed.push(wearLook(toon));
     });
+    await Promise.all(dressed);
     return skinned ? root : null;
   } catch (err) {
     console.warn(`Body ${path} could not be read; keeping the hero's own`, err);

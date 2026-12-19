@@ -1,5 +1,7 @@
 # The hero's animation pipeline: what to build it on
 
+> **18 December 2026:** the `?clips` tryout, the CMU `?gait` walk and the clip workshop described below were removed with the first hero (hero_clean). The hero's walk and run are Mixamo's, made on his body (docs/character-checks.md); his other moves are made in the pose lab. What is below is the record of how that was decided.
+
 A proposal, written 15 December 2026, for the owner to decide on. Nothing here is built yet beyond what is said
 to exist. The goal: very good animations for the hero, and for everything he does with things (logs, water, food,
 a plate with a knife and fork, lying down in bed, running, climbing), on a base where each new interaction is a
@@ -188,7 +190,7 @@ commercially sold products allowed), downloaded to `evolution-3d/cmu` (ignored b
 | Find: the hands' and hips' height over a recording, as lines of characters, to find the seconds wanted | `npm run play -- "?trials&survey=69_75,80_08" run=scripts/motion/survey.js` |
 | Look: one recording on the hero, filmed | `npm run play -- "?trials&clip=69_75&from=2.3&to=4.3" run=scripts/motion/try-clip.js` |
 | Convert: a recording onto the hero's skeleton (turns taken from both T-poses, in the world; the hips' travel scaled) | `src/game/hero/clipRetarget.ts` |
-| The uses: which seconds of which recordings, joined with cross-fades; where the hand takes is found from the motion | `src/game/hero/clipLibrary.ts` |
+| The uses: which seconds of which recordings, joined with cross-fades; where the hand takes is found from the motion | `src/game/clipLibrary.ts` |
 | Compare: each use walked up to and done with E, filmed and measured, with and without `?clips` | `npm run play -- "?trials&clips" run=scripts/motion/tryout.js` |
 
 The uses: lifting and putting down the log from 69_75 ("walk up to object, squat, pick up object, set down");
@@ -313,52 +315,37 @@ thing), and 20 cm for the berry. Past about 10 cm it is the wrong recording for 
 tuning of the join mends it. What would: a lift recorded or generated for a short-armed body, hands outside the
 knees; and for fruit, the three Pick Fruit heights blended by the fruit's height, so that less is drawn.
 
-### Fifth round: Uthana text to motion (17 December 2026)
+## The log pilot on the new body (17 December 2026)
 
-[Uthana](https://uthana.com/pricing) makes a clip from a sentence, pay as you go ($0.10 a second for model 3.0, $5
-free on sign-up, no subscription; every finished take is charged, kept or not). Chosen over running a model locally
-(NVIDIA Kimodo needs an NVIDIA card with about 17 GB). The terms let paid output go in a sold game without credit;
-before the first purchase it needs the line "Animation generated with Uthana (uthana.com)".
+Mixamo's "Lifting Object" (heavy, both hands) and "Lifting" (light, one hand), downloaded on hero_base's own rig, set
+beside the pose-lab lift. The downloads go in `evolution-3d/mixamo/<body>/` (`lift_heavy.fbx`, `lift_light.fbx`);
+`?clips` now reads a body's own folder before `try/`, and fits the skeleton to the body before converting (it had
+converted onto the old legs).
 
-How it was set up, in the web app (uthana.com/app):
+What the two recordings do, on hero_base (hips at rest 0.85 m):
 
-- **The hero uploaded as the character** (`evolution-3d/raw/hero_rigged_for_mixamo.fbx`; rig type *Default*, which
-  is Mixamo-compatible; *Face forward*; *Include finger joints*): $0.75, not the $0.15 the pricing page gives. Every
-  take is then made on his own skeleton.
-- **Model 3.0**, not the app's default 3.0 Lite (same price; 3.0 is the one the site gives for final takes).
-  Length 4 to 10 s; 10 for a whole use.
-- **The prompt says only what the body does**, in order (Uthana's guide: action, sequence, pace, posture). Words
-  cannot place the hands or the start pose: there is no such control, here or in the API.
-- **Download**: FBX, 30 keyframes a second, *Skeleton only*, *In place* off. Saved as
-  `evolution-3d/mixamo/try/ut_<use>.fbx`; `retargetFbx` reads it like a Mixamo download, unchanged.
-- In the game: `?clips&uthana` plays the Uthana take in place of the Mixamo one for each use in `UTHANA_USES`
-  (clipLibrary.ts); `play` passes `uthana` on to a check. Films: `scripts/motion/try-clip.js` with `clip=ut_drink`.
-
-The first take, drinking ("kneels down on one knee at the edge of a stream, leans forward, cups both hands together
-low near the ground to scoop water, brings the cupped hands up to the mouth and drinks, does it a second time, then
-stands back up calmly"): the first recording that does the very thing. Both hands go down together and come to the
-mouth cupped, twice (the hands at 0.15 m and then 0.55 m, at 2.5 s and 4 s, and again at 5.5 s and 6.6 s), and he
-stands. No key poses are needed for the hands. What the animation check says
-(`npm run play -- "?clips&uthana" "check=verify:drink"`):
-
-| | Mixamo kneel + DRINK key poses | Uthana, first take |
+| | Lifting Object | Lifting |
 |---|---|---|
-| Skin crushed (limit 550) | 641 | 846 to 873 |
-| Limbs in the body | axe 2.4 cm in the right foot | a shin 2.9 cm in the left arm |
-| Hand jumps | 6.6 to 7.9 cm | none |
+| Hands | both, 16 to 24 cm apart: a small box, between the knees | one (right); the left rises to balance |
+| Body | a full squat, hips 0.84 to 0.38 m | a dip and a bend, hips 0.82 to 0.72 m |
+| Takes at | 1.4 s, hands 23 to 31 cm off the ground | 1.4 s, the hand 17 cm off the ground |
+| Then | heaves to a half squat (hips 0.59), holds 3 s, sets it down, stands empty-handed | raises it to the shoulder (1.1 m), holds, puts it back |
 
-He folds deeper than the Mixamo kneel, head down to the hands: natural for a person, but the hero's skin crushes at
-the hips and knees past the limit (the clay look of docs/character-checks.md). Split into two parts at the first
-scoop, to name it as the moment of taking, the join made a 9 cm jump of the hand: a take is used whole.
+`npm run play -- "?clips&body=hero_base" "check=verify:lifting a log,carrying a log,putting the log down"`, against the
+same without `?clips` (the baked pose-lab lift), and `scripts/motion/tryout.js` filming both:
 
-The second take asked for the back upright, one knee down and the other foot flat in front ("goes down onto the
-right knee, the left foot flat on the ground in front, keeping the back fairly upright… both hands reach down in
-front of the left knee"). It came out kneeling on both knees and sitting back on the heels, the back still well
-over: the words for posture are taken loosely, as Uthana's own guide warns. The check: 805 to 811 skin triangles
-crushed (from 846 to 873), a forearm 4.0 cm in the left leg, and with the axe in hand a hand 3.8 cm in the head
-as it comes to the mouth. It is the one `?clips&uthana` plays (`ut_drink2`; `&take=ut_drink` for the first).
+| | Mixamo, Lifting Object | Pose lab |
+|---|---|---|
+| Took the log | no: he stepped in over it, folded onto it, reached past it and stood up with nothing | yes, by its ends, to the chest |
+| Inside the body | right forearm 6.2 cm in the thigh | left forearm 2.4 cm in the thigh |
+| Skin crushed | 1074 triangles in the deep squat (limit 550) | under the limit |
+| Hand jumps | 9.8 cm | 6.3 cm |
+| Carry and set down | did not begin | pass |
 
-What it says: Uthana gives a whole use that reads as a person doing it, which neither CMU nor Mixamo had; but
-every kneel tried so far, recorded or made, crushes the hero's skin past 550 (Mixamo's 641 too). The limit is met
-by the body as much as by the motion: the skin at the hips and knees (docs/character-checks.md, skin strain) is
-what to look at before buying more takes of a kneel.
+What it says. The deep squat of a box lift crushes this body's skin to twice the limit whatever is fitted onto it, and
+a box's hands between the knees do not reach a log's ends. Whether the take failed only for want of plumbing (`?clips`
+was made before uses became baked moves placed where they were made, docs/baked-uses.md) was not settled: a fair test
+would convert the recording into a baked move (a pose for every bone in every frame, with the log's path from the
+hands), put it through the pose lab's judging, and play it as the baked lift is played. On the numbers above it would
+still fail the skin. The pose-lab lift stays. Mixamo keeps the walk and the run, and "Lifting" is worth trying for
+light things taken in one hand (an apple, a mushroom) where the squat is shallow.

@@ -56,6 +56,14 @@ export function reportError(where: string, error: unknown): void {
   send('error', { where, message: e?.message ?? String(error), stack: e?.stack }, `${where}:${e?.message ?? String(error)}`);
 }
 
+/**
+ * A use that did not come off in play (a log not taken), with the game's numbers for why: the checks cannot always
+ * play as the owner does, and this brings the case that failed to whoever looks (docs/baked-uses.md).
+ */
+export function reportMiss(what: string, detail: Record<string, unknown>): void {
+  send('use missed', { what, ...detail });
+}
+
 /** What the game is doing now, for every report. Called only when a report is sent. */
 export function setReportState(fn: () => State): void {
   stateOf = fn;

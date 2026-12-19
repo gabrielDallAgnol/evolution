@@ -1,5 +1,7 @@
 # Checking a character
 
+> **18 December 2026:** the first hero (hero_clean) and his outfits were removed: the hero's body is hero_base, the default (no `?body=` needed). Sections below about hero_clean, `?body=file`, `?gait` and `?oldmoves` are the record of how the present body came about.
+
 How to tell whether a body is right, before anyone has to play the game to find out.
 
 The clean hero's hands took several rounds to join to its arms, each one found by eye in play: a
@@ -248,6 +250,15 @@ goes down to a thing now depends on its weight: see [interactions.md](interactio
 - The front of the hip and the back of the knee still crush in a deep squat, as skin does. Corrective shapes, or
   helper bones with weights made for them (not moved over from the old ones, as was tried), are the next step.
 
+## Not covered yet
+
+- **A wrist turned a long way.** All of a hand's turn about the arm is taken up at the wrist,
+  because the skeleton has no bone along the forearm to share it. Carrying a log (86 degrees) the
+  wrist narrows a little. A forearm twist bone would fix it; nothing measures it yet.
+- **Elbows, shoulders, knees and neck** are looked at in the lab but have no numbers in the
+  report.
+- **The report's limits** come from one body.
+
 ## A body of other proportions
 
 *17 December 2026.* The hero was built about 3.5 heads tall, with legs and arms about 70% of a person's, and every
@@ -348,7 +359,30 @@ wherever no playing clip sets them. A stand with no positions in it then had the
 new body stood 20 cm in the air. It now lets go of the mixer's kept places before moving anything. Earlier
 hero_base numbers measured before that (walking 16.8) were taken partly with floating feet.
 
-Mixamo was not tried: the account had been signed out.
+Mixamo was not tried then: the account had been signed out. It has been since: see the next section.
+
+### A walk and run made in Mixamo on the new body (17 December 2026)
+
+`raw/hero_base_rigged_for_mixamo.fbx` was uploaded to Mixamo and a walk and a run downloaded (FBX, 30 fps). They come
+back on hero_base's own skeleton: every bone's rest turn matches the hero's file to 0.04 degrees, so they play on it
+as they are. `tools/blender/body_clips.py -- --name hero_base walk=<Walking.fbx> run=<Running.fbx>` writes them,
+skeleton and actions only and with no finger curves (the game poses the fingers), to
+`public/assets/hero/clips/hero_base.glb`. With `?body=hero_base` the game loads that file (`loadBodyClips` in
+`src/game/hero/gaitClips.ts`) and uses it in place of the baked walk and run (`?gait` still takes the recordings). One stride
+is cut from each, as from a recording: the walk is two strides long (2.8 s) and walks forward 2.3 m; the run is in place
+(0.7 s). An in-place clip has no travel to give its speed, so it is the speed at which its planted foot goes back under
+the hips: 3.48 m/s for the run; the walk's travel gives 0.88 m/s.
+
+- **Arms and lean.** For a plain walk and run with the baked moves off (`?oldmoves`), the animator throws the clip's arms
+  away for its own swing and straightens the back (`locomotionFor`): written for the old clips, recorded with sword and
+  shield up. The body's own clips (`BODY_GAIT.own`) are played as made.
+- **A race at load.** The game runs on while the clips load. The way he moves was chosen once, before they came, and kept
+  until the stance changed: with the axe on the belt it stayed wrong, and taking the axe in hand put it right. The
+  stance's key now includes whether the clips have come. `npm run play` steps time by hand and never shows this: look at it
+  in the browser.
+- **Still differs from Mixamo:** the relaxed stance runs at 4.2 m/s (4.6 in a fight) and this run stands still at 3.48,
+  so at full speed the strides are lengthened (STRIDE_SHARE) and quickened to keep up.
+- Not yet measured with `check=moves` on this body.
 
 Other walks tried with the 16_35 run (usual slide, cm: walking / walk-run-walk / walking in a circle / running in a circle):
 16_16 3.1 / 4.2 / 5.9 / 2.5; 07_01 6 / 3 / 1.4 / 4.4; 08_01 3.9 / 12.7 / 8.2 / 2.5; 16_21 4.9 / 6 / 4.1 / 5.7;
@@ -357,6 +391,16 @@ planted foot's creep in the recording off the speed made 16_15 worse (walking 8.
 game's foot placing (STEP_WIDTH, stride lengthening in heroAnimator.ts) changes the planted foot after the clip, so
 the speed wants measuring in the game, not in the recording. A tool that would end this guessing: play each loop
 at a row of speeds in `?moves` and keep the one where the planted sole stands still.
+
+### The run's speed, found by the movement check (18 December 2026)
+
+A clip made in place has no travel to say how fast the ground goes by under it, so its speed is read from its planted
+foot creeping back, and the game's own foot placing then moves that foot. `?gaitspeed=run:4.3` (and `walk:`) sets it, and
+`play` passes it on to `check=moves`, so a row of speeds can be tried. hero_base's Mixamo run slides least at 4.3 m/s:
+running 2.2 cm, walk-run-walk 2.9, about turn 2.3 (limit 4), where the 3.94 read from the clip gave 6.4, 4.4 and 6.2. It is
+kept in `SPEED_FOUND` in `src/game/hero/gaitClips.ts`, with the row tried. Its walk is best at the 0.88 read from the clip.
+Also found: the clip was cut a frame short (the stride search on a clip that already loops) and resampled from before
+its first key; the hands skipped where the loop joined, 6.7 cm in a frame. Mixamo's loops are now cut at their own length.
 
 ### The streaks on the new body's legs (17 December 2026)
 
@@ -394,3 +438,52 @@ are how people run, not a fault of the conversion (`?noclear` changes nothing).
 Every recording here runs at 2.2 to 2.9 m/s; the game's run is 4.6, so the clip is played about 1.6 times as fast
 (the stride drawn out 1.3 times, the steps 1.2 times quicker). A faster recorded run, or a slower game run, would
 need less stretching.
+
+### On main, with the pose lab's baked moves (17 December 2026)
+
+Main's walk, run, rest and uses are baked in the pose lab on the old body. On hero_base their hips' travel is
+scaled as the file's clips are (`fitClip` in bodySkeleton.ts), but the legs are longer than the moves were made
+for. Movement check, usual slide cm (limit 4):
+
+| Move | hero_clean, baked | hero_base, baked | hero_base, `?gait` |
+|---|---|---|---|
+| Walking | 3.0 | 20.2 | 5.5 |
+| Running | 7.6 | 23.0 | 5.3 |
+| Walk, run, walk | 8.6 | 21.2 | 5.2 |
+| Walking in a circle | 4.5 | 9.6 | 5.8 |
+| Running in a circle | 7.0 | 30.0 | 1.5 |
+
+The baked uses (log, slime, berries, axe, sitting) were posed for the old arms and legs too: on hero_base they
+want baking again in the pose lab, on a body model of the new proportions.
+
+### The pose lab on the new body (17 December 2026)
+
+`?pose&body=hero_base` and `?stage&body=hero_base` load set_hero_base.glb, whose armature is already fitted (it
+matches the game's refitted skeleton to the millimetre). `npm run play -- "?pose&body=hero_base"
+run=scripts/runs/bake-moves.js` bakes every move on it into `public/assets/hero/moves/hero_base/`; the game loads a
+body's own moves first (bakedMoves.ts `ownBody`), plays them unscaled, and takes their speed as measured on these
+legs (`GAIT_SPEED`, not stretched by `skeletonFit.legs`, which would count the longer legs twice).
+
+Baked, frames that break a rule / most stress, old body → new: walk 10/24 86% → 2/20 80%; run 15/17 220% → 0/19
+32%; idle, stretch, axe, slime, log unbroken or nearly; eat a low berry 0 → 9 (limb 3.3 cm in the skin), eat a high
+berry 0 → 9 (stress), sit and stand up 9 → 14 and 22 (6 cm in the skin), feed the rabbit 0 → 12. Those keys were
+placed for the old arms and legs and want placing again on the new body.
+
+In the game on hero_base with its own moves (usual slide cm): walking 8.6, running 3.5, walk-run-walk 4.4, circles
+7.2 and 6.7; feet up to 3–4 cm under the ground. `npm run check:uses`: log 19/19 and slime 24/24 taken.
+The walk's slide in play is not in the bake (the skeletons match): it comes from what the game does to the stride.
+
+### The new body's walk scuffed its toes (17 December 2026)
+
+Traced sole by sole in the game (each sole point while it is down, how far from where it landed): the heel held to
+1 cm, but the ball of the foot stayed within 1.2 cm of the ground for 28 frames and dragged 30 to 40 cm forward at
+each push-off. The walk in moveBook.ts is written in metres and seconds for legs of 0.577 m (1.5 m/s, 0.68 s a
+stride, the ankle lifted 5 cm in the swing); on hero_base's 0.75 m that is a quick shuffle the longer foot cannot clear.
+`gaitForBody` now makes it for the rig's legs by the Froude rule (lengths by the leg ratio, times and speed by its
+square root): 1.71 m/s, 0.775 s. The old body's walk comes out unchanged. The ball now moves 6 cm at most while
+down; walking 8.6 → 6.7 usual slide, walk-run-walk 3.9.
+
+Not the cause, measured: the game's walking pace (×0.8 to ×1.37: 6.3 to 16.6 cm with no trend), the step narrowing
+and the stride stretching in heroAnimator.ts (off: 7.7 and 12). The run is left as written: scaled to the legs it
+reached 113% stress and past a joint's range; as written on hero_base it keeps every rule (32%).
+Still open: walking 6–7 cm and walking in a circle about 11; feet 3.5–4 cm under the ground in a stride (2.5 allowed).

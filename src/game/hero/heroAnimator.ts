@@ -38,6 +38,10 @@ const STANCE_FADE_SECONDS = 0.3;
  * steps quickened, between them by exactly as much as it takes for a planted foot not to slide.
  */
 const CLIP_SPEED: Record<string, number> = { walk: 1.1, run: 3.0 };
+/** A baked stride says itself how fast it goes (its file's `speed`): the game plays it faster or slower from there. */
+export function setClipSpeed(name: string, speed: number): void {
+  if (speed > 0) CLIP_SPEED[name] = speed;
+}
 /** How much of that comes from longer strides rather than quicker steps, 0..1. Runners lengthen; walkers quicken. */
 const STRIDE_SHARE = { walk: 0.42, run: 0.62 };
 /** Fastest the elbow swings round the shoulder-wrist line, in radians per second. */
@@ -270,6 +274,10 @@ interface Performance {
   strength: number;
   /** Seconds it fades out over at its end. Default 0.16. */
   fadeOut?: number;
+  /** How fast it goes on: 1 as made, 0 held where it is (a hand settling on a thing before taking its weight). */
+  rate: number;
+  /** A share of it that it goes no further than until let go (`stopAt(null)`): a moment the game must see as it is. */
+  until?: number;
 }
 
 interface HandRig {
@@ -405,6 +413,13 @@ export class HeroAnimator {
   trace: string[] | null = null;
   /** Off only for comparing: leaves arms and held things wherever the clips and reaches put them. */
   keepClearOfBody = true;
+  /**
+   * A baked move is playing (bakedMoves.ts): its pose is kept as the pose lab made it, every bone and finger, and the
+   * layers made for the recorded clips (straightening the back, the game's lean and twist, the head's turn, a tool's
+   * carry, clearing the arms, the hand shapes) are not laid over it. Each of them moved the arms or fingers the lab
+   * had kept out of the log (scripts/runs/log-contact.js).
+   */
+  asBaked = false;
   /** How far a wrist bends away from the forearm's line, and how far the forearm turns it, in radians. */
   wrist = { swing: WRIST_SWING, twist: WRIST_TWIST };
   /** For checks: how far short of the wanted turn the wrist stopped on each hand's last reach, in radians. */
@@ -755,21 +770,40 @@ export class HeroAnimator {
   }
 
   /** Set an optional upper-body hold clip (e.g. `hold_axe`) layered over locomotion when present. */
-  setHoldClip(name: string | null): void {
+  setHoldClip(name: string | null, opts: { underReaches?: boolean } = {}): void {
     this.holdClip = name && this.clips.has(name) ? name : null;
+    this.holdUnderReaches = !!opts.underReaches;
   }
+  /** The hold clip stays while hands reach (onto something carried in both arms): the reach then corrects a pose already near. */
+  private holdUnderReaches = false;
 
   /** Play a clip once by name, over movement. Returns false when no such clip exists. */
-  perform(name: string, opts: { upperOnly?: boolean; seconds?: number; strength?: number; fadeOut?: number } = {}): boolean {
+  perform(name: string, opts: { upperOnly?: boolean; seconds?: number; strength?: number; fadeOut?: number; keep?: boolean } = {}): boolean {
     const clip = this.clips.get(name);
     if (!clip) return false;
-    this.performance = { name, t: 0, duration: opts.seconds ?? clip.duration, upperOnly: opts.upperOnly ?? false, weight: 0, strength: opts.strength ?? 1, fadeOut: opts.fadeOut };
+    // `keep`: a clip that goes on from where the one playing ends takes its weight over, with no dip to the stance between.
+    const weight = opts.keep && this.performance ? this.performance.weight : 0;
+    this.performance = { name, t: 0, duration: opts.seconds ?? clip.duration, upperOnly: opts.upperOnly ?? false, weight, strength: opts.strength ?? 1, fadeOut: opts.fadeOut, rate: 1 };
     return true;
   }
 
   /** How much of the pose the clip being performed has, 0..1, from now on (see `Performance.strength`). */
   setPerformanceStrength(strength: number): void {
     if (this.performance) this.performance.strength = THREE.MathUtils.clamp(strength, 0, 1);
+  }
+
+  /** How fast the clip being performed goes on: 1 as made, 0 holds it where it is, between slows it. */
+  setPerformanceRate(rate: number): void {
+    if (this.performance) this.performance.rate = Math.max(0, rate);
+  }
+
+  /**
+   * Let the clip being performed go no further than this share of it until told otherwise (null). The game holds a
+   * lift at the moment it takes hold, so that it judges the hands where they are then: on a slow frame the clip went
+   * on past it, and the hands were 11 cm up off the log, rising, when they were judged.
+   */
+  stopAt(share: number | null): void {
+    if (this.performance) this.performance.until = share ?? undefined;
   }
 
   /** A clip by name, as added. */
@@ -883,6 +917,16 @@ export class HeroAnimator {
 
     const thrown = f.state === 'dodge' || f.state === 'hit' || f.fall > 0.05;
     this.placeFeet(f, thrown ? 0 : 1);
+    if (this.asBaked) {
+      this.measureTorso();
+      for (const [hand, rig] of this.hands) {
+        this.worldToTorso(rig.limb.end.getWorldPosition(_v), this.clipHandAt[hand]);
+        this.clipHandTurn[hand].copy(rig.limb.end.quaternion);
+      }
+      this.lastYaw = f.yaw;
+      this.lastVelocity.copy(f.velocity);
+      return;
+    }
     this.straighten(f);
     if (Math.abs(f.leanForward) > 0.001) {
       const spine = this.bones.get('Spine');
@@ -1017,7 +1061,7 @@ export class HeroAnimator {
     const p = this.performance;
     if (p) {
       const clip = this.clips.get(p.name)!;
-      p.t = Math.min(1, p.t + dt / p.duration);
+      p.t = Math.min(p.until ?? 1, p.t + (dt * p.rate) / p.duration);
       p.weight = THREE.MathUtils.clamp(p.weight + (p.t < 1 ? dt / 0.1 : -dt / (p.fadeOut ?? 0.16)), 0, 1);
       if (p.weight > 0) {
         const w = p.weight * p.strength;
@@ -1030,7 +1074,7 @@ export class HeroAnimator {
     }
 
     // Optional upper-body tool hold clip (e.g. `hold_axe`), layered when not busy acting.
-    const wantHold = this.holdClip !== null && fullBody < 0.05 && upperOnly < 0.05 && f.reaches.length === 0 ? 1 : 0;
+    const wantHold = this.holdClip !== null && fullBody < 0.05 && upperOnly < 0.05 && (f.reaches.length === 0 || this.holdUnderReaches) ? 1 : 0;
     this.holdClipWeight = smooth(this.holdClipWeight, wantHold, 10, dt);
     if (this.holdClip && this.holdClipWeight > 0.01) {
       const hClip = this.clips.get(this.holdClip);
@@ -1058,9 +1102,8 @@ export class HeroAnimator {
     if (walk && run) {
       // Walk and run share one stride phase and play faster or slower to match the ground speed.
       const cycle = THREE.MathUtils.lerp(walk.duration, run.duration, runT);
-      // (On longer legs a recorded stride covers more ground: bodySkeleton.ts.)
-      // (Scaled by the legs: measured per clip instead, the walk slid more, 23 cm against 17. See bodySkeleton.ts.)
-      // A loop from real people's walk (`?gait`, gaitClips.ts) is measured on the body as it is.
+      // A loop from real people's walk (`?gait`, gaitClips.ts) is measured on the body as it is; a clip made for the
+      // old skeleton covers more ground on longer legs (bodySkeleton.ts).
       const stride = (name: string, fallback: number) => GAIT_SPEED[name] ?? (CLIP_SPEED[name] ? CLIP_SPEED[name] * skeletonFit.legs : fallback);
       const natural = THREE.MathUtils.lerp(stride(this.set.walk, this.set.walkSpeed), stride(this.set.run, this.set.runSpeed), runT);
       const faster = THREE.MathUtils.clamp(this.speed / natural, 0.45, 2);

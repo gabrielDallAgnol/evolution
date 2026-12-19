@@ -8,6 +8,7 @@ import { GearMount } from './engine3d/gearMount';
 import { loadAndToonifyGlb, type ImportedGlbCharacter } from './engine3d/glbLoader';
 import { buildHeroRig3D } from './engine3d/heroBuilder';
 import { createDungeonStage } from './engine3d/stage3d';
+import { savedLook } from './game/hero/heroLook';
 
 type WorkspaceMode = 'arena' | 'studio';
 type RenderStyle = 'hades' | 'deadcells';
@@ -597,7 +598,7 @@ function bootstrap3D() {
 // The game is the default; the character studio (for checking assets) lives at ?studio.
 // Only the game waits behind the loading screen (game.ts takes it away); the studio and the labs take it away now.
 const route = new URLSearchParams(location.search);
-if (!['book', 'sounds', 'pose', 'creature', 'rock'].every((k) => !route.has(k)) || route.has('studio')) document.getElementById('loading')?.remove();
+if (['studio', 'book', 'sounds', 'stage', 'pose', 'creature', 'rock'].some((k) => route.has(k))) document.getElementById('loading')?.remove();
 
 if (new URLSearchParams(location.search).has('studio')) {
   document.body.classList.add('studio');
@@ -606,14 +607,30 @@ if (new URLSearchParams(location.search).has('studio')) {
   void import('./game/labs/bookLab').then((m) => m.startBookLab());
 } else if (new URLSearchParams(location.search).has('sounds')) {
   void import('./game/labs/soundLab').then((m) => m.startSoundLab());
+} else if (new URLSearchParams(location.search).has('stage')) {
+  void import('./game/labs/moveStage').then((m) => m.startMoveStage());
 } else if (new URLSearchParams(location.search).has('pose')) {
   void import('./game/labs/poseLab').then((m) => m.startPoseLab());
 } else if (new URLSearchParams(location.search).has('rock')) {
   void import('./game/labs/rockLab').then((m) => m.startRockLab(new URLSearchParams(location.search).get('rock') || null));
 } else if (new URLSearchParams(location.search).has('creature')) {
   void import('./game/labs/creatureLab').then((m) => m.startCreatureLab(new URLSearchParams(location.search).get('creature') || 'slime'));
+} else if (makingHero()) {
+  void import('./game/hero/creationScreen').then((m) => m.startCreation());
 } else {
   void import('./game/game')
     .then((m) => m.startGame())
     .catch((err) => console.error('Failed to start game:', err));
+}
+
+/**
+ * The creation screen comes first at `?create`, and before play when no hero has been made yet (or `?fresh` starts a new
+ * game). Never before a check or a lab, nor in `npm run play` (its pages carry `still`): see docs/character-creation.md.
+ */
+function makingHero(): boolean {
+  const q = new URLSearchParams(location.search);
+  if (q.has('create')) return true;
+  if (['lab', 'look', 'verify', 'moves', 'trials', 'still', 'soak', 'water', 'armed'].some((s) => q.has(s))) return false;
+  if (q.has('fresh')) return true;
+  return savedLook() === null;
 }

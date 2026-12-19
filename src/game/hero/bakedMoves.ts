@@ -1,0 +1,150 @@
+/**
+ * The hero's moves baked in the pose lab (moveBook.ts, poseLab.ts `bake`), as clips the game plays: every bone's
+ * turn in every frame, judged by the lab's rules before it was kept. See docs/hero-moves.md.
+ *
+ * The files are in public/assets/hero/moves, with index.json saying how each came out of the rules. A body of other
+ * proportions has its own, baked on it, in moves/<body>/ (`?body=hero_base`); a move it has none of is the old body's.
+ */
+import * as THREE from 'three';
+import { fetchAsset } from '../assets';
+import { BASE_BODY } from './bodySkeleton';
+
+export interface BakedMove {
+  name: string;
+  fps: number;
+  duration: number;
+  loop: boolean;
+  /** Metres a second the ground goes by under him, for a stride (0 for anything else). */
+  speed: number;
+  /** The bones' names, in the order their turns are kept in each frame. */
+  bones: string[];
+  /** Each frame: the hips' place (x, y, z), then each bone's turn (x, y, z, w). */
+  frames: number[][];
+  /** Where each thing is in each frame (x, y, z, then its turn), in his own frame; an empty row when it is not out. */
+  props?: Record<string, number[][]>;
+  /** Set as it is loaded: baked on the body now worn (moves/<body>/), so its hips need no fitting (bodySkeleton.ts fitClip). */
+  ownBody?: boolean;
+}
+
+/** Moves the game plays in place of the clips in the hero's file, by the name the game knows them by. */
+export const GAME_MOVES: Record<string, string> = { walk: 'walk', run: 'run', stand: 'idle', lift: 'pick up the log', put_down: 'put the log down', lift_slime: 'pick up the slime', put_slime: 'put the slime down' };
+
+/**
+ * A use the game plays as a baked move, and how it is begun: **he is put where and how the move was made, then the
+ * move plays as made**, held at its moment of contact until the game has judged his hands there. This is the one rule
+ * for every baked use (docs/baked-uses.md). He walks to his spot (all the way, giving up only when he makes no
+ * headway), is eased onto it exactly and turned as the move has him, and only then does the move go on.
+ *
+ * - `clip`: the move's name in the game (GAME_MOVES).
+ * - `prop`: the thing as the move has it (its `props` row), from which his spot is read: how far ahead of his feet and
+ *   to his side the thing is at the moment of contact.
+ * - `facing`: `square` for a long thing taken across his front (a log: either side of it will do, the nearer with
+ *   room); `face` for a thing he turns to face.
+ */
+export interface BakedUse {
+  /** The game's action it is (what E does to such a thing). */
+  action: string;
+  clip: string;
+  prop: string;
+  facing: 'square' | 'face';
+  /** The move that undoes it (putting it down), played where he stands, and the held last pose for carrying. */
+  back?: string;
+}
+/** The baked uses. A new one is a line here, a move baked in the pose lab, and its check (npm run check:uses). */
+export const BAKED_USES: BakedUse[] = [
+  // (`back`: its last pose is kept as 'lift:held', the arms he carries the log with while his legs walk or run. Without it
+  // the walk's and run's arms swung under hands held on the log: the elbows went 10 to 17 cm about at each step.)
+  { action: 'lift', clip: 'lift', prop: 'log', facing: 'square', back: 'put_down' },
+  // A young slime only: the move was made for one 33 cm across (a grown one is 54).
+  { action: 'lift', clip: 'lift_slime', prop: 'slime', facing: 'face', back: 'put_slime' },
+];
+
+/** Where he stands for a baked use, read from the move: the thing's middle at contact, ahead of his feet and aside (to his left). */
+export interface UseSpot {
+  ahead: number;
+  aside: number;
+  /** The share of the move at which he takes hold (or lets go). */
+  contact: number;
+}
+export function useSpot(move: BakedMove, prop: string): UseSpot | null {
+  const contact = logContact(move, prop);
+  const rows = move.props?.[prop];
+  if (contact === null || !rows?.length) return null;
+  const row = rows[Math.round(contact * (rows.length - 1))];
+  if (!row?.length) return null;
+  return { ahead: row[2], aside: row[0], contact };
+}
+
+/**
+ * When in a baked lift or set-down the log leaves the ground or comes to rest on it, as a share of the move: the
+ * game's moment of contact (it is taken, or let go of).
+ */
+export function logContact(move: BakedMove, prop = 'log'): number | null {
+  const rows = move.props?.[prop];
+  if (!rows?.length || !rows[0].length) return null;
+  const ground = Math.min(...rows.filter((r) => r.length).map((r) => r[1]));
+  const off = (r: number[]) => r.length > 0 && r[1] > ground + 0.004;
+  const lifting = !off(rows[0]);
+  const at = lifting ? rows.findIndex(off) : rows.findIndex((r) => !off(r));
+  return at < 0 ? null : at / (rows.length - 1);
+}
+
+/** Through the game's own asset fetch, so that the checks wait for it as for any model (repeatable.ts). */
+export async function loadBakedMove(file: string): Promise<BakedMove | null> {
+  const name = file.replace(/ /g, '_');
+  const bytes = await fetchAsset(`hero/moves/${BASE_BODY}/${name}.json`);
+  if (!bytes) return null;
+  try {
+    return { ...(JSON.parse(new TextDecoder().decode(bytes)) as BakedMove), ownBody: true };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * A baked move as a clip for these bones. A loop is closed by its first frame at its end, so that it goes round
+ * with no hitch. Bones the move names that the skeleton has not are left out.
+ */
+export function bakedClip(move: BakedMove, name: string, has: (bone: string) => boolean): THREE.AnimationClip {
+  const count = move.frames.length;
+  const keys = move.loop ? count + 1 : count;
+  const times = new Float32Array(keys);
+  for (let i = 0; i < keys; i++) times[i] = i / move.fps;
+  const row = (i: number) => move.frames[i % count];
+  const tracks: THREE.KeyframeTrack[] = [];
+  const hips = move.bones.find((b) => /Hips$/.test(b));
+  if (hips && has(hips)) {
+    const values = new Float32Array(keys * 3);
+    for (let i = 0; i < keys; i++) values.set(row(i).slice(0, 3), i * 3);
+    tracks.push(new THREE.VectorKeyframeTrack(`${hips}.position`, times, values));
+  }
+  move.bones.forEach((bone, k) => {
+    if (!has(bone)) return;
+    const values = new Float32Array(keys * 4);
+    for (let i = 0; i < keys; i++) values.set(row(i).slice(3 + k * 4, 7 + k * 4), i * 4);
+    tracks.push(new THREE.QuaternionKeyframeTrack(`${bone}.quaternion`, times, values));
+  });
+  return new THREE.AnimationClip(name, move.loop ? count / move.fps : (count - 1) / move.fps, tracks);
+}
+
+/** A move's last pose held for as long as is wanted, as a clip: to stay sitting, or holding the slime, until asked to stop. */
+export function bakedHold(move: BakedMove, name: string, has: (bone: string) => boolean, seconds = 3600): THREE.AnimationClip {
+  const last = move.frames[move.frames.length - 1];
+  return bakedClip({ ...move, loop: false, fps: 1 / seconds, frames: [last, last] }, name, has);
+}
+
+/**
+ * The moves that can be tried in the game where he stands, by key (docs/hero-moves.md): a key plays its move; a
+ * move with `back` stays in its last pose, and the same key again plays `back` to come out of it.
+ */
+export const TRY_KEYS: Record<string, { move: string; back?: string }> = {
+  Digit6: { move: 'eat a berry' },
+  Digit7: { move: 'eat a low berry' },
+  Digit8: { move: 'eat a high berry' },
+  Digit9: { move: 'draw the axe', back: 'put the axe back' },
+  Digit0: { move: 'sit on the floor', back: 'stand up from the floor' },
+  KeyY: { move: 'pick up the slime', back: 'put the slime down' },
+  KeyU: { move: 'feed the rabbit' },
+  KeyI: { move: 'stretch' },
+  KeyO: { move: 'look at his hand' },
+};

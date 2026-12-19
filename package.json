@@ -14,15 +14,17 @@
     "play": "node scripts/play.mjs",
     "load-time": "node scripts/load-time.mjs",
     "stress": "node scripts/stress.mjs",
-    "fit:lift": "node scripts/play.mjs \"?trials&clips\" run=scripts/fit/lift.js"
+    "check:uses": "node scripts/play.mjs \"?trials\" run=scripts/runs/use-check.js",
+    "check:gait": "node scripts/play.mjs \"?stage\" run=scripts/runs/gait-reference.js"
   },
   "devDependencies": {
+    "@mediapipe/tasks-vision": "^1.4.0",
     "@types/three": "^0.187.0",
     "typescript": "^5.6.3",
     "vite": "^6.0.0"
   },
   "dependencies": {
-    "leafthrough": "^0.1.8",
+    "leafthrough": "0.1.8",
     "three": "^0.187.0"
   }
 }

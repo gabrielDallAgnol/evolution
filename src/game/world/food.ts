@@ -48,6 +48,33 @@ const LOBES: Record<BushPlace['kind'], Array<[number, number, number, number, nu
   red: [[0, 0.5, 0, 0.62, 0.5, 0.6], [0.5, 0.34, 0.14, 0.45, 0.36, 0.44], [-0.46, 0.34, 0.2, 0.46, 0.38, 0.44], [0.06, 0.32, -0.46, 0.44, 0.36, 0.42]],
   blue: [[0, 0.36, 0, 0.5, 0.4, 0.48], [0.42, 0.46, -0.1, 0.46, 0.42, 0.44], [-0.4, 0.28, -0.14, 0.4, 0.32, 0.38]],
 };
+/**
+ * Where a bush of the game's own (land/bush_a.glb, red) stands so that a fruit hangs at `fruit` on its side toward him,
+ * him being at the origin facing +z; and the bush's shape, its lobes, for keeping a hand out of its leaves (negative
+ * inside, in metres). For the moves made in the pose lab and the stage that films them, so that they are made with, and
+ * shown with, the bush the game has. A fruit higher than a bush of the game's own sizes (0.82 to 1.12) can reach is put
+ * on one made as big as it has to be: `scale` says how big.
+ */
+export function bushFor(fruit: THREE.Vector3): { at: THREE.Vector3; scale: number; shape: (q: THREE.Vector3) => number } {
+  const [cx, cy, cz, hx, hy, hz] = LOBES.red[0];
+  // On the front of its main lobe, a little under its widest at the top of an ordinary bush, else where it is.
+  const scale = Math.max(1, fruit.y / (cy + hy * 0.9));
+  const yl = fruit.y / scale;
+  const zl = cz - hz * Math.sqrt(Math.max(0, 1 - ((yl - cy) / hy) ** 2));
+  const at = new THREE.Vector3(fruit.x - cx * scale, 0, fruit.z - zl * scale);
+  const shape = (q: THREE.Vector3) =>
+    Math.min(
+      ...LOBES.red.map(([x, y, z, sx, sy, sz]) => {
+        const d = q.clone().sub(at).divideScalar(scale).sub(new THREE.Vector3(x, y, z));
+        return (Math.hypot(d.x / sx, d.y / sy, d.z / sz) - 1) * Math.min(sx, sy, sz) * scale;
+      }),
+    );
+  return { at, scale, shape };
+}
+/** A fruit is three berries of this radius round its middle; what they look like ripe. */
+export { BERRY };
+export const FRUIT_LOOK = { red: 0xe0283c, blue: 0x4d5fd6 };
+
 const LOOK = {
   red: { ripe: new THREE.Color(0xe0283c), green: new THREE.Color(0x9fb25a) },
   blue: { ripe: new THREE.Color(0x4d5fd6), green: new THREE.Color(0x9db078) },

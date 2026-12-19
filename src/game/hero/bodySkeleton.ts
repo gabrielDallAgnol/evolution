@@ -19,15 +19,27 @@ import type { ImportedGlbCharacter } from '../../engine3d/glbLoader';
 
 const BODY_PARAM = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('body') : null;
 
-/** The body the hero has with no gear on: public/assets/armour/set_<this>.glb ('none': the hero's own file's). */
-export const BASE_BODY = BODY_PARAM === 'file' ? 'none' : BODY_PARAM && /^\w+$/.test(BODY_PARAM) ? BODY_PARAM : 'hero_base';
+/**
+ * The hero's body: public/assets/armour/set_<this>.glb, at a person's proportions (docs/character-checks.md), with its
+ * joints file, its own moves (public/assets/hero/moves/<this>/) and the VRoid hair (docs/vroid-hair.md). `?body=<id>`
+ * tries another built the same way.
+ * (The first body, hero_clean, 3.5 heads tall, was removed on 18 December 2026 with its moves and gear.)
+ */
+export const BASE_BODY = BODY_PARAM && /^\w+$/.test(BODY_PARAM) ? BODY_PARAM : 'hero_base';
 
 /**
  * How much longer the legs are than those the clips were recorded on (1: the hero's own). A recorded stride
  * covers that much more ground, so the speeds at which its planted foot stands still (CLIP_SPEED in
  * heroAnimator.ts) grow by as much.
  */
-export const skeletonFit = { legs: 1 };
+export const skeletonFit = {
+  legs: 1,
+  /** The hips' place at rest before the refit and after, and how much higher they stand. */
+  hipsBone: '',
+  hipsOld: new THREE.Vector3(),
+  hipsNow: new THREE.Vector3(),
+  hips: 1,
+};
 
 export interface Refit {
   body: string;
@@ -41,7 +53,6 @@ export interface Refit {
 
 /** Move the skeleton's joints to the body's, if the body has a joints file. Null: it has none, nothing changed. */
 export async function refitSkeleton(glb: ImportedGlbCharacter, body = BASE_BODY): Promise<Refit | null> {
-  if (body === 'none') return null;
   let joints: Record<string, [number, number, number]>;
   try {
     const res = await fetch(`/assets/armour/set_${body}.joints.json`);
@@ -116,6 +127,12 @@ export async function refitSkeleton(glb: ImportedGlbCharacter, body = BASE_BODY)
   // The clips: every bone's position track to its new place; the hips' travel scaled to their new height.
   const hipsBone = bones.find((b) => short(b) === 'Hips');
   const hipsRatio = hipsBone ? hipsBone.position.length() / Math.max(1e-6, oldRest.get(hipsBone.name)!.length()) : 1;
+  if (hipsBone) {
+    skeletonFit.hipsBone = hipsBone.name;
+    skeletonFit.hipsOld.copy(oldRest.get(hipsBone.name)!);
+    skeletonFit.hipsNow.copy(hipsBone.position);
+    skeletonFit.hips = hipsRatio;
+  }
   for (const clip of glb.clips) {
     for (const track of clip.tracks) {
       if (!track.name.endsWith('.position')) continue;

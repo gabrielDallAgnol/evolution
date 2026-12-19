@@ -97,12 +97,20 @@ does not happen again. The full guide is [docs/character-checks.md](docs/charact
 | **Character lab** | http://localhost:5173/?lab | The hero alone on a bare stage. Stop time, step frames, slow motion; make it walk, run, roll, strike, carry; four-sided close views of any joint, with its angles. |
 | **Creature lab** | http://localhost:5173/?creature=slime, `?creature=horned_rabbit`, `?creature=boar`, `?creature=fish`, `?creature=bird` | A creature alone in the game's light: every act and expression at a button, time that stops and steps, colour and see-through live. Scripted through `__CREATURE__`. See [docs/slime-model.md](docs/slime-model.md). |
 | **Pose lab** | http://localhost:5173/?pose | The hero's body posed by hand with no clip: drag hips, chest, head, hands and fingers, elbows, feet and toes, knees. Poses a body cannot take are refused (range, reach, limb inside the body, balance, strength) and each joint shows its stress, from effort and from how far it is from where a person keeps it; the rest of the body follows a dragged dot to the least-stressed pose, under a cap on stress; a weight can be put in the hands. It has actions made of solved poses only (pick up a log, sit down, take from a shelf); `__POSE__.rehearse(name)` goes through one frame by frame and says where a rule broke. Scripted through `__POSE__`; `__POSE__.fuzz()` tries the rules against the real skin with random pulls, to run after any change to them. See [docs/pose-lab.md](docs/pose-lab.md). |
+| **Move stage** | http://localhost:5173/?stage | The hero's baked moves (walk, run, rest, berries, axe, slime, rabbit, sitting, log) on his real body in daylight, with the real slime and rabbit. `__STAGE__.film('rabbit')` records a scene to MP4 in real time; `__STAGE__.at(scene, t)` shows a moment. See [docs/hero-moves.md](docs/hero-moves.md). |
+| **Baking a move** | `__POSE__.bake(name)` in `?pose` | Plays a move frame by frame, has the rules judge every frame (stress cap, range, limbs and held things inside the body, skin), and returns it as a clip with its check. Bake every move and write `public/assets/hero/moves/`: `npm run play -- "?pose" run=<file>` with `saves[...]`. Bake again after any change to the rules, the rig or a move. |
+| **Gait comparison** | `npm run play -- run=scripts/runs/gait-fidelity.js`, beside `"?stage" run=scripts/runs/gait-baked.js` | The walk and run measured as the game plays them and as baked: bob, pelvis and shoulder turn, knee, thigh, foot, arm swing. Run it after any change to a stride or to the animator's layers; the stage alone hides what the game does to a move. See [docs/hero-moves.md](docs/hero-moves.md#measured-in-the-game-16-december-2026). |
+| **Gait against real people** | `npm run check:gait` | His baked walk and run beside 18 real walks and runs (CMU) on his own skeleton, measured the same way over a step: each measure in their standard deviations, worst first, and charts in `scratch/gait/`. Run it before and after any change to a stride. The walk itself is made from them: `npm run play -- "?pose" run=scripts/runs/gait-from-real.js`. See [docs/gait-reference.md](docs/gait-reference.md). |
+| **Jumps in a move** | `node scripts/motion/jumps.mjs [move.json]`, and `__STAGE__.film('side')` in `?stage` | Frames of a baked move where a bone turns much more than the frames either side (what reads as jumping), and the walk and run filmed from exactly his side. See [docs/gait-reference.md](docs/gait-reference.md#jumps-and-a-back-held-still-17-december-2026). |
+| **Log contact** | `npm run play -- "?trials" run=scripts/runs/log-contact.js` | In the game: each palm's distance from its end of the log when it is taken, the log's jump, and how deep the real skin of hands and arms is in it while lifted and carried. Run it after any change to taking or carrying. |
+| **Baked uses, as a player** | `npm run check:uses` | Every use played as a baked move, tried as a player does: walked or run up from random places, E pressed on the way, uneven frames. All must be taken. Run it before showing any use to the owner. See [docs/baked-uses.md](docs/baked-uses.md). |
+| **Log sweep** | `npm run play -- "?trials" run=scripts/runs/log-sweep.js` (`&sweep=round` or `&sweep=nudged`) | The log taken from eight sides, turned five ways, and moved as he arrives: taken or not, how far the palms are at the touch and when it rises, and what he had to slide or shuffle to put it right. Run it after any change to taking a thing. |
+| **Stops in a move** | `node scripts/motion/stops.mjs [move.json]` | How often a baked move comes nearly to a standstill on its way, which reads as robotic, with its speed as a line. Mark keys he only passes through `through`. |
 | **Joint inspector** | http://localhost:5173/?look=wrists | The same close views beside the real game, for something seen only at a place or a moment in play. |
 | **Body report** | end of `tools/blender/build_tier.py` | Numbers for a built body: one closed skin, triangle budget, skinning, wrist shape, ledges, joins. `--strict` fails the build on it. |
 | **Play from a command** | `npm run play -- at=-160,1.2 look=1.35,0.3,5 shot=pool` | Pictures, frame times and the hero's checks with no window and no server. `check=verify twice` proves a check comes out the same; `view=x,y,z,tx,ty,tz` puts the camera anywhere (the cliff from the valley); `sheet=prefix` makes a contact sheet of a move. Another session already playing? Set `PLAY_PORT=5191`. See [docs/playing-from-a-command.md](docs/playing-from-a-command.md). |
 | **Animation check** | http://localhost:5173/?verify | Plays the hero through everything (about 3.5 minutes) and reports meshes inside the body, joints past their range, hands that miss, jumps, and skin crushed past 550 triangles (the clay look). |
 | **Motion measure** | `npm run play -- "?trials" run=scripts/runs/motion.js` | How natural a use is, in numbers: the hand's path and its pushes of speed, how far each joint turned, how far apart the joints start, the free hand; and a film from the side of the working hand. Use it before saying a new way to take or use something is done. See [docs/interactions.md](docs/interactions.md#what-makes-a-use-look-natural-and-how-to-tell). |
-| **Recorded motion (tryout)** | `?clips`; `scripts/motion/survey.js`, `try-clip.js`, `tryout.js` | The hero's uses from the CMU motion capture set (in `evolution-3d/cmu`), converted onto his skeleton: find the seconds wanted, look at a recording on the hero, compare a use with and without. See [docs/animation-pipeline.md](docs/animation-pipeline.md#the-tryout-15-december-2026). |
 | **Skin strain** | `npm run play -- run=scripts/runs/skin-strain.js`, and the `skin:` line in `?lab` | How many of the body's triangles are crushed or stretched in a pose, by bone, eating and drinking. `?rawweights` shows the weights as Blender made them, to compare. See [docs/character-checks.md](docs/character-checks.md#the-skin-in-a-crouch-why-eating-and-drinking-look-like-clay). |
 | **Rock lab** | http://localhost:5173/?rock, `npm run play -- "?rock" run=scripts/runs/rocks.js` | Every kind of rock made in code, in the game's light, with a post for scale: seed, close views, wire, triangles, moss, and a painted skin tried live (`__ROCK__.skin(url)`). See [docs/rocks.md](docs/rocks.md). |
 | **Movement check** | `npm run check:creatures` | How every creature moves, in a second: gravity, speed in the air, starts and stops, sliding or floating feet, frame rate; for what swims or flies, going sideways or gaining speed with no stroke. Run it after any change to a creature, and before calling a new one done. See [docs/creature-checks.md](docs/creature-checks.md). |
@@ -112,21 +120,20 @@ does not happen again. The full guide is [docs/character-checks.md](docs/charact
 | **Sound lab** | http://localhost:5173/?sounds, `?hear`, `npm run play -- sounds=all` | Every sound at a button with its picture and numbers; the name of each sound as you play; and a check from a command that also saves recordings. An agent cannot hear: send the owner the recordings. See [docs/sounds.md](docs/sounds.md). |
 | **Error reports** | `scratch/browser-errors.log`, written by the game itself under `npm run dev` | Errors, failed promises, slow frames and freezes in the owner's own browser (any browser), each with what the hero was doing. Read it first when the owner says something went wrong in play. For a freeze the checks do not show, the soak lets the game run in real time and `PLAY_HANG` names the function it is stuck in: `PLAY_HANG=170 npm run play -- "?trials&soak=130" run=scripts/runs/soak.js`. See [docs/error-reports.md](docs/error-reports.md). |
 | **Stress stage** | `npm run stress -- lift`, `npm run stress -- pick` | One interaction from many places, on a bare floor: the thing at each height, the hero coming from each side. A table of where it holds and breaks, and a picture of every case at the moment he takes hold. Run it before saying a way of taking or using something is done; one case at his feet proves little. See [docs/interaction-stress.md](docs/interaction-stress.md). |
-| **Clip workshop** (begun, not yet making good clips) | `npm run fit:lift` | Fits a recording to the hero's own body within the limits of `src/game/hero/bodyModel.ts`, measured on his real skin: prints the fit and its report beside the recording as it was, and films it. Read [docs/clip-workshop.md](docs/clip-workshop.md) first: it keeps limits but does not yet know what looks like a person. |
+| **Mixamo as a baked move** (rules not yet fair to recordings) | `npm run play -- "?pose&body=hero_base&file=<file>&clip=<clip>&name=<move>" run=scripts/runs/bake-mixamo.js` | A Mixamo download made on the body's rig, converted by `tools/blender/body_clips.py --fingers --out`, judged frame by frame by the pose lab's rules and baked with `&save=1`. Read [docs/hero-moves.md](docs/hero-moves.md#recordings-from-mixamo-as-baked-moves-scriptsrunsbake-mixamojs) first: the rules misread real motion. |
+| **Gait speed sweep** | `npm run play -- "?body=hero_base&gaitspeed=run:4.3" check=moves` | Sets the speed at which a body's own walk or run stands its foot still, to try a row of them against the movement check. See [docs/character-checks.md](docs/character-checks.md#the-runs-speed-found-by-the-movement-check-18-december-2026). |
+| **Hair from VRoid** | `tools/blender/fit_vrm_hair.py`; `?hair=<style>`; `npm run play -- run=scripts/runs/hair-mesh.js size=700x700` | Ready-made anime hair from a VRoid Studio `.vrm`, fitted to a bald head with its own locks, texture and shine, coloured as the hero's in the game; and how it swings through a run, a stop and a turn. See [docs/vroid-hair.md](docs/vroid-hair.md). |
+| **Creation screen** | http://localhost:5173/?create (and before play when no hero has been made); `npm run play -- "?create" run=scripts/runs/create-sheet.js size=600x600` | The hero's outfit and hair, eye and skin colours chosen and seen live in the game's light, then *Wake up*. The run makes one contact sheet of every choice, morning and evening (`scratch/shots/create_sheet.jpg`); `run=scripts/runs/look-lab.js` in `"?lab"` shows each eye colour and skin tone close up in the game. Scripted through `__CREATE__`; the look in play through `__APPEARANCE__`. Colours are in `public/assets/palettes.json`. See [docs/character-creation.md](docs/character-creation.md). |
+| **Outfit masks** | `python3 tools/paint_outfit.py --all --check-dir scratch/outfit_masks --strict` | Beside every painted outfit, `mask_2k.png` (r: the skin that shows, g: the irises) for recolouring skin and eyes; how much of hands and head is skin, and the irises found, failing under `--strict`; and each mask laid over its outfit in four views. Run it after painting any outfit. See [docs/character-creation.md](docs/character-creation.md#the-masks-toolspaint_outfitpy-and-toolsoutfit_maskspy). |
 | **Asset check** | `npm run check:assets` | Triangle and texture budgets, clips, sockets, bones. |
-| **Face** | http://localhost:5173/?lab=face (row *face*), `npm run play -- "?lab=face" run=scripts/runs/face.js size=600x600`, `run=scripts/runs/face-play.js` | The drawn faces laid over the hero's painted one: each pinned close up, or which face play gives second by second. Fitted from a Gemini sheet by `tools/face_sheet.py`. See [docs/face.md](docs/face.md). |
-| **Hair** | http://localhost:5173/?lab (row *hair*), `npm run play -- "?lab" run=scripts/runs/hair.js size=500x500` | The hair the game grows: its length, and how it moves through a run, a stop and a turn, with pictures from the side. The scalp it grows on comes from `tools/blender/build_hair.py`, the drawn shape it fills from `tools/blender/hair_shape.py`. See [docs/hair.md](docs/hair.md). |
-| **A body of other proportions** | `?body=hero_base`; `build_tier.py --fit-skeleton`; `tools/sheet/*.py`; `npm run play -- "?lab&body=hero_base" run=scripts/runs/body-look.js` | A body drawn with a person's proportions on a skeleton moved to its joints: correcting a drawing's proportions by measure, fitting every joint, the joints file the game moves the skeleton by, and the file for Mixamo. See [docs/character-checks.md](docs/character-checks.md#a-body-of-other-proportions). |
-| **Modelled hair** | `tools/blender/fit_hair.py`, `tools/blender/merge_heads.py`; `?body=hero_base&hair=shaggy`; `npm run play -- "?body=hero_base" run=scripts/runs/hair-mesh.js size=700x700` | A hairstyle generated from a drawing, fitted to a bald body's head, cut down to the hair, and hung on the head with its own shading and springs. See [docs/hairstyle-art.md](docs/hairstyle-art.md#on-the-hero-1718-december-2026). |
-| **Hair from VRoid** | `tools/blender/fit_vrm_hair.py`; `?body=hero_base&hair=vroid_male` | Ready-made anime hair from a VRoid Studio `.vrm`, fitted to a bald head with its own locks, texture and shine, coloured as the hero's in the game. `?haircolor=<name>` and `run=scripts/runs/hair-colours.js` try its colours; nine styles from VRoid's CC0 samples (`vroid_shino`, `vroid_fumiriya`, ...), each from four sides with `run=scripts/runs/hair-style.js`; grown longer with `?hairlength=2` (x0.75 to x3; the lab's *hair* row; `run=scripts/runs/hair-length.js`). **Before saying a change to the hair is done, run `run=scripts/runs/hair-collide.js`**: how far it goes into his head and body, standing and moving, with the points marked red (`__HAIRCHECK__()`). See [docs/hairstyle-art.md](docs/hairstyle-art.md#hair-from-vroid-studio-18-december-2026). |
+| **A body of other proportions** | `?body=<id>` (the hero's, hero_base, is the default); `build_tier.py --fit-skeleton`; `tools/sheet/*.py`; `npm run play -- "?lab&body=hero_base" run=scripts/runs/body-look.js` | A body drawn with a person's proportions on a skeleton moved to its joints: correcting a drawing's proportions by measure, fitting every joint, the joints file the game moves the skeleton by, and the file for Mixamo. See [docs/character-checks.md](docs/character-checks.md#a-body-of-other-proportions). |
 | **Turnaround check** | `python3 tools/check_turnaround_sheet.py <sheet> --strict` | Checks a 2×2 creature model sheet for `#FFFFFF` margins, height/width parity, front/back symmetry and mirrored opposite side views; `--slice` outputs centered `front/back/left/right` PNGs for `image_to_3d.sh`. |
 | **Wood sheet** | `Blender -b --factory-startup --python tools/blender/wood_sheet.py` | The hero beside every piece of wood he builds with (log, half log, rail, stick), to scale, from the game's own log: the sheet sent with the prompts for having furniture designed. See [docs/house-building.md](docs/house-building.md#having-the-furniture-designed-and-drawn). |
 | **On a phone** | `npm run phone` (the build, served to the Wi-Fi), then the `Network:` address on the phone; `?touch` on any screen | The game over Wi-Fi with touch controls: a stick under the left thumb, drag right to look, pinch to zoom, buttons for strike, use, roll, tool, block, pause. When it lags, the pause screen's **Copy report** gives frame times, the processor's share of each, stalls (with the shaders and sounds made in them), see-through two-sided materials drawn in two passes, the device and errors as text to paste. Touch screens get light quality (`quality.ts`; `?quality=high` or `low`). See [docs/playing-on-a-phone.md](docs/playing-on-a-phone.md). |
 | **Load time** | `npm run load-time -- http://localhost:5182/` (`fast`, `shots`); `__LOAD__` in the page | How long the game takes to start from nothing at Wi-Fi speed, by stage (code, woods, hero, files, shaders), the slowest files, and any file fetched twice. Run it after adding models or start-up work. See [docs/loading.md](docs/loading.md). |
 | **Book lab** | http://localhost:5173/?book, `npm run play -- "?book" run=scripts/runs/book-turn.js size=1280x800` (also `book-pullback.js`, `book-thick.js`, `book-boards.js`, `book-spine.js`) | A book alone in 3D on a table (LeafThrough, pages drawn by `bookPages.ts`, hard covers by `bookBoards.ts`): drag a page by its corner, step and slow time, fixed views (reading, low, corner, top). From a script, `__BOOK__.drag(from, to, seconds)` films a turn into a contact sheet. See [docs/house-building.md](docs/house-building.md#the-book-in-3d-leafthrough-and-the-book-lab-17-december-2026). |
 
-Useful switches: `?oldposture` plans the squat and bend for lifting and picking up as before 15 December 2026, to set beside the new (`npm run play -- "?oldposture" check=verify`); `?hour=21` starts the game at that hour (the checks stay at noon); `?trials` lays out the things to try (mushroom, apple, jar, log) as `?lab` and `?verify` do; `?lab=elbows` starts on another joint; `?lab&body=file` and `?verify&body=file`
-use the body in the hero's own file, to compare; `?lab&gear=scavenger` shows a gear tier.
+Useful switches: `?oldposture` plans the squat and bend for lifting and picking up as before 15 December 2026, to set beside the new (`npm run play -- "?oldposture" check=verify`); `?hour=21` starts the game at that hour (the checks stay at noon); `?trials` lays out the things to try (mushroom, apple, jar, log) as `?lab` and `?verify` do; `?lab=elbows` starts on another joint; `?body=<id>` tries another body built the same way (the hero's is hero_base); `?keyed` in `?pose` bakes a move stopping at every key, as before 18 December 2026, to compare. In play, keys 6 to 0 and Y, U, I, O try the baked moves where he stands (docs/hero-moves.md).
 
 In the lab, `go to` also has `fruit bush` and `pool`, and `use` then eats or drinks.
 
@@ -146,10 +153,11 @@ checked for it without anyone having to look.
 ## Posing and acting without clips: the pose lab
 
 http://localhost:5173/?pose is a lab where the hero is posed, and does short actions, with **no recorded or written
-animation**: only a description of his body and of the thing. He sits, reaches the floor, picks up a 17 kg log with
-his fingers round it, takes an apple from a shelf. Nothing in the game uses it yet. **Read
-[docs/posing-without-clips.md](docs/posing-without-clips.md) before touching it**: it is short, and it holds what
-was learned the hard way.
+animation**: only a description of his body and of the thing. His walk, run, rest and actions (berries, the axe, a
+log, a slime, a rabbit, sitting) are made here and baked into the clips the game plays. **Read
+[docs/posing-without-clips.md](docs/posing-without-clips.md) before touching it**, and
+[docs/making-hero-moves.md](docs/making-hero-moves.md) before making a move: both are short, and hold what was
+learned the hard way.
 
 - The body, its rules and the solver are in `src/game/labs/poseRig.ts`; the page, the search, grips, things and actions in
   `src/game/labs/poseLab.ts`. It is driven from the page's console through `__POSE__`.
@@ -161,6 +169,8 @@ was learned the hard way.
 - When something a person does easily is refused, ask what gives in a real body at that moment (the heels lift, the
   back rounds, the shoulder comes forward), and model that.
 - An agent cannot see motion. Build the number that shows a fault before changing the code that causes it.
+- Moves for the game are made here and baked (`__POSE__.bake`): see [docs/hero-moves.md](docs/hero-moves.md). When a
+  hand stops short, the key's note says which rule stopped it; read that before moving targets about.
 
 ## Building a body
 
@@ -168,15 +178,15 @@ A body is built from four drawings (front, back, left, right) onto the hero's ow
 every clip works on it unchanged:
 
 ```bash
-for v in front back left right; do cp public/assets/reference/hero_clean/bald/$v.png evolution-3d/raw/hero_clean_$v.png; done
+for v in front back left right; do cp public/assets/reference/hero_base/$v.png evolution-3d/raw/hero_base_$v.png; done
 ```
 
 ```bash
-tools/image_to_3d.sh hero_clean 1234 384 "front back left right"
+tools/image_to_3d.sh hero_base 1234 384 "front back left right"
 ```
 
 ```bash
-/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python-exit-code 1 --python tools/blender/build_tier.py -- --name hero_clean --bare-wrists --preview --strict
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python-exit-code 1 --python tools/blender/build_tier.py -- --name hero_base --bare-wrists --fit-skeleton --preview --strict
 ```
 
 - `tools/image_to_3d.sh` uploads the drawings to a public image-to-3D service. Ask before
@@ -188,21 +198,21 @@ tools/image_to_3d.sh hero_clean 1234 384 "front back left right"
   and a plain white background.
 - `--bare-wrists` is for a body with no wrist wraps: it joins hand and arm as one skin. Leave it
   off when a wrap or a cuff hides where the hand goes on.
-- The body the hero wears with no gear on is `BASE_BODY` in `src/game/hero/bodySkeleton.ts`: since 18 December 2026
-  `hero_base` (`public/assets/armour/set_hero_base.glb`), with the VRoid hair (`hero_base_vroid_male.glb`,
-  docs/hairstyle-art.md). `?body=hero_clean` gives the body before it, with grown hair and the changing faces. The skeleton, clips and sockets stay in
-  `public/assets/hero/hero_master.glb`.
-- The clean hero is drawn with his hair cut to a close dark cap (`public/assets/reference/hero_clean/bald/`):
-  the game grows his hair (docs/hair.md) and lays on his face (docs/face.md). After building the body, run
-  `tools/face_sheet.py -- --body hero_clean` and then `tools/blender/build_hair.py -- --name hero_clean`
-  and `tools/blender/hair_shape.py -- --name hero_clean` (all with Blender, as in those pages), or he has his drawing's frown and no hair.
+- The hero's body is `BASE_BODY` in `src/game/hero/bodySkeleton.ts`: hero_base, at a person's proportions
+  (`public/assets/armour/set_hero_base.glb` and its joints file). His moves are in `public/assets/hero/moves/hero_base/`,
+  his walk and run from Mixamo in `public/assets/hero/clips/hero_base.glb`, his hair from VRoid (docs/vroid-hair.md). The skeleton, the tool sockets and the attacks,
+  roll, jump, block and hit stay in `public/assets/hero/hero_master.glb`.
+- The first hero (hero_clean, 3.5 heads tall), his moves, his drawings and the four gear tiers drawn for him were
+  removed on 18 December 2026, with the tools that served only them (`?oldmoves`, the CMU `?gait`, the `?clips`
+  tryout, the clip workshop, fitting the walk to his drawings). They are in git history.
 
 ## Where things are written down
 
 - [docs/character-checks.md](docs/character-checks.md): how to check a character, and what each check catches.
-- [docs/face.md](docs/face.md): the hero's face that changes: the expression sheet, the tool that fits it to the head, and when he shows which face.
-- [docs/hair.md](docs/hair.md): the hair the game grows and moves, the body drawn without hair for it, and what was tried before.
-- [docs/hairstyle-art.md](docs/hairstyle-art.md): the Gemini prompts for seven hairstyles drawn on hero_base's bald head, to be generated in 3D and cut down to the hair.
+- [docs/posing-without-clips.md](docs/posing-without-clips.md): the guide to posing and acting with no clips: how the pose lab works, its checks, what was learned, and what it cannot do yet. Read this first; pose-lab.md is the full record.
+- [docs/pose-lab.md](docs/pose-lab.md): the pose lab: posing by limits and stress with no recorded motion, its rules, and what is guessed in them.
+- [docs/character-creation.md](docs/character-creation.md): the creation screen, the hero's saved look, the skin and iris masks the outfit painter makes, and the palette of every colour a person can have.
+- [docs/vroid-hair.md](docs/vroid-hair.md): the hero's hair, ready-made from VRoid Studio: how it is fitted, coloured and moved.
 - [docs/hero-model-analysis.md](docs/hero-model-analysis.md): what was wrong with the hero's model and how the body build deals with it.
 - [docs/hero-spec.md](docs/hero-spec.md): how the hero moves, and the animation check's limits.
 - [docs/blender-pipeline.md](docs/blender-pipeline.md): the hero's own asset pipeline.
@@ -220,11 +230,15 @@ tools/image_to_3d.sh hero_clean 1234 384 "front back left right"
 - [docs/animation-pipeline.md](docs/animation-pipeline.md): the proposed base for the hero's animations (recorded clips fitted to things by warping and IK), every way considered, and the pilot that decides it. Read it before making a new move for the hero.
 - [docs/posing-without-clips.md](docs/posing-without-clips.md): the guide to posing and acting with no clips: how the pose lab works, its checks, what was learned, and what it cannot do yet. Read this first; pose-lab.md is the full record.
 - [docs/pose-lab.md](docs/pose-lab.md): the pose lab: posing by limits and stress with no recorded motion, its rules, and what is guessed in them.
+- [docs/baked-uses.md](docs/baked-uses.md): **the one rule for starting any animation with a thing**: put him where and how the move was made, then play it. How to add a use, and its check. Read it before putting a move with a thing into play.
+- [docs/making-hero-moves.md](docs/making-hero-moves.md): **the guide to making a move for the hero**: the steps from wishes to the game, the caps, what must be true of every move, and the lessons. Read it before making one.
+- [docs/gait-reference.md](docs/gait-reference.md): his walk and run measured beside real people's, and what that found.
+- [docs/hero-moves.md](docs/hero-moves.md): the hero's walk, run, rest and actions made in the pose lab and baked into clips: how each is made, its numbers, the stage that films them, and what is left.
 - [docs/interaction-stress.md](docs/interaction-stress.md): the stress stage: how to run it, what `BROKEN` and `odd` mean, and what its first run found about lifting and picking up.
-- [docs/clip-workshop.md](docs/clip-workshop.md): fitting a recording to the hero's body by search: the body description, the fitter, what it found on the lift, and what it still lacks.
+- [docs/strength-plan.md](docs/strength-plan.md): the plan, as prompts in order, for the hero's strength to set how fast he works (and, a little, how he looks).
 - [docs/interactions.md](docs/interactions.md): how the hero takes, holds and uses things: mass and strength, the posture it asks for, and uses written as key poses. Read it before adding a new thing to pick up or use.
 - [docs/loading.md](docs/loading.md): the loading screen, `npm run load-time`, and what makes the start slow.
-- [docs/playing-on-a-phone.md](docs/playing-on-a-phone.md): playing on a phone over Wi-Fi, and the touch controls.
+- [docs/playing-on-a-phone.md](docs/playing-on-a-phone.md): playing on a phone over Wi-Fi, the touch controls, light quality and the performance report.
 - [docs/rocks.md](docs/rocks.md): rocks made in code: the shapes, the paint, the skin to come from Gemini, and the rock lab.
 - [docs/water.md](docs/water.md): the pool, the stream and the rain: how they are made, how deep the hero wades, and what swimming will need.
 - [docs/house-building.md](docs/house-building.md): building for the house: books as the only screen, step-by-step making, free placing by the hero, the first book (Simple Furniture, built: stool and low table), and how to have the book's ink drawings made.
@@ -238,12 +252,12 @@ tools/image_to_3d.sh hero_clean 1234 384 "front back left right"
 | Folder | What is in it |
 |---|---|
 | `src/game/` | `game.ts` (the loop and the wiring), input, touch controls, quality, loading of assets, warm-up, error and frame reports |
-| `src/game/hero/` | The hero: animator, behaviour, moves, face, hair, equipment and gear, the body and skeleton, clips, IK, skin weights, interactions, chopping |
+| `src/game/hero/` | The hero: the creation screen and his look, animator, behaviour, baked moves, face, hair, equipment and gear, the body and skeleton, gait, IK, skin weights, interactions, chopping, the camera |
 | `src/game/creatures/` | Slime, rabbit, boar, fish, bird, herds, four-legged walking, bones, far models, animals' hunger and thirst |
 | `src/game/world/` | The level and the land, forest and ground, water, weather, rain, wetness, daylight and time of day, small life, fruit, the horizon |
 | `src/game/home/` | The house, building, sticks, woodcutting, the book |
 | `src/game/sound/` | Sounds, made and played |
-| `src/game/labs/` | Every lab and check: `?lab`, `?pose`, `?creature`, `?book`, `?sounds`, `?look`, `?verify`, the stress stage, motion measure, hair and skin checks |
+| `src/game/labs/` | Every lab and check: `?lab`, `?pose` (and its move book), `?stage`, `?creature`, `?rock`, `?book`, `?sounds`, `?look`, `?verify`, the stress stage, motion measure, hair and skin checks |
 | `src/engine3d/`, `src/engine/` | Rendering and animation pieces not tied to this game |
 
 **A new part of the game is a feature:** its own file, and one line in `src/game/featureList.ts`. Do not wire it

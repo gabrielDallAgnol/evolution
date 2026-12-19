@@ -48,7 +48,9 @@ export const STANCES: Record<StanceId, StanceDef> = {
     idle: ['idle_calm', 'stand'],
     walk: ['walk_calm', 'walk'],
     run: ['run_calm', 'run'],
-    walkSpeed: 1.6,
+    // (1.25 m/s, the owner's choice of 16 December 2026: a natural pace for his short legs, 0.66 m; 1.6 was a tall
+    // man's brisk walk, and looked hurried. docs/gait-reference.md.)
+    walkSpeed: 1.25,
     runSpeed: 4.2,
     turnRate: 11,
     canMove: true,
@@ -73,7 +75,7 @@ export const STANCES: Record<StanceId, StanceDef> = {
     idle: ['carry_idle', 'stand'],
     walk: ['carry_walk', 'walk'],
     run: ['carry_run', 'run_calm', 'run'],
-    walkSpeed: 1.5,
+    walkSpeed: 1.1, // (slower than empty-handed, 1.25)
     runSpeed: 3.5,
     turnRate: 9,
     canMove: true,
@@ -180,14 +182,11 @@ export function locomotionFor(stance: StanceId, tool: string, has: (name: string
     run: resolveClip(def.run, stance, tool, has) ?? 'run',
     walkSpeed: Math.max(def.walkSpeed * speed, 0.01),
     runSpeed: Math.max(def.runSpeed * speed, 0.02),
-    // The plain walk and run were recorded with sword and shield up. A stance that is not a
-    // fighting one, and has no walk of its own yet, lets the arms hang and swing instead.
-    arms: own || def.guard || walk !== 'walk' ? 'clip' : 'swing',
-    // Likewise their lean: a fighter's advance and charge. Walking, nearly all of it comes out
-    // in any stance, leaving the two or three degrees people walk with. Running, it comes down
-    // to a runner's eight or so; only a fighter with a weapon drawn still leans into the charge.
-    // (A walk or run recorded for the stance is left as it was recorded.)
-    upright: own || walk !== 'walk' ? undefined : { walk: def.upright ?? 0.97, run: def.guard ? 0.55 : tool === 'empty' ? 0.95 : 0.85 },
+    // The walk and run (the body's own from Mixamo, gaitClips.ts, or baked in the pose lab) are played with their own
+    // arms and lean. (The arm swing and straightened back laid over the first hero's clips, recorded with sword and
+    // shield up, went with that hero on 18 December 2026.)
+    arms: 'clip',
+    upright: undefined,
   };
 }
 

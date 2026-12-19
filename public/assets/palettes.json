@@ -1,0 +1,49 @@
+{
+  "about": "Every colour a person can have in The Spire: hair, eyes, skin, and the dyes for cloth. The creation screen (?create) offers them; the hero's hair and body are coloured from them; villagers and dyes made in play are to read them too, so everyone matches the game's light. Colours are sRGB, tuned in the game's light at noon and in the evening (docs/character-creation.md), not on white. The first of each list is the default. 'painted' is the colour as the body's texture has it: a choice of that colour leaves the body exactly as painted.",
+  "hair": [
+    { "name": "dark brown", "root": "#34241a", "tip": "#5a3e2c", "shine": "#76583f" },
+    { "name": "black", "root": "#141217", "tip": "#24222b", "shine": "#45434f" },
+    { "name": "chestnut", "root": "#3e261c", "tip": "#64402c", "shine": "#845a40" },
+    { "name": "auburn", "root": "#3a2220", "tip": "#5a3228", "shine": "#7a4a3a" },
+    { "name": "ash brown", "root": "#35302c", "tip": "#58514b", "shine": "#7c746b" },
+    { "name": "light brown", "root": "#4f3824", "tip": "#7d5e40", "shine": "#a38363" },
+    { "name": "dark blond", "root": "#5c4426", "tip": "#937344", "shine": "#bd9d6b" },
+    { "name": "copper", "root": "#4e2c1c", "tip": "#7a4628", "shine": "#9e6440" },
+    { "name": "grey-black", "root": "#252529", "tip": "#46464d", "shine": "#76767f" }
+  ],
+  "eyes": {
+    "painted": "#503e38",
+    "colours": [
+      { "name": "brown", "colour": "#503e38" },
+      { "name": "dark brown", "colour": "#2f2019" },
+      { "name": "hazel", "colour": "#6b5a2c" },
+      { "name": "amber", "colour": "#9a6420" },
+      { "name": "green", "colour": "#3d6a3c" },
+      { "name": "grey", "colour": "#6e7276" },
+      { "name": "blue", "colour": "#3a5f8e" },
+      { "name": "grey-blue", "colour": "#56708a" }
+    ]
+  },
+  "skin": {
+    "painted": "#dca88a",
+    "colours": [
+      { "name": "warm", "colour": "#dca88a" },
+      { "name": "fair", "colour": "#efc6ad" },
+      { "name": "light", "colour": "#e6b898" },
+      { "name": "tan", "colour": "#c48d68" },
+      { "name": "brown", "colour": "#9c6847" },
+      { "name": "deep", "colour": "#6c4331" }
+    ]
+  },
+  "cloth": [
+    { "name": "undyed linen", "colour": "#e4dac4" },
+    { "name": "oatmeal", "colour": "#d4c4a2" },
+    { "name": "grey-brown wool", "colour": "#7a6e60" },
+    { "name": "walnut", "colour": "#5a4030" },
+    { "name": "moss", "colour": "#6a7a44" },
+    { "name": "woad blue", "colour": "#56708e" },
+    { "name": "madder red", "colour": "#9a3c30" },
+    { "name": "weld yellow", "colour": "#c8a446" },
+    { "name": "charcoal", "colour": "#3a3836" }
+  ]
+}
