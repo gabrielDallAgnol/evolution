@@ -119,7 +119,7 @@ rewrites that sentence in a warmer voice. So the game works the same with no AI 
 
 ## Combat with the boar, and the impact words
 
-The boar (`boar.ts`) does no harm yet. The fight needs, in order: the boar's charge and its tell; the hero's block,
+The boar charges for real since 19 December 2026, and the slimes fight back ([animal-combat.md](animal-combat.md)). The fight needs, in order: the boar's charge and its tell; the hero's block,
 roll and strike (in the game, their clips being fixed in another session); hits that land with weight (a few frames'
 stop, a shake, a puff); and the words.
 

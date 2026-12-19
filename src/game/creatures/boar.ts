@@ -7,6 +7,7 @@ import { giveWay, meet, placesOf, roomAt, turnTo, type Contact, type Herd } from
 import { blocked, moveBody, type Body, type Level } from '../world/level';
 import { follow, MouthTo, Needs, slopeUnder, type Wants } from './needs';
 import { Walker, type Gait } from './walker';
+import { hitHero, showAnger, Temper, TEMPERS } from '../combat/animalCombat';
 
 /**
  * The boar, moved by code on its skeleton (tools/blender/build_boar.py). Its legs are walker.ts's.
@@ -14,9 +15,10 @@ import { Walker, type Gait } from './walker';
  * It is heavy: it takes time to get going and more to stop, and it turns wide at speed.
  *
  * `createBoars` is the mind. It digs about and sleeps, and it will not have anyone near: it looks up,
- * then snorts and scrapes the ground, and whoever stays is charged. There is no harm in the game yet,
- * so the charge is a bluff, as real boars make: it pulls up just short of the hero. `gore`, the swing
- * of the tusks, is ready for when fighting is built; nothing uses it in play.
+ * then snorts and scrapes the ground (SNORT!), and whoever stays is charged. A charge that meets the hero
+ * throws him to the ground; one he rolls out of runs on past. Close up it swings its tusks (`gore`), which
+ * staggers him. Struck, it is angry (GRRR!) for a while: it trots after him and charges again and again, then
+ * gives up and goes home. See docs/animal-combat.md.
  */
 
 export type BoarAct = 'idle' | 'root' | 'look' | 'walk' | 'trot' | 'snort' | 'charge' | 'gore' | 'hurt' | 'sleep' | 'wake' | 'drink' | 'eat';
@@ -598,8 +600,15 @@ const WARNS = 7.5;
 const CLOSE = 4.2;
 const PATIENCE = 2.4;
 /** A bluff: it pulls up this far short. */
-const SHORT = 1.5;
 const ROAM = 6;
+/** What its blows take of the hero's health (he has 100): a charge throws him down, the tusks stagger him. */
+const HARM = { charge: 40, gore: 20 };
+/** It reaches him with the tusks from this far (from its middle to his), and turns them on him from this near. */
+const TUSKS = 1.75;
+/** When in the gore the tusks come up through where he is. */
+const HOOK = 0.4;
+/** An angry boar comes after him from this far, and gives up past it. */
+const CHASES = 24;
 
 interface Mind {
   boar: Boar;
@@ -613,6 +622,31 @@ interface Mind {
   spent: number;
   goal: THREE.Vector2 | null;
   needs: Needs | null;
+  temper: Temper;
+  /** This charge or this swing of the tusks has met him already (or missed him): one blow each. */
+  dealt: boolean;
+  /** Seconds left of going round something that stands between it and him. */
+  round: number;
+}
+
+/** Over its head, for a word. */
+const aboveOf = (b: Boar) => ({ x: b.body.x, y: b.body.y + 1.15 * b.scale, z: b.body.z });
+
+type Target = { x: number; y: number; z: number; radius: number };
+
+/** Its snout, ahead of the middle of it, is within this of him. */
+function meets(b: Boar, hero: Target, within: number): boolean {
+  const ahead = 0.45 * b.scale;
+  return Math.hypot(b.body.x + Math.sin(b.yaw) * ahead - hero.x, b.body.z + Math.cos(b.yaw) * ahead - hero.z) < within;
+}
+
+/** A blow at him, the way it is going. */
+function blow(b: Boar, hero: Target, harm: number, throws: boolean) {
+  const [dx, dz] = [hero.x - b.body.x, hero.z - b.body.z];
+  const far = Math.hypot(dx, dz) || 1;
+  // (A charge throws him the way it runs; the tusks, away from it.)
+  const [wx, wz] = throws ? [Math.sin(b.yaw), Math.cos(b.yaw)] : [dx / far, dz / far];
+  return hitHero({ from: 'boar', x: hero.x, y: hero.y + 1, z: hero.z, dx: wx, dz: wz, harm, throws });
 }
 
 export function createBoars(level: Level, middle: { x: number; z: number }, events: BoarEvents, wants?: Wants): Herd<Boar> {
@@ -628,7 +662,7 @@ export function createBoars(level: Level, middle: { x: number; z: number }, even
       if (home.asleep) boar.play('sleep');
       level.group.add(boar.object);
       list.push(boar);
-      minds.push({ boar, home: new THREE.Vector2(at.x, at.z), wait: 1.5, aware: false, put: 0, warned: false, spent: 0, goal: null, needs: wants ? new Needs(wants, { reach: 0.7 * home.scale, stoops: 0.49 * home.scale, radius: 0.4, low: 0.15, high: 0.75 }) : null });
+      minds.push({ boar, home: new THREE.Vector2(at.x, at.z), wait: 1.5, aware: false, put: 0, warned: false, spent: 0, goal: null, needs: wants ? new Needs(wants, { reach: 0.7 * home.scale, stoops: 0.49 * home.scale, radius: 0.4, low: 0.15, high: 0.75 }) : null, temper: new Temper(TEMPERS.boar), dealt: false, round: 0 });
     }
   })();
 
@@ -637,7 +671,7 @@ export function createBoars(level: Level, middle: { x: number; z: number }, even
     return true;
   };
 
-  const think = (m: Mind, dt: number, hero: { x: number; y: number; z: number; vx: number; vz: number }) => {
+  const think = (m: Mind, dt: number, hero: Target & { vx: number; vz: number }) => {
     const b = m.boar;
     const [dx, dz] = [hero.x - b.body.x, hero.z - b.body.z];
     const distance = Math.hypot(dx, dz);
@@ -649,12 +683,30 @@ export function createBoars(level: Level, middle: { x: number; z: number }, even
       if (distance < 5) b.play('wake');
       return;
     }
+    m.temper.tick(dt, distance);
+    m.round = Math.max(0, m.round - dt);
+    const angry = m.temper.angry;
     if (b.act === 'charge') {
-      // It can bend its way a little, until it pulls up.
+      // It can bend its way a little, and runs through him: it pulls up only once it is past, or has met him.
       if (!b.halt && b.pace > 1) {
-        if (Math.abs(turnTo(b.yaw, toward)) < 0.8) b.heading = toward;
-        const stopping = (b.pace * b.pace) / (2 * BRAKE);
-        if (distance < stopping + SHORT + 0.5 || Math.abs(turnTo(b.yaw, toward)) > 1.2) b.halt = true;
+        const off = Math.abs(turnTo(b.yaw, toward));
+        if (off < 0.8 && !m.dealt) b.heading = toward;
+        if (!m.dealt && b.pace > 2.2 && meets(b, hero, b.body.radius + hero.radius + 0.25)) {
+          m.dealt = true;
+          const landed = blow(b, hero, HARM.charge, true);
+          if (landed === 'hit') {
+            b.halt = true;
+            m.temper.landed();
+          }
+        }
+        if (off > 1.4 && distance > 1.2) b.halt = true; // (gone past him)
+      }
+      return;
+    }
+    if (b.act === 'gore') {
+      if (!m.dealt && b.time >= HOOK) {
+        m.dealt = true;
+        if (distance < TUSKS && Math.abs(turnTo(b.yaw, toward)) < 0.9 && blow(b, hero, HARM.gore, false) === 'hit') m.temper.landed();
       }
       return;
     }
@@ -662,14 +714,36 @@ export function createBoars(level: Level, middle: { x: number; z: number }, even
       if (b.act === 'snort') b.heading = toward;
       return;
     }
+    // Angry and he is off: after him at a trot, until he is in reach of a charge (or too far to bother with).
+    if (angry && distance >= WARNS && distance < CHASES) {
+      m.needs?.cancel();
+      m.goal = null;
+      m.aware = m.warned = true;
+      b.mood = 'angry';
+      b.gaze = new THREE.Vector3(hero.x, hero.y + 1.3, hero.z);
+      b.heading = toward;
+      if (b.act !== 'trot' && Math.abs(turnTo(b.yaw, toward)) < 0.6) b.play('trot');
+      else if (b.act === 'trot') b.time = Math.min(b.time, 1);
+      return;
+    }
+    if (!angry && m.warned === false && b.act === 'idle' && m.home.distanceTo(new THREE.Vector2(b.body.x, b.body.z)) > ROAM + 4 && !m.goal) {
+      // It went far after him: home again.
+      m.goal = m.home.clone();
+    }
     const near = distance < WARNS;
     b.gaze = distance < SEES && b.act !== 'root' ? new THREE.Vector3(hero.x, hero.y + 1.3, hero.z) : null;
-    b.mood = m.warned ? 'angry' : 'calm';
+    b.mood = m.warned || angry ? 'angry' : 'calm';
     if (distance > SEES + 2) m.aware = m.warned = false;
     if (!m.aware && distance < SEES && (Math.cos(turnTo(b.yaw, toward)) > -0.3 || near)) {
       m.aware = true;
       m.goal = null;
       b.play('look');
+      return;
+    }
+    if (near && m.round > 0) {
+      // Round the trunk that stood between, at a trot, before it looks for a clear run at him again.
+      if (b.act !== 'trot') b.play('trot');
+      if (b.halt) m.round = 0;
       return;
     }
     if (near) {
@@ -683,21 +757,35 @@ export function createBoars(level: Level, middle: { x: number; z: number }, even
           m.warned = true;
           m.put = 0;
           b.play('snort');
+          showAnger(aboveOf(b), 'SNORT!');
         }
         return;
       }
       m.put += dt;
-      if (facing && m.spent <= 0 && (m.put > PATIENCE || distance < CLOSE) && distance > 2.2 && !b.busy && clear(b, toward, distance - 1.2)) {
+      if (facing && !b.busy && distance < TUSKS && m.spent <= (angry ? 3 : 4)) {
+        // Too close to run at: the tusks.
+        b.play('gore');
+        m.dealt = false;
+        m.spent = Math.max(m.spent, angry ? 4.5 : 5.5);
+      } else if (facing && m.spent <= 0 && (m.put > PATIENCE || distance < CLOSE || angry) && distance > 2.2 && !b.busy && clear(b, toward, distance - 1.2)) {
         b.play('charge');
-        m.spent = 5 + Math.random() * 3;
+        m.dealt = false;
+        m.spent = angry ? 3 + Math.random() * 1.5 : 5 + Math.random() * 3;
         m.put = 0;
+      } else if (facing && m.spent <= 0 && (m.put > PATIENCE || angry) && distance > 2.2 && !b.busy) {
+        // Something stands between them: it goes round it, to whichever side is open.
+        const side = [0.9, -0.9, 1.4, -1.4].find((turn) => clear(b, toward + turn, 2.2));
+        if (side !== undefined) {
+          b.heading = toward + side;
+          m.round = 1.4;
+        }
       } else if (!b.busy && m.put > 1.6 && m.spent > 0 && m.wait <= 0) {
         b.play('snort');
         m.wait = 3.4;
       }
       return;
     }
-    if (m.warned && distance > WARNS + 1.5) m.warned = false;
+    if (m.warned && !angry && distance > WARNS + 1.5) m.warned = false;
     if (b.act === 'drink' || b.act === 'eat') {
       b.gaze = null;
       if (b.time + dt >= SECONDS[b.act]) m.needs?.over();
@@ -779,6 +867,7 @@ export function createBoars(level: Level, middle: { x: number; z: number }, even
       m.put = PATIENCE; // it has been warned enough
       m.spent = Math.min(m.spent, 1.2);
       m.goal = null;
+      if (m.temper.provoke()) showAnger(aboveOf(b));
     },
   };
 }

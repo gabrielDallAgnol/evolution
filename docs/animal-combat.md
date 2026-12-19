@@ -1,0 +1,73 @@
+# Animals that fight back
+
+Since 19 December 2026 the animals can hurt the hero. What each kind does is its **temper**
+(`src/game/combat/animalCombat.ts`, `TEMPERS`); the minds that act on it are in `boar.ts`, `slime.ts` and `rabbit.ts`;
+what a blow does to him is in `game.ts` (`takeBlow`, `tendHurt`).
+
+## What each kind does
+
+| Kind | He comes near | He strikes it |
+|---|---|---|
+| Boar | Looks up, then **SNORT!** with its angry face. If he backs off it lets him go. If he stays (2.4 s) or comes within 4.2 m, it **charges for real**. Within 1.75 m it swings its tusks (`gore`). A trunk between them: it trots round it. | **GRRR!**, angry for 22 s: trots after him from up to 24 m, and charges again every 3 to 4.5 s. Then it gives up and walks home. |
+| Slime | Curious; follows a little way off (as before) | **GRRR!**, angry for 12 s: hops after him and lunges from 1.9 m, every 2.2 to 3 s |
+| Horned rabbit | Runs (as before) | Afraid for 30 s: bolts from more than twice as far and runs nearly twice as far. **Never fights** (the owner's wish); its `charge` is kept unused |
+| Bird, fish | Fly or swim off, unchanged | Unchanged |
+
+Anger runs down four times faster once he is further than the kind's `lets` distance. A blow that lands halves what is
+left of it.
+
+## What a blow does to him
+
+He has **100 health**, shown only as red at the edges of the screen: a flash at each blow, and a lasting red edge
+below about 65. With 8 s free of blows it comes back at 5 a second.
+
+| Blow | Takes | Does | Word |
+|---|---|---|---|
+| Boar's charge | 40 | Throws him to the ground (fall, lie, get up) and carries him about a metre | `heavy`: THUD, BOOM, WHUMP |
+| Boar's tusks | 20 | A stagger, and a short shove | `strike`: WHAM, SMACK, THWACK |
+| Slime's lunge | 12 | A stagger, and a short shove | `strike` |
+| Any blow that takes the last of it | | Thrown down, then a **faint**: the dark comes over him (1.6 s), he is moved to the cave where he first woke (`WAKE`), mended, and the dark lifts | `crit`: KRA-KOOM!! |
+
+- **Rolling** (Space) through a blow makes it miss: **WHOOSH** (a `block` word) if it would have met him.
+- On the ground, in a faint, for 1 s after he gets up, or with a screen of his own open (the reader), no blow lands.
+- The words are the impact words ([impact-words.md](impact-words.md)). The kind `anger` (GRRR!, HMPH!, SNORT!; ムカッ in
+  katakana) was added for an animal getting mad: hot red, small, trembling.
+
+## How it is joined up
+
+- A creature calls `hitHero(blow)` and gets back `'hit'`, `'dodged'` or `'no'`; it calls `showAnger(at, word)` when it gets
+  angry. The game sets who takes the blows with `setVictim`. With no victim (the creature lab, `?verify` and the other
+  checks, which are `alone`), blows go nowhere, so those are unchanged.
+- `__GAME__.combat` in scripts: `health` (read and set), `fainted`, `down`, and `hurt(harm, throws)` to try a blow.
+- **Feeding, later:** `Temper.trust` is there and unused. Feeding will raise it, and trust should take anger away and
+  keep a kind from warning. Nothing else should need to change.
+
+## Checking it
+
+```bash
+npm run play -- "?fair" run=scripts/runs/animal-combat.js size=960x540
+```
+
+Each case alone with the hero in the real game: the boar when he stays, when he backs off, struck and walked away from,
+rolled through; the slime struck; the rabbit struck; and a faint. It prints the acts, the blows with their times, the
+words and his health. The first run of 19 December 2026:
+
+| Case | Acts | Blows | Words |
+|---|---|---|---|
+| He stays | snort, charge, gore | 6.1 s −40 | SNORT!, THUD |
+| He backs off | snort, root | none | SNORT! |
+| Struck, walked away | hurt, charge, gore | 2.5 s −40, 6.6 s −20 | GRRR!, BOOM, WHAM |
+| Rolled through | hurt, charge, charge | none | HMPH! |
+| Slime | hurt, lunge ×3 | 1.9, 4.5, 6.7 s, −12 each | GRRR!, SMACK, THWACK, WHAM |
+| Rabbit | hurt, run | none | none; 10 to 20 m off after 6 s |
+| Faint (4 health) | hurt, gore | −9 | KRA-KOOM!!; in the cave, 100 health |
+
+What was found on the way: the boar would stand snorting forever when a trunk stood between it and him, because it
+will not charge through one. It now trots round to the open side. The first slime lunged every 1.4 s, five blows in 10 s,
+which was relentless; it is now 2.2 to 3 s.
+
+## What is guessed
+
+All the numbers (harm, the 100, the reaches, the anger times) are first guesses, set to feel right in a test and not yet
+played by the owner. The boar's charge throws from its snout 0.45 m ahead of its middle; nothing yet measures whether the
+picture of it meets him at that moment. The hero has no block in play (no shield for now), so rolling is his only defence.

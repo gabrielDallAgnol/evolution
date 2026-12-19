@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Temper, TEMPERS } from '../combat/animalCombat';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { createGlbLoader, setFillLight } from '../../engine3d/glbLoader';
 import { attachInkOutline, createToonMaterial } from '../../engine3d/toonMaterial';
@@ -17,8 +18,8 @@ import { follow, MouthTo, Needs, slopeUnder, type Wants } from './needs';
  * springs and follow by themselves.
  *
  * `createRabbits` is the mind. They graze, sit up to look about and sleep; they let a walking hero
- * come fairly near, and bolt from a running one. `charge` (horn down) is ready for when fighting is
- * built; nothing uses it in play.
+ * come fairly near, and bolt from a running one. Struck, a rabbit is afraid and not angry: it bolts from
+ * further off and runs further for a while. `charge` (horn down) is left unused on purpose (docs/animal-combat.md).
  */
 
 export type RabbitAct = 'idle' | 'graze' | 'alert' | 'hop' | 'run' | 'notice' | 'happy' | 'charge' | 'hurt' | 'sleep' | 'wake' | 'drink' | 'eat';
@@ -888,6 +889,8 @@ interface Mind {
   goal: THREE.Vector2 | null;
   hops: number;
   needs: Needs | null;
+  /** Struck, it is afraid for a while: it bolts from further off and runs further. It never fights back. */
+  temper: Temper;
 }
 
 export function createRabbits(level: Level, middle: { x: number; z: number }, events: RabbitEvents, wants?: Wants): Herd<Rabbit> {
@@ -903,7 +906,7 @@ export function createRabbits(level: Level, middle: { x: number; z: number }, ev
       if (home.asleep) rabbit.play('sleep');
       level.group.add(rabbit.object);
       list.push(rabbit);
-      minds.push({ rabbit, home: new THREE.Vector2(at.x, at.z), wait: 1 + Math.random() * 2, aware: false, fleeing: false, swerve: 1, goal: null, hops: 0, needs: wants ? new Needs(wants, { reach: 0.27 * home.scale, stoops: 0.22 * home.scale, radius: 0.2, low: 0.1, high: 0.46 }) : null });
+      minds.push({ rabbit, home: new THREE.Vector2(at.x, at.z), wait: 1 + Math.random() * 2, aware: false, fleeing: false, swerve: 1, goal: null, hops: 0, temper: new Temper(TEMPERS.horned_rabbit), needs: wants ? new Needs(wants, { reach: 0.27 * home.scale, stoops: 0.22 * home.scale, radius: 0.2, low: 0.1, high: 0.46 }) : null });
     }
   })();
 
@@ -920,7 +923,9 @@ export function createRabbits(level: Level, middle: { x: number; z: number }, ev
     const speed = Math.hypot(hero.vx, hero.vz);
     m.wait -= dt;
     m.needs?.tick(dt, r.body);
-    const near = distance < (speed > 3 ? BOLT.running : speed > 0.3 ? BOLT.walking : 1.8);
+    m.temper.tick(dt, distance);
+    const scared = m.temper.afraid ? 2.2 : 1;
+    const near = distance < (speed > 3 ? BOLT.running : speed > 0.3 ? BOLT.walking : 1.8) * scared;
 
     if (r.act === 'sleep') {
       if (near) {
@@ -930,7 +935,7 @@ export function createRabbits(level: Level, middle: { x: number; z: number }, ev
       return;
     }
     if (r.act === 'hurt' || r.act === 'run' || r.act === 'hop' || r.act === 'wake' || r.act === 'charge') return;
-    if (m.fleeing && distance > SAFE) {
+    if (m.fleeing && distance > SAFE * (m.temper.afraid ? 1.8 : 1)) {
       if (r.pace > 2) return void r.play('hop'); // it slows before it stops
       m.fleeing = false;
       m.home.set(r.body.x, r.body.z); // it settles where it ended up
@@ -1046,6 +1051,7 @@ export function createRabbits(level: Level, middle: { x: number; z: number }, ev
       m.needs?.cancel();
       m.aware = m.fleeing = true;
       m.goal = null;
+      m.temper.provoke();
     },
   };
 }

@@ -56,8 +56,8 @@ Anything that should get wet: `world.wetness.tend(...)` in its update ("Rain tha
 Add what is missing to `World` or `Feature` in `features.ts`, in one place, with a line saying what it is for.
 Do not reach into `game.ts` from a feature. Things a feature cannot do yet, that the plan will need:
 
-- Be struck by the hero, or strike him (the boar fight): the hero's blows and the creatures are still in
-  `game.ts` (`herds`). The combat work should add a hook for it.
+- Be struck by the hero: the hero's blows and the creatures are still in `game.ts` (`herds`). Striking *him* has a
+  hook now: `hitHero(blow)` in `src/game/combat/animalCombat.ts` ([animal-combat.md](animal-combat.md)).
 - Add a thing to take or carry: `level.usables` takes items, but carrying and using are in `game.ts`.
 
 ## Telling what the hero did: `happenings`

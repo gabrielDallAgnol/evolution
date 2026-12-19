@@ -49,6 +49,8 @@ import { createForest } from './world/forest';
 import { happenings, makeFeatures, type Feature, type World } from './features';
 import { FEATURES } from './featureList';
 import { WAKE } from './world/outcropPlace';
+import { setVictim, type Blow, type Landed } from './combat/animalCombat';
+import type { ImpactWordsApi } from './combat/impactWords';
 import { depthAt, restHeight, shoreAt, WATER_Y } from './world/land';
 import { createWater, wetGround } from './world/water';
 import { createWeather } from './world/weather';
@@ -2318,6 +2320,95 @@ export function startGame(options: { awake?: boolean } = {}): void {
     triggerShake(0.16);
   };
 
+  // ----- Blows from animals: health, being thrown, and fainting (combat/animalCombat.ts, docs/animal-combat.md) -----
+  /** He has this much; a boar's charge takes 40, its tusks 20, a slime's lunge 12. None of it is shown but the red at the edges. */
+  const HEALTH = 100;
+  /** After this long with no blow, it comes back at this much a second. */
+  const MENDS = { after: 8, rate: 5 };
+  /** A faint: the dark comes over him, stays, and lifts in the cave. */
+  const FAINT = { dark: 1.6, black: 1.1, light: 1.4 };
+  let health = HEALTH;
+  let sinceHurt = 99;
+  /** Seconds into a faint, or -1. */
+  let faint = -1;
+  /** Seconds since he got up from the ground: blows wait until he has his feet (UP_GRACE). */
+  let sinceUp = 99;
+  const UP_GRACE = 1;
+  let snapCamera = false;
+  /** How far a blow still carries him, in metres a second; it dies away. */
+  const shove = new THREE.Vector2();
+  /** The red at the edges of the screen, flashed by a blow. */
+  let hurtFlash = 0;
+  const veil = document.createElement('div');
+  Object.assign(veil.style, { position: 'fixed', inset: '0', pointerEvents: 'none', zIndex: '4', background: '#000', opacity: '0' });
+  const redEdge = document.createElement('div');
+  Object.assign(redEdge.style, { position: 'fixed', inset: '0', pointerEvents: 'none', zIndex: '4', opacity: '0', background: 'radial-gradient(ellipse at center, rgba(120,0,0,0) 55%, rgba(150,0,0,0.85) 100%)' });
+  document.body.append(redEdge, veil);
+  const impact = () => features.get('impactWords')?.api as ImpactWordsApi | undefined;
+  const takeBlow = (blow: Blow): Landed => {
+    if (screen !== 'playing' || faint >= 0 || downTime >= 0 || sinceUp < UP_GRACE || holding()) return 'no';
+    const at = { x: body.x, y: body.y + 1.4, z: body.z };
+    if (controller.state === 'dodge') {
+      impact()?.show('WHOOSH', at, 'block');
+      return 'dodged';
+    }
+    health = Math.max(0, health - blow.harm);
+    sinceHurt = 0;
+    hurtFlash = 1;
+    if (health <= 0) {
+      impact()?.show(null, at, 'crit');
+      knockDown();
+      shove.set(blow.dx, blow.dz).multiplyScalar(4.5);
+      controller.hitstopTimer = Math.max(controller.hitstopTimer, 0.14);
+      triggerShake(0.24);
+      faint = 0;
+    } else if (blow.throws) {
+      impact()?.show(null, at, 'heavy');
+      knockDown();
+      shove.set(blow.dx, blow.dz).multiplyScalar(3.6);
+      controller.hitstopTimer = Math.max(controller.hitstopTimer, 0.1);
+    } else {
+      impact()?.show(null, at, 'strike');
+      task = null;
+      abortToolSwitch();
+      controller.setState('hit', true, 0.05);
+      audio.hit();
+      triggerShake(0.1);
+      shove.set(blow.dx, blow.dz).multiplyScalar(1.8);
+      controller.hitstopTimer = Math.max(controller.hitstopTimer, 0.06);
+    }
+    return 'hit';
+  };
+  if (!alone) setVictim(takeBlow, (at, word) => impact()?.show(word, at, 'anger'));
+  /** Health coming back, the red at the edges, the shove dying away, and a faint going its way. */
+  const tendHurt = (dt: number) => {
+    sinceHurt += dt;
+    if (sinceHurt > MENDS.after && faint < 0) health = Math.min(HEALTH, health + MENDS.rate * dt);
+    hurtFlash = Math.max(0, hurtFlash - dt * 1.6);
+    redEdge.style.opacity = String(Math.min(1, 0.75 * hurtFlash + 0.55 * THREE.MathUtils.smoothstep(1 - health / HEALTH, 0.35, 1)));
+    if (faint < 0) {
+      veil.style.opacity = '0';
+      return;
+    }
+    const before = faint;
+    faint += dt;
+    // Kept lying while the dark is over him.
+    if (downTime > DOWN.fall + 0.2) downTime = DOWN.fall + 0.2;
+    const black = FAINT.dark + FAINT.black;
+    if (before < FAINT.dark + FAINT.black / 2 && faint >= FAINT.dark + FAINT.black / 2) {
+      // He comes to in the cave where he first woke, mended.
+      Object.assign(body, { x: WAKE.x, z: WAKE.z, y: 0.06, vx: 0, vz: 0 });
+      shove.set(0, 0);
+      health = HEALTH;
+      snapCamera = true;
+    }
+    veil.style.opacity = String(faint < FAINT.dark ? THREE.MathUtils.smoothstep(faint, 0.3, FAINT.dark) : faint < black ? 1 : Math.max(0, 1 - (faint - black) / FAINT.light));
+    if (faint >= black + FAINT.light * 0.6) {
+      faint = -1;
+      downTime = DOWN.fall + DOWN.lie - 0.5; // (a moment longer on the ground, then up)
+    }
+  };
+
   const updateHero = (dt: number, frame: InputFrame) => {
     // Hitstop freezes the hero for a few frames on a heavy hit; the world waits with it.
     if (controller.hitstopTimer > 0) {
@@ -2344,11 +2435,16 @@ export function startGame(options: { awake?: boolean } = {}): void {
     bufTool = frame.toolPressed ? INPUT_BUFFER_SECONDS : Math.max(0, bufTool - dt);
 
     // ----- Knocked down: fall, lie, get up. Nothing else happens meanwhile -----
+    tendHurt(dt);
     if (frame.debugKnockPressed && downTime < 0) knockDown();
     if (downTime >= 0) {
       downTime += dt;
-      if (downTime > DOWN.fall + DOWN.lie + DOWN.rise) downTime = -1;
+      if (downTime > DOWN.fall + DOWN.lie + DOWN.rise) {
+        downTime = -1;
+        sinceUp = 0;
+      }
     }
+    sinceUp += dt;
     if (frame.debugHitPressed && downTime < 0) {
       task = null;
       abortToolSwitch();
@@ -2877,6 +2973,14 @@ export function startGame(options: { awake?: boolean } = {}): void {
       }
     }
     moveBody(body, level, dt);
+    if (shove.lengthSq() > 1e-4) {
+      // Carried by a blow, over and above his own going.
+      const [vx, vz] = [body.vx, body.vz];
+      Object.assign(body, { vx: shove.x, vz: shove.y });
+      moveBody(body, level, dt);
+      Object.assign(body, { vx, vz });
+      shove.multiplyScalar(Math.exp(-5 * dt));
+    }
 
     // ----- State for the game's own events (slash trail, combos) -----
     if (state !== 'attack' && state !== 'dodge' && state !== 'hit') {
@@ -3252,7 +3356,8 @@ export function startGame(options: { awake?: boolean } = {}): void {
         if (herds.length) forest.clearFor(herds.flatMap(({ herd }) => herd.inSight));
       }
       syncGlb(dt);
-      updateCamera(dt, screen === 'playing' ? frame : null);
+      updateCamera(dt, screen === 'playing' ? frame : null, snapCamera);
+      snapCamera = false;
       house.update(dt, view.focus, camera.position, carriedMaterial());
       forest.update(dt, camera, view.focus, body, renderer);
       if (controller.hitstopTimer <= 0) stirWater(dt);
@@ -3391,6 +3496,22 @@ export function startGame(options: { awake?: boolean } = {}): void {
       return features.get('smallLife')?.api ?? null;
     },
     features: Object.fromEntries([...features].map(([name, f]) => [name, f.api ?? f])),
+    /** Blows from animals (docs/animal-combat.md): his health, whether he is in a faint, and a blow to try. */
+    combat: {
+      get health() {
+        return health;
+      },
+      set health(value: number) {
+        health = value;
+      },
+      get fainted() {
+        return faint >= 0;
+      },
+      get down() {
+        return downTime >= 0;
+      },
+      hurt: (harm: number, throws = false) => takeBlow({ from: 'script', x: body.x, y: body.y + 1, z: body.z, dx: -facing.x, dz: -facing.y, harm, throws }),
+    },
     forest,
     get chop() {
       return chop;

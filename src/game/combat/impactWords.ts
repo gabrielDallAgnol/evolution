@@ -15,7 +15,7 @@ import { landHeight } from '../world/land';
  * the kind. See docs/impact-words.md. The test key (I) shows the next kind over the nearest tree or creature.
  */
 
-export type ImpactKind = 'strike' | 'heavy' | 'block' | 'crit' | 'break' | 'growl';
+export type ImpactKind = 'strike' | 'heavy' | 'block' | 'crit' | 'break' | 'growl' | 'anger';
 
 export interface ImpactWordsApi {
   /** Shows a word at a point in the world. An empty `word` takes the next of the kind's own words (`wordFor`). */
@@ -41,6 +41,7 @@ const WORDS: Record<ImpactKind, string[]> = {
   crit: ['KRA-KOOM!!', 'WHAM!!', 'CRASH!!'],
   break: ['CRACK', 'SNAP', 'KRAK'],
   growl: ['GRRRMBLE...', 'GRRRWL...'],
+  anger: ['GRRR!', 'HMPH!', 'GRRR!'],
 };
 
 /** The same, in katakana (the sounds a manga would write). */
@@ -51,6 +52,7 @@ const KANA: Record<ImpactKind, string[]> = {
   crit: ['ドカーン!!', 'ズドン!!'],
   break: ['バキッ', 'ポキッ', 'メキッ'],
   growl: ['グゥゥ…', 'ぐうぅ…'],
+  anger: ['ムカッ', 'ゴゴゴ', 'ムカッ'],
 };
 
 /** A Latin word given by name, in katakana when the switch is on. */
@@ -58,6 +60,7 @@ const LATIN_TO_KANA: Record<string, string> = {
   WHAM: 'バシッ', 'WHAM!!': 'ドカッ!!', SMACK: 'バシッ', THWACK: 'ドガッ', THUD: 'ドン', BOOM: 'ドーン', WHUMP: 'ドスン',
   'BLOCK!': 'ガキン', CLANG: 'ガキン', THUNK: 'ガッ', CRACK: 'バキッ', SNAP: 'ポキッ', KRAK: 'メキッ',
   'CRASH!!': 'ドカーン!!', 'KRA-KOOM!!': 'ズドン!!',
+  'GRRR!': 'ムカッ', 'HMPH!': 'フンッ', 'SNORT!': 'フンッ', 'GRR!': 'ムカッ', WHOOSH: 'ヒュン',
 };
 
 interface Style {
@@ -98,6 +101,8 @@ const STYLES: Record<ImpactKind, Style> = {
   break: { fill: ['#fff4dc', '#e9a54c'], outer: '#5e3112', ink: INK, size: 0.13, life: 0.9, shake: 0.05, burst: null, slant: 0.18, turn: 0.18, wobble: false, lines: 7 },
   // The stomach: soft lilac, small, wobbling up slowly.
   growl: { fill: ['#f7ecff', '#c79af7'], outer: '#55287f', ink: INK, size: 0.085, life: 1.8, shake: 0.0, burst: null, slant: 0.1, turn: 0.08, wobble: true, lines: 0 },
+  // An animal getting mad (GRRR!, SNORT!): hot red over a dark red edge, smaller than a hit, with a tremble of rage.
+  anger: { fill: ['#ffe2d6', '#ff4a2e'], outer: '#6e0a0a', ink: INK, size: 0.085, life: 1.2, shake: 0.05, burst: null, slant: 0.16, turn: 0.2, wobble: false, lines: 5 },
 };
 
 interface Live {
@@ -147,7 +152,7 @@ export function createImpactWords(world: World): { api: ImpactWordsApi; update(d
   };
 
   const live: Live[] = [];
-  const turnOf: Record<ImpactKind, number> = { strike: 0, heavy: 0, block: 0, crit: 0, break: 0, growl: 0 };
+  const turnOf: Record<ImpactKind, number> = { strike: 0, heavy: 0, block: 0, crit: 0, break: 0, growl: 0, anger: 0 };
   let flip = 1;
   let katakana = world.modes.has('katakana');
   if (katakana) void loadKana();
@@ -400,7 +405,7 @@ export function createImpactWords(world: World): { api: ImpactWordsApi; update(d
 
 /** The test key, until combat calls it: I shows the next kind of word over the nearest tree or creature. */
 const TEST_KEY = 'KeyP'; // (I tries the baked stretch, bakedMoves.ts TRY_KEYS: P, for "pow".)
-const TEST_ORDER: ImpactKind[] = ['strike', 'heavy', 'block', 'crit', 'break', 'growl'];
+const TEST_ORDER: ImpactKind[] = ['strike', 'heavy', 'block', 'crit', 'break', 'growl', 'anger'];
 const CREATURES = new Set(['Boar', 'Slime', 'Horned rabbit', 'Fish', 'Songbird']);
 
 /** The point to strike: the nearest creature (its middle, a little up), or the nearest tree's trunk at chest height, on the hero's side. */

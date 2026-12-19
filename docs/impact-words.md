@@ -29,6 +29,7 @@ each feature's api itself, not an object with `.api`).
 | `crit` | the blow that ends it, a weak spot | KRA-KOOM!!, WHAM!!, CRASH!! | ドカーン!! ズドン!! | orange on white, a spiked yellow burst, hardest shake, biggest |
 | `break` | a stick, a branch, a board breaking | CRACK, SNAP, KRAK | バキッ ポキッ メキッ | pale wood, brown edge, lines |
 | `growl` | the stomach (story-and-world.md) | GRRRMBLE..., GRRRWL... | グゥゥ… ぐうぅ… | small, lilac, wobbles up slowly, 1.8 s |
+| `anger` | an animal getting mad ([animal-combat.md](animal-combat.md)) | GRRR!, HMPH!, GRRR! (and SNORT! from the boar) | ムカッ ゴゴゴ | small, hot red, dark red edge, trembles, 1.2 s |
 
 The words are chosen by what happened, never at random: each kind takes its own list in turn (`wordFor(kind)`), so the
 first hit of a kind always gets the first word. Give the word by name when the event has one of its own (THUD for the
@@ -47,7 +48,7 @@ own would need `World` to give it the other features' api: add that to `features
 
 ## The test key
 
-Until combat calls it, **P** (on a touch screen, the **Pow** button) shows the next kind (strike, heavy, block, crit, break, growl, round again) over the
+Until combat calls it, **P** (on a touch screen, the **Pow** button) shows the next kind (strike, heavy, block, crit, break, growl, anger, round again) over the
 nearest creature (its middle, high up) or the nearest tree's trunk at chest height on the hero's side, within 30 m.
 I was free in `input.ts`. Remove the key, or move it behind `?lab`, once combat calls the words.
 
