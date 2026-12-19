@@ -36,8 +36,8 @@ interface Piece {
 /** The pieces, by hand: the foot of the face, the beam over the mouth, the row above it, the mass behind, the ends and the foot. */
 const PIECES: Piece[] = [
   // Standing either side of the mouth, just clear of the curtain of water.
-  { kind: 'pillar', seed: 13, scale: 1.0, across: -2.5, back: -0.1, up: 0, yaw: 0.3, wet: true },
-  { kind: 'pillar', seed: 14, scale: 1.05, across: 2.55, back: -0.1, up: 0, yaw: -0.4, wet: true },
+  { kind: 'pillar', seed: 13, scale: 1.0, across: -2.95, back: -0.1, up: 0, yaw: 0.3, wet: true },
+  { kind: 'pillar', seed: 14, scale: 1.05, across: 3.0, back: -0.1, up: 0, yaw: -0.4, wet: true },
   // Big rocks against the foot of the wall, either side of the pool (the owner liked the first outcrop, built of them).
   { kind: 'ledge', seed: 11, scale: 1.6, across: -7.4, back: 0.4, up: 0, yaw: 0.12 },
   { kind: 'ledge', seed: 12, scale: 1.25, across: -4.6, back: -0.6, up: 0, yaw: 0.9, wet: true },
@@ -150,7 +150,8 @@ function wallGeometry(): THREE.BufferGeometry {
       const [out, light, m] = faceOut(s, y);
       column.push([x + nx * out, y, foot + nz * out, light]);
       // The back of the mouth's hollow is open: the cave goes on from there (CAVE in outcropPlace.ts).
-      open.push(m > 0.9);
+      // (Wide: kept to the deepest part, the hollow's own sides showed inside the cave's entrance, pale with black edges.)
+      open.push(m > 0.35);
     }
     // Over the top: a rounded back of rock, mossy where it is level, rising behind the face into a hill over the cave.
     const [topOut] = faceOut(s, h);
@@ -466,6 +467,12 @@ export const outcropFeature: FeatureDef = {
     wall.receiveShadow = true;
     attachInkOutline(wall, 0.03, 0x1b1612);
     group.add(wall);
+    // The camera keeps off the wall as it is drawn, as well as the boxes of what is solid (raySplit.ts).
+    for (const tile of splitForRays(wall, 4)) {
+      tile.visible = false;
+      group.add(tile);
+      world.level.cameraSolids.push(tile);
+    }
 
     // ----- Solid: to walk into, and for the camera -----
     // The whole hill, but for the cave inside it (outcropPlace.ts CAVE): in strips half a metre deep, each run of
@@ -561,7 +568,8 @@ export const outcropFeature: FeatureDef = {
     void ivyMaterial().then((leaf) => {
       if (!leaf) return;
       const stones = [wall, ...group.children.filter((c): c is THREE.Mesh => (c as THREE.Mesh).isMesh && c.name.startsWith('Rock_'))];
-      group.add(growIvy(stones, leaf, { tries: 5500, seed: 3, size: [0.4, 0.8], cover: 0.3, patchScale: 0.85 }));
+      // (Not in the mouth: ivy grew on the hollow there and showed inside the cave.)
+      group.add(growIvy(stones, leaf, { tries: 5500, seed: 3, size: [0.4, 0.8], cover: 0.3, patchScale: 0.85, where: (p) => inCave(p.x, p.z) < -1.2 }));
     });
 
     // ----- Trees on its top, once the woods' models are in: the same trees, rooted on the rock -----

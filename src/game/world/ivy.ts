@@ -38,11 +38,13 @@ export interface IvyOptions {
   cover?: number;
   /** The way the surface faces, as its normal's height: only between these (no ivy on the underside of anything). */
   facing?: [number, number];
+  /** Only where this says yes (in a cave: where the daylight comes in). */
+  where?: (at: THREE.Vector3) => boolean;
 }
 
 /** Clumps of ivy over the surfaces of `on` (their geometry as placed now), in patches. */
 export function growIvy(on: THREE.Mesh[], material: THREE.Material, options: IvyOptions): THREE.Group {
-  const { tries, seed = 1, size = [0.35, 0.75], patchScale = 0.32, cover = 0.4, facing = [-0.25, 0.97] } = options;
+  const { tries, seed = 1, size = [0.35, 0.75], patchScale = 0.32, cover = 0.4, facing = [-0.25, 0.97], where } = options;
   let s = seed * 9973 + 7;
   const rand = () => (s = (s * 16807) % 2147483647) / 2147483647;
   // Every triangle of every surface, in the world, by area, so clumps fall evenly over them.
@@ -103,6 +105,7 @@ export function growIvy(on: THREE.Mesh[], material: THREE.Material, options: Ivy
     if (u + v > 1) [u, v] = [1 - u, 1 - v];
     at.copy(t.a).addScaledVector(new THREE.Vector3().subVectors(t.b, t.a), u).addScaledVector(new THREE.Vector3().subVectors(t.c, t.a), v);
     if (field(at) < 1 - 2 * cover) continue;
+    if (where && !where(at)) continue;
     // Flat on the stone, a little off it, turned any way about its normal.
     q.setFromUnitVectors(Z, t.n);
     spin.setFromAxisAngle(Z, rand() * Math.PI * 2);

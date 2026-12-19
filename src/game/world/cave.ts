@@ -4,6 +4,8 @@ import { unlitLight } from './daytime';
 import { CAVE_LINE, inCave, OUTCROP, SHAFT } from './outcropPlace';
 import { paintedStone } from './rocks/paintedStone';
 import { rockMaterial, setRockSkin } from './rocks/rockMaterial';
+import { splitForRays } from './raySplit';
+import { growIvy, ivyMaterial } from './ivy';
 
 /**
  * The cave inside the outcrop's hill (step 4 of docs/episodes-one-and-two.md; docs/outcrop.md): where the hero wakes,
@@ -170,6 +172,38 @@ export const caveFeature: FeatureDef = {
     beam.renderOrder = 6;
     beam.name = 'Cave_Beam';
     group.add(beam);
+
+    // ----- Plants where the daylight comes in: the house's ivy (ivy.ts), on walls and floor, near the mouth and the crack -----
+    const shaftFloor = new THREE.Vector3(SHAFT.x, 0, SHAFT.z);
+    void ivyMaterial().then((leaf) => {
+      if (!leaf) return;
+      const lit = (p: THREE.Vector3) => p.distanceTo(mouth) < 6.5 - 0.4 * p.y || Math.hypot(p.x - shaftFloor.x, p.z - shaftFloor.z) < 3.6 - 0.25 * p.y;
+      // On the walls; and on the floor, smaller and fewer (as large, they lay over it like a carpet).
+      group.add(growIvy([shell], leaf, { tries: 9000, seed: 5, size: [0.35, 0.7], cover: 0.42, patchScale: 0.9, facing: [-0.2, 0.9], where: lit }));
+      group.add(growIvy([shell], leaf, { tries: 2500, seed: 6, size: [0.18, 0.36], cover: 0.28, patchScale: 1.4, facing: [0.9, 1.01], where: lit }));
+    });
+
+    // ----- Walking: the floor at its own height (on the ground under it, the feet sank into it by its 6 cm) -----
+    const FLOOR = 0.06;
+    for (let z = OUTCROP.z - OUTCROP.depth; z < OUTCROP.z + 1; z += 0.5) {
+      let run: number | null = null;
+      for (let x = OUTCROP.x - OUTCROP.halfWidth; x <= OUTCROP.x + OUTCROP.halfWidth; x += 0.5) {
+        const inside = inCave(x + 0.25, z + 0.25) > -0.1 && z + 0.25 < OUTCROP.z;
+        if (inside && run === null) run = x;
+        if (!inside && run !== null) {
+          world.level.surfaces.push({ x0: run, x1: x, z0: z, z1: z + 0.5, y0: FLOOR, y1: FLOOR });
+          run = null;
+        }
+      }
+      if (run !== null) world.level.surfaces.push({ x0: run, x1: OUTCROP.x + OUTCROP.halfWidth, z0: z, z1: z + 0.5, y0: FLOOR, y1: FLOOR });
+    }
+
+    // ----- The camera keeps inside the rock that is seen, not only the boxes of what is solid -----
+    for (const tile of splitForRays(shell, 4)) {
+      tile.visible = false;
+      group.add(tile);
+      world.level.cameraSolids.push(tile);
+    }
 
     // A body may go past the thicket at the woods' edge into the cave (level.ts).
     world.level.beyond = (x, z) => inCave(x, z) > -0.3;

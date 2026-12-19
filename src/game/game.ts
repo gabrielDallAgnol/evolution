@@ -758,7 +758,7 @@ export function startGame(options: { awake?: boolean } = {}): void {
   // `?water` starts at the pool.
   if (query.has('water')) Object.assign(body, { x: -160.2, z: 1.2 });
   // `?cave` wakes in the cave inside the outcrop's hill (docs/outcrop.md): the opening of the game, to try.
-  if (query.has('cave')) Object.assign(body, { x: WAKE.x, z: WAKE.z });
+  if (query.has('cave')) Object.assign(body, { x: WAKE.x, z: WAKE.z, y: 0.06 }); // (on the cave's floor: cave.ts)
 
   // ----- Features: the parts of the game that add themselves (features.ts; the list is featureList.ts) -----
   const world: World = {

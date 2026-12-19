@@ -3,6 +3,7 @@ import { horizonFeature } from './world/horizon';
 import { smallLifeFeature } from './world/smallLife';
 import { outcropFeature } from './world/outcrop';
 import { caveFeature } from './world/cave';
+import { firefliesFeature } from './world/fireflies';
 import { impactWordsFeature } from './combat/impactWords';
 import { readerFeature } from './reader/reader';
 
@@ -19,4 +20,5 @@ export const FEATURES: readonly FeatureDef[] = [
   // (The cave before the outcrop: inside the cave it is "The cave", not "The falls".)
   caveFeature,
   outcropFeature,
+  firefliesFeature,
 ];

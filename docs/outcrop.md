@@ -94,6 +94,29 @@ to the chamber where the hero wakes. `?cave` starts the game there.
 Not done: the hero is lit inside as outside (his light is game.ts's); the waking itself (lying, getting up, the first
 lines, the reader in his pocket); the painted skin reads as a built tunnel inside (the Gemini cave-wall texture).
 
+## After the owner walked it (19 December 2026)
+
+- **Nearer the house**: the outcrop, the cave and the upper pool moved 14 m nearer it (`OUTCROP` x −173.5, z −27.5),
+  the stream shortened to match, and the way from the mouth to the house's door is kept clear of trees and anything
+  tall (`onCaveView`): coming out under the falls, the house is in view. (Moving the house would have moved the yard,
+  the track, saved houses and the checks.)
+- **Wider**: the mouth 2.8 m and 2.7 m high, the falls 3.2 m to cover it; no passage under 3.1 m across or 2.7 m high.
+  The narrow way past the waking chamber, which led nowhere and read as a door, is gone: the chamber ends there.
+- **Feet on the floor**: the cave's floor is 6 cm over the ground, and the hero stood on the ground under it, his feet
+  in it. The floor is now walked on at its own height (`level.surfaces`, in strips).
+- **The camera keeps off the rock as drawn** (the cave's shell and the outcrop's wall, cut into tiles for its rays),
+  not only off the boxes of what is solid: at the start it was inside the stone.
+- **Nothing through the stone at the entrance**: a fallen log of the woods lay through the cave's wall (fallen logs are
+  now kept out of the rock); the wall's own hollow showed round the entrance (the wall is opened wider and the cave
+  starts at the face); the wall's ivy grew in the mouth (kept out of it).
+- **The pool starts at the face**, a short bank down, not in under it: under it, the cave's floor ended at a drop into
+  its bed and the hero would not step off. `cave-walk.js` walks him out again.
+- **Plants inside**: the house's ivy where daylight comes in, on the walls near the mouth and round the crack, and
+  smaller on the floor under it.
+- **Fireflies** (`world/fireflies.ts`, feature `fireflies`): soft blinking lights that drift; in the cave always, outside
+  as the light goes, over both pools and in the woods between. Kept between 3 and 22 pixels across (by distance alone,
+  one by the lens filled the screen). `scripts/runs/fireflies.js` at `?hour=22`.
+
 ## What was tried
 
 1. **Built only of big rocks** (ledges, pillars, slabs): read as a pile of loaves with sky between them, and the water

@@ -12,7 +12,7 @@ import { UPPER_POOL } from './outcropPlace';
 /** Height of the water's surface: one level for the pool and the stream, so one mirror serves both. */
 export const WATER_Y = -0.12;
 /** The part of the land that is shaped. Nothing outside it is. */
-export const WET_LAND = { x0: -192, x1: -152, z0: -46, z1: 60 };
+export const WET_LAND = { x0: -192, x1: -152, z0: -32, z1: 60 };
 export const POOL = { x: -168, z: 2, rx: 6.6, rz: 5.8 };
 /** How far the bank slopes back from the waterline before the ground is level. */
 export const BANK = 1;
@@ -20,7 +20,7 @@ export const BANK = 1;
 /** The way the stream takes: x, z, and half its width. */
 const COURSE: Array<[number, number, number]> = [
   // (From the upper pool, under the falls: it used to come down from the thicket in the north.)
-  [UPPER_POOL.x, UPPER_POOL.z, 1.2], [-175, -33, 1.4], [-170, -26, 1.25], [-173, -14, 1.35], [-169, -4, 1.7],
+  [UPPER_POOL.x, UPPER_POOL.z, 1.2], [-171.5, -17, 1.3], [-173, -11, 1.35], [-169, -4, 1.7],
   [-168, 3, 2], [-171, 12, 1.6], [-174, 21, 1.35], [-168, 32, 1.4], [-171, 46, 1.4], [-167, 62, 1.6],
 ];
 

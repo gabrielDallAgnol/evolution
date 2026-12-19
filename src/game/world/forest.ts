@@ -8,7 +8,7 @@ import { Foliage, v } from './foliage';
 import type { BushPlace } from './food';
 import { plantGround } from './groundCover';
 import { landHeight, onWaterPath, POOL, shoreAt, streamLine, WATER_Y } from './land';
-import { inOutcrop } from './outcropPlace';
+import { inOutcrop, onCaveView } from './outcropPlace';
 import { rockMaterial } from './rocks/rockMaterial';
 import { makeRock } from './rocks/rocks';
 import type { RockKind } from './rocks/rockShape';
@@ -535,8 +535,9 @@ export function createForest(level: Level): Forest {
   const item = (x: number, z: number, yaw: number, scale: number, tint = new THREE.Color(1, 1, 1), squash = 1): Item => ({
     x,
     z,
-    // (In the outcrop's rock there is nothing: made of no size, so the luck the rest of the woods grow by is not moved.)
-    matrix: new THREE.Matrix4().compose(v(x, landHeight(x, z), z), new THREE.Quaternion().setFromAxisAngle(UP, yaw), inOutcrop(x, z, 0.3) ? v(0, 0, 0) : v(scale, scale * squash, scale)),
+    // (In the outcrop's rock there is nothing, nor anything tall on the way the house is seen from the cave's mouth: made
+    // of no size, so the luck the rest of the woods grow by is not moved.)
+    matrix: new THREE.Matrix4().compose(v(x, landHeight(x, z), z), new THREE.Quaternion().setFromAxisAngle(UP, yaw), inOutcrop(x, z, 0.3) || (scale > 0.7 && onCaveView(x, z)) ? v(0, 0, 0) : v(scale, scale * squash, scale)),
     color: tint,
   });
 
@@ -780,13 +781,14 @@ export function createForest(level: Level): Forest {
       return item(x, z, rand() * 6.3, s);
     });
   const fallen: Forest['fallen'] = solidSpots(16, 2.2).map(([x, z], i) => ({
-    species: i % 3 === 2 ? 'birch' : 'oak',
+    species: (i % 3 === 2 ? 'birch' : 'oak') as 'oak' | 'birch',
     x,
     z,
     yaw: rand() * 6.3,
     length: 1.9 + rand() * 1.2,
     radius: 0.2 + rand() * 0.12,
-  }));
+    // (None in the outcrop's rock: one lay through the cave's wall at its mouth. Taken out after its luck is drawn.)
+  })).filter((f) => !inOutcrop(f.x, f.z, f.length / 2 + 0.5));
 
   const fruitItems = (kind: BushPlace['kind']) => fruitBushes.filter((b) => b.kind === kind).map((b) => item(b.x, b.z, b.yaw, b.scale, new THREE.Color(kind === 'red' ? 0xe2f0c8 : 0xc9e2d2)));
   const ready = Promise.all([
