@@ -314,6 +314,11 @@ much of the recording as the body allows, and the crouch is allowed). A person w
 height band is still wanted, for how it looks and not for the rules; and a measure is missing (how far he lowers
 himself beyond what the reach asks), which is the next number to build before a height is called good.
 
+After the fourth round, run again and set beside the same baseline: every lab move baked without saving and the fuzz
+for seeds 1 to 4, line for line the same; `rules-vs-people.js` the same (with the fingers read, nothing new is inside
+anything). Lifting as recorded, whole (`bake-mixamo.js`, 7.23 s): 94 broken frames of 218 (inside 154, ground 12),
+60% at most: the recording as it is, with its hands in his thighs, which the warp now clears and a plain bake does not.
+
 Sitting down and standing up, given to an agent for 12 minutes (it took 40): not mended, nothing changed. What it
 found: both peaks are single frames a third of the way **between** two keys (2.50 s, the left shoulder 144%; 2.67 s,
 the right shoulder 286%), not at a key: the search moves each free hand 3 cm a step, separately at each of the four
