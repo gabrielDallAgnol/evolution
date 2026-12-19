@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { FeatureDef } from '../features';
 import { unlitLight } from './daytime';
 import { WATER_Y } from './land';
+import type { Water } from './water';
 import { FALLS, faceZ, inOutcrop, MOUTH, OUTCROP, UPPER_POOL } from './outcropPlace';
 import { rockMaterial, setRockSkin } from './rocks/rockMaterial';
 import { paintedStone } from './rocks/paintedStone';
@@ -234,10 +235,12 @@ function fallsGeometry(forward = 0, wide = 1): THREE.BufferGeometry {
  * a few seconds that turned the pattern round so the water seemed to climb). White where the water bends over the
  * lip and where it breaks up low down; thin and torn at the edges.
  */
-function fallsMaterial(time: { value: number }, front: boolean): THREE.ShaderMaterial {
+function fallsMaterial(time: { value: number }, front: boolean, through: Water['seeThrough']): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     uniforms: {
       uTime: time,
+      uBehind: through.behind,
+      uScreen: { value: through.screen },
       uUnlit: unlitLight,
       uDeep: { value: new THREE.Color(front ? 0x9ccfd0 : 0x4f8f95) },
       uMid: { value: new THREE.Color(front ? 0xc9e6e4 : 0x76afb2) },
@@ -249,10 +252,21 @@ function fallsMaterial(time: { value: number }, front: boolean): THREE.ShaderMat
     side: THREE.DoubleSide,
     vertexShader: /* glsl */ `
       varying vec2 vUv;
-      void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      varying vec3 vNormal;
+      varying vec3 vToEye;
+      void main() {
+        vUv = uv;
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vNormal = normalize(normalMatrix * normal);
+        vToEye = -mv.xyz;
+        gl_Position = projectionMatrix * mv;
+      }`,
     fragmentShader: /* glsl */ `
       uniform float uTime; uniform float uUnlit; uniform vec3 uDeep; uniform vec3 uMid; uniform vec3 uFoam; uniform float uFront;
+      uniform sampler2D uBehind; uniform vec2 uScreen;
       varying vec2 vUv;
+      varying vec3 vNormal;
+      varying vec3 vToEye;
       float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
         return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
@@ -264,18 +278,34 @@ function fallsMaterial(time: { value: number }, front: boolean): THREE.ShaderMat
         float streak = n(vec2(vUv.x * mix(9.0, 16.0, uFront), run)) * 0.6 + n(vec2(vUv.x * 31.0, run * 2.7 + 3.0)) * 0.4;
         float lip = 1.0 - smoothstep(0.15, 0.7, vUv.y);
         float low = smoothstep(2.8, 4.8, vUv.y);
-        // Painted: two flat tones and a white, more white over the lip and lower down where it breaks up.
         float whiteAt = mix(0.66, 0.5, max(lip, low));
-        vec3 c = mix(uDeep, uMid, step(0.46, streak));
-        c = mix(c, uFoam, step(whiteAt, streak));
-        c = mix(c, uFoam, lip * 0.6);
+        vec3 c;
+        if (uFront < 0.5) {
+          // The body of the falls is the pool's own water, falling: the rock seen through it, bent a little by the
+          // streaks, with the red taken out and the green-blue the pool gives back (water.ts), and the sky off it at
+          // a slant.
+          vec2 here = gl_FragCoord.xy / uScreen;
+          vec2 bend = vec2(n(vec2(vUv.x * 6.0, run * 1.4)) - 0.5, n(vec2(vUv.x * 5.0 + 7.0, run)) - 0.5) * 0.014;
+          vec3 behind = texture2D(uBehind, clamp(here + bend, 0.001, 0.999)).rgb;
+          vec3 water = behind * vec3(0.5, 0.78, 0.76) + vec3(0.04, 0.12, 0.11) * uUnlit;
+          float facing = abs(dot(normalize(vNormal), normalize(vToEye)));
+          water = mix(water, vec3(0.78, 0.86, 0.88) * uUnlit, 0.08 + 0.5 * pow(1.0 - facing, 3.0));
+          // The painted tones over it, lighter where the streaks are.
+          c = mix(water, mix(water, uMid * uUnlit, 0.5), step(0.46, streak));
+          c = mix(c, uFoam, step(whiteAt, streak) * 0.8);
+          c = mix(c, uFoam, lip * 0.55);
+        } else {
+          c = mix(uDeep, uMid, step(0.46, streak));
+          c = mix(c, uFoam, step(whiteAt, streak));
+          c = mix(c, uFoam, lip * 0.6);
+        }
         // Thin and torn at the edges, torn more lower down.
         float edge = smoothstep(0.0, 0.18, vUv.x) * smoothstep(1.0, 0.82, vUv.x);
         float torn = n(vec2(vUv.x * 7.0, run * 0.8 + 11.0));
-        float body = mix(0.82, 0.0, uFront) + mix(0.0, 0.92, uFront) * step(0.5 - 0.15 * low, streak);
+        float body = mix(0.96, 0.0, uFront) + mix(0.0, 0.92, uFront) * step(0.5 - 0.15 * low, streak);
         float alpha = body * edge * step(0.25 + 0.2 * low, edge * (0.55 + 0.7 * torn));
         if (alpha < 0.02) discard;
-        gl_FragColor = vec4(c * uUnlit, alpha);
+        gl_FragColor = vec4(uFront < 0.5 ? c : c * uUnlit, alpha);
       }`,
   });
 }
@@ -309,18 +339,39 @@ function foamMaterial(time: { value: number }): THREE.ShaderMaterial {
   });
 }
 
-/** A soft white blob, for the spray. */
-function sprayTexture(): THREE.Texture {
-  const c = document.createElement('canvas');
-  c.width = c.height = 64;
-  const g = c.getContext('2d')!;
-  const grad = g.createRadialGradient(32, 32, 2, 32, 32, 31);
-  grad.addColorStop(0, 'rgba(255,255,255,0.95)');
-  grad.addColorStop(0.55, 'rgba(255,255,255,0.55)');
-  grad.addColorStop(1, 'rgba(255,255,255,0)');
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 64, 64);
-  return new THREE.CanvasTexture(c);
+/**
+ * The mist where the falls come down: soft white veils that billow up from the water and thin away, as an anime
+ * paints the damp air round a fall. Each veil is one flat card turned to the eye, its edge soft and its body moving.
+ */
+function mistMaterial(time: { value: number }, seed: number): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: { uTime: time, uSeed: { value: seed }, uFade: { value: 0 }, uUnlit: unlitLight },
+    transparent: true,
+    depthWrite: false,
+    // (Turned to the game's camera; seen from another, as pictures from a command are, its back was culled.)
+    side: THREE.DoubleSide,
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: /* glsl */ `
+      uniform float uTime; uniform float uSeed; uniform float uFade; uniform float uUnlit;
+      varying vec2 vUv;
+      float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+      void main() {
+        vec2 p = vUv * 2.0 - 1.0;
+        // Soft at its edge, and lower down, where it comes out of the water.
+        float soft = smoothstep(1.0, 0.25, length(p * vec2(1.0, 1.2)));
+        vec2 q = p * 1.7 + vec2(uSeed * 3.7, uSeed * 1.3 - uTime * 0.28);
+        float billow = n(q) * 0.6 + n(q * 2.3 + 5.0) * 0.4;
+        float a = soft * smoothstep(0.3, 0.8, billow) * uFade;
+        // In two soft steps, as painted, not smooth smoke.
+        a = 0.26 * smoothstep(0.05, 0.12, a) + 0.18 * smoothstep(0.22, 0.32, a);
+        if (a < 0.01) discard;
+        gl_FragColor = vec4(vec3(0.94, 0.97, 0.97) * uUnlit, a);
+      }`,
+  });
 }
 
 export const outcropFeature: FeatureDef = {
@@ -378,42 +429,32 @@ export const outcropFeature: FeatureDef = {
 
     // ----- The falls -----
     const time = { value: 0 };
-    const falls = new THREE.Mesh(fallsGeometry(), fallsMaterial(time, false));
+    const falls = new THREE.Mesh(fallsGeometry(), fallsMaterial(time, false, world.water.seeThrough));
     falls.name = 'Falls';
-    falls.renderOrder = 2;
+    // (After the pool, which copies what is behind it just before it is drawn: the falls read that copy.)
+    falls.renderOrder = 3;
     // The white streaks, a hand's breadth in front of the body of the water and a little narrower.
-    const streaks = new THREE.Mesh(fallsGeometry(0.08, 0.92), fallsMaterial(time, true));
+    const streaks = new THREE.Mesh(fallsGeometry(0.08, 0.92), fallsMaterial(time, true, world.water.seeThrough));
     streaks.name = 'Falls_Streaks';
-    streaks.renderOrder = 3;
+    streaks.renderOrder = 4;
     group.add(falls, streaks);
     // The foam where they land.
     const foam = new THREE.Mesh(new THREE.PlaneGeometry(FALLS.width * 1.9, 2.2).rotateX(-Math.PI / 2), foamMaterial(time));
     foam.position.set(FALLS.x, WATER_Y + 0.02, FALLS.z + 1.2);
     foam.name = 'Falls_Foam';
-    foam.renderOrder = 4;
+    foam.renderOrder = 5;
     group.add(foam);
     // Where they land, and the spray that goes up from there.
     const landing = new THREE.Vector3(FALLS.x, WATER_Y, FALLS.z + 1.25);
-    const SPRAY = 36;
-    const sprayAt = new Float32Array(SPRAY * 3);
-    const sprayLife = new Float32Array(SPRAY).map(() => Math.random());
-    const sprayVel = Array.from({ length: SPRAY }, () => new THREE.Vector3());
-    const sprayGeometry = new THREE.BufferGeometry();
-    sprayGeometry.setAttribute('position', new THREE.BufferAttribute(sprayAt, 3));
-    const spray = new THREE.Points(
-      sprayGeometry,
-      new THREE.PointsMaterial({ map: sprayTexture(), size: 0.32, transparent: true, opacity: 0.38, depthWrite: false, color: 0xf2f6f5 })
-    );
-    spray.frustumCulled = false;
-    spray.name = 'Falls_Spray';
-    group.add(spray);
-    const restart = (i: number) => {
-      sprayLife[i] = 0;
-      sprayAt.set([landing.x + (Math.random() - 0.5) * FALLS.width * 1.3, landing.y + 0.05, landing.z + (Math.random() - 0.5) * 0.6], i * 3);
-      sprayVel[i].set((Math.random() - 0.5) * 0.8, 0.6 + Math.random() * 1.1, 0.3 + Math.random() * 0.9);
-    };
-    for (let i = 0; i < SPRAY; i++) restart(i);
-
+    // The mist: veils that rise from where the water lands, grow and thin away, one after another.
+    const MIST = 7;
+    const veils = Array.from({ length: MIST }, (_, i) => {
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mistMaterial(time, i * 1.37 + 0.4));
+      mesh.renderOrder = 6;
+      mesh.name = 'Falls_Mist';
+      group.add(mesh);
+      return { mesh, life: i / MIST, side: (i % 2 ? 1 : -1) * (0.3 + 0.5 * ((i * 0.61) % 1)), out: (i * 0.37) % 1 };
+    });
     // ----- Ivy over it, the house's own (ivy.ts): on the wall and the big rocks, in patches -----
     void ivyMaterial().then((leaf) => {
       if (!leaf) return;
@@ -462,18 +503,16 @@ export const outcropFeature: FeatureDef = {
       api: { group, falls, pieces: PIECES.length },
       update: ({ dt }) => {
         time.value += dt;
-        // The spray: up and out, slowing, gone in about a second.
-        for (let i = 0; i < SPRAY; i++) {
-          sprayLife[i] += dt * (0.8 + (i % 5) * 0.08);
-          if (sprayLife[i] >= 1) restart(i);
-          const v = sprayVel[i];
-          v.y -= 1.2 * dt;
-          v.multiplyScalar(1 - 1.4 * dt);
-          sprayAt[i * 3] += v.x * dt;
-          sprayAt[i * 3 + 1] += v.y * dt;
-          sprayAt[i * 3 + 2] += v.z * dt;
+        // The mist rises, grows and thins; each veil faces the eye.
+        for (const v of veils) {
+          v.life = (v.life + dt / 5.5) % 1;
+          const t = v.life;
+          const size = 1.6 + 2.2 * t;
+          v.mesh.position.set(landing.x + v.side * FALLS.width * 0.6, WATER_Y + 0.35 + 1.9 * t, landing.z - 0.2 + 0.9 * v.out + 0.5 * t);
+          v.mesh.scale.set(size * 1.25, size, 1);
+          v.mesh.quaternion.copy(world.camera.quaternion);
+          (v.mesh.material as THREE.ShaderMaterial).uniforms.uFade.value = Math.min(1, t * 5) * (1 - t) ** 1.5;
         }
-        sprayGeometry.attributes.position.needsUpdate = true;
         // The pool stirred where the water comes down.
         if (Math.random() < dt * 14) world.water.disturb(landing.x + (Math.random() - 0.5) * FALLS.width, landing.z + (Math.random() - 0.5) * 0.5, 0.3, 0.012);
         // Heard from the yard, faintly; a small fall, not the cliff's.

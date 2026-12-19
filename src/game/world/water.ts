@@ -31,6 +31,11 @@ export interface Water {
   swimmers: THREE.Object3D[];
   /** What the last frame did, for checks. */
   seen: { mirror: boolean; simulated: boolean };
+  /**
+   * What is seen through the water: the picture drawn so far, copied just before the water is drawn (`behind`, in the
+   * screen's own colours), and the screen's size. Other water drawn after it (the falls, outcrop.ts) reads the same.
+   */
+  seeThrough: { behind: { value: THREE.Texture }; screen: THREE.Vector2 };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -686,6 +691,7 @@ export function createWater(level: { group: THREE.Group }): Water {
     parts,
     swimmers: [],
     hideInMirror: [surface],
+    seeThrough: { behind, screen },
     onMirror: () => {},
     seen: { mirror: false, simulated: false },
     disturb: (x, z, radius, push) => {

@@ -71,3 +71,11 @@ Waist deep and more, the hero holds the hands up out of the water and a little o
 someone wading does, and they swing less (`keepHandsDry` in `game.ts`). Measured in the middle of the
 pool, 0.62 m deep: both hands 18 to 20 cm over the surface standing, never under it walking in.
 `npm run play -- run=scripts/runs/wade.js` wades in, prints depth and hand heights, and makes a contact sheet.
+
+## Other water that looks like this water (19 December 2026)
+
+`Water.seeThrough` gives the picture of what is behind the water, copied just before the surface is drawn, and the
+screen's size. Anything drawn after the surface (renderOrder above 2) can read it to look like the same water: the
+falls at the outcrop do (docs/outcrop.md). The pool, the stream and the upper pool are one system (`land.ts`: depth
+and flow at every point), so swimming, when it comes, is one rule for all of them: deep enough, and the hero swims.
+

@@ -30,6 +30,14 @@ falls over its middle into a shallow pool, and the cave's mouth behind the falls
 - **The falls** are two strips from the lip, out at about 1.2 m/s and falling freely, wider as they fall: behind, the
   body of the water, darker and slower; a hand's breadth in front, white streaks running down fast. White where the
   water bends over the lip and where it breaks up low; torn at the edges. A ring of churning foam where they land.
+  **The body is the pool's own water, falling**: it reads the same picture of what is behind it that the pool copies
+  just before it is drawn (`water.seeThrough`), bends it a little by the streaks, takes the red out and gives back the
+  pool's green-blue, with the sky off it at a slant. So the rock and the ivy show through it, as the bed shows through
+  the pool. (Drawn after the pool, renderOrder 3, so the copy is there.)
+- **The mist** where the falls come down: seven soft white veils, each one card turned to the eye, that billow up from
+  the water, grow and thin away over about five seconds, one after another; painted in two soft steps, not smoke.
+  (Drawn from both sides: turned to the game's camera, they were culled in pictures taken from another.) It took the
+  place of a spray of points: the owner wanted the damp air round a fall, not particles.
   **Their streaks run down at a steady speed**: at first the speed grew with the height, and after a few seconds that
   turned the pattern round, so the water seemed to climb (the owner saw it). As wide as the mouth and a
   little more (2.7 m): a curtain the hero walks out through. Spray goes up where they land, and the pool is stirred there.
