@@ -5,6 +5,7 @@ import { fetchAsset } from '../assets';
 import { giveWay, meet, placesOf, turnTo, type Contact, type Herd } from './herd';
 import { follow, Needs, type Wants } from './needs';
 import { blocked, moveBody, type Body, type Level } from '../world/level';
+import { hitHero, showAnger, Temper, TEMPERS } from '../combat/animalCombat';
 
 /**
  * The slime: one soft body and a face, moved by code (tools/blender/build_slime.py makes the model).
@@ -15,8 +16,8 @@ import { blocked, moveBody, type Body, type Level } from '../world/level';
  * The face is a mix of expressions, each eased in and out, with blinks and a gaze on top.
  *
  * `createSlimes` is the mind: it puts slimes in the woods and picks their acts. They wander, look
- * about and sleep; they notice the hero, follow at a little distance, and hop off when struck.
- * They do no harm yet: `lunge` is ready for when fighting is built, and nothing uses it in play.
+ * about and sleep; they notice the hero and follow at a little distance. Struck, a slime is angry (GRRR!): it
+ * hops after him and lunges, and a lunge that meets him staggers him. See docs/animal-combat.md.
  */
 
 export type SlimeAct = 'idle' | 'look' | 'hop' | 'notice' | 'happy' | 'lunge' | 'hurt' | 'sleep' | 'wake' | 'drink' | 'eat';
@@ -424,6 +425,10 @@ const FAR = 2.6;
 /** How far from home it will go. */
 const ROAM = 5;
 const TETHER = 13;
+/** Angry: it lunges from this far, a lunge takes this much of the hero's health (he has 100), and it waits this long between. */
+const LUNGES = 1.9;
+const HARM = 12;
+const BETWEEN = 2.2;
 
 interface Mind {
   slime: Slime;
@@ -439,6 +444,11 @@ interface Mind {
   needs: Needs | null;
   /** Held for the hero (Herd.hold). */
   held: 'waiting' | 'carried' | null;
+  temper: Temper;
+  /** This lunge has met him already (or missed). */
+  dealt: boolean;
+  /** Seconds before it lunges again. */
+  cool: number;
 }
 
 export function createSlimes(level: Level, middle: { x: number; z: number }, events: SlimeEvents, wants?: Wants): Herd<Slime> {
@@ -457,7 +467,7 @@ export function createSlimes(level: Level, middle: { x: number; z: number }, eve
       if (home.asleep) slime.play('sleep');
       level.group.add(slime.object);
       list.push(slime);
-      minds.push({ slime, home: at, wait: 1 + Math.random() * 2, aware: false, wary: 0, trust: 0, goal: null, hops: 0, held: null, needs: wants ? new Needs(wants, { reach: 0.3 * home.scale, radius: 0.27, low: 0.1, high: 0.3 }) : null });
+      minds.push({ slime, home: at, wait: 1 + Math.random() * 2, aware: false, wary: 0, trust: 0, goal: null, hops: 0, held: null, temper: new Temper(TEMPERS.slime), dealt: false, cool: 0, needs: wants ? new Needs(wants, { reach: 0.3 * home.scale, radius: 0.27, low: 0.1, high: 0.3 }) : null });
     }
   })();
 
@@ -470,7 +480,7 @@ export function createSlimes(level: Level, middle: { x: number; z: number }, eve
     slime.play('hop', reach);
   };
 
-  const think = (m: Mind, dt: number, hero: { x: number; y: number; z: number; vx: number; vz: number }) => {
+  const think = (m: Mind, dt: number, hero: { x: number; y: number; z: number; vx: number; vz: number; radius: number }) => {
     const { slime } = m;
     const [dx, dz] = [hero.x - slime.body.x, hero.z - slime.body.z];
     const distance = Math.hypot(dx, dz);
@@ -478,7 +488,32 @@ export function createSlimes(level: Level, middle: { x: number; z: number }, eve
     const toward = Math.atan2(dx, dz);
     m.wary = Math.max(0, m.wary - dt);
     m.wait -= dt;
+    m.cool = Math.max(0, m.cool - dt);
     m.needs?.tick(dt, slime.body);
+    m.temper.tick(dt, distance);
+
+    // In the air in a lunge: what it lands on is hit, once.
+    if (slime.act === 'lunge' && !m.dealt && slime.time > LEAPS.lunge!.up * 0.7 && distance < slime.body.radius + hero.radius + 0.15) {
+      m.dealt = true;
+      const far = distance || 1;
+      if (hitHero({ from: 'slime', x: hero.x, y: hero.y + 0.9, z: hero.z, dx: dx / far, dz: dz / far, harm: HARM, throws: false }) === 'hit') m.temper.landed();
+    }
+    if (m.temper.angry && slime.act !== 'sleep') {
+      m.aware = true;
+      m.needs?.cancel();
+      m.goal = null;
+      slime.mood = 'angry';
+      slime.gaze = eyesOn.set(hero.x, hero.y + 1.2, hero.z).clone();
+      if (slime.busy || distance > FORGET + 4) return;
+      slime.heading = toward;
+      if (distance < LUNGES && m.cool <= 0) {
+        if (Math.abs(turnTo(slime.yaw, toward)) > 0.3) return;
+        slime.play('lunge', clamp((distance - hero.radius) / (LEAPS.lunge!.length * slime.scale), 0.5, 1.3));
+        m.dealt = false;
+        m.cool = BETWEEN + Math.random() * 0.8;
+      } else if (distance >= LUNGES * 0.8) hopToward(m, hero.x, hero.z, clamp((distance - 1.2) / 0.62, 0.5, 1.4));
+      return;
+    }
 
     if (slime.act === 'sleep') {
       // Footsteps wake it: a run from further off than a walk.
@@ -616,8 +651,9 @@ export function createSlimes(level: Level, middle: { x: number; z: number }, eve
       const m = minds.find((one) => one.slime === slime)!;
       m.needs?.cancel();
       m.aware = true;
-      m.wary = 7;
       m.goal = null;
+      m.cool = Math.max(m.cool, 0.9); // (it gets its breath back before it comes at him)
+      if (m.temper.provoke()) showAnger({ x: slime.body.x, y: slime.body.y + 0.75 * slime.scale, z: slime.body.z });
     },
   };
 }
