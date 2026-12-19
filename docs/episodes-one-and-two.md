@@ -156,7 +156,7 @@ scripts made for the edge are gone (`edge-approach`, `fell-at-edge`, `cliff-edge
 ## Order of work
 
 1. ~~Remove the cliff and the valley; keep a horizon.~~ Done 19 December 2026.
-2. The rock material (painted triplanar, toon, ink) and the first scanned boulders. A rock lab to look at them.
+2. ~~The rock material and the first boulders, and a rock lab.~~ Done 19 December 2026, made in code and not scanned (the owner's choice): [rocks.md](rocks.md). The painted skins from Gemini are still to come.
 3. The outcrop, the small falls and the upper pool.
 4. The cave inside, the waking scene.
 5. The hoodie outfit on hero_base, clean and dirty (outfits are painted on the body).

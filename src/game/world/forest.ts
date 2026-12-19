@@ -7,7 +7,10 @@ import { farModel, farModelsReady } from '../creatures/farModel';
 import { Foliage, v } from './foliage';
 import type { BushPlace } from './food';
 import { plantGround } from './groundCover';
-import { landHeight, onWaterPath, POOL, shoreAt, streamLine } from './land';
+import { landHeight, onWaterPath, POOL, shoreAt, streamLine, WATER_Y } from './land';
+import { rockMaterial } from './rocks/rockMaterial';
+import { makeRock } from './rocks/rocks';
+import type { RockKind } from './rocks/rockShape';
 import { FOREST, HOME_X, HOUSE, landGeometry, TRACK, type Level, type TreeInstance, type TreeKind } from './level';
 
 /**
@@ -428,51 +431,6 @@ function litterGeometry(rand: () => number): THREE.BufferGeometry {
   return f.build();
 }
 
-/** A lumpy solid made of blobs: a bush, or a boulder with moss on top. Outlined like everything else. */
-function lumpModel(rand: () => number, blobs: Array<[number, number, number, number]>, low: number, high: number, rough: number): THREE.Mesh {
-  const pos: number[] = [];
-  const nrm: number[] = [];
-  const col: number[] = [];
-  const [cLow, cHigh] = [new THREE.Color(low), new THREE.Color(high)];
-  const c = new THREE.Color();
-  const p = new THREE.Vector3();
-  const top = Math.max(...blobs.map((b) => b[1] + b[3]));
-  for (const [bx, by, bz, r] of blobs) {
-    const ico = new THREE.IcosahedronGeometry(1, 2);
-    const src = ico.getAttribute('position');
-    const wave = [rand() * 6, rand() * 6, rand() * 6];
-    const first = pos.length / 3;
-    for (let i = 0; i < src.count; i++) {
-      p.fromBufferAttribute(src, i);
-      const bump = 1 + rough * (Math.sin(p.x * 5 + wave[0]) * Math.sin(p.y * 6 + wave[1]) + 0.6 * Math.sin(p.z * 9 + wave[2]) * Math.cos(p.x * 8));
-      p.multiplyScalar(r * bump);
-      pos.push(p.x + bx, Math.max(-0.05, p.y * 0.85 + by), p.z + bz);
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos.slice(first * 3), 3));
-    geo.computeVertexNormals();
-    const n = geo.getAttribute('normal');
-    for (let i = 0; i < n.count; i++) {
-      nrm.push(n.getX(i), n.getY(i), n.getZ(i));
-      // Painted in flat dabs, one tone a facet: light on top, dark underneath.
-      const face = first + Math.floor(i / 3) * 3;
-      const h = THREE.MathUtils.clamp(pos[face * 3 + 1] / top, 0, 1);
-      const dab = ((Math.sin(face * 12.9898) * 43758.5453) % 1) * 0.16;
-      c.copy(cLow).lerp(cHigh, THREE.MathUtils.clamp(h * 0.75 + n.getY(i - (i % 3)) * 0.25 + dab, 0, 1));
-      col.push(c.r, c.g, c.b);
-    }
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  geo.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
-  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  const mat = createToonMaterial({ rimStrength: 0.08 });
-  mat.vertexColors = true;
-  const mesh = new THREE.Mesh(geo, mat);
-  attachInkOutline(mesh, 0.016);
-  return mesh;
-}
-
 // ---------------------------------------------------------------------------------------------
 // The forest floor
 // ---------------------------------------------------------------------------------------------
@@ -728,18 +686,29 @@ export function createForest(level: Level): Forest {
     const bush = item(x, z, rand() * 6.3, 1.9 + rand() * 1.6, tinted([0xb4c4a4, 0xa2b498], 0.1));
     if (shoreAt(x, z) > 0.9) thicket.push(bush);
   }
+  /** The stones are in place (they wait for the far versions' simplifier). */
+  let rocksPlaced: Promise<void> = Promise.resolve();
   const block = (x: number, z: number, rx: number, rz: number, top: number) => level.blockers.push({ x0: x - rx, x1: x + rx, z0: z - rz, z1: z + rz, y0: 0, y1: top, round: (rx + rz) / 2 });
   {
     const bankStones: Item[] = [];
     const bankStone = (x: number, z: number, s: number) => {
       const shore = shoreAt(x, z);
       if (shore > 0.7 || shore < -0.9 || onWaterPath(x, z)) return;
-      const one = item(x, z, rand() * 6.3, s);
+      // (Flatter than they are wide, as stones worn by water are: full height, the hero kneeling to drink at the pool
+      // had a shin 5 cm into one, ?verify.)
+      const one = item(x, z, rand() * 6.3, s, undefined, 0.72);
       one.matrix.elements[13] -= 0.08 * s;
       bankStones.push(one);
       if (s > 0.4) level.blockers.push({ x0: x - 0.5 * s, x1: x + 0.5 * s, z0: z - 0.5 * s, z1: z + 0.5 * s, y0: -1, y1: landHeight(x, z) + 0.6 * s, round: 0.5 * s });
     };
-    const model = lumpModel(rand, [[0, 0.2, 0, 0.55], [0.42, 0.1, 0.16, 0.34]], 0x57564f, 0x8a9160, 0.06);
+    // The stones are rocks made in code (rocks/rockShape.ts, docs/rocks.md): a few shapes of each, shared out.
+    // (A material each: the forest's shader is added to a model's materials once per model, forestParts.)
+    const shapes = (kind: RockKind, seeds: number[], scale: number, fineness: number, paint: () => THREE.Material) =>
+      seeds.map((seed) => new THREE.Group().add(makeRock(kind, paint(), { seed, scale, fineness })));
+    // (The blob boulders they replace took six of the woods' luck: taken still, so everything after grows where it did.)
+    for (let i = 0; i < 6; i++) rand();
+    const dry = () => rockMaterial({ moss: 0.55 });
+    const wet = () => rockMaterial({ moss: 0.25, wetBelow: WATER_Y + 0.14 });
     const items = spots(46, (x, z) => !open(x, z, 1.6), 0.8).map(([x, z]) => {
       const s = 0.6 + rand() * 1.1;
       block(x, z, 0.5 * s, 0.5 * s, 0.6 * s);
@@ -756,8 +725,14 @@ export function createForest(level: Level): Forest {
       const a = rand() * 6.3;
       bankStone(POOL.x + Math.cos(a) * (POOL.rx + rand() * 0.9 - 0.4), POOL.z + Math.sin(a) * (POOL.rz + rand() * 0.9 - 0.4), 0.14 + rand() ** 2 * 0.65);
     }
-    items.push(...bankStones);
-    batches.push(new Batch(group, forestParts(model, 0), items, solidOptions));
+    // (The boulders were blobs of the size of `scale` 1 here: about 1.1 m across. A boulder is 2.2 m and a stone 0.65.)
+    const share = (models: THREE.Group[], all: Item[]) =>
+      models.forEach((model, k) => batches.push(new Batch(group, forestParts(model, 0), all.filter((_, i) => i % models.length === k), solidOptions)));
+    // (Once the simplifier is in, as for the trees: their far versions are made from it.)
+    rocksPlaced = farModelsReady.then(() => {
+      share(shapes('boulder', [1, 2, 3], 0.5, 0.75, dry), items);
+      share(shapes('stone', [1, 2], 1.4, 0.5, wet), bankStones);
+    });
   }
 
   // ----- Models: the trees, and the stumps, fallen trunks and saplings between them -----
@@ -820,6 +795,7 @@ export function createForest(level: Level): Forest {
     scatterModel('land/stump_oak.glb', 0, stumps(9)),
     scatterModel('land/stump_pine.glb', 0, stumps(7)),
     scatterModel('land/stump_birch.glb', 0, stumps(6)),
+    rocksPlaced,
   ]).then(() => undefined);
 
   const alone = new Map<TreeInstance, { root: THREE.Object3D; upper: THREE.Object3D }>();
