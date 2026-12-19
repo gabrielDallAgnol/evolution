@@ -24,6 +24,11 @@ export interface RockPaint {
   skinMetres?: number;
   /** Below this height the stone is wet (by water), in metres; -Infinity for none. */
   wetBelow?: number;
+  /**
+   * Inside a cave: how dark the stone is where no daylight comes in (0 black .. 1 as outside), and up to four places
+   * daylight does come in (a mouth, a crack in the roof), each with how far it reaches and how strong it is.
+   */
+  cave?: { dark: number; lights: Array<{ at: THREE.Vector3; reach: number; strength: number }> };
 }
 
 const PARS = /* glsl */ `
@@ -35,6 +40,10 @@ uniform sampler2D uSkin;
 uniform float uSkinOn;
 uniform float uSkinMetres;
 uniform float uWetBelow;
+uniform float uCaveOn;
+uniform float uCaveDark;
+uniform vec4 uCaveLights[4];
+uniform float uCaveStrength[4];
 float rockHash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float rockNoise(vec3 x) {
   vec3 i = floor(x), f = fract(x);
@@ -81,6 +90,15 @@ const COLOUR = /* glsl */ `
     // Wet by the water: darker.
     float wet = 1.0 - smoothstep(uWetBelow, uWetBelow + 0.25, p.y);
     diffuseColor.rgb *= 1.0 - 0.32 * wet;
+    // In a cave: dark, but for the daylight that comes in at a mouth or a crack.
+    if (uCaveOn > 0.5) {
+      float day = uCaveDark;
+      for (int i = 0; i < 4; i++) {
+        float near = 1.0 - smoothstep(0.0, uCaveLights[i].w, distance(p, uCaveLights[i].xyz));
+        day += uCaveStrength[i] * near * near;
+      }
+      diffuseColor.rgb *= min(day, 1.15);
+    }
   }
 `;
 
@@ -94,6 +112,10 @@ export function rockMaterial(paint: RockPaint = {}): THREE.MeshToonMaterial {
     uSkinOn: { value: paint.skin ? 1 : 0 },
     uSkinMetres: { value: paint.skinMetres ?? 3 },
     uWetBelow: { value: paint.wetBelow ?? -1e6 },
+    uCaveOn: { value: paint.cave ? 1 : 0 },
+    uCaveDark: { value: paint.cave?.dark ?? 1 },
+    uCaveLights: { value: [0, 1, 2, 3].map((i) => { const l = paint.cave?.lights[i]; return l ? new THREE.Vector4(l.at.x, l.at.y, l.at.z, l.reach) : new THREE.Vector4(0, -1000, 0, 1); }) },
+    uCaveStrength: { value: [0, 1, 2, 3].map((i) => paint.cave?.lights[i]?.strength ?? 0) },
   };
   material.userData.rock = uniforms;
   material.onBeforeCompile = (shader) => {

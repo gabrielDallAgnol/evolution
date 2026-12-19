@@ -101,6 +101,8 @@ export interface Level {
   shore?: (x: number, z: number) => number;
   /** Name of the place at a position, for the HUD. */
   placeName: (x: number, z: number) => string;
+  /** Places past the thicket at the woods' edge where a body may still go (the cave in the hill: outcrop.ts). */
+  beyond?: (x: number, z: number) => boolean;
 }
 
 /** The middle of the yard, across. */
@@ -541,7 +543,7 @@ export function moveBody(body: Body, level: Level, dt: number): void {
   // The thicket at the edge of the woods: a body goes round along it, not through.
   const [ox, oz] = [body.x - FOREST.x, body.z - FOREST.z];
   const out = Math.hypot(ox, oz);
-  if (out > WOODS_EDGE) {
+  if (out > WOODS_EDGE && !level.beyond?.(body.x, body.z)) {
     const [nx, nz] = [ox / out, oz / out];
     tryMove(FOREST.x + nx * WOODS_EDGE, FOREST.z + nz * WOODS_EDGE);
     const away = body.vx * nx + body.vz * nz;

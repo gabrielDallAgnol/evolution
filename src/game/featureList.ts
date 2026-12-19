@@ -2,6 +2,7 @@ import type { FeatureDef } from './features';
 import { horizonFeature } from './world/horizon';
 import { smallLifeFeature } from './world/smallLife';
 import { outcropFeature } from './world/outcrop';
+import { caveFeature } from './world/cave';
 import { impactWordsFeature } from './combat/impactWords';
 import { readerFeature } from './reader/reader';
 
@@ -15,5 +16,7 @@ export const FEATURES: readonly FeatureDef[] = [
   smallLifeFeature,
   impactWordsFeature,
   readerFeature,
+  // (The cave before the outcrop: inside the cave it is "The cave", not "The falls".)
+  caveFeature,
   outcropFeature,
 ];

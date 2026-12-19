@@ -48,6 +48,7 @@ import { CAMERA_DISTANCE, CAMERA_FOCUS_HEIGHT, CAMERA_FOV, FollowCamera, START_Y
 import { createForest } from './world/forest';
 import { happenings, makeFeatures, type Feature, type World } from './features';
 import { FEATURES } from './featureList';
+import { WAKE } from './world/outcropPlace';
 import { depthAt, restHeight, shoreAt, WATER_Y } from './world/land';
 import { createWater, wetGround } from './world/water';
 import { createWeather } from './world/weather';
@@ -756,6 +757,8 @@ export function startGame(options: { awake?: boolean } = {}): void {
   const body: Body = { ...level.spawn, vx: 0, vz: 0, radius: 0.22, height: 1.6, wades: 0.62 };
   // `?water` starts at the pool.
   if (query.has('water')) Object.assign(body, { x: -160.2, z: 1.2 });
+  // `?cave` wakes in the cave inside the outcrop's hill (docs/outcrop.md): the opening of the game, to try.
+  if (query.has('cave')) Object.assign(body, { x: WAKE.x, z: WAKE.z });
 
   // ----- Features: the parts of the game that add themselves (features.ts; the list is featureList.ts) -----
   const world: World = {

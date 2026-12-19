@@ -70,6 +70,30 @@ down its sides; an **open ring of foam** thrown up round the foot, boiling upwar
 the water **broken into patches** that are gone by the rim; the mist lighter. `scripts/runs/falls.js` takes the four
 views.
 
+## The cave inside (step 4, 19 December 2026)
+
+The outcrop is now a hill of rock 34 m deep, wooded on top, and the cave runs inside it from the mouth behind the falls
+to the chamber where the hero wakes. `?cave` starts the game there.
+
+- **Its line** (`CAVE` in `outcropPlace.ts`): the way in from the mouth, the wet chamber behind the falls, a low passage
+  (2 m), and the waking chamber (8 m across, 6 m high) under a crack of light. About 35 m from where he wakes to the falls.
+  `inCave(x, z)` says how far inside its floor a place is.
+- **The shell** (`world/cave.ts`, feature `cave`): one surface along the line, seen from inside, a flat floor 6 cm over the
+  ground (nearer, the forest floor showed through it) and an uneven arched roof, closed at the far end. Painted stone.
+- **Dark**, as the rock material's `cave` option: dark where no daylight comes, lit near the mouth and in a pool under
+  the crack. It takes no sun's shadows (the trees on the hill threw leaves onto its walls).
+- **The crack and its beam**: a bright opening in the roof and a cone of warm light down from it, with a little dust.
+- **The way in**: the back of the mouth's hollow in the wall is open (the wall's triangles there are left out).
+- **Solid**: the whole hill but the cave, in half-metre strips merged into runs (a box a cell was some 3,000 to test
+  each step); over the cave, rock from 40 cm under its roof up, for the camera only (from the roof itself, the camera
+  slipped into the rock over the mouth and saw the ink outline from inside).
+- **Past the woods' edge**: the cave goes beyond the thicket, so the level lets a body go there (`level.beyond`).
+- **Checks**: `scripts/runs/cave-walk.js` walks the hero out as a player would, from where he wakes, through every
+  chamber, the mouth and the falls into the pool; `scripts/runs/cave.js` takes pictures inside and of the hill.
+
+Not done: the hero is lit inside as outside (his light is game.ts's); the waking itself (lying, getting up, the first
+lines, the reader in his pocket); the painted skin reads as a built tunnel inside (the Gemini cave-wall texture).
+
 ## What was tried
 
 1. **Built only of big rocks** (ledges, pillars, slabs): read as a pile of loaves with sky between them, and the water

@@ -158,7 +158,7 @@ scripts made for the edge are gone (`edge-approach`, `fell-at-edge`, `cliff-edge
 1. ~~Remove the cliff and the valley; keep a horizon.~~ Done 19 December 2026.
 2. ~~The rock material and the first boulders, and a rock lab.~~ Done 19 December 2026, made in code and not scanned (the owner's choice): [rocks.md](rocks.md). The painted skins from Gemini are still to come.
 3. ~~The outcrop, the small falls and the upper pool.~~ Done 19 December 2026: [outcrop.md](outcrop.md). The falls are a curtain over the cave's mouth and the pool runs to the rock, so he wades out.
-4. The cave inside, the waking scene.
+4. ~~The cave inside~~, built 19 December 2026 (`?cave`; [outcrop.md](outcrop.md#the-cave-inside-step-4-19-december-2026)). The waking scene itself is next: lying, getting up, the first lines, the reader.
 5. The hoodie outfit on hero_base, clean and dirty (outfits are painted on the body).
 6. The reader: library, store, search with the embedding model. Levels and points. **Built 19 December 2026 without the model** (plain-word search): [reader.md](reader.md).
 7. Episode two: boar combat and the impact words.

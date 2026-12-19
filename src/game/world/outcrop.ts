@@ -3,13 +3,14 @@ import type { FeatureDef } from '../features';
 import { unlitLight } from './daytime';
 import { WATER_Y } from './land';
 import type { Water } from './water';
-import { FALLS, faceZ, inOutcrop, MOUTH, OUTCROP, UPPER_POOL } from './outcropPlace';
+import { CAVE_LINE, FALLS, faceZ, inCave, inOutcrop, MOUTH, OUTCROP, UPPER_POOL } from './outcropPlace';
 import { rockMaterial, setRockSkin } from './rocks/rockMaterial';
 import { paintedStone } from './rocks/paintedStone';
 import { growIvy, ivyMaterial } from './ivy';
 import { makeRock } from './rocks/rocks';
 import { attachInkOutline } from '../../engine3d/toonMaterial';
-import { mergeVertices, toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices, toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { splitForRays } from './raySplit';
 import type { RockKind } from './rocks/rockShape';
 import type { TreeKind } from './level';
 
@@ -99,7 +100,7 @@ function wallHeight(s: number): number {
  * metre thick, each in blocks a few metres wide stepping in and out, leaning back a little as it rises, and the mouth
  * cut back into it at its foot. Also how much light the place gets (1 open, less in joints and the mouth).
  */
-function faceOut(s: number, y: number): [number, number] {
+function faceOut(s: number, y: number): [number, number, number] {
   // Beds of uneven thickness, a little tilted and bent, so they do not read as planks.
   const level = y / 1.15 + 0.07 * s + 0.9 * noise2(s * 0.09, 1.3) + 0.35 * noise2(s * 0.3, y * 0.2 + 7);
   const bed = Math.floor(level);
@@ -121,7 +122,7 @@ function faceOut(s: number, y: number): [number, number] {
     out -= 2.6 * m;
     light *= 1 - 0.92 * m;
   }
-  return [out, light];
+  return [out, light, m];
 }
 
 /** The outcrop's wall as one surface: up the face, over the top and down the back, column by column across the crescent. */
@@ -132,6 +133,7 @@ function wallGeometry(): THREE.BufferGeometry {
   const index: number[] = [];
   let rows = 0;
   let cols = 0;
+  const holes: boolean[] = [];
   for (let s = -w; s <= w + 1e-6; s += 0.22) {
     cols++;
     const x = OUTCROP.x + s;
@@ -140,28 +142,37 @@ function wallGeometry(): THREE.BufferGeometry {
     const [nx, nz] = [-slope / Math.hypot(slope, 1), 1 / Math.hypot(slope, 1)];
     const h = wallHeight(s);
     const column: Array<[number, number, number, number]> = [];
+    const open: boolean[] = [];
     // Up the face (a little below the ground to start, so there is no gap at the foot).
     const faceRows = 44;
     for (let k = 0; k <= faceRows; k++) {
       const y = -0.3 + ((h + 0.3) * k) / faceRows;
-      const [out, light] = faceOut(s, y);
+      const [out, light, m] = faceOut(s, y);
       column.push([x + nx * out, y, foot + nz * out, light]);
+      // The back of the mouth's hollow is open: the cave goes on from there (CAVE in outcropPlace.ts).
+      open.push(m > 0.9);
     }
-    // Over the top: a rounded back of rock, mossy where it is level.
+    // Over the top: a rounded back of rock, mossy where it is level, rising behind the face into a hill over the cave.
     const [topOut] = faceOut(s, h);
-    const topRows = 16;
+    const topRows = 34;
+    const hill = Math.min(1, h / OUTCROP.height);
     for (let k = 1; k <= topRows; k++) {
       const t = k / topRows;
       const back = topOut - 0.4 - t * OUTCROP.depth;
-      const y = h + (0.35 + 0.6 * noise2(s * 0.4, t * 3)) * Math.sin(Math.PI * Math.min(1, t * 1.3)) * Math.min(1, h / 2) - 0.6 * t * t * h * 0.5;
+      const swell = (0.35 + 0.6 * noise2(s * 0.4, t * 9)) * Math.sin(Math.PI * Math.min(1, t * 6)) * Math.min(1, h / 2);
+      const rise = 3.4 * smoothstep(0.03, 0.3, t) * (1 - smoothstep(0.82, 1, t)) * hill + (noise2(s * 0.25, t * 6) - 0.5) * 0.9 * hill;
+      const y = h + swell + rise - 0.6 * smoothstep(0.85, 1, t) * h;
       column.push([x + nx * back, y, foot + nz * back, 0.95]);
+      open.push(false);
     }
     // Down the back, into the ground.
     const last = column[column.length - 1];
     for (let k = 1; k <= 6; k++) {
       const t = k / 6;
       column.push([last[0] - nx * t * 1.2, last[1] * (1 - t) - 0.4 * t, last[2] - nz * t * 1.2, 0.8]);
+      open.push(false);
     }
+    holes.push(...open);
     rows = column.length;
     for (const [px, py, pz, light] of column) {
       position.push(px, py, pz);
@@ -172,6 +183,7 @@ function wallGeometry(): THREE.BufferGeometry {
     for (let r = 0; r < rows - 1; r++) {
       const a = c * rows + r;
       const b = (c + 1) * rows + r;
+      if (holes[a] && holes[a + 1] && holes[b] && holes[b + 1]) continue;
       // (Facing out: across, then up, is counter-clockwise from in front. The other way round it faced into the rock and drew black.)
       index.push(a, b, a + 1, a + 1, b, b + 1);
     }
@@ -456,12 +468,40 @@ export const outcropFeature: FeatureDef = {
     group.add(wall);
 
     // ----- Solid: to walk into, and for the camera -----
+    // The whole hill, but for the cave inside it (outcropPlace.ts CAVE): in strips half a metre deep, each run of
+    // solid cells across a strip one box, so walking stays cheap (a box a cell was some 3,000 to test each step).
+    // Over the cave, the rock above its roof is solid for the camera, so it stays inside.
     const solid: THREE.BufferGeometry[] = [];
-    for (let x = OUTCROP.x - OUTCROP.halfWidth - 1; x < OUTCROP.x + OUTCROP.halfWidth + 1; x += 1) {
-      const front = Math.max(faceZ(x), faceZ(x + 1)) + 0.35;
-      const back = OUTCROP.z - OUTCROP.depth;
-      world.level.blockers.push({ x0: x, x1: x + 1, z0: back, z1: front, y0: -1, y1: OUTCROP.height });
-      solid.push(new THREE.BoxGeometry(1, OUTCROP.height, front - back).translate(x + 0.5, OUTCROP.height / 2, (front + back) / 2));
+    const CELL = 0.5;
+    const back = OUTCROP.z - OUTCROP.depth;
+    const [left, right] = [OUTCROP.x - OUTCROP.halfWidth - 1, OUTCROP.x + OUTCROP.halfWidth + 1];
+    const roofAt = (x: number, z: number) => {
+      let best = CAVE_LINE[0];
+      for (const p of CAVE_LINE) if (Math.hypot(p.x - x, p.z - z) < Math.hypot(best.x - x, best.z - z)) best = p;
+      return best.roof;
+    };
+    for (let z = back; z < OUTCROP.z + 4; z += CELL) {
+      let run: number | null = null;
+      const close = (x: number) => {
+        if (run === null) return;
+        world.level.blockers.push({ x0: run, x1: x, z0: z, z1: z + CELL, y0: -1, y1: OUTCROP.height });
+        solid.push(new THREE.BoxGeometry(x - run, OUTCROP.height + 4, CELL).translate((run + x) / 2, (OUTCROP.height + 4) / 2 - 0.5, z + CELL / 2));
+        run = null;
+      };
+      for (let x = left; x < right; x += CELL) {
+        const [cx, cz] = [x + CELL / 2, z + CELL / 2];
+        const rock = cz < faceZ(cx) + 0.35 && inCave(cx, cz) < 0.3;
+        if (rock && run === null) run = x;
+        if (!rock) close(x);
+        // Over the cave: rock above its roof, for the camera only.
+        if (inCave(cx, cz) >= 0.3) {
+          const roof = roofAt(cx, cz);
+          // (From 40 cm under the roof: from the roof itself, the camera slipped into the rock over the mouth, where the
+          // roof dips lower, and saw the ink outline from inside, black.)
+          solid.push(new THREE.BoxGeometry(CELL, 12, CELL).translate(cx, roof - 0.4 + 6, cz));
+        }
+      }
+      close(right);
     }
     // The rocks at the foot that stand out in front of the face are solid by their own size (a little inside it).
     for (const rock of group.children.filter((c) => c.name.startsWith('Rock_'))) {
@@ -470,12 +510,16 @@ export const outcropFeature: FeatureDef = {
       if (box.max.z < faceZ(rock.position.x) + 0.3) continue;
       world.level.blockers.push({ x0: box.min.x, x1: box.max.x, z0: box.min.z, z1: box.max.z, y0: -1, y1: box.max.y });
     }
-    for (const box of solid) {
-      const mesh = new THREE.Mesh(box, new THREE.MeshBasicMaterial());
-      mesh.visible = false;
-      mesh.name = 'Outcrop_Solid';
-      group.add(mesh);
-      world.level.cameraSolids.push(mesh);
+    {
+      const merged = new THREE.Mesh(mergeGeometries(solid), new THREE.MeshBasicMaterial());
+      merged.name = 'Outcrop_Solid';
+      // (In tiles, so the camera's rays test only the few they cross: raySplit.ts.)
+      for (const tile of splitForRays(merged, 6)) {
+        tile.visible = false;
+        group.add(tile);
+        world.level.cameraSolids.push(tile);
+      }
+      merged.geometry.dispose();
     }
 
     // ----- The falls -----
@@ -528,6 +572,15 @@ export const outcropFeature: FeatureDef = {
       { kind: 'tree_oak_b', across: 3.2, back: 6.8, scale: 0.9, yaw: 4.0 },
       { kind: 'tree_pine_b', across: 7.4, back: 5.2, scale: 1.0, yaw: 0.9 },
       { kind: 'tree_oak_a', across: 10.4, back: 3.6, scale: 0.7, yaw: 3.2 },
+      // Further back, the woods on the hill over the cave.
+      { kind: 'tree_oak_b', across: -8.0, back: 12.0, scale: 1.0, yaw: 0.3 },
+      { kind: 'tree_pine_a', across: 1.5, back: 13.5, scale: 1.1, yaw: 2.6 },
+      { kind: 'tree_birch_a', across: 8.5, back: 11.0, scale: 0.9, yaw: 1.7 },
+      { kind: 'tree_oak_a', across: -4.0, back: 18.0, scale: 1.1, yaw: 5.1 },
+      { kind: 'tree_pine_b', across: 6.0, back: 19.5, scale: 1.0, yaw: 0.8 },
+      { kind: 'tree_oak_b', across: -9.5, back: 23.0, scale: 0.95, yaw: 3.9 },
+      { kind: 'tree_pine_a', across: 2.5, back: 25.0, scale: 1.05, yaw: 1.1 },
+      { kind: 'tree_birch_a', across: 9.0, back: 26.0, scale: 0.85, yaw: 4.4 },
     ];
     const down = new THREE.Raycaster();
     void world.forest.ready.then(() => {
