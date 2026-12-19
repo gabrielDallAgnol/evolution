@@ -17,8 +17,10 @@ const name = q.get('name') ?? file;
 const cap = +(q.get('cap') ?? 0.8);
 const fps = 30;
 const { createGlbLoader } = await import('/src/engine3d/glbLoader.ts');
-const gltf = await createGlbLoader().parseAsync(await (await fetch(`/evolution-3d/mixamo/${body}/${file}.glb`)).arrayBuffer(), '');
-const clip = gltf.animations.find((a) => a.name === q.get('clip')) ?? gltf.animations[0];
+// `gait=walk` or `gait=run` takes the body's own walk or run (public/assets/hero/clips/<body>.glb) instead of a file.
+const url = q.has('gait') ? `/assets/hero/clips/${body}.glb` : `/evolution-3d/mixamo/${body}/${file}.glb`;
+const gltf = await createGlbLoader().parseAsync(await (await fetch(url)).arrayBuffer(), '');
+const clip = gltf.animations.find((a) => a.name === (q.get('clip') ?? q.get('gait'))) ?? gltf.animations[0];
 const from = +(q.get('from') ?? 0);
 const to = Math.min(clip.duration, +(q.get('to') ?? clip.duration));
 // Every bone the recording turns, and the hips' place: sampled at 30 a second, as a bake keeps them.
