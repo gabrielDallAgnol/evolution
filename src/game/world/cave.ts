@@ -57,7 +57,8 @@ function shellGeometry(): THREE.BufferGeometry {
         y = 0.06 + Math.pow(s, 0.8) * p.roof * lump;
       } else {
         // The floor: flat, out to the walls.
-        across = c * p.half * 0.98;
+        // (Out under the walls: to the walls' feet only, the forest floor showed through the gap as a green strip.)
+        across = c * p.half * 1.3;
         // (6 cm over the ground, no less: nearer, the forest floor under the hill showed through it in patches.)
         y = 0.06 + 0.012 * (noise(p.x * 3, p.z * 3, c) - 0.5);
       }

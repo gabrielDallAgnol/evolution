@@ -674,7 +674,9 @@ export function createForest(level: Level): Forest {
       for (let i = 0; i < 120; i++) {
         const [a, r] = [i * 2.4, 0.28 * Math.sqrt(i)];
         const [px, pz] = [x + Math.cos(a) * r, z + Math.sin(a) * r];
-        if (shoreAt(px, pz) < 1.5 || onWaterPath(px, pz) || Math.abs(pz - TRACK.z) < 1.7 && px > HOME_X || level.trees.some((t) => Math.hypot(t.x - px, t.z - pz) < t.radius + 1.15)) continue;
+        // (Nor on the way the house is seen from the cave, nor in the outcrop: a bush there is drawn at no size, and its
+        // berries were left hanging in the air over the grass.)
+        if (shoreAt(px, pz) < 1.5 || onWaterPath(px, pz) || onCaveView(px, pz, 1.2) || inOutcrop(px, pz, 1.2) || Math.abs(pz - TRACK.z) < 1.7 && px > HOME_X || level.trees.some((t) => Math.hypot(t.x - px, t.z - pz) < t.radius + 1.15)) continue;
         fruitBushes.push({ x: px, z: pz, scale: 0.82 + luck() * 0.3, yaw: luck() * 6.3, kind: fruitBushes.length % 5 < 3 ? 'red' : 'blue' });
         break;
       }
