@@ -29,15 +29,8 @@ for (let n = 0; n * (1 / fps) <= to + 1e-6; n++) frames.push(ip.flatMap((i) => [
 const rec = { bones, frames, duration: (frames.length - 1) / fps, cap: +(q.get('cap') ?? 0.7) };
 // Where the hand is through the recording: the touch is where the palm is lowest and slowest.
 const skeleton = rig.mesh.skeleton.bones;
-const slot = bones.map((n) => skeleton.find((b) => b.name === n));
-const hips = skeleton.find((b) => /Hips$/.test(b.name));
 const palmAt = (n) => {
-  const f = frames[n];
-  rig.solve(rig.standing); // (every bone back where it stands: a solve moves the shoulders, and the frame would be read with them there)
-  hips.position.set(f[0], f[1], f[2]);
-  slot.forEach((b, i) => b && b.quaternion.fromArray(f, 3 + i * 4));
-  rig.root.updateMatrixWorld(true);
-  rig.wayFromBones();
+  rig.putFrame(bones, frames[n]);
   return rig.palm(k).at.clone();
 };
 const path = frames.map((_, n) => palmAt(n));

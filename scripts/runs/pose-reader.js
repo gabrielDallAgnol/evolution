@@ -15,19 +15,11 @@ const gltf = await createGlbLoader().parseAsync(await (await fetch(url)).arrayBu
 const clip = gltf.animations.find((a) => a.name === (q.get('clip') ?? q.get('gait'))) ?? gltf.animations[0];
 const skeleton = rig.mesh.skeleton.bones;
 const byName = (n) => skeleton.find((b) => b.name === n || b.name.replace(/^mixamorig:?/, '') === n.replace(/^mixamorig:?/, ''));
-const tracks = clip.tracks.filter((t) => t.name.endsWith('.quaternion') || t.name.endsWith('Hips.position'));
-const bound = tracks.map((t) => [byName(t.name.split('.')[0]), t.name.endsWith('.position'), t.createInterpolant()]);
-// The hips' place in the recording is on the body's rest: keep the rig's ground under it as bakeFrom does.
-const set = (t) => {
-  rig.solve(rig.standing); // (every bone back where it stands: the solve before moved the shoulders, and this frame would be read with them there)
-  for (const [bone, isPos, f] of bound) {
-    if (!bone) continue;
-    const v = f.evaluate(t);
-    if (isPos) bone.position.set(v[0], v[1], v[2]);
-    else bone.quaternion.set(v[0], v[1], v[2], v[3]);
-  }
-  rig.root.updateMatrixWorld(true);
-};
+const turns = clip.tracks.filter((t) => t.name.endsWith('.quaternion'));
+const names = turns.map((t) => t.name.split('.')[0]);
+const ip = [clip.tracks.find((t) => t.name.endsWith('Hips.position')), ...turns].map((t) => t.createInterpolant());
+// A frame put on the bones the one way (PoseRig.putFrame: every bone back where it stands first).
+const set = (t) => rig.putFrame(names, ip.flatMap((i) => [...i.evaluate(t)]));
 const SKIP = /Shoulder|Hand(Thumb|Index|Middle|Ring|Pinky)|ToeBase_End|HeadTop|_end/;
 const watched = skeleton.filter((b) => !SKIP.test(b.name));
 const ends = ['LeftHand', 'RightHand', 'LeftFoot', 'RightFoot', 'LeftToeBase', 'RightToeBase', 'Head'];

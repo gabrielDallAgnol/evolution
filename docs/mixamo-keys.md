@@ -359,6 +359,33 @@ walk, run, idle, the axe, the slime, stretch as written in index.json or easier)
 4 (1 clean; 2 to 4 the forearm and hand 2.2 to 2.4 cm in the belly or thigh, as before), and
 `scripts/runs/rules-vs-people.js` (one rule past: the back's side bend, 62°, above). Sitting down's 286% is not mended.
 
+## Two ranges for each rule (19 December 2026, evening)
+
+Widening the ranges to what people do was right for judging a recording, and wrong for the lab's search, which then
+chose the new room: sitting down went from 122% to 286% and the log lift 4 frames off balance. So there are now two:
+
+- `AXES`: what a person can do, with ranges that widen with the joint beside them (`flexed`). Recordings are judged by
+  these: `bakeFrom`, `warp` (its fits and its bake), and `rules-vs-people.js`.
+- `SEARCH_AXES`: what the lab's search may choose, the ranges as they were before this work (nod -50, back 50 and 30
+  to the side, elbow turned in -35, wrist 72, hip behind 20, hip turned in -25, heel 60), and none widen. Every move made
+  by the search, and its bake, is judged by these.
+
+`PoseRig.ranges` says which ('search' unless a recording is being judged). How a lean is split between the pelvis and the
+back no longer uses the back's range: it is `BACK_SHARE` (-20 to 50°), as before, in `solve`, `readPose` and the measure.
+
+Measured, every lab move baked without saving, beside what `index.json` holds from their last bake: the log lift back to
+0 broken frames and 78% (4 off balance with one range); sitting down and standing up 143% (286% with one range, 122%
+before any of this: the rest is the straight arm's "turned out" fading, a fix of how it is measured, not a range: the
+search finds the left elbow turned in 46° where it found 41°, as it rocks back, already over its cap); the slime 84%
+(82); the rest as written or easier. `__POSE__.fuzz(110, s)`, s = 1 to 4: as before this work (1 clean). People against
+the rules: one past, the back's side bend at 62° (above). The warp at 5 and 30 cm: 21 and 12 broken frames of 97 (23 and
+12 before), the palm exact at the touch in both.
+
+**One way to put a recorded frame on the bones**: `PoseRig.putFrame(names, frame, next, u)`. It puts every bone back
+where it stands first, then the frame, then reads the joints' ways and the wrists. Four places had set bones by hand and
+each had the same leak; `bakeFrom`, `warp`, `pose-reader.js`, `rules-vs-people.js` (which still had it), `warp-lift.js`
+and `fit-twice.js` (but for its `&asbefore`, which shows the leak on purpose) now use it.
+
 ## Did the lab need remaking for the new body?
 
 Asked by the owner. What it measures from the body is hero_base's: the shapes a limb may not enter (from his skin),

@@ -6,6 +6,8 @@
 // `&files=lift_heavy,push` for others in evolution-3d/mixamo/<body>/ (the body's walk and run are always in).
 for (let i = 0; i < 100 && !window.__POSE__; i++) await new Promise((r) => setTimeout(r, 100));
 const rig = window.__POSE__.rig;
+// People are judged against what a person can do, not the search's narrower ranges (PoseRig.ranges).
+rig.ranges = 'person';
 const q = new URLSearchParams(location.search);
 const body = q.get('body') ?? 'hero_base';
 const { createGlbLoader } = await import('/src/engine3d/glbLoader.ts');
@@ -20,15 +22,12 @@ const byName = (n) => skeleton.find((b) => b.name.replace(/^mixamorig:?/, '') ==
 const seen = {};
 const inside = {};
 for (const [file, clip] of clips) {
-  const bound = clip.tracks.filter((t) => t.name.endsWith('.quaternion') || t.name.endsWith('Hips.position')).map((t) => [byName(t.name.split('.')[0]), t.name.endsWith('.position'), t.createInterpolant()]);
+  const turns = clip.tracks.filter((t) => t.name.endsWith('.quaternion'));
+  const names = turns.map((t) => t.name.split('.')[0]);
+  const ip = [clip.tracks.find((t) => t.name.endsWith('Hips.position')), ...turns].map((t) => t.createInterpolant());
   for (let t = 0; t <= clip.duration + 1e-6; t += 0.1) {
-    for (const [bone, isPos, f] of bound) {
-      if (!bone) continue;
-      const v = f.evaluate(t);
-      if (isPos) bone.position.set(v[0], v[1], v[2]); else bone.quaternion.set(v[0], v[1], v[2], v[3]);
-    }
-    rig.root.updateMatrixWorld(true);
-    rig.wayFromBones();
+    // (PoseRig.putFrame: every bone back where it stands first; this read had the leak too.)
+    rig.putFrame(names, ip.flatMap((i) => [...i.evaluate(t)]));
     const r = rig.measure(rig.readPose());
     for (const j of r.joints) {
       for (const m of j.note.matchAll(/([a-z() ]+?) (-?[\d.]+)° \(most (-?[\d.]+)°\)/g)) {

@@ -113,6 +113,28 @@ export const AXES = {
 } as const;
 type Axis = readonly [number, number, number, number];
 
+/**
+ * The ranges the lab's search may choose from, narrower than what a person can do (`AXES`). `AXES` was widened to what
+ * Mixamo's people do (docs/mixamo-keys.md), which is right for judging a recording; but given that room, the search
+ * chose it: sitting down went from 122% to 286% (an arm back over his head as he rocks back) and the log lift off
+ * balance (a deeper stoop). So the search, and every move made by it, keeps the ranges it was made under, and
+ * recordings, and moves bent from them, are judged against a person's (`PoseRig.ranges`).
+ */
+export const SEARCH_AXES: Record<keyof typeof AXES, Axis> = {
+  ...AXES,
+  headNod: [-50, -5, 15, 45],
+  spineBend: [-20, -3, 20, 50],
+  spineSide: [-30, -4, 4, 30],
+  shoulderTurn: [-35, -10, 25, 90],
+  wristBend: [0, 0, 15, BODY_LIMITS.wristDeg],
+  hipForward: [-20, -5, 95, 125],
+  hipTurn: [-25, -6, 14, 50],
+  heelUp: [0, 0, 20, 60],
+};
+
+/** How far the back takes its share of a lean, either way, in degrees: how a lean is split, not a limit. */
+const BACK_SHARE = [-20, 50] as const;
+
 export const RANGE = { shoulderBackRaised: 15, shoulderAcrossBehind: 10, hipForwardStraight: 90 } as const;
 
 /** How far from at ease a turn is: 0 in the band, 1 at the end of the range, more past it. */
@@ -402,6 +424,11 @@ export class PoseRig {
   private readonly bones = new Map<string, THREE.Object3D>();
   private readonly bind: Array<{ bone: THREE.Object3D; p: V3; q: THREE.Quaternion }> = [];
   /** Each thigh's turn from the pelvis in the bind pose, and its line there in the pelvis's frame (for the hip's turn). */
+  /**
+   * Which ranges the rules judge by: 'search' (SEARCH_AXES, the default: the lab's search and the moves it makes) or
+   * 'person' (AXES: a recording, and a move bent from one).
+   */
+  ranges: 'search' | 'person' = 'search';
   private readonly thighBind: Array<{ rel: THREE.Quaternion; line: V3 }> = [];
   /** The pelvis's turn in the world in the bind pose: the frame (x his left, y up, z ahead) the hip's angles are read in. */
   private pelvisBind = new THREE.Quaternion();
@@ -724,6 +751,30 @@ export class PoseRig {
   }
 
   /**
+   * Put a frame of a recording on the bones: the one way to do it. `frame` (and `next`, blended by `u`) is as a bake
+   * keeps it: the hips' place, then each of `names`' turns. Every bone is first put back where it stands, or a bone
+   * the recording does not turn, and the shoulders a solve moves toward a far hand (up to 6 cm), stay where the last
+   * pose left them: four places set bones by hand, and all four had that leak (a fit gave three answers; the round trip
+   * read Lifting's hand 5.7 cm off). Then the ways the joints point and the wrists are read (`wayFromBones`).
+   */
+  putFrame(names: readonly string[], frame: readonly number[], next: readonly number[] = frame, u = 0): void {
+    this.solve(this.standing);
+    const hips = this.bones.get('Hips')!;
+    hips.position.set(frame[0] + (next[0] - frame[0]) * u, frame[1] + (next[1] - frame[1]) * u, frame[2] + (next[2] - frame[2]) * u);
+    const qa = new THREE.Quaternion();
+    const qb = new THREE.Quaternion();
+    names.forEach((name, k) => {
+      const bone = this.bones.get(name.replace(/^mixamorig:?/, ''));
+      if (!bone) return;
+      qa.fromArray(frame, 3 + k * 4);
+      qb.fromArray(next, 3 + k * 4);
+      bone.quaternion.copy(qa).slerp(qb, u);
+    });
+    this.root.updateMatrixWorld(true);
+    this.wayFromBones();
+  }
+
+  /**
    * The pose the bones are in now, said the lab's way: for a body whose bones were set by hand (a frame of a
    * recording from Mixamo). `solve` of what this returns puts the body back as it was, but for what a pose cannot
    * say (the collarbones, the turn of the hand on a hanging foot, a finger spread or rolled: only its curl is read).
@@ -755,9 +806,9 @@ export class PoseRig {
     p.sideCurl = -sp.z - p.side * SPINE_SIDE_SHARE;
     // pelvis forward = lean - shared, back forward = shared + curl, shared = clamp(lean * SPINE_SHARE).
     let lean = pel.x / (1 - SPINE_SHARE);
-    for (let n = 0; n < 4; n++) lean = pel.x + clamp(lean * SPINE_SHARE, AXES.spineBend[0] * RAD, AXES.spineBend[3] * RAD);
+    for (let n = 0; n < 4; n++) lean = pel.x + clamp(lean * SPINE_SHARE, BACK_SHARE[0] * RAD, BACK_SHARE[1] * RAD);
     p.lean = lean;
-    p.curl = sp.x - clamp(lean * SPINE_SHARE, AXES.spineBend[0] * RAD, AXES.spineBend[3] * RAD);
+    p.curl = sp.x - clamp(lean * SPINE_SHARE, BACK_SHARE[0] * RAD, BACK_SHARE[1] * RAD);
     p.turn = hd.y;
     p.nod = hd.x;
     p.tilt = -hd.z;
@@ -928,7 +979,7 @@ export class PoseRig {
     const turn = (y: number, x: number, z: number) =>
       new THREE.Quaternion().setFromAxisAngle(Y, y).multiply(new THREE.Quaternion().setFromAxisAngle(X, x)).multiply(new THREE.Quaternion().setFromAxisAngle(Z, -z));
     // Of a lean the back takes its share and the pelvis the rest; the back can round further by itself (`curl`).
-    const shared = clamp(p.lean * SPINE_SHARE, AXES.spineBend[0] * RAD, AXES.spineBend[3] * RAD);
+    const shared = clamp(p.lean * SPINE_SHARE, BACK_SHARE[0] * RAD, BACK_SHARE[1] * RAD);
     const spineLean = shared + p.curl;
     const hips = this.bones.get('Hips')!;
     hips.position.copy(hips.parent!.worldToLocal(p.hips.clone()));
@@ -1451,16 +1502,19 @@ export class PoseRig {
       return Math.atan2(axis.dot(new THREE.Vector3().crossVectors(flatA, flatB)), flatA.dot(flatB)) * DEG;
     };
 
+    const AX = this.ranges === 'person' ? AXES : SEARCH_AXES;
+    // (A person's ranges widen with the joint beside them; the search's do not: see SEARCH_AXES.)
+    const widen = this.ranges === 'person' ? 1 : 0;
     add('neck', at('Neck'), pull(at('Neck'), [head]), STRENGTH.neck, [
-      ['nod', p.nod * DEG, AXES.headNod],
-      ['tilt', p.tilt * DEG, AXES.headTilt],
-      ['turn', p.turn * DEG, AXES.headTurn],
+      ['nod', p.nod * DEG, AX.headNod],
+      ['tilt', p.tilt * DEG, AX.headTilt],
+      ['turn', p.turn * DEG, AX.headTurn],
     ]);
-    const spineLean = (clamp(p.lean * SPINE_SHARE, AXES.spineBend[0] * RAD, AXES.spineBend[3] * RAD) + p.curl) * DEG;
+    const spineLean = (clamp(p.lean * SPINE_SHARE, BACK_SHARE[0] * RAD, BACK_SHARE[1] * RAD) + p.curl) * DEG;
     add('back', at('Spine'), pull(at('Spine'), [belly, chest, head, ...armLumps(0), ...armLumps(1)]), STRENGTH.back, [
-      ['bent', spineLean, AXES.spineBend],
-      ['to the side', (p.side * SPINE_SIDE_SHARE + (p.sideCurl ?? 0)) * DEG, AXES.spineSide],
-      ['twisted', p.twist * DEG, AXES.spineTwist],
+      ['bent', spineLean, AX.spineBend],
+      ['to the side', (p.side * SPINE_SIDE_SHARE + (p.sideCurl ?? 0)) * DEG, AX.spineSide],
+      ['twisted', p.twist * DEG, AX.spineTwist],
     ]);
 
     const chestBack = this.bones.get('Spine2')!.getWorldQuaternion(new THREE.Quaternion()).invert();
@@ -1484,21 +1538,21 @@ export class PoseRig {
       const elbowBent = 180 - inner(shoulder, elbow, wrist);
       const turnedArm = about(reach, byItself, this.arms[k].way) * OUT[k] * clamp((elbowBent - 5) / 20, 0, 1);
       add(`${side} shoulder`, shoulder, pull(shoulder, armLumps(k)), STRENGTH.shoulder, [
-        ['elbow turned out', turnedArm, AXES.shoulderTurn],
-        ['reached forward (cm)', this.reached[k] * 100, AXES.shoulderReach],
-        ['lifted', Math.acos(clamp(-d.y, -1, 1)) * DEG, AXES.shoulderLift, 180],
-        ['back', back, AXES.shoulderBack, lerp(AXES.shoulderBack[3], RANGE.shoulderBackRaised, clamp(d.y, 0, 1))],
-        ['across', across, AXES.shoulderAcross, lerp(RANGE.shoulderAcrossBehind, AXES.shoulderAcross[3], clamp(d.z / 0.3, 0, 1))],
+        ['elbow turned out', turnedArm, AX.shoulderTurn],
+        ['reached forward (cm)', this.reached[k] * 100, AX.shoulderReach],
+        ['lifted', Math.acos(clamp(-d.y, -1, 1)) * DEG, AX.shoulderLift, 180],
+        ['back', back, AX.shoulderBack, lerp(AX.shoulderBack[3], RANGE.shoulderBackRaised, clamp(d.y, 0, 1))],
+        ['across', across, AX.shoulderAcross, lerp(RANGE.shoulderAcrossBehind, AX.shoulderAcross[3], clamp(d.z / 0.3, 0, 1))],
       ]);
       // (The lift is scored against a range set past straight up, so that overhead is hard and not refused.)
       const lifted = joints[joints.length - 1];
-      lifted.used = Math.max(away(Math.acos(clamp(-d.y, -1, 1)) * DEG, AXES.shoulderLift), away(back, AXES.shoulderBack, lerp(AXES.shoulderBack[3], RANGE.shoulderBackRaised, clamp(d.y, 0, 1))), away(across, AXES.shoulderAcross, lerp(RANGE.shoulderAcrossBehind, AXES.shoulderAcross[3], clamp(d.z / 0.3, 0, 1))), away(turnedArm, AXES.shoulderTurn), away(this.reached[k] * 100, AXES.shoulderReach));
+      lifted.used = Math.max(away(Math.acos(clamp(-d.y, -1, 1)) * DEG, AX.shoulderLift), away(back, AX.shoulderBack, lerp(AX.shoulderBack[3], RANGE.shoulderBackRaised, clamp(d.y, 0, 1))), away(across, AX.shoulderAcross, lerp(RANGE.shoulderAcrossBehind, AX.shoulderAcross[3], clamp(d.z / 0.3, 0, 1))), away(turnedArm, AX.shoulderTurn), away(this.reached[k] * 100, AX.shoulderReach));
       lifted.stress = Math.max(lifted.effort, lifted.used);
 
-      add(`${side} elbow`, elbow, pull(elbow, [arm[k].fore, arm[k].hand, arm[k].load]), STRENGTH.elbow, [['bent', 180 - inner(shoulder, elbow, wrist), AXES.elbowBend]]);
+      add(`${side} elbow`, elbow, pull(elbow, [arm[k].fore, arm[k].hand, arm[k].load]), STRENGTH.elbow, [['bent', 180 - inner(shoulder, elbow, wrist), AX.elbowBend]]);
       add(`${side} wrist`, wrist, pull(wrist, [arm[k].hand, arm[k].load]), STRENGTH.wrist, [
-        ['bent', this.bent[k] * DEG, AXES.wristBend],
-        ['forearm rolled', this.rolled[k] * DEG * OUT[k], AXES.forearmRoll],
+        ['bent', this.bent[k] * DEG, AX.wristBend],
+        ['forearm rolled', this.rolled[k] * DEG * OUT[k], AX.forearmRoll],
       ]);
       if (p.pinned && !p.hang[k] && this.miss.hand[k] > 0.008 + hair / 2) broken.push({ rule: 'reach', text: `reach: the ${side} hand cannot stay where it is held (${(this.miss.hand[k] * 100).toFixed(0)} cm short)`, excess: 0.1 + this.miss.hand[k] / 0.05 });
 
@@ -1529,21 +1583,21 @@ export class PoseRig {
       const turned = new THREE.Euler().setFromQuaternion(inFront, 'XZY').y * DEG * OUT[k];
       const hipFlex = Math.atan2(t.z, -t.y) * DEG;
       add(`${side} hip`, hip, carried ? onHip : pull(hip, Object.values(leg[k])), STRENGTH.hip, [
-        ['forward', Math.atan2(t.z, -t.y) * DEG, AXES.hipForward, lerp(RANGE.hipForwardStraight, AXES.hipForward[3], clamp(bent / 60, 0, 1))],
-        ['out', Math.asin(clamp(t.x * OUT[k], -1, 1)) * DEG, flexed(AXES.hipOut, hipFlex / 90, [0, 30])],
-        ['turned out', turned, flexed(AXES.hipTurn, hipFlex / 90, [15, 20])],
+        ['forward', Math.atan2(t.z, -t.y) * DEG, AX.hipForward, lerp(RANGE.hipForwardStraight, AX.hipForward[3], clamp(bent / 60, 0, 1))],
+        ['out', Math.asin(clamp(t.x * OUT[k], -1, 1)) * DEG, flexed(AX.hipOut, widen * (hipFlex / 90), [0, 30])],
+        ['turned out', turned, flexed(AX.hipTurn, widen * (hipFlex / 90), [15, 20])],
       ]);
       // Knee: how far it folds, and how far the foot is turned from where the knee points.
       const shin = ankle.clone().sub(knee).normalize();
       const twist = -about(shin, this.legs[k].way, at(`${s}ToeBase`).sub(ankle)) * OUT[k] * clamp((bent - 5) / 20, 0, 1);
       add(`${side} knee`, knee, planted ? force * lever(knee) : kneeDown[k] ? 0 : pull(knee, [leg[k].shin, leg[k].foot]), STRENGTH.knee, [
-        ['bent', bent, AXES.kneeBend],
-        ['foot turned out from the knee', twist, flexed(AXES.kneeTwist, bent / 90, [20, 20])],
+        ['bent', bent, AX.kneeBend],
+        ['foot turned out from the knee', twist, flexed(AX.kneeTwist, widen * (bent / 90), [20, 20])],
       ]);
       // Ankle: the shin over the foot.
       add(`${side} ankle`, ankle, planted ? force * lever(ankle) : pull(ankle, [leg[k].foot]), STRENGTH.ankle, [
-        ['shin over the foot', this.ankleRest[k] - this.shinToFoot(s), flexed(AXES.ankleUp, bent / 60, [0, 10])],
-        ['heel raised', planted ? Math.max(0, p.heel[k]) * DEG : 0, AXES.heelUp],
+        ['shin over the foot', this.ankleRest[k] - this.shinToFoot(s), flexed(AX.ankleUp, widen * (bent / 60), [0, 10])],
+        ['heel raised', planted ? Math.max(0, p.heel[k]) * DEG : 0, AX.heelUp],
       ]);
       if (this.miss.foot[k] > 0.008 + hair / 2) broken.push({ rule: 'reach', text: `reach: the ${side} leg is at full stretch, its foot ${(this.miss.foot[k] * 100).toFixed(0)} cm from where it stands`, excess: 0.1 + this.miss.foot[k] / 0.05 });
     });

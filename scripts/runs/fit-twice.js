@@ -27,8 +27,8 @@ const hips = skeleton.find((b) => /Hips$/.test(b.name));
 const tKey = +(q.get('t') ?? 1.5);
 const setBones = (n) => {
   const f = frames[n];
-  // (As warp's own read does since the fix; `&asbefore` leaves the last solve's shoulders, to see the leak in the read.)
-  if (!q.has('asbefore')) rig.solve(rig.standing);
+  // As warp's own read does (PoseRig.putFrame); `&asbefore` leaves the last solve's shoulders, to see the leak in the read.
+  if (!q.has('asbefore')) return rig.putFrame(bones, f);
   hips.position.set(f[0], f[1], f[2]);
   slot.forEach((b, i) => b && b.quaternion.fromArray(f, 3 + i * 4));
   rig.root.updateMatrixWorld(true);

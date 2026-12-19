@@ -790,28 +790,13 @@ export async function startPoseLab(): Promise<void> {
      * (a recording from Mixamo: scripts/runs/bake-mixamo.js).
      */
     bakeFrom: (name: string, move: { bones: string[]; frames: number[][]; duration: number; speed: number; cap: number; loop?: boolean; skip?: string[] }, fps = 30) => {
-      const skeleton = rig.mesh.skeleton.bones;
-      const slot = move.bones.map((n) => skeleton.find((b) => b.name === n) ?? null);
-      const hips = skeleton.find((b) => /Hips$/.test(b.name))!;
-      const qa = new THREE.Quaternion();
-      const qb = new THREE.Quaternion();
       const looping = move.loop ?? true;
       const posed = (t: number) => {
         const last = move.frames.length - 1;
         const f = looping ? ((((t / move.duration) % 1) + 1) % 1) * move.frames.length : Math.min(1, Math.max(0, t / move.duration)) * last;
         const [a, b] = looping ? [move.frames[Math.floor(f) % move.frames.length], move.frames[(Math.floor(f) + 1) % move.frames.length]] : [move.frames[Math.floor(f)], move.frames[Math.min(last, Math.floor(f) + 1)]];
         const u = f - Math.floor(f);
-        // (Every bone back where it stands first: see `recorded` in warp.)
-        rig.solve(rig.standing);
-        hips.position.set(a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u);
-        slot.forEach((bone, k) => {
-          if (!bone) return;
-          qa.fromArray(a, 3 + k * 4);
-          qb.fromArray(b, 3 + k * 4);
-          bone.quaternion.copy(qa).slerp(qb, u);
-        });
-        rig.root.updateMatrixWorld(true);
-        rig.wayFromBones();
+        rig.putFrame(move.bones, a, b, u);
       };
       posedMoves.set(name, () => ({
         duration: move.duration,
@@ -824,7 +809,14 @@ export async function startPoseLab(): Promise<void> {
         at: (t: number) => (posed(t), { q: rig.readPose(), held: null, offset: new THREE.Vector3(), key: name }),
         posed,
       }));
-      return bake(name, fps);
+      // A recording is judged against what a person can do (PoseRig.ranges).
+      const wasRanges = rig.ranges;
+      rig.ranges = 'person';
+      try {
+        return bake(name, fps);
+      } finally {
+        rig.ranges = wasRanges;
+      }
     },
     /**
      * A recording bent onto a thing (docs/mixamo-keys.md, step 3): motion warping. Every frame of `rec` (as
@@ -843,12 +835,7 @@ export async function startPoseLab(): Promise<void> {
      * and the most stressed joint) and `cleared` (which hands were moved out of him, when and how far).
      */
     warp: (name: string, rec: { bones: string[]; frames: number[][]; duration: number; cap: number }, keys: Array<{ t: number; palms: Array<[number, [number, number, number]]>; through?: boolean }>, fps = 30, onlyFit = false) => {
-      const skeleton = rig.mesh.skeleton.bones;
-      const slot = rec.bones.map((n) => skeleton.find((b) => b.name === n) ?? null);
-      const hipsBone = skeleton.find((b) => /Hips$/.test(b.name))!;
       const chest = rig.bone('Spine2');
-      const qa = new THREE.Quaternion();
-      const qb = new THREE.Quaternion();
       /** Which way a forearm lies, elbow to wrist, as the bones are now. */
       const forearm = (k: number) => rig.at(`${k ? 'Right' : 'Left'}Hand`).sub(rig.at(`${k ? 'Right' : 'Left'}ForeArm`)).normalize();
       /**
@@ -860,18 +847,8 @@ export async function startPoseLab(): Promise<void> {
         const f = Math.min(1, Math.max(0, t / rec.duration)) * last;
         const [a, b] = [rec.frames[Math.floor(f)], rec.frames[Math.min(last, Math.floor(f) + 1)]];
         const u = f - Math.floor(f);
-        // (Every bone back where it stands first: a solve moves the shoulders toward a far hand, up to 6 cm, and
-        // the next recorded frame was read with them where the last pose solved had left them. A fit then depended
-        // on what had been fitted before it.)
-        rig.solve(rig.standing);
-        hipsBone.position.set(a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u);
-        slot.forEach((bone, k) => {
-          if (!bone) return;
-          qa.fromArray(a, 3 + k * 4);
-          qb.fromArray(b, 3 + k * 4);
-          bone.quaternion.copy(qa).slerp(qb, u);
-        });
-        rig.root.updateMatrixWorld(true);
+        // (PoseRig.putFrame puts every bone back first: without it a fit depended on what had been fitted before it.)
+        rig.putFrame(rec.bones, a, b, u);
         const q = rig.readPose();
         const chestWas = chest.matrixWorld.clone();
         rig.solve(q);
@@ -977,6 +954,9 @@ export async function startPoseLab(): Promise<void> {
       // another height than the recording's, and charged as a change from the recorded crouch he stayed down.
       const wasBold = bold;
       bold = true;
+      // A recording, and what is bent from it, is fitted and judged against what a person can do (PoseRig.ranges).
+      const wasRanges = rig.ranges;
+      rig.ranges = 'person';
       for (const key of timed) {
         const r = recorded(key.t).q;
         const start = clonePose(r);
@@ -1038,7 +1018,10 @@ export async function startPoseLab(): Promise<void> {
       bold = wasBold;
       // (Only the fits: for choosing where the thing is before the whole move is made. Each fit's palm miss in cm, and
       // the most stress and the rules it breaks.)
-      if (onlyFit) return { fits: fits.map((f) => `${f.t.toFixed(2)} s: ${f.note}`), score: fits.map((f) => f.score) };
+      if (onlyFit) {
+        rig.ranges = wasRanges;
+        return { fits: fits.map((f) => `${f.t.toFixed(2)} s: ${f.note}`), score: fits.map((f) => f.score) };
+      }
       // The differences over time: none before the first key and after the last, unless a key is there; from one key
       // to the next, eased in and out.
       const zero = (() => {
@@ -1095,6 +1078,7 @@ export async function startPoseLab(): Promise<void> {
       // (A recording has no things of its own, as a loop has none: the lab's log and shelf are put away for it.)
       posedMoves.set(name, () => ({ duration: rec.duration, loop: false, cap: rec.cap, skip: [], speed: 0, at: (t: number) => ((propsNow = {}), { q: at(t), held: null, offset: new THREE.Vector3(), key: name }) }));
       const baked = bake(name, fps);
+      rig.ranges = wasRanges;
       return { ...baked, fits: fits.map((f) => `${f.t.toFixed(2)} s: ${f.note}`), score: fits.map((f) => f.score), cleared };
     },
     /** Show a move at a time through it, loops included: `__POSE__.show('walk', 0.3)`. */
