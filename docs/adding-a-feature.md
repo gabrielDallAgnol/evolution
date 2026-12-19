@@ -72,6 +72,7 @@ rest of the game goes on.
 |---|---|
 | `horizon` (the mountains) | `src/game/world/horizon.ts` |
 | `smallLife` (butterflies, dragonflies, falling leaves) | `src/game/world/smallLife.ts` |
+| `impactWords` (drawn manga sound effects over hits; [impact-words.md](impact-words.md)) | `src/game/combat/impactWords.ts` |
 
 The camera moved out of `game.ts` too, into `src/game/hero/followCamera.ts`, but it is not a feature: the hero's
 movement needs it every frame.

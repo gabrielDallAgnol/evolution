@@ -1,6 +1,7 @@
 import type { FeatureDef } from './features';
 import { horizonFeature } from './world/horizon';
 import { smallLifeFeature } from './world/smallLife';
+import { impactWordsFeature } from './combat/impactWords';
 
 /**
  * Every feature in the game, in the order they are made and updated each frame (features.ts).
@@ -10,4 +11,5 @@ import { smallLifeFeature } from './world/smallLife';
 export const FEATURES: readonly FeatureDef[] = [
   horizonFeature,
   smallLifeFeature,
+  impactWordsFeature,
 ];
