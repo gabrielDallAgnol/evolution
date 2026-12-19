@@ -4,8 +4,8 @@ import { unlitLight } from './daytime';
 import { WATER_Y } from './land';
 import type { Water } from './water';
 import { CAVE_LINE, FALLS, faceZ, inCave, inOutcrop, MOUTH, OUTCROP, UPPER_POOL } from './outcropPlace';
-import { rockMaterial, setRockSkin } from './rocks/rockMaterial';
-import { paintedStone } from './rocks/paintedStone';
+import { rockMaterial } from './rocks/rockMaterial';
+import { wearStoneSkin } from './rocks/skins';
 import { growIvy, ivyMaterial } from './ivy';
 import { makeRock } from './rocks/rocks';
 import { attachInkOutline } from '../../engine3d/toonMaterial';
@@ -449,8 +449,9 @@ export const outcropFeature: FeatureDef = {
     // Painted stone on it all (paintedStone.ts, until the Gemini skins come: the same slot, rocks.md).
     const dry = rockMaterial({ moss: 0.75 });
     const wet = rockMaterial({ moss: 0.35, wetBelow: 2.4 });
-    setRockSkin(dry, paintedStone(1), 3.2);
-    setRockSkin(wet, paintedStone(1), 3.2);
+    // (The skins: drawn by Gemini when there, else drawn in code. rocks/skins.ts, docs/gemini-art-brief.md.)
+    wearStoneSkin(dry, 'cliff', 3.2);
+    wearStoneSkin(wet, 'wet');
     for (const p of PIECES) {
       const rock = makeRock(p.kind, p.wet ? wet : dry, { seed: p.seed, scale: p.scale });
       rock.position.copy(placeOf(p));
@@ -460,7 +461,7 @@ export const outcropFeature: FeatureDef = {
 
     // ----- The wall, with the mouth cut into it (closed for now: the solid below goes across it) -----
     const wallPaint = rockMaterial({ moss: 0.8, wetBelow: 1.0 });
-    setRockSkin(wallPaint, paintedStone(2), 7);
+    wearStoneSkin(wallPaint, 'cliff');
     const wall = new THREE.Mesh(wallGeometry(), wallPaint);
     wall.name = 'Outcrop_Wall';
     wall.castShadow = true;

@@ -56,6 +56,9 @@ both ways (each block's details have their own luck, so the nine copies drawn fo
 `__ROCK__.skin('painted', 3.5)`. The outcrop wears it. Small and regular, it read as a built wall: blocks must be big
 and uneven, and laid large (7 m to a tile on a wall).
 
+**Skins drawn by Gemini** (`rocks/skins.ts`): one per kind of stone (`cliff`, `cave`, `wet`, `boulder`), each a file or
+null. Null wears the skin drawn in code. The prompts and how to put one in: [gemini-art-brief.md](gemini-art-brief.md).
+
 ## The rock lab
 
 http://localhost:5173/?rock (or `?rock=ledge` to start close on one): every kind side by side in the game's light, a

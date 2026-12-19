@@ -1,5 +1,5 @@
 // npm run play -- run=scripts/runs/outcrop.js   The outcrop and its falls from four places (scratch/shots/outcrop_*.jpg), and the place name at the pool.
-const O = { x: -175.5, z: -41.2 };
+const { OUTCROP: O } = await import('/src/game/world/outcropPlace.ts');
 const views = {
   approach: [O.x + 3, 2.0, O.z + 16, O.x, 2.6, O.z],
   pool: [O.x + 2.5, 1.6, O.z + 8, O.x, 2.2, O.z],

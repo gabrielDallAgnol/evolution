@@ -1,5 +1,5 @@
 // npm run play -- run=scripts/runs/falls.js   The falls from the side close up, the side further off, the front and low in front (scratch/shots/falls_*.jpg).
-const O = { x: -175.5, z: -41.2 };
+const { OUTCROP: O } = await import('/src/game/world/outcropPlace.ts');
 const views = {
   side_close: [O.x + 3.6, 1.3, O.z + 3.2, O.x, 1.6, O.z + 0.8],
   side_far: [O.x + 7.5, 2.0, O.z + 4.5, O.x, 2.4, O.z + 0.5],

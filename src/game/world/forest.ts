@@ -10,6 +10,7 @@ import { plantGround } from './groundCover';
 import { landHeight, onWaterPath, POOL, shoreAt, streamLine, WATER_Y } from './land';
 import { inOutcrop, onCaveView } from './outcropPlace';
 import { rockMaterial } from './rocks/rockMaterial';
+import { wearStoneSkin } from './rocks/skins';
 import { makeRock } from './rocks/rocks';
 import type { RockKind } from './rocks/rockShape';
 import { FOREST, HOME_X, HOUSE, landGeometry, TRACK, type Level, type TreeInstance, type TreeKind } from './level';
@@ -712,8 +713,17 @@ export function createForest(level: Level): Forest {
       seeds.map((seed) => new THREE.Group().add(makeRock(kind, paint(), { seed, scale, fineness })));
     // (The blob boulders they replace took six of the woods' luck: taken still, so everything after grows where it did.)
     for (let i = 0; i < 6; i++) rand();
-    const dry = () => rockMaterial({ moss: 0.55 });
-    const wet = () => rockMaterial({ moss: 0.25, wetBelow: WATER_Y + 0.14 });
+    // (Each wears its skin: drawn by Gemini when there, else drawn in code. rocks/skins.ts, docs/gemini-art-brief.md.)
+    const dry = () => {
+      const m = rockMaterial({ moss: 0.55 });
+      wearStoneSkin(m, 'boulder');
+      return m;
+    };
+    const wet = () => {
+      const m = rockMaterial({ moss: 0.25, wetBelow: WATER_Y + 0.14 });
+      wearStoneSkin(m, 'wet', 1.6);
+      return m;
+    };
     const items = spots(46, (x, z) => !open(x, z, 1.6), 0.8).map(([x, z]) => {
       const s = 0.6 + rand() * 1.1;
       block(x, z, 0.5 * s, 0.5 * s, 0.6 * s);

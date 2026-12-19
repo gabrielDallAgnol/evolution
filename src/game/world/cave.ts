@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import type { FeatureDef } from '../features';
 import { unlitLight } from './daytime';
 import { CAVE_LINE, inCave, OUTCROP, SHAFT } from './outcropPlace';
-import { paintedStone } from './rocks/paintedStone';
-import { rockMaterial, setRockSkin } from './rocks/rockMaterial';
+import { rockMaterial } from './rocks/rockMaterial';
+import { wearStoneSkin } from './rocks/skins';
 import { splitForRays } from './raySplit';
 import { growIvy, ivyMaterial } from './ivy';
 
@@ -148,7 +148,7 @@ export const caveFeature: FeatureDef = {
         ],
       },
     });
-    setRockSkin(paint, paintedStone(3), 3.5);
+    wearStoneSkin(paint, 'cave');
     paint.side = THREE.DoubleSide;
     const shell = new THREE.Mesh(shellGeometry(), paint);
     shell.name = 'Cave_Shell';
