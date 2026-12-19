@@ -604,6 +604,29 @@ export async function startMoveStage(): Promise<void> {
       pose(move, t);
       hero.updateMatrixWorld(true);
     },
+    /**
+     * Any move at a time, alone, seen from round him (`around`, radians: 0 from in front, PI/2 from his left side), the
+     * camera framing the whole body at the height his hips are: for contact sheets of a move (scripts/runs/move-sheet.js).
+     */
+    look: async (name: string, t: number, around = Math.PI / 2, far = 4) => {
+      const b = await load(name);
+      for (const thing of [axe, berry, log]) thing.visible = false;
+      for (const c of [slime, rabbit]) if (c) c.object.visible = false;
+      for (const old of bushes) old.removeFromParent();
+      seatMesh.visible = false;
+      hero.position.set(0, 0, 0);
+      pose(b, t);
+      hero.updateMatrixWorld(true);
+      const hips = hipsBone.getWorldPosition(new THREE.Vector3());
+      const at = V(hips.x, Math.max(0.5, hips.y * 0.75 + 0.15), hips.z);
+      camera.position.copy(at).add(V(Math.sin(around) * far, 0.25, Math.cos(around) * far));
+      camera.fov = 34;
+      camera.updateProjectionMatrix();
+      camera.lookAt(at);
+      sun.target.position.copy(at);
+      sun.position.copy(at).add(SUN_OFFSET);
+      renderer.render(scene, camera);
+    },
     /** Show a scene at one moment, from its start (the animals and the ground going by are run up to it). */
     at: async (name: string, t: number) => {
       travelled = 0;
@@ -716,6 +739,32 @@ export async function startMoveStage(): Promise<void> {
     };
     for (const [label, h] of [['30', 0.3], ['38', 0.38], ['stool 43', 0.433], ['bench 47', 0.47], ['54', 0.536], ['55', 0.55]] as const) button(`${label} cm`, () => void play('seat', h));
     button('floor', () => void play('sit'));
+    // Every baked move, by name (index.json): played once alone, from where the view button has the camera.
+    const list = document.createElement('select');
+    list.style.cssText = 'font:600 15px system-ui;padding:10px;border-radius:10px;max-width:60vw';
+    list.innerHTML = '<option value="">moves…</option>';
+    void fetch(`/assets/hero/moves/${BASE_BODY}/index.json`, { cache: 'no-store' }).then((r) => r.json()).then((index: Record<string, { duration: number; loop: boolean }>) => {
+      for (const name of Object.keys(index).sort()) list.add(new Option(name, name));
+    });
+    list.onchange = async () => {
+      const name = list.value;
+      if (!name) return;
+      const b = await load(name);
+      SCENES.one = {
+        parts: [{ move: name, start: 0, hold: b.loop ? b.duration * 3 : undefined }],
+        length: (b.loop ? b.duration * 3 : b.duration) + 1,
+        camera: () => {
+          const hips = hipsBone.getWorldPosition(new THREE.Vector3());
+          const at = V(hips.x, Math.max(0.45, hips.y * 0.85), hips.z);
+          const a = views[view];
+          return { from: at.clone().add(V(Math.sin(a) * 3.2, 0.35, Math.cos(a) * 3.2)), to: at, fov: 34 };
+        },
+        set: [],
+      };
+      await play('one');
+      said.textContent = name;
+    };
+    bar.appendChild(list);
     button('view', () => (view = (view + 1) % views.length));
     let last = performance.now();
     const tick = (now: number) => {

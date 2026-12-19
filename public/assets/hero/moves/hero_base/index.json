@@ -476,5 +476,769 @@
    "balance": 9
   },
   "source": "Mixamo chair_stand, warped onto the stool (seat 55.0 cm)"
+ },
+ "get up from his back": {
+  "file": "get_up_from_his_back.json",
+  "duration": 8.367,
+  "loop": false,
+  "speed": 0,
+  "cap": 0.8,
+  "framesBroken": 192,
+  "frames": 252,
+  "mostStress": 2.71,
+  "mostAt": "right shoulder at 6.10 s (get up from his back)",
+  "skinCm": 4.8,
+  "thingCm": 16.3,
+  "thingIn": "the log in the right foot at 0.60 s (get up from his back)",
+  "rules": {
+   "stress": 246,
+   "inside": 301,
+   "range": 115
+  },
+  "source": "Mixamo singles/getup_back"
+ },
+ "knocked out onto his back": {
+  "file": "knocked_out_onto_his_back.json",
+  "duration": 4.967,
+  "loop": false,
+  "speed": 0,
+  "cap": 0.8,
+  "framesBroken": 128,
+  "frames": 150,
+  "mostStress": 1.63,
+  "mostAt": "right shoulder at 0.00 s (knocked out onto his back)",
+  "skinCm": 2.3,
+  "thingCm": 16.1,
+  "thingIn": "the log in the left foot at 1.30 s (knocked out onto his back)",
+  "rules": {
+   "range": 91,
+   "stress": 221,
+   "inside": 202
+  },
+  "source": "Mixamo singles/knocked_out_back"
+ },
+ "dodge roll": {
+  "file": "dodge_roll.json",
+  "duration": 1.333,
+  "loop": false,
+  "speed": 0,
+  "cap": 0.8,
+  "framesBroken": 37,
+  "frames": 41,
+  "mostStress": 1.86,
+  "mostAt": "left ankle at 0.07 s (dodge roll)",
+  "skinCm": 5.4,
+  "thingCm": 13.2,
+  "thingIn": "the log in the left foot at 0.17 s (dodge roll)",
+  "rules": {
+   "range": 28,
+   "stress": 60,
+   "inside": 21,
+   "strength": 1,
+   "ground": 1
+  },
+  "source": "Mixamo singles/quick_roll 0.1-1.43 s"
+ },
+ "climb onto a step": {
+  "file": "climb_onto_a_step.json",
+  "duration": 2.3,
+  "loop": false,
+  "speed": 0,
+  "cap": 0.8,
+  "framesBroken": 43,
+  "frames": 70,
+  "mostStress": 1.12,
+  "mostAt": "left knee at 0.97 s (climb onto a step)",
+  "skinCm": 0,
+  "thingCm": 3.7,
+  "thingIn": "the log in the right foot at 0.87 s (climb onto a step)",
+  "rules": {
+   "stress": 83,
+   "range": 1,
+   "strength": 15
+  },
+  "source": "Mixamo singles/climb_onto_box"
+ },
+ "read standing": {
+  "file": "read_standing.json",
+  "duration": 8,
+  "loop": false,
+  "speed": 0,
+  "cap": 0.8,
+  "framesBroken": 199,
+  "frames": 241,
+  "mostStress": 0.91,
+  "mostAt": "neck at 1.33 s (read standing)",
+  "skinCm": 5.6,
+  "thingCm": 0,
+  "thingIn": "",
+  "rules": {
+   "inside": 359,
+   "stress": 22
+  },
+  "source": "Mixamo singles/texting_standing 0-8.00 s"
+ },
+ "axe strike down": {
+  "file": "axe_strike_down.json",
+  "duration": 2.3,
+  "loop": false,
+  "speed": 0,
+  "cap": 0.8,
+  "framesBroken": 17,
+  "frames": 70,
+  "mostStress": 1.1,
+  "mostAt": "right hip at 1.20 s (axe strike down)",
+  "skinCm": 0,
+  "thingCm": 12,
+  "thingIn": "the log in the left foot at 0.33 s (axe strike down)",
+  "rules": {
+   "stress": 23,
+   "range": 6
+  },
+  "source": "Mixamo axe_pack/standing_melee_attack_downward"
+ },
+ "axe strike across": {
+  "file": "axe_strike_across.json",
+  "duration": 2.433,
+  "loop": false,
+  "speed": 0,
+  "cap": 0.8,
+  "framesBroken": 33,
+  "frames": 74,
+  "mostStress": 1.44,
+  "mostAt": "left knee at 0.97 s (axe strike across)",
+  "skinCm": 0,
+  "thingCm": 14.2,
+  "thingIn": "the log in the left foot at 2.03 s (axe strike across)",
+  "rules": {
+   "stress": 88,
+   "range": 42
+  },
+  "source": "Mixamo axe_pack/standing_melee_attack_horizontal"
+ },
+ "axe strike back": {
+  "file": "axe_strike_back.json",
+  "duration": 3.2,
+  "loop": false,
+  "speed": 0,
+  "cap": 0.8,
+  "framesBroken": 37,
+  "frames": 97,
+  "mostStress": 1.76,
+  "mostAt": "left knee at 1.53 s (axe strike back)",
+  "skinCm": 2,
+  "thingCm": 12,
+  "thingIn": "the log in the left foot at 3.03 s (axe strike back)",
+  "rules": {
+   "stress": 61,
+   "inside": 11,
+   "range": 36
+  },
+  "source": "Mixamo axe_pack/standing_melee_attack_backhand"
+ },
+ "axe block": {
+  "file": "axe_block.json",
+  "duration": 1.867,
+  "loop": true,
+  "speed": 0,
+  "cap": 0.8,
+  "framesBroken": 56,
+  "frames": 56,
+  "mostStress": 1.2,
+  "mostAt": "right ankle at 0.00 s (axe block)",
+  "skinCm": 0,
+  "thingCm": 0,
+  "thingIn": "",
+  "rules": {
+   "range": 56,
+   "stress": 112
+  },
+  "source": "Mixamo axe_pack/standing_block_idle"
+ },
+ "axe block hit": {
+  "file": "axe_block_hit.json",
+  "duration": 1.367,
+  "loop": false,
+  "speed": 0,
+  "cap": 0.8,
+  "framesBroken": 38,
+  "frames": 42,
+  "mostStress": 1.2,
+  "mostAt": "right ankle at 0.00 s (axe block hit)",
+  "skinCm": 0,
+  "thingCm": 0,
+  "thingIn": "",
+  "rules": {
+   "range": 24,
+   "stress": 91
+  },
+  "source": "Mixamo axe_pack/standing_block_react_large"
+ },
+ "hit in the gut": {
+  "file": "hit_in_the_gut.json",
+  "duration": 1.633,
+  "loop": false,
+  "speed": 0,
+  "cap": 0.8,
+  "framesBroken": 0,
+  "frames": 50,
+  "mostStress": 0.72,
+  "mostAt": "neck at 0.23 s (hit in the gut)",
+  "skinCm": 0,
+  "thingCm": 0,
+  "thingIn": "",
+  "rules": {},
+  "source": "Mixamo axe_pack/standing_react_large_gut"
+ },
+ "hit from the left": {
+  "file": "hit_from_the_left.json",
+  "duration": 1.033,
+  "loop": false,
+  "speed": 0,
+  "cap": 0.8,
+  "framesBroken": 20,
+  "frames": 32,
+  "mostStress": 1.17,
+  "mostAt": "right ankle at 0.37 s (hit from the left)",
+  "skinCm": 0,
+  "thingCm": 0,
+  "thingIn": "",
+  "rules": {
+   "stress": 25,
+   "range": 9
+  },
+  "source": "Mixamo axe_pack/standing_react_large_from_left"
+ },
+ "hit from the right": {
+  "file": "hit_from_the_right.json",
+  "duration": 1.8,
+  "loop": false,
+  "speed": 0,
+  "cap": 0.8,
+  "framesBroken": 17,
+  "frames": 55,
+  "mostStress": 0.9,
+  "mostAt": "left knee at 0.20 s (hit from the right)",
+  "skinCm": 0,
+  "thingCm": 0,
+  "thingIn": "",
+  "rules": {
+   "stress": 19,
+   "inside": 2
+  },
+  "source": "Mixamo axe_pack/standing_react_large_from_right"
+ },
+ "axe ready": {
+  "file": "axe_ready.json",
+  "duration": 1.8,
+  "loop": true,
+  "speed": 0,
+  "cap": 0.8,
+  "framesBroken": 0,
+  "frames": 54,
+  "mostStress": 0.62,
+  "mostAt": "right ankle at 0.00 s (axe ready)",
+  "skinCm": 0,
+  "thingCm": 0,
+  "thingIn": "",
+  "rules": {},
+  "source": "Mixamo axe_pack/standing_idle"
+ },
+ "draw the axe from the shoulder": {
+  "file": "draw_the_axe_from_the_shoulder.json",
+  "duration": 1.7,
+  "loop": false,
+  "speed": 0,
+  "cap": 0.8,
+  "framesBroken": 16,
+  "frames": 52,
+  "mostStress": 0.78,
+  "mostAt": "right shoulder at 0.70 s (draw the axe from the shoulder)",
+  "skinCm": 7.2,
+  "thingCm": 0,
+  "thingIn": "",
+  "rules": {
+   "inside": 56
+  },
+  "source": "Mixamo axe_pack/unarmed_equip_over_shoulder"
+ },
+ "put the axe on the shoulder": {
+  "file": "put_the_axe_on_the_shoulder.json",
+  "duration": 1.7,
+  "loop": false,
+  "speed": 0,
+  "cap": 0.8,
+  "framesBroken": 15,
+  "frames": 52,
+  "mostStress": 0.79,
+  "mostAt": "right shoulder at 1.03 s (put the axe on the shoulder)",
+  "skinCm": 7,
+  "thingCm": 0,
+  "thingIn": "",
+  "rules": {
+   "inside": 50
+  },
+  "source": "Mixamo axe_pack/standing_disarm_over_shoulder"
+ },
+ "crouch": {
+  "file": "crouch.json",
+  "duration": 1.567,
+  "loop": true,
+  "speed": 0,
+  "cap": 0.8,
+  "framesBroken": 47,
+  "frames": 47,
+  "mostStress": 1.8,
+  "mostAt": "right ankle at 0.40 s (crouch)",
+  "skinCm": 0,
+  "thingCm": 0,
+  "thingIn": "",
+  "rules": {
+   "range": 47,
+   "stress": 47
+  },
+  "source": "Mixamo axe_pack/crouch_idle"
+ },
+ "hard landing": {
+  "file": "hard_landing.json",
+  "duration": 1.933,
+  "loop": false,
+  "speed": 0,
+  "cap": 0.8,
+  "framesBroken": 32,
+  "frames": 59,
+  "mostStress": 1.61,
+  "mostAt": "left hip at 0.27 s (hard landing)",
+  "skinCm": 2.5,
+  "thingCm": 14.7,
+  "thingIn": "the log in the left shin at 1.60 s (hard landing)",
+  "rules": {
+   "stress": 84,
+   "range": 20,
+   "inside": 12
+  },
+  "source": "Mixamo adventure_pack/hard_landing 0.1-2.03 s"
+ },
+ "pick fruit low": {
+  "file": "pick_fruit_low.json",
+  "duration": 8.033,
+  "loop": false,
+  "speed": 0,
+  "cap": 0.8,
+  "framesBroken": 134,
+  "frames": 242,
+  "mostStress": 1.92,
+  "mostAt": "right shoulder at 3.73 s (pick fruit low)",
+  "skinCm": 2.9,
+  "thingCm": 0,
+  "thingIn": "",
+  "rules": {
+   "inside": 3,
+   "stress": 186,
+   "range": 101
+  },
+  "source": "Mixamo farming_pack/pick_fruit"
+ },
+ "pick fruit middle": {
+  "file": "pick_fruit_middle.json",
+  "duration": 6.167,
+  "loop": false,
+  "speed": 0,
+  "cap": 0.8,
+  "framesBroken": 44,
+  "frames": 186,
+  "mostStress": 1.26,
+  "mostAt": "right shoulder at 5.30 s (pick fruit middle)",
+  "skinCm": 0,
+  "thingCm": 0,
+  "thingIn": "",
+  "rules": {
+   "inside": 3,
+   "stress": 41,
+   "range": 20
+  },
+  "source": "Mixamo farming_pack/pick_fruit_2"
+ },
+ "pick fruit high": {
+  "file": "pick_fruit_high.json",
+  "duration": 7.067,
+  "loop": false,
+  "speed": 0,
+  "cap": 0.8,
+  "framesBroken": 159,
+  "frames": 213,
+  "mostStress": 1.52,
+  "mostAt": "right shoulder at 5.03 s (pick fruit high)",
+  "skinCm": 3.3,
+  "thingCm": 0,
+  "thingIn": "",
+  "rules": {
+   "inside": 189,
+   "ground": 113,
+   "stress": 35,
+   "range": 29
+  },
+  "source": "Mixamo farming_pack/pick_fruit_3"
+ },
+ "dig and plant seeds": {
+  "file": "dig_and_plant_seeds.json",
+  "duration": 5.533,
+  "loop": false,
+  "speed": 0,
+  "cap": 0.8,
+  "framesBroken": 152,
+  "frames": 167,
+  "mostStress": 1.16,
+  "mostAt": "right wrist at 3.03 s (dig and plant seeds)",
+  "skinCm": 2.7,
+  "thingCm": 0,
+  "thingIn": "",
+  "rules": {
+   "inside": 40,
+   "ground": 87,
+   "stress": 134,
+   "range": 71
+  },
+  "source": "Mixamo farming_pack/dig_and_plant_seeds"
+ },
+ "plant a plant": {
+  "file": "plant_a_plant.json",
+  "duration": 7.6,
+  "loop": false,
+  "speed": 0,
+  "cap": 0.8,
+  "framesBroken": 210,
+  "frames": 229,
+  "mostStress": 1.15,
+  "mostAt": "left wrist at 3.13 s (plant a plant)",
+  "skinCm": 3.3,
+  "thingCm": 0,
+  "thingIn": "",
+  "rules": {
+   "inside": 272,
+   "ground": 243,
+   "stress": 89,
+   "range": 48
+  },
+  "source": "Mixamo farming_pack/plant_a_plant"
+ },
+ "pull a plant": {
+  "file": "pull_a_plant.json",
+  "duration": 4.7,
+  "loop": false,
+  "speed": 0,
+  "cap": 0.8,
+  "framesBroken": 106,
+  "frames": 142,
+  "mostStress": 2.5,
+  "mostAt": "left shoulder at 2.07 s (pull a plant)",
+  "skinCm": 4,
+  "thingCm": 0,
+  "thingIn": "",
+  "rules": {
+   "inside": 157,
+   "stress": 80,
+   "range": 32
+  },
+  "source": "Mixamo farming_pack/pull_plant"
+ },
+ "water the plants": {
+  "file": "water_the_plants.json",
+  "duration": 5.567,
+  "loop": false,
+  "speed": 0,
+  "cap": 0.8,
+  "framesBroken": 144,
+  "frames": 168,
+  "mostStress": 2.03,
+  "mostAt": "right knee at 3.97 s (water the plants)",
+  "skinCm": 2.2,
+  "thingCm": 0,
+  "thingIn": "",
+  "rules": {
+   "inside": 36,
+   "stress": 129,
+   "range": 104
+  },
+  "source": "Mixamo farming_pack/watering"
+ },
+ "carry a box": {
+  "file": "carry_a_box.json",
+  "duration": 1.167,
+  "loop": false,
+  "speed": 0,
+  "cap": 0.8,
+  "framesBroken": 11,
+  "frames": 36,
+  "mostStress": 1.26,
+  "mostAt": "left knee at 0.17 s (carry a box)",
+  "skinCm": 0,
+  "thingCm": 14.2,
+  "thingIn": "the log in the left foot at 0.03 s (carry a box)",
+  "rules": {
+   "range": 3,
+   "stress": 14
+  },
+  "source": "Mixamo farming_pack/box_walk_arc 0.1-1.27 s"
+ },
+ "kneel and work": {
+  "file": "kneel_and_work.json",
+  "duration": 4.1,
+  "loop": true,
+  "speed": 0,
+  "cap": 0.8,
+  "framesBroken": 123,
+  "frames": 123,
+  "mostStress": 0.14,
+  "mostAt": "left wrist at 0.77 s (kneel and work)",
+  "skinCm": 2.3,
+  "thingCm": 0,
+  "thingIn": "",
+  "rules": {
+   "inside": 532,
+   "ground": 246
+  },
+  "source": "Mixamo farming_pack/kneeling_idle"
+ },
+ "sit on his heels": {
+  "file": "sit_on_his_heels.json",
+  "duration": 3.4,
+  "loop": false,
+  "speed": 0,
+  "cap": 0.8,
+  "framesBroken": 93,
+  "frames": 103,
+  "mostStress": 1.84,
+  "mostAt": "right ankle at 3.40 s (sit on his heels)",
+  "skinCm": 4.8,
+  "thingCm": 0,
+  "thingIn": "",
+  "rules": {
+   "stress": 300,
+   "range": 252,
+   "reach": 84,
+   "balance": 60,
+   "ground": 120,
+   "inside": 42
+  },
+  "source": "Mixamo singles/kneel_down_pray, warped onto his heels"
+ },
+ "stand up from his heels": {
+  "file": "stand_up_from_his_heels.json",
+  "duration": 5.5,
+  "loop": false,
+  "speed": 0,
+  "cap": 0.8,
+  "framesBroken": 138,
+  "frames": 166,
+  "mostStress": 1.88,
+  "mostAt": "right ankle at 0.00 s (stand up from his heels)",
+  "skinCm": 7.5,
+  "thingCm": 0,
+  "thingIn": "",
+  "rules": {
+   "balance": 103,
+   "range": 381,
+   "stress": 492,
+   "ground": 198,
+   "inside": 127,
+   "reach": 194
+  },
+  "source": "Mixamo singles/kneel_up_pray, warped onto his heels"
+ },
+ "combat strike 1": {
+  "file": "combat_strike_1.json",
+  "duration": 1.2,
+  "loop": false,
+  "speed": 0,
+  "cap": 0.8,
+  "framesBroken": 27,
+  "frames": 37,
+  "mostStress": 1.83,
+  "mostAt": "left knee at 0.50 s (combat strike 1)",
+  "skinCm": 0,
+  "thingCm": 15.1,
+  "thingIn": "the log in the left foot at 0.03 s (combat strike 1)",
+  "rules": {
+   "stress": 75,
+   "range": 46
+  },
+  "source": "Mixamo axe_pack/standing_melee_combo_attack_ver_2 0.492-1.70 s"
+ },
+ "combat strike 2": {
+  "file": "combat_strike_2.json",
+  "duration": 1.333,
+  "loop": false,
+  "speed": 0,
+  "cap": 0.8,
+  "framesBroken": 35,
+  "frames": 41,
+  "mostStress": 1.39,
+  "mostAt": "left shoulder at 0.07 s (combat strike 2)",
+  "skinCm": 0,
+  "thingCm": 10.3,
+  "thingIn": "the log in the right foot at 1.33 s (combat strike 2)",
+  "rules": {
+   "range": 47,
+   "stress": 83
+  },
+  "source": "Mixamo axe_pack/standing_melee_combo_attack_ver_2 1.229-2.59 s"
+ },
+ "combat strike 3": {
+  "file": "combat_strike_3.json",
+  "duration": 1.267,
+  "loop": false,
+  "speed": 0,
+  "cap": 0.8,
+  "framesBroken": 18,
+  "frames": 39,
+  "mostStress": 1.22,
+  "mostAt": "right shoulder at 0.47 s (combat strike 3)",
+  "skinCm": 0,
+  "thingCm": 16,
+  "thingIn": "the log in the right foot at 0.40 s (combat strike 3)",
+  "rules": {
+   "range": 9,
+   "stress": 30
+  },
+  "source": "Mixamo axe_pack/standing_melee_combo_attack_ver_2 2.154-3.45 s"
+ },
+ "combat roll": {
+  "file": "combat_roll.json",
+  "duration": 1.333,
+  "loop": false,
+  "speed": 0,
+  "cap": 0.8,
+  "framesBroken": 37,
+  "frames": 41,
+  "mostStress": 1.86,
+  "mostAt": "left ankle at 0.07 s (combat roll)",
+  "skinCm": 5.4,
+  "thingCm": 17.7,
+  "thingIn": "the log in the pelvis at 0.93 s (combat roll)",
+  "rules": {
+   "range": 28,
+   "stress": 60,
+   "inside": 21,
+   "strength": 1,
+   "ground": 1
+  },
+  "source": "Mixamo singles/quick_roll 0.1-1.43 s"
+ },
+ "combat hit": {
+  "file": "combat_hit.json",
+  "duration": 1,
+  "loop": false,
+  "speed": 0,
+  "cap": 0.8,
+  "framesBroken": 0,
+  "frames": 31,
+  "mostStress": 0.72,
+  "mostAt": "neck at 0.23 s (combat hit)",
+  "skinCm": 0,
+  "thingCm": 14.2,
+  "thingIn": "the log in the left shin at 0.37 s (combat hit)",
+  "rules": {},
+  "source": "Mixamo axe_pack/standing_react_large_gut 0-1.00 s"
+ },
+ "combat block": {
+  "file": "combat_block.json",
+  "duration": 1.867,
+  "loop": true,
+  "speed": 0,
+  "cap": 0.8,
+  "framesBroken": 56,
+  "frames": 56,
+  "mostStress": 1.2,
+  "mostAt": "right ankle at 0.00 s (combat block)",
+  "skinCm": 0,
+  "thingCm": 0,
+  "thingIn": "",
+  "rules": {
+   "range": 56,
+   "stress": 112
+  },
+  "source": "Mixamo axe_pack/standing_block_idle"
+ },
+ "lash a joint kneeling": {
+  "file": "lash_a_joint_kneeling.json",
+  "duration": 4.1,
+  "loop": false,
+  "speed": 0,
+  "cap": 0.8,
+  "framesBroken": 124,
+  "frames": 124,
+  "mostStress": 0.84,
+  "mostAt": "right ankle at 0.00 s (lash a joint kneeling)",
+  "skinCm": 3.9,
+  "thingCm": 0,
+  "thingIn": "",
+  "rules": {
+   "balance": 124,
+   "stress": 124,
+   "ground": 248,
+   "inside": 69
+  },
+  "source": "Mixamo farming_pack/kneeling_idle, warped: hands on a joint"
+ },
+ "axe combo 1": {
+  "file": "axe_combo_1.json",
+  "duration": 4.7,
+  "loop": false,
+  "speed": 0,
+  "cap": 0.8,
+  "framesBroken": 74,
+  "frames": 142,
+  "mostStress": 2.78,
+  "mostAt": "left knee at 2.50 s (axe combo 1)",
+  "skinCm": 1.3,
+  "thingCm": 15.5,
+  "thingIn": "the log in the right shin at 2.27 s (axe combo 1)",
+  "rules": {
+   "stress": 201,
+   "range": 92,
+   "inside": 5,
+   "strength": 25
+  },
+  "source": "Mixamo axe_pack/standing_melee_combo_attack_ver_1"
+ },
+ "axe combo 2": {
+  "file": "axe_combo_2.json",
+  "duration": 4.2,
+  "loop": false,
+  "speed": 0,
+  "cap": 0.8,
+  "framesBroken": 57,
+  "frames": 127,
+  "mostStress": 1.88,
+  "mostAt": "left knee at 0.97 s (axe combo 2)",
+  "skinCm": 0,
+  "thingCm": 15.8,
+  "thingIn": "the log in the left foot at 0.53 s (axe combo 2)",
+  "rules": {
+   "stress": 119,
+   "range": 68
+  },
+  "source": "Mixamo axe_pack/standing_melee_combo_attack_ver_2"
+ },
+ "axe combo 3": {
+  "file": "axe_combo_3.json",
+  "duration": 2.767,
+  "loop": false,
+  "speed": 0,
+  "cap": 0.8,
+  "framesBroken": 46,
+  "frames": 84,
+  "mostStress": 2.71,
+  "mostAt": "back at 1.23 s (axe combo 3)",
+  "skinCm": 1.8,
+  "thingCm": 14.9,
+  "thingIn": "the log in the left shin at 2.10 s (axe combo 3)",
+  "rules": {
+   "stress": 86,
+   "range": 36,
+   "inside": 11
+  },
+  "source": "Mixamo axe_pack/standing_melee_combo_attack_ver_3"
  }
 }

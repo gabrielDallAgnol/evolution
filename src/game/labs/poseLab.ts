@@ -834,7 +834,7 @@ export async function startPoseLab(): Promise<void> {
      * Returns the bake, with `fits` (for each key, how far each palm ended from its place in the fit of the body,
      * and the most stressed joint) and `cleared` (which hands were moved out of him, when and how far).
      */
-    warp: (name: string, rec: { bones: string[]; frames: number[][]; duration: number; cap: number }, keys: Array<{ t: number; palms: Array<[number, [number, number, number]]>; hips?: [number, number, number]; through?: boolean }>, fps = 30, onlyFit = false) => {
+    warp: (name: string, rec: { bones: string[]; frames: number[][]; duration: number; cap: number }, keys: Array<{ t: number; palms: Array<[number, [number, number, number]]>; hips?: [number, number, number]; through?: boolean; exact?: { lean?: number; curl?: number; nod?: number; palmDown?: boolean } }>, fps = 30, onlyFit = false) => {
       const chest = rig.bone('Spine2');
       /** Which way a forearm lies, elbow to wrist, as the bones are now. */
       const forearm = (k: number) => rig.at(`${k ? 'Right' : 'Left'}Hand`).sub(rig.at(`${k ? 'Right' : 'Left'}ForeArm`)).normalize();
@@ -983,12 +983,30 @@ export async function startPoseLab(): Promise<void> {
           ((window as unknown as { WARP_LOG?: string[] }).WARP_LOG ??= []).push(`stand with the hand held: broken ${rs.broken.map((b) => b.text).join(' | ')}; short ${wrists.map(([k]) => (rig.handShort(k) * 100).toFixed(0)).join(',')} cm; hand aim ${pose.aim.join(',')} hang ${pose.hang.join(',')} pinned ${pose.pinned}`);
         }
         let stoppedBy: string[] = [];
-        // The hips sent to a place (onto a seat), the body following from the recorded pose, the feet where they are.
-        if (key.hips) {
+        // An exact key: the pose is put, not searched for. The hips and the palms go where they are sent, the back and
+        // the head are set as given, and the limbs are solved once, the feet where the recording has them. For a known
+        // pose the search cannot reach from the recorded one (kneeling on tucked toes, the rules see no feet under him
+        // and refuse every step: seiza, docs/sitting.md). The rules still judge every frame when it is baked.
+        if (key.exact) {
+          const x = clonePose(pose);
+          if (key.hips) x.hips.set(...key.hips);
+          for (const f of ['lean', 'curl', 'nod'] as const) if (key.exact[f] !== undefined) x[f] = key.exact[f]!;
+          for (const [k, at] of key.palms) {
+            x.aim[k] = true;
+            x.hang[k] = false;
+            x.palmAt[k].set(...at);
+            if (key.exact.palmDown) {
+              x.palmN[k].set(0, -1, 0);
+              x.palmF[k].set(k ? -0.25 : 0.25, -0.2, 1).normalize();
+            }
+          }
+          pose = x;
+          reading = rig.adopt(pose);
+        } else if (key.hips) {
           stoppedBy = api.pull('hips', ...key.hips);
           placed.delete('hips');
         }
-        if (!wrists.length) {
+        if (!wrists.length || key.exact) {
           // (A key with no palms: nothing is pulled; only the hands are cleared, below.)
         } else if (wrists.length === 2) {
           const [l, rr] = [wrists.find(([k]) => k === 0)![1], wrists.find(([k]) => k === 1)![1]];

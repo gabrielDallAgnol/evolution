@@ -2275,6 +2275,8 @@ export function startGame(options: { awake?: boolean } = {}): void {
   let breathing = 0;
   /** The swing under way: whether it has landed, and how far down the hero goes with it (0..1). */
   let swing: { last: number; landed: boolean; low: number; at: THREE.Vector3 | null } | null = null;
+  /** The swing now is the chop stroke at wood (chop.ts); otherwise, with the axe or without, a recorded strike. */
+  let chopSwing = false;
   const landBlow = (hit: WoodHit) => {
     const tool = equipment?.held ?? null;
     // The chips fly from where the edge is, and a tree is notched on that side.
@@ -2864,7 +2866,12 @@ export function startGame(options: { awake?: boolean } = {}): void {
         swing = { last: 0, landed: false, low: aim && aim.target.kind !== 'tree' ? THREE.MathUtils.clamp((0.95 - aim.point.y) / 0.6, 0, 1) : 0, at: aim?.point ?? null };
         // Square up to what is about to be hit.
         if (swing.at) facing.set(swing.at.x - body.x, swing.at.z - body.z).normalize();
-        if (chopping && chop) {
+        // The axe chops only wood: at anything else (an animal, the air) the swing is a recorded strike, the attack
+        // clips (bakedMoves.ts GAME_MOVES, Mixamo's axe pack on his body), at the axe's own tempo (about a second, as
+        // the chop: at the quick unarmed tempo the recording was played 2.5 times too fast and the hands jumped 55 cm in a
+        // frame). (Before 20 December every swing with the axe was the chop stroke, made by hand for trees.)
+        chopSwing = chopping && !!chop && !!aim;
+        if (chopSwing && chop) {
           // The feet go where the blade will just reach.
           const lying = aim !== null && aim.target.kind !== 'tree';
           const top = lying ? aim!.target.radius * 2 : null;
@@ -2916,7 +2923,7 @@ export function startGame(options: { awake?: boolean } = {}): void {
     if (state === 'dodge') {
       body.vx = rollDir.x * ROLL_SPEED;
       body.vz = rollDir.y * ROLL_SPEED;
-    } else if (state === 'attack' && chopping && !using) {
+    } else if (state === 'attack' && chopSwing && !using) {
       // To where the feet belong while the axe goes up, and no step after that.
       const [dx, dz] = [chopStand.x - body.x, chopStand.y - body.z];
       const pace = controller.time < STRIKE ? Math.min(9, 1.6 / Math.max(Math.hypot(dx, dz), 0.01)) : 0;

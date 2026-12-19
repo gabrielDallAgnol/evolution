@@ -28,7 +28,9 @@ import { Limb, limitSwingTwist, rotateBoneWorld, setBoneWorldQuaternion, type Jo
 const UPPER_BODY = /(Spine|Neck|Head|Shoulder|Arm|Hand)/;
 const UPPER_ONLY_STATES = new Set(['block']);
 const STATE_CLIPS = ['attack1', 'attack2', 'attack3', 'roll', 'hit', 'block'];
-const FADE_SECONDS: Record<string, number> = { attack1: 0.07, attack2: 0.07, attack3: 0.07, hit: 0.06, roll: 0.1, block: 0.14 };
+// (The strikes 0.18: they are recorded, about a second each, and a combo goes from one's follow-through into the next one's
+// wind-up; at 0.07 the hands crossed a metre in two frames. bakedMoves.ts GAME_MOVES, scripts/runs/strike-film.js.)
+const FADE_SECONDS: Record<string, number> = { attack1: 0.18, attack2: 0.18, attack3: 0.18, hit: 0.06, roll: 0.1, block: 0.14 };
 /** How far the hips come down at a full crouch, in metres. */
 const CROUCH_DEPTH = 0.53;
 const STANCE_FADE_SECONDS = 0.3;
