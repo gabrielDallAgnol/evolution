@@ -20,6 +20,7 @@ import { PLACEHOLDER_TOOLS } from '../hero/equipment';
 import { Slime } from '../creatures/slime';
 import { Rabbit } from '../creatures/rabbit';
 import type { Level } from '../world/level';
+import { blendForHeight, SEAT_HEIGHTS, sitMoveName, standMoveName, type SeatedMove } from '../hero/sitting';
 
 interface Baked {
   name: string;
@@ -653,4 +654,81 @@ export async function startMoveStage(): Promise<void> {
     },
   };
   (window as unknown as { __STAGE__: typeof api }).__STAGE__ = api;
+
+  // ----- Playing by hand: `?stage&play` (on a phone: npm run phone, docs/sitting.md) -----
+  /**
+   * Sitting on a seat of a height: the sit and the stand-up for it, blended from those baked as the game will
+   * (sitting.ts), with a seat drawn under where his hips end. A scene of its own, `seat`.
+   */
+  /** The ways the camera can look at him while playing by hand, round him (from his side first), and which is on. */
+  const views = [Math.PI / 2, Math.PI / 4, 0, -Math.PI / 4, -Math.PI / 2, Math.PI];
+  let view = 0;
+  const seatMesh = new THREE.Mesh(new THREE.BoxGeometry(0.62, 1, 0.28), new THREE.MeshStandardMaterial({ color: 0x8a6a48, roughness: 0.9 }));
+  seatMesh.castShadow = seatMesh.receiveShadow = true;
+  seatMesh.visible = false;
+  scene.add(seatMesh);
+  const seatScene = async (height: number) => {
+    const byHeight = async (named: (h: number) => string) =>
+      Promise.all(SEAT_HEIGHTS.map(async (h) => ({ height: h, move: (await load(named(h))) as unknown as SeatedMove })));
+    const cm = Math.round(height * 100);
+    const sit = blendForHeight(await byHeight(sitMoveName), height, `sit on ${cm} cm`)!;
+    const stand = blendForHeight(await byHeight(standMoveName), height, `stand up from ${cm} cm`)!;
+    baked.set(sit.name, { ...sit, props: {} } as Baked);
+    baked.set(stand.name, { ...stand, props: {} } as Baked);
+    const [hx, , hz] = sit.seat?.hips ?? [0, 0, -0.4];
+    seatMesh.scale.set(1, height, 1);
+    seatMesh.position.set(hx, height / 2, hz);
+    const up = 1 + sit.duration + 1.5;
+    SCENES.seat = {
+      parts: [
+        { move: 'idle', start: 0, hold: 1 },
+        { move: sit.name, start: 1 },
+        { move: stand.name, start: up },
+      ],
+      length: up + stand.duration + 1,
+      camera: () => {
+        const a = views[view];
+        return { from: V(Math.sin(a) * 3.1, 1.05, -0.15 + Math.cos(a) * 3.1), to: V(0, 0.62, -0.15), fov: 34 };
+      },
+      set: [],
+    };
+  };
+  if (new URLSearchParams(location.search).has('play')) {
+    let playing: { name: string; t: number } | null = null;
+    const bar = document.createElement('div');
+    bar.style.cssText = 'position:fixed;left:0;right:0;bottom:0;display:flex;flex-wrap:wrap;gap:6px;padding:8px;background:rgba(0,0,0,.45);z-index:3';
+    document.body.appendChild(bar);
+    const button = (label: string, press: () => void) => {
+      const b = document.createElement('button');
+      b.textContent = label;
+      b.style.cssText = 'font:600 15px system-ui;padding:12px 14px;border-radius:10px;border:0;background:#f1e6d2;color:#2a2118';
+      b.onclick = press;
+      bar.appendChild(b);
+    };
+    const play = async (name: string, height?: number) => {
+      if (height !== undefined) await seatScene(height);
+      seatMesh.visible = name === 'seat';
+      for (const p of SCENES[name].parts) await load(p.move);
+      travelled = 0;
+      lastT = 0;
+      playing = { name, t: 0 };
+      said.textContent = height !== undefined ? `seat ${Math.round(height * 100)} cm` : name;
+    };
+    for (const [label, h] of [['30', 0.3], ['38', 0.38], ['stool 43', 0.433], ['bench 47', 0.47], ['54', 0.536], ['55', 0.55]] as const) button(`${label} cm`, () => void play('seat', h));
+    button('floor', () => void play('sit'));
+    button('view', () => (view = (view + 1) % views.length));
+    let last = performance.now();
+    const tick = (now: number) => {
+      const dt = Math.min(0.1, (now - last) / 1000);
+      last = now;
+      if (playing) {
+        playing.t = Math.min(SCENES[playing.name].length, playing.t + dt);
+        void show(playing.name, playing.t, dt);
+      }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+    window.addEventListener('resize', () => resize(window.innerWidth, window.innerHeight));
+    await play('seat', 0.433);
+  }
 }

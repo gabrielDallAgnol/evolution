@@ -28,6 +28,15 @@ moves (key G) are the 43 cm ones, kept for trying.
 Below about 30 cm (a log on the ground, a low stump) the chair recording is the wrong start (docs/mixamo-keys.md, the
 lift): those are for the floor sit.
 
+## Trying it by hand, on a phone
+
+`?stage&play` (the move stage, src/game/labs/moveStage.ts) has a button for each seat height: 30, 38, the stool's 43,
+the bench's 47, the cross stool's 54 and 55 cm, and `floor` (the lab's floor sit). Each plays him sitting down onto a
+seat drawn at that height, a moment sat, and standing up, blended as the game will blend them (`blendForHeight`);
+`view` turns the camera round him. On a phone: build with `npx vite build --mode phone --outDir scratch/dist-phone-sit`
+and serve with `npx vite preview --outDir scratch/dist-phone-sit --host 0.0.0.0 --port 5183` (`npm run phone` does the
+same on 5182), then `http://<the Mac's address>:5183/?stage&play`. The stage draws him without hair.
+
 ## Cross-legged on the floor: what was tried
 
 From the lab's floor sit (`P.preset('sit on the floor')`, his hips 10 cm up) the feet were put under the opposite shins,
