@@ -25,3 +25,36 @@ with a link to the file good for five minutes (`read_network_requests`, the last
 link's security token changes every few minutes, so each link has to be read whole. A **pack** is one link for all its
 clips: look for a pack first (search `pack`). A page in the pane cannot send to this computer (a receiver on
 127.0.0.1 was refused).
+
+## Baked and in the game (20 December 2026, night)
+
+`npm run play -- "?pose&body=hero_base&save=1" run=scripts/runs/bake-library.js` bakes the list in
+`scripts/runs/library-moves.json` (name, file, clip, `from`/`to` seconds, `loop`, `inPlace`) into moves: judged frame by
+frame as a person's motion, **kept out of the ground** (his body is not the actor's: where the actor kneels or lies his
+skin went under the ground, planting 18 cm, lying 9; each frame the body is lifted by what is under, eased over a
+quarter second), and **in place** where the game moves him itself (`inPlace`: the hips' travel along the ground taken
+out). 33 moves; every one can be played on the phone stage (`?stage&play`, the `moves…` list).
+
+**How good they look** is measured on his real skin, not by the rules, which misread floor work (a knee down is not a
+fault): `npm run play -- "?stage" run=scripts/runs/move-quality.js`: skin under the ground, sudden changes of a
+joint's speed from one frame to the next, a planted foot creeping. After the lift: nothing more than 0.7 cm under the
+ground; strikes and hits change speed 4 to 10 cm a frame where the axe stops or a blow lands (what they are); the dodge
+roll and the hard landing start mid-motion (blended into from what he was doing in the game).
+
+In the game:
+
+| Where | Moves |
+|---|---|
+| **Fighting** (bakedMoves.ts `GAME_MOVES`: attack1-3, roll, hit, block) | `combat strike 1-3` (cut from the axe pack's recorded combo 2, 1.2 to 1.36 s each, the blow 42% in: below), `combat roll` (Mixamo's quick roll, in place), `combat hit` (hit in the gut, the first second), `combat block` (block idle). With the axe the swing at anything but wood is now a recorded strike, at the axe's tempo (about a second, as the chop): game.ts `chopSwing`. The chop stroke stays for trees and logs. The animal fight check (`scripts/runs/animal-combat.js`) comes out as before (and is not steady: two runs of one build differed in two of its seven cases) |
+| **Key 0** | `sit on his heels`, `stand up from his heels` (the floor sit: docs/sitting.md) |
+| **Key B** | `knocked out onto his back`, `get up from his back` (the faint; the waking in the cave). They travel (the fall ends 1.3 m back): played where he stands, he goes back to his place after; the game does not move him with a move's travel yet |
+| **Key G** | the stool sit |
+
+**Combos, the in-between.** First the three strikes were three separate recordings: pressed during the one before, the
+hands jumped 45 to 55 cm in a frame, from one strike's follow-through into the next one's wind-up (a cross-fade of 0.07 s,
+then 0.18, did not mend it). Now all three are cut from one recorded combo (`standing_melee_combo_attack_ver_2`, blows at
+1.0, 1.8 and 2.7 s): each cut is as long as makes 66% of it (when the game lets the next swing start, chop.ts `FREE`)
+fall where the next cut begins, with its blow at 42% (`CONTACT`). Pressed in rhythm (every 40 to 44 frames), the largest
+jump is 20 cm (inside a strike, where the axe stops); pressed late (50 frames), 36 cm, a cross-fade from further on. A
+press at the right moment chains as the recording does. Measured with
+`npm run play -- "?fair&gap=44" run=scripts/runs/strike-film.js` (three strikes, filmed from the side).

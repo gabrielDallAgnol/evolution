@@ -37,6 +37,24 @@ seat drawn at that height, a moment sat, and standing up, blended as the game wi
 and serve with `npx vite preview --outDir scratch/dist-phone-sit --host 0.0.0.0 --port 5183` (`npm run phone` does the
 same on 5182), then `http://<the Mac's address>:5183/?stage&play`. The stage draws him without hair.
 
+## The floor sit, kneeling on the heels (20 December 2026, night)
+
+The owner chose it over cross-legged (Mixamo's "Sitting Cross Legged" is legs crossed **on a chair**, hips 48 cm up;
+there is no floor cross-legged clip). `npm run play -- "?pose&body=hero_base" run=scripts/runs/warp-seiza.js` (`&save=1`)
+makes `sit on his heels` and `stand up from his heels` from Mixamo's kneeling down and up (their praying left out): the
+kneel held, and **exact warp keys** (new: `exact` on a key puts the pose, not searched for: the search could not leave
+the recorded kneel, the rules seeing no feet under him on his tucked toes) take the hips down onto the heels (30 cm,
+6 cm behind the feet), the back upright, the hands flat on the thighs; the stand-up the same backwards, eased out of the
+sit's last pose (`join-moves.js`). Lifted out of the ground after (`ground-lift.js`: the knees were 8 cm in).
+
+On key 0 in the game (the pose lab's knees-up floor sit is kept as a move, off the key). Looked at from the side and
+front on the stage: down onto the knees, then back onto the heels, upright. His toes stay tucked (as the recording
+kneels): kneeling up on the toes, not the flat-footed seiza. The rules still flag the ankle (52 to 61° over the foot: his
+skeleton has no toe joint, so the ankle takes what the toes would) and the knee folded 162° (a full kneel).
+
+**A rule mended for it**: the knee's "foot turned out" read 171° kneeling (the toes, bent past square at the ankle,
+crossed the shin's line). It is now the turn about the shin between the knee's hinge and the ankle's, either way round;
+it reads people as before (rules-vs-people.js) and the kneel at 9°.
 ## Cross-legged on the floor: what was tried
 
 From the lab's floor sit (`P.preset('sit on the floor')`, his hips 10 cm up) the feet were put under the opposite shins,

@@ -15,7 +15,7 @@ const big = [];
 const states = [];
 let shotN = 0;
 for (let i = 0; i < 260; i++) {
-  if (i === 0 || i === 40 || i === 80) tap('KeyJ');
+  if (i === 0 || i === +(new URLSearchParams(location.search).get("gap") ?? 40) || i === 2 * +(new URLSearchParams(location.search).get("gap") ?? 40)) tap("KeyJ");
   go(1 / 60);
   t += 1 / 60;
   const at = parts.map(V);

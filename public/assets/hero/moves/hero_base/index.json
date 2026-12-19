@@ -1048,60 +1048,60 @@
  },
  "combat strike 1": {
   "file": "combat_strike_1.json",
-  "duration": 1.067,
+  "duration": 1.2,
   "loop": false,
   "speed": 0,
   "cap": 0.8,
-  "framesBroken": 17,
-  "frames": 33,
-  "mostStress": 1.09,
-  "mostAt": "right hip at 0.77 s (combat strike 1)",
+  "framesBroken": 27,
+  "frames": 37,
+  "mostStress": 1.83,
+  "mostAt": "left knee at 0.50 s (combat strike 1)",
   "skinCm": 0,
-  "thingCm": 12.8,
-  "thingIn": "the log in the left foot at 0.67 s (combat strike 1)",
+  "thingCm": 15.1,
+  "thingIn": "the log in the left foot at 0.03 s (combat strike 1)",
   "rules": {
-   "stress": 24,
-   "range": 6
+   "stress": 75,
+   "range": 46
   },
-  "source": "Mixamo axe_pack/standing_melee_attack_downward 0.42-1.49 s"
+  "source": "Mixamo axe_pack/standing_melee_combo_attack_ver_2 0.492-1.70 s"
  },
  "combat strike 2": {
   "file": "combat_strike_2.json",
-  "duration": 1.067,
+  "duration": 1.333,
   "loop": false,
   "speed": 0,
   "cap": 0.8,
-  "framesBroken": 25,
-  "frames": 33,
+  "framesBroken": 35,
+  "frames": 41,
   "mostStress": 1.39,
-  "mostAt": "left knee at 0.43 s (combat strike 2)",
+  "mostAt": "left shoulder at 0.07 s (combat strike 2)",
   "skinCm": 0,
-  "thingCm": 4.6,
-  "thingIn": "the log in the left foot at 0.40 s (combat strike 2)",
+  "thingCm": 10.3,
+  "thingIn": "the log in the right foot at 1.33 s (combat strike 2)",
   "rules": {
-   "stress": 80,
-   "range": 41
+   "range": 47,
+   "stress": 83
   },
-  "source": "Mixamo axe_pack/standing_melee_attack_horizontal 0.55-1.62 s"
+  "source": "Mixamo axe_pack/standing_melee_combo_attack_ver_2 1.229-2.59 s"
  },
  "combat strike 3": {
   "file": "combat_strike_3.json",
-  "duration": 1.067,
+  "duration": 1.267,
   "loop": false,
   "speed": 0,
   "cap": 0.8,
-  "framesBroken": 25,
-  "frames": 33,
-  "mostStress": 1.74,
-  "mostAt": "left knee at 0.90 s (combat strike 3)",
+  "framesBroken": 18,
+  "frames": 39,
+  "mostStress": 1.22,
+  "mostAt": "right shoulder at 0.47 s (combat strike 3)",
   "skinCm": 0,
-  "thingCm": 15.5,
-  "thingIn": "the log in the right foot at 0.63 s (combat strike 3)",
+  "thingCm": 16,
+  "thingIn": "the log in the right foot at 0.40 s (combat strike 3)",
   "rules": {
-   "stress": 43,
-   "range": 28
+   "range": 9,
+   "stress": 30
   },
-  "source": "Mixamo axe_pack/standing_melee_attack_backhand 0.62-1.69 s"
+  "source": "Mixamo axe_pack/standing_melee_combo_attack_ver_2 2.154-3.45 s"
  },
  "combat roll": {
   "file": "combat_roll.json",
@@ -1159,5 +1159,86 @@
    "stress": 112
   },
   "source": "Mixamo axe_pack/standing_block_idle"
+ },
+ "lash a joint kneeling": {
+  "file": "lash_a_joint_kneeling.json",
+  "duration": 4.1,
+  "loop": false,
+  "speed": 0,
+  "cap": 0.8,
+  "framesBroken": 124,
+  "frames": 124,
+  "mostStress": 0.84,
+  "mostAt": "right ankle at 0.00 s (lash a joint kneeling)",
+  "skinCm": 3.9,
+  "thingCm": 0,
+  "thingIn": "",
+  "rules": {
+   "balance": 124,
+   "stress": 124,
+   "ground": 248,
+   "inside": 69
+  },
+  "source": "Mixamo farming_pack/kneeling_idle, warped: hands on a joint"
+ },
+ "axe combo 1": {
+  "file": "axe_combo_1.json",
+  "duration": 4.7,
+  "loop": false,
+  "speed": 0,
+  "cap": 0.8,
+  "framesBroken": 74,
+  "frames": 142,
+  "mostStress": 2.78,
+  "mostAt": "left knee at 2.50 s (axe combo 1)",
+  "skinCm": 1.3,
+  "thingCm": 15.5,
+  "thingIn": "the log in the right shin at 2.27 s (axe combo 1)",
+  "rules": {
+   "stress": 201,
+   "range": 92,
+   "inside": 5,
+   "strength": 25
+  },
+  "source": "Mixamo axe_pack/standing_melee_combo_attack_ver_1"
+ },
+ "axe combo 2": {
+  "file": "axe_combo_2.json",
+  "duration": 4.2,
+  "loop": false,
+  "speed": 0,
+  "cap": 0.8,
+  "framesBroken": 57,
+  "frames": 127,
+  "mostStress": 1.88,
+  "mostAt": "left knee at 0.97 s (axe combo 2)",
+  "skinCm": 0,
+  "thingCm": 15.8,
+  "thingIn": "the log in the left foot at 0.53 s (axe combo 2)",
+  "rules": {
+   "stress": 119,
+   "range": 68
+  },
+  "source": "Mixamo axe_pack/standing_melee_combo_attack_ver_2"
+ },
+ "axe combo 3": {
+  "file": "axe_combo_3.json",
+  "duration": 2.767,
+  "loop": false,
+  "speed": 0,
+  "cap": 0.8,
+  "framesBroken": 46,
+  "frames": 84,
+  "mostStress": 2.71,
+  "mostAt": "back at 1.23 s (axe combo 3)",
+  "skinCm": 1.8,
+  "thingCm": 14.9,
+  "thingIn": "the log in the left shin at 2.10 s (axe combo 3)",
+  "rules": {
+   "stress": 86,
+   "range": 36,
+   "inside": 11
+  },
+  "source": "Mixamo axe_pack/standing_melee_combo_attack_ver_3"
  }
 }
