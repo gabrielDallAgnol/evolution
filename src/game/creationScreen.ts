@@ -397,6 +397,16 @@ export async function startCreation(): Promise<void> {
     woken = true;
     await changing;
     saveLook({ ...look, outfit: OUTFITS.some((o) => o.id === look.outfit) ? look.outfit : OUTFITS[0].id });
+    // The loading screen comes back over him while the woods are made; the game takes it away (docs/loading.md).
+    const cover = document.getElementById('loading');
+    if (cover) {
+      cover.classList.remove('gone');
+      const fill = document.getElementById('loading-fill');
+      if (fill) fill.style.width = '4%';
+      const text = document.getElementById('loading-text');
+      if (text) text.textContent = 'Waking';
+      await new Promise((r) => setTimeout(r, 600));
+    }
     running = false;
     window.removeEventListener('keydown', onKey);
     window.removeEventListener('resize', resize);
@@ -415,6 +425,10 @@ export async function startCreation(): Promise<void> {
   }
 
   frame(0);
+  // The page's loading screen (index.html) was up while he was made; it fades now, and is kept for waking.
+  const cover = document.getElementById('loading');
+  if (navigator.webdriver) cover?.remove();
+  else cover?.classList.add('gone');
   api.ready = true;
   (window as unknown as Record<string, unknown>).__CREATE__ = api;
 }

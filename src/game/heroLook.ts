@@ -89,7 +89,8 @@ export function savedLook(): HeroLook | null {
 }
 
 export function saveLook(look: HeroLook): void {
-  localStorage.setItem(SAVE_KEY, JSON.stringify(look));
+  const { outfit, hair, eyes, skin } = look;
+  localStorage.setItem(SAVE_KEY, JSON.stringify({ outfit, hair, eyes, skin }));
 }
 
 
