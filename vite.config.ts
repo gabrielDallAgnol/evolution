@@ -37,9 +37,34 @@ function report(): Plugin {
   return { name: 'report', configureServer: take, configurePreviewServer: take };
 }
 
+/**
+ * Keep out of a build what the game never fetches: the drawings models were made from (assets/reference, 50 MB), and
+ * the source of every model and picture that has a packed copy (scripts/assets.mjs; `?packed=0` is for `npm run dev`).
+ * A phone that keeps the game's files (docs/playing-on-a-phone.md) keeps half as much.
+ */
+function leanBuild(): Plugin {
+  let out = '';
+  return {
+    name: 'lean-build',
+    apply: 'build',
+    configResolved(config) {
+      out = path.resolve(config.root, config.build.outDir, 'assets');
+    },
+    closeBundle() {
+      const size = (dir: string): number =>
+        fs.existsSync(dir) ? fs.readdirSync(dir, { withFileTypes: true }).reduce((s, e) => s + (e.isDirectory() ? size(path.join(dir, e.name)) : fs.statSync(path.join(dir, e.name)).size), 0) : 0;
+      const before = size(out);
+      fs.rmSync(path.join(out, 'reference'), { recursive: true, force: true });
+      const index = path.join(out, '_packed', 'index.json');
+      if (fs.existsSync(index)) for (const [rel, copy] of Object.entries(JSON.parse(fs.readFileSync(index, 'utf8')).files as Record<string, { to: string | null }>)) if (copy.to) fs.rmSync(path.join(out, rel), { force: true });
+      console.log(`lean build: assets ${(before / 1048576).toFixed(1)} -> ${(size(out) / 1048576).toFixed(1)} MB`);
+    },
+  };
+}
+
 export default defineConfig({
   base: './',
-  plugins: [report()],
+  plugins: [report(), leanBuild()],
   server: {
     host: '127.0.0.1',
     port: 5173,

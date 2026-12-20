@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createGlbLoader } from '../engine3d/glbLoader';
+import { createGlbLoader, parseKtx2, setBasisPath } from '../engine3d/glbLoader';
 import { attachInkOutline, createToonMaterial } from '../engine3d/toonMaterial';
 import { OUTFIT_BODY, wearLook } from './hero/heroLook';
 
@@ -88,7 +88,79 @@ async function fetchCounted(path: string): Promise<ArrayBuffer | null> {
   }
 }
 
+/**
+ * The copies made for the graphics chip by `npm run assets` (scripts/assets.mjs), in assets/_packed/: source path to
+ * the copy's. A model in the list is fetched from there in place of its source (same name, same shapes, its pictures
+ * as KTX2); a picture is asked for through `loadTexture`. `?packed=0` loads every source, to compare.
+ */
+// (Only in a real page: `npm run check:creatures` loads the models in Node, with no graphics chip to read KTX2 for.)
+const usePacked =
+  typeof document !== 'undefined' && typeof document.createElement === 'function' && typeof Worker !== 'undefined' && new URLSearchParams(location.search).get('packed') !== '0';
+type Packed = Record<string, { to: string | null } | undefined>;
+let packedList: Promise<Packed> | null = null;
+function packed(): Promise<Packed> {
+  packedList ??= !usePacked
+    ? Promise.resolve({})
+    : fetchSource('_packed/index.json')
+        .then((buf) => (buf ? (JSON.parse(new TextDecoder().decode(buf)).files as Packed) : {}))
+        .catch(() => ({}));
+  return packedList;
+}
+if (typeof document !== 'undefined') setBasisPath(assetUrl('_packed/basis/'));
+
 async function fetchOne(path: string): Promise<ArrayBuffer | null> {
+  if (path.endsWith('.glb')) {
+    const copy = (await packed())[path];
+    const buf = copy?.to ? await fetchSource(`_packed/${copy.to}`) : null;
+    if (buf) return buf;
+  }
+  return fetchSource(path);
+}
+
+/**
+ * A picture under assets/ as a texture: its packed copy if there is one, else the PNG or JPEG itself. `colour` says
+ * it is colour and not numbers (a mask); `flipY` is the page's way up (false is glTF's, as a body's own texture).
+ * Null when the file is missing or cannot be read.
+ */
+export async function loadTexture(path: string, { colour = true, flipY = true } = {}): Promise<THREE.Texture | null> {
+  const copy = (await packed())[path];
+  if (copy?.to) {
+    try {
+      const buf = await fetchAsset(`_packed/${copy.to}`);
+      if (buf) {
+        // Which way up and which colour space were settled when the copy was made (RULES in scripts/assets.mjs).
+        const tex = await parseKtx2(new Uint8Array(buf));
+        tex.colorSpace = colour ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+        return tex;
+      }
+    } catch (err) {
+      console.warn(`packed copy of ${path} could not be read; loading the source`, err);
+    }
+  }
+  const buf = await fetchAsset(path);
+  if (!buf) return null;
+  const url = URL.createObjectURL(new Blob([buf], { type: path.endsWith('.png') ? 'image/png' : 'image/jpeg' }));
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error(`could not decode ${path}`));
+      el.src = url;
+    });
+    const tex = new THREE.Texture(img);
+    tex.flipY = flipY;
+    tex.colorSpace = colour ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+    tex.needsUpdate = true;
+    return tex;
+  } catch (err) {
+    console.warn(err);
+    return null;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+async function fetchSource(path: string): Promise<ArrayBuffer | null> {
   const isGlb = /\.glb$/i.test(path);
   for (const url of candidateAssetUrls(path)) {
     const ac = new AbortController();

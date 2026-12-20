@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
 import { attachInkOutline, createToonMaterial } from './toonMaterial';
 import type { AnimState } from '../engine/types';
 
@@ -69,12 +70,98 @@ async function decodeImageBytes(bytes: Uint8Array, mimeType: string): Promise<Im
 }
 
 /**
+ * One decoded picture for each different picture, whichever files it came in. The trees, logs, benches and ivy each
+ * carry their own copy of the same bark and leaves; decoded apart, each copy was sent to the graphics chip again
+ * (ten oaks and pines, twelve leaves: about 50 MB of 161, `scripts/runs/texture-memory.js`, 20 December 2026).
+ * Textures that share a source and are set up alike share one texture on the chip.
+ */
+const sources = new Map<string, Promise<THREE.Source<ImageBitmap | HTMLImageElement>>>();
+/** Two plain hashes of every byte, and the length: not `crypto.subtle`, which a phone on Wi-Fi (http) does not have. */
+function fingerprint(bytes: Uint8Array): string {
+  let a = 0x811c9dc5;
+  let b = 0x01000193;
+  for (let i = 0; i < bytes.length; i++) {
+    a = Math.imul(a ^ bytes[i], 0x01000193);
+    b = (Math.imul(b, 31) + bytes[i]) | 0;
+  }
+  return `${bytes.length}:${a >>> 0}:${b >>> 0}`;
+}
+function sharedSource(bytes: Uint8Array, mime: string): Promise<THREE.Source<ImageBitmap | HTMLImageElement>> {
+  const key = `${fingerprint(bytes)}:${mime}`;
+  let got = sources.get(key);
+  if (!got) {
+    got = decodeImageBytes(bytes, mime).then((image) => new THREE.Source(image));
+    sources.set(key, got);
+    got.catch(() => sources.delete(key));
+  }
+  return got;
+}
+
+/**
+ * Pictures kept as KTX2 (made by `npm run assets`, scripts/assets.mjs) stay compressed on the graphics chip: a quarter
+ * to an eighth of the memory of a PNG or JPEG decoded there. One reader for the page, told once where three's
+ * transcoder is; which formats the chip takes is asked of a context of its own, so that no caller has to hand a
+ * renderer in (the labs and the creation screen each have theirs; the chip is the same).
+ */
+let basisPath = 'assets/_packed/basis/';
+export function setBasisPath(url: string): void {
+  basisPath = url;
+}
+let ktx2: KTX2Loader | null = null;
+function ktx2Loader(): KTX2Loader {
+  if (ktx2) return ktx2;
+  const gl = document.createElement('canvas').getContext('webgl2');
+  const extensions = { has: (name: string) => !!gl?.getExtension(name), get: (name: string) => gl?.getExtension(name) };
+  ktx2 = new KTX2Loader().setTranscoderPath(basisPath).detectSupport({ extensions } as unknown as THREE.WebGLRenderer);
+  gl?.getExtension('WEBGL_lose_context')?.loseContext();
+  return ktx2;
+}
+const packedTextures = new Map<string, Promise<THREE.CompressedTexture>>();
+/**
+ * A KTX2 file's bytes as a texture. The same bytes asked for again give a texture sharing the first one's picture, so
+ * it is on the chip once (as `sharedSource` does for PNG and JPEG).
+ */
+export async function parseKtx2(bytes: Uint8Array): Promise<THREE.CompressedTexture> {
+  const key = fingerprint(bytes);
+  let got = packedTextures.get(key);
+  if (!got) {
+    const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+    got = new Promise<THREE.CompressedTexture>((resolve, reject) => void ktx2Loader().parse(buffer, resolve, reject));
+    packedTextures.set(key, got);
+    got.catch(() => packedTextures.delete(key));
+  }
+  const tex = (await got).clone();
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/**
  * A GLTFLoader that decodes embedded textures itself, straight from the file's bytes.
  * (The stock loader goes through fetch('blob:...'), which sandboxed and proxied previews can stall on.)
  */
 export function createGlbLoader(): GLTFLoader {
   const loader = new GLTFLoader();
   // Decode embedded bufferView images directly so sandboxed/proxied previews never stall on fetch('blob:...').
+  // A packed model's pictures (KHR_texture_basisu). Under the extension's own name, so that it stands in for three's
+  // reader of it, which wants a renderer and goes through fetch('blob:...').
+  loader.register((parser) => ({
+    name: 'KHR_texture_basisu',
+    loadTexture(textureIndex: number) {
+      const json = parser.json;
+      const texDef = json.textures?.[textureIndex];
+      const packed = texDef?.extensions?.KHR_texture_basisu;
+      const srcDef = packed ? json.images?.[packed.source] : undefined;
+      if (!srcDef || srcDef.bufferView === undefined) return null;
+      return parser.getDependency('bufferView', srcDef.bufferView).then(async (bv: ArrayBuffer) => {
+        const tex = await parseKtx2(new Uint8Array(bv));
+        tex.name = texDef.name || srcDef.name || `tex_${textureIndex}`;
+        const sampler = texDef.sampler !== undefined ? json.samplers?.[texDef.sampler] : undefined;
+        tex.wrapS = sampler?.wrapS || THREE.RepeatWrapping;
+        tex.wrapT = sampler?.wrapT || THREE.RepeatWrapping;
+        return tex;
+      });
+    },
+  }));
   loader.register((parser) => ({
     name: 'direct_bufferview_texture',
     loadTexture(textureIndex: number) {
@@ -84,8 +171,8 @@ export function createGlbLoader(): GLTFLoader {
       if (!srcDef || srcDef.bufferView === undefined) return null;
       return parser.getDependency('bufferView', srcDef.bufferView).then(async (bv: ArrayBuffer) => {
         const mime = srcDef.mimeType || 'image/png';
-        const source = await decodeImageBytes(new Uint8Array(bv), mime);
-        const tex = new THREE.Texture(source);
+        const tex = new THREE.Texture();
+        tex.source = await sharedSource(new Uint8Array(bv), mime);
         tex.flipY = false;
         tex.name = texDef.name || srcDef.name || `tex_${textureIndex}`;
         const sampler = texDef.sampler !== undefined ? json.samplers?.[texDef.sampler] : undefined;

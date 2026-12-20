@@ -12,7 +12,7 @@
  * `?outfit=<name>` overrides the outfit, for testing (any painted outfit, offered or not).
  */
 import * as THREE from 'three';
-import { fetchAsset } from '../assets';
+import { fetchAsset, loadTexture } from '../assets';
 
 export interface HeroLook {
   outfit: string;
@@ -204,29 +204,8 @@ function recolourable(material: THREE.MeshToonMaterial): BodyUniforms {
 
 const atlases = new Map<string, Promise<{ map: THREE.Texture | null; mask: THREE.Texture | null }>>();
 
-async function loadImageTexture(path: string, colour: boolean): Promise<THREE.Texture | null> {
-  const buf = await fetchAsset(path);
-  if (!buf) return null;
-  const url = URL.createObjectURL(new Blob([buf], { type: path.endsWith('.png') ? 'image/png' : 'image/jpeg' }));
-  try {
-    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
-      const el = new Image();
-      el.onload = () => resolve(el);
-      el.onerror = () => reject(new Error(`could not decode ${path}`));
-      el.src = url;
-    });
-    const tex = new THREE.Texture(img);
-    tex.flipY = false; // glTF's way up, as the body's own texture
-    tex.colorSpace = colour ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-    tex.needsUpdate = true;
-    return tex;
-  } catch (err) {
-    console.warn(err);
-    return null;
-  } finally {
-    URL.revokeObjectURL(url);
-  }
-}
+/** glTF's way up, as the body's own texture. */
+const loadImageTexture = (path: string, colour: boolean) => loadTexture(path, { colour, flipY: false });
 
 /** An outfit's painted atlas and its mask (either may be missing: null). */
 export function outfitTextures(outfit: string): Promise<{ map: THREE.Texture | null; mask: THREE.Texture | null }> {

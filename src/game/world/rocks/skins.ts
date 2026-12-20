@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { loadTexture } from '../../assets';
 import { paintedStone } from './paintedStone';
 import { setRockSkin } from './rockMaterial';
 
@@ -31,16 +32,12 @@ export function wearStoneSkin(material: THREE.MeshToonMaterial, kind: keyof type
   const file = skin.file;
   let wait = loaded.get(file);
   if (!wait) {
-    wait = new THREE.TextureLoader()
-      .loadAsync(`/${file.replace(/^\/+/, '')}`)
-      .then((t) => {
-        t.anisotropy = 4;
-        return t;
-      })
-      .catch((e) => {
-        console.warn(`stone skin ${file} did not load; the one drawn in code stays`, e);
-        return null;
-      });
+    // (Its packed copy if `npm run assets` has made one: an eighth of the download and of the chip's memory.)
+    wait = loadTexture(file.replace(/^\/*assets\//, '')).then((t) => {
+      if (t) t.anisotropy = 4;
+      else console.warn(`stone skin ${file} did not load; the one drawn in code stays`);
+      return t;
+    });
     loaded.set(file, wait);
   }
   void wait.then((tex) => tex && setRockSkin(material, tex, metres ?? skin.metres));
