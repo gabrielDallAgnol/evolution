@@ -111,6 +111,9 @@ const gradeMaterial = () =>
       colour: { value: 1 },
       contrast: { value: 0 },
       corners: { value: 0 },
+      /** One point of the picture, in its own measure; and whether edges are smoothed here (FXAA). */
+      texel: { value: new THREE.Vector2() },
+      smoothEdges: { value: 0 },
     },
     vertexShader: /* glsl */ `
       varying vec2 vUv;
@@ -128,8 +131,30 @@ const gradeMaterial = () =>
       uniform float corners;
       varying vec2 vUv;
       const vec3 WEIGHT = vec3(0.2126, 0.7152, 0.0722);
+      uniform vec2 texel;
+      uniform float smoothEdges;
+      // Edges smoothed from the finished picture (FXAA, after Timothy Lottes; the short form in wide use): where the
+      // brightness steps, the point is blended along the edge. It costs five readings here against a whole second
+      // drawing of the picture to bring four samples a point down to one.
+      vec3 smoothed(vec2 uv) {
+        vec3 nw = texture2D(seen, uv + vec2(-1.0, -1.0) * texel).rgb;
+        vec3 ne = texture2D(seen, uv + vec2(1.0, -1.0) * texel).rgb;
+        vec3 sw = texture2D(seen, uv + vec2(-1.0, 1.0) * texel).rgb;
+        vec3 se = texture2D(seen, uv + vec2(1.0, 1.0) * texel).rgb;
+        vec3 m = texture2D(seen, uv).rgb;
+        float lnw = dot(nw, WEIGHT), lne = dot(ne, WEIGHT), lsw = dot(sw, WEIGHT), lse = dot(se, WEIGHT), lm = dot(m, WEIGHT);
+        float lo = min(lm, min(min(lnw, lne), min(lsw, lse)));
+        float hi = max(lm, max(max(lnw, lne), max(lsw, lse)));
+        vec2 dir = vec2(-((lnw + lne) - (lsw + lse)), (lnw + lsw) - (lne + lse));
+        float reduce = max((lnw + lne + lsw + lse) * 0.03125, 0.0078125);
+        dir = clamp(dir / (min(abs(dir.x), abs(dir.y)) + reduce), -8.0, 8.0) * texel;
+        vec3 a = 0.5 * (texture2D(seen, uv + dir * (1.0 / 3.0 - 0.5)).rgb + texture2D(seen, uv + dir * (2.0 / 3.0 - 0.5)).rgb);
+        vec3 b = a * 0.5 + 0.25 * (texture2D(seen, uv - dir * 0.5).rgb + texture2D(seen, uv + dir * 0.5).rgb);
+        float lb = dot(b, WEIGHT);
+        return lb < lo || lb > hi ? a : b;
+      }
       void main() {
-        vec3 c = texture2D(seen, vUv).rgb;
+        vec3 c = smoothEdges > 0.5 ? smoothed(vUv) : texture2D(seen, vUv).rgb;
         float l = dot(c, WEIGHT);
         // (The dark is tinted where there is something to see in it: black stays black, or a night is a violet haze.)
         c += dark * smoothstep(0.015, 0.16, l) * (1.0 - smoothstep(0.2, 0.55, l));
@@ -143,24 +168,34 @@ const gradeMaterial = () =>
       }`,
   });
 
+/**
+ * Edges are smoothed in the last pass (FXAA), and neither the canvas (game.ts) nor the buffer keeps four samples a
+ * point: since 20 December 2026, because bringing those samples down was most of what any pass over the picture cost,
+ * and without them a frame with the grade is cheaper than a frame was without. `?smooth=msaa` smooths as before (and
+ * then the passes run only when `?grade=` asks); `?post=0` is the game as it was, with none of this.
+ */
+const asks = typeof location !== 'undefined' ? new URLSearchParams(location.search) : new URLSearchParams();
+export const FXAA = asks.get('post') !== '0' && asks.get('smooth') !== 'msaa';
+
 export const pictureFeature: FeatureDef = {
   name: 'picture',
-  // Only when a grade is asked for (`?grade=warm`), until the owner has chosen one and what it may cost: measured on
-  // 20 December 2026 it is not cheap (docs/tooling-and-look-plan.md, prompt 8). Never in the checks and labs.
-  when: (world) => !world.alone && world.modes.has('grade') && world.modes.get('post') !== '0',
-  create: ({ renderer, scene, camera, daytime, modes }) => {
+  // In the checks and labs too, where it only smooths the edges: nothing there is shaded, bloomed or graded.
+  when: (world) => (FXAA || world.modes.has('grade')) && world.modes.get('post') !== '0',
+  create: ({ renderer, scene, camera, daytime, modes, alone }) => {
     const asked = modes.get('grade');
     const state = {
-      grade: (asked === 'none' || (asked && asked in GRADES) ? asked : 'plain') as GradeName | 'none',
+      grade: (alone ? 'none' : asked === 'none' || (asked && asked in GRADES) ? asked : 'storybook') as GradeName | 'none',
       /** Shade in creases and bloom: full quality only, unless asked for. */
-      shade: !LIGHT && modes.get('shade') !== '0',
-      bloom: !LIGHT && modes.get('bloom') !== '0',
+      shade: !LIGHT && !alone && modes.get('shade') !== '0',
+      bloom: !LIGHT && !alone && modes.get('bloom') !== '0',
       /** Draw straight to the screen, as with `?post=0`: to set the two side by side in one run. */
       off: false,
+      /** With `?smooth=fxaa`: smooth the edges in the last pass (false shows them raw, to compare). */
+      smooth: true,
     };
     const size = renderer.getDrawingBufferSize(new THREE.Vector2());
     // The world as the screen would have had it: developed, in the screen's own numbers, edges smoothed.
-    const seen = new THREE.WebGLRenderTarget(size.x, size.y, { samples: modes.get('ms') === '0' ? 0 : 4, type: THREE.UnsignedByteType, colorSpace: THREE.SRGBColorSpace });
+    const seen = new THREE.WebGLRenderTarget(size.x, size.y, { samples: FXAA || modes.get('ms') === '0' ? 0 : 4, type: THREE.UnsignedByteType, colorSpace: THREE.SRGBColorSpace });
     // (Said outright: for a headset's buffer three makes the smoothed half plain and the half it is resolved into sRGB, and the two must be the same.)
     seen.texture.internalFormat = 'RGBA8';
     (seen as THREE.WebGLRenderTarget & { isXRRenderTarget: boolean }).isXRRenderTarget = true;
@@ -221,7 +256,7 @@ export const pictureFeature: FeatureDef = {
         bloom?.setSize(size.x / 4, size.y / 4);
       }
       const look = state.grade === 'none' ? NONE : lookAt(GRADES[state.grade].hours, daytime.hour);
-      if (!state.shade && !(state.bloom && state.grade !== 'none')) {
+      if (!FXAA && !state.shade && !(state.bloom && state.grade !== 'none')) {
         // The grade alone (light quality): the world goes to the screen as it always did, the finished picture is
         // copied once, and the grade is drawn over it. A buffer of our own with smoothed edges costs four times as much.
         renderer.setRenderTarget(null);
@@ -234,6 +269,7 @@ export const pictureFeature: FeatureDef = {
         }
         renderer.copyFramebufferToTexture(copy);
         u.seen.value = copy;
+        u.smoothEdges.value = 0;
         setLook(look);
         grade.render(renderer);
         return;
@@ -253,6 +289,7 @@ export const pictureFeature: FeatureDef = {
         // (It adds its glow onto what it reads. The world's own buffer is not one to add to: it is copied first by the shade, or here.)
         if (from === seen) {
           u.seen.value = seen.texture;
+          u.smoothEdges.value = 0;
           setLook(NONE);
           renderer.setRenderTarget(shaded);
           grade.render(renderer);
@@ -261,6 +298,8 @@ export const pictureFeature: FeatureDef = {
         bloom.render(renderer, null as unknown as THREE.WebGLRenderTarget, from, 0, false);
       }
       u.seen.value = from.texture;
+      u.texel.value.set(1 / size.x, 1 / size.y);
+      u.smoothEdges.value = FXAA && state.smooth ? 1 : 0;
       setLook(look);
       renderer.setRenderTarget(null);
       grade.render(renderer);

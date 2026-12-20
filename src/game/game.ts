@@ -48,6 +48,7 @@ import { CAMERA_DISTANCE, CAMERA_FOCUS_HEIGHT, CAMERA_FOV, FollowCamera, START_Y
 import { createForest } from './world/forest';
 import { happenings, makeFeatures, type Feature, type World } from './features';
 import { FEATURES } from './featureList';
+import { FXAA } from './picture';
 import { WAKE } from './world/outcropPlace';
 import { setVictim, type Blow, type Landed } from './combat/animalCombat';
 import type { ImpactWordsApi } from './combat/impactWords';
@@ -181,7 +182,7 @@ export function startGame(options: { awake?: boolean } = {}): void {
   root.addEventListener('pointerdown', unlockAudio, { passive: true });
 
   // ----- Renderer, scene, light -----
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: new URLSearchParams(location.search).get('aa') !== '0', powerPreference: 'high-performance' });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: !FXAA && new URLSearchParams(location.search).get('aa') !== '0', powerPreference: 'high-performance' });
   setPicture(renderer);
   window.addEventListener('beforeunload', () => {
     renderer.forceContextLoss();

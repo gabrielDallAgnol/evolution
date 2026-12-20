@@ -271,6 +271,30 @@ choose. The sheets to choose from: `scratch/shots/grade_morning__sheet.jpg`, `gr
 **For the owner to choose:** a grade from the sheets; and whether edges may be smoothed in the last pass instead, which
 is what makes any of this affordable on the phone.
 
+### Chosen and changed, later on 20 December 2026
+
+The owner chose **storybook**, and to try smoothing the edges in the last pass. That is now how the game draws:
+the canvas and the buffer keep one sample a point, the last pass smooths the edges (FXAA, five readings, in
+`picture.ts`), and the storybook grade is on; shade and bloom in full quality only. `?smooth=msaa` smooths as before,
+`?grade=plain|warm|none` changes the grade, `?post=0` is the game as it was. In the checks and labs the pass only
+smooths edges: nothing there is shaded, bloomed or graded.
+
+A whole frame on the Mac's chip at 2560×1440 (`scripts/runs/frame-whole.js`: the middle of 30 frames, taken twice):
+
+| | cave, looking out | woods | home |
+|---|---|---|---|
+| Light quality, as it was (`?post=0`) | 10.7 ms | 18.5 | 23.5 |
+| Light quality now: FXAA, storybook grade | 8.9 | 16.4 | 18.9 |
+| Full quality, as it was | 12.4 | 29 | 30 to 41 |
+| Full quality now: FXAA, shade, bloom, storybook | 17 | 33 | 30 |
+| The same without shade (`&shade=0`) | 13.2 | 27.5 | 25 |
+
+So light quality **gained** 2 to 4.5 ms a frame with the grade on, where the plan allowed a loss of one; full quality
+pays 0 to 5 ms, nearly all of it the shade. `check:frame` and `check:creatures` pass. Close up
+(`scratch/shots/fx_msaa_near_c.jpg` beside `fx_fxaa_near_c.jpg`) the ink lines hold; the finest paint in leaves and
+grass is a little softer. Not seen on a phone, where the screen draws one point for each of its own and the softening
+may show more: `?smooth=msaa` there to compare, with the report's frame times.
+
 ## Prompt 9: shadows sharp near him and steady far off
 
 > Replace the sun's single shadow map with cascades (three's CSM addon, or the same done by hand if it does not sit with
