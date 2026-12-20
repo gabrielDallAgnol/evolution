@@ -33,6 +33,25 @@ In the whole game on the M1 the scene's drawing shares the chip with the cloth:
 So at full quality on this machine it does not keep up with time and the cape lags as he runs; on light quality it
 has room. A phone has not been measured yet.
 
+### How it is held and how it looks (20 December 2026)
+
+- **Laid on his skin.** When it is made, his body as posed is put in a tree of boxes (three-mesh-bvh) and rays find
+  his skin: the collar is an oval round the base of his neck (0.15 m to each side, 0.085 m behind) from the top of one
+  shoulder to the other; each row below hangs 2.5 cm behind his back as it is (forearms, hands and head let through),
+  widening to the hem. So it starts on him and does not have to fall into place.
+- **Held by the bones under it.** Each collar point is pinned to a blend of his chest bone and the collarbone on its
+  side: at the back of the neck all chest, on the shoulder all collarbone (between 4 and 12 cm out). His upper arms are
+  in the collider now, so the sides rest on them.
+- **Fastened.** A leather cord from each end of the collar over his collarbones to a gold brooch at the throat, on his
+  chest bone.
+- **Drawn as the game is.** The game's toon material; wool drawn on a canvas (a weave, long soft streaks), a gold band
+  along the hem and sides, and a dark ink line at the edge; inside, a linen lining (a second mesh on the same geometry,
+  drawn from the back).
+- Defaults since the owner's trial: density 0.9, bend 0.02, air drag 0.15, damping 4, smoothing 0.5.
+
+`scripts/runs/cape.js` takes close views of him standing from behind, the side and the front
+(`scratch/shots/cape_view_*.jpg`).
+
 ### Calming the cape (20 December 2026)
 
 Weight does not stop a cape swinging: gravity pulls light and heavy cloth alike, and a pendulum's swing does not

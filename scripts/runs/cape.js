@@ -16,6 +16,19 @@ const phase = async (name, ms) => {
   await shot(`cape_${name}`);
 };
 await phase('stand', 2000);
+// Close views of him standing, from round about (his own frame: he faces +z in the model).
+{
+  const m = g.heroModel;
+  const at = m.getWorldPosition(new m.position.constructor());
+  const facing = m.getWorldDirection(new m.position.constructor());
+  const views = { back: Math.PI, side: Math.PI / 2, back_left: Math.PI * 0.75, front: 0, front_right: -Math.PI / 4 };
+  for (const [name, a] of Object.entries(views)) {
+    const dir = facing.clone().applyAxisAngle(new m.up.constructor(0, 1, 0), a);
+    window.view = [at.x + dir.x * 1.6, at.y + 1.35, at.z + dir.z * 1.6, at.x, at.y + 1.0, at.z];
+    await shot(`cape_view_${name}`);
+  }
+  window.view = null;
+}
 key('keydown', 'KeyW'); await phase('walk', 3000);
 key('keydown', 'ShiftLeft'); await phase('run', 3000);
 key('keydown', 'KeyA'); await phase('turn', 2000); key('keyup', 'KeyA');

@@ -11,7 +11,9 @@
  */
 import * as THREE from 'three';
 import type { FeatureDef, World } from '../features';
+import { MeshBVH } from 'three-mesh-bvh';
 import { LIGHT } from '../quality';
+import { createToonMaterial } from '../../engine3d/toonMaterial';
 
 type DrapeModule = typeof import('three-drape');
 type Drape = import('three-drape').Drape;
@@ -32,18 +34,17 @@ const SUBSTEPS = asked('capedt', 120);
  * 0.25) and bending stiffness (`&capebend=`: higher gives fewer, rounder folds). Stretch and area stiffness rise with
  * the weight, so a heavier cape hangs as long and does not sag like rubber.
  */
-const DENSITY = asked('capedensity', 0.6);
-const BEND = asked('capebend', 0.012);
+const DENSITY = asked('capedensity', 0.9);
+const BEND = asked('capebend', 0.02);
 /**
  * Calming it (`&capedamp=`, `&capesmooth=`). three-drape's damping slows the cloth against the world, not against him:
  * it takes the swing out, but while he runs it also holds the cape back like air (docs/cloth.md). Smoothing replaces
  * part of each vertex's speed with its neighbours' and leaves the whole cape's motion alone: it takes out ripples.
  */
-const DAMPING = ASKED.has('capedamp') ? Number(ASKED.get('capedamp')) : 2;
-const SMOOTHING = ASKED.has('capesmooth') ? Number(ASKED.get('capesmooth')) : 0.3;
+const DAMPING = ASKED.has('capedamp') ? Number(ASKED.get('capedamp')) : 4;
+const SMOOTHING = ASKED.has('capesmooth') ? Number(ASKED.get('capesmooth')) : 0.5;
 /** Optimizer iterations a substep (`&capeiter=`; the library's default is 15). */
 const ITERATIONS = asked('capeiter', 10);
-const WIDTH_TOP = 0.42;
 const WIDTH_BOTTOM = 0.7;
 const LENGTH = 1.0;
 
@@ -51,14 +52,22 @@ export const capeFeature: FeatureDef = {
   name: 'cape',
   when: (world) => world.modes.has('cape') && !world.alone,
   create: (world) => {
-    const material = new THREE.MeshStandardMaterial({ color: 0x7a1f24, roughness: 0.85, side: THREE.DoubleSide });
+    // The plane's +z side faces his back: its front is the lining, and the outside is drawn from its back.
     const geometry = new THREE.PlaneGeometry(1, 1, ACROSS, DOWN);
-    const mesh = new THREE.Mesh(geometry, material);
+    const lining = createToonMaterial({ map: woolTexture('#b39a6e', null), rimStrength: 0.08 });
+    const outside = createToonMaterial({ map: woolTexture('#7a2026', '#c9a23a'), side: THREE.BackSide, rimStrength: 0.12 });
+    const mesh = new THREE.Mesh(geometry, lining);
+    const outer = new THREE.Mesh(geometry, outside);
+    outer.castShadow = true;
+    outer.frustumCulled = false;
+    mesh.add(outer);
     mesh.castShadow = true;
     mesh.frustumCulled = false;
     mesh.visible = false;
     mesh.name = 'cape';
     world.scene.add(mesh);
+    /** The cord and brooch at his throat, on his chest bone. */
+    let clasp: THREE.Group | null = null;
     const rest = Float32Array.from(geometry.attributes.position.array as ArrayLike<number>);
 
     let backend = 'loading';
@@ -68,8 +77,14 @@ export const capeFeature: FeatureDef = {
     let cloth: DrapeCloth | null = null;
     let body: THREE.SkinnedMesh | null = null;
     let chest: THREE.Bone | null = null;
-    /** Each pinned vertex and where it sits in the chest bone's frame. */
-    let pins: Array<{ index: number; local: THREE.Vector3 }> = [];
+    let neck: THREE.Bone | null = null;
+    /** His collarbones: the character's left (+x in his frame) and right. */
+    let shoulders: { left: THREE.Bone; right: THREE.Bone } | null = null;
+    /**
+     * Each pinned vertex of the collar: where it sits in the chest bone's frame and in its shoulder's, and how much the
+     * shoulder has of it (none at the back of the neck, all of it on top of the shoulder).
+     */
+    let pins: Array<{ index: number; chest: THREE.Vector3; shoulder: THREE.Vector3; bone: THREE.Bone; share: number }> = [];
     let building = false;
     let owed = 0;
     let lastPromise: Promise<void> | null = null;
@@ -103,7 +118,7 @@ export const capeFeature: FeatureDef = {
             dt: 1 / SUBSTEPS,
             iterations: ITERATIONS,
             selfContact: false,
-            windDrag: asked('capedrag', 0.25),
+            windDrag: asked('capedrag', 0.15),
             contactRadius: SUBSTEPS >= 150 ? 0.008 : 0.012,
             velocitySmoothing: SMOOTHING,
             damping: DAMPING,
@@ -131,42 +146,153 @@ export const capeFeature: FeatureDef = {
       });
       if (!found) return false;
       const b = found as THREE.SkinnedMesh;
-      const spine2 = b.skeleton.bones.find((bone) => /Spine2$/.test(bone.name));
-      if (!spine2) return false;
+      const named = (re: RegExp) => b.skeleton.bones.find((bone) => re.test(bone.name));
+      const [spine2, neckBone, left, right] = [named(/Spine2$/), named(/Neck$/), named(/LeftShoulder$/), named(/RightShoulder$/)];
+      if (!spine2 || !neckBone || !left || !right) return false;
       body = b;
       chest = spine2;
+      neck = neckBone;
+      shoulders = { left, right };
       return true;
     };
 
+    /** The name of the bone that moves each vertex of his body most. */
+    const boneNames = (m: THREE.SkinnedMesh) => {
+      const skin = m.geometry.attributes.skinIndex;
+      const weight = m.geometry.attributes.skinWeight;
+      return Array.from({ length: m.geometry.attributes.position.count }, (_, v) => {
+        let best = 0;
+        for (let k = 1; k < 4; k++) if (weight.getComponent(v, k) > weight.getComponent(v, best)) best = k;
+        return m.skeleton.bones[skin.getComponent(v, best)]?.name ?? '';
+      });
+    };
+
     /**
-     * The cape where it hangs from him now: a trapezium curved round his back, its top behind and above the shoulders.
-     * Made in his model's own frame (he faces +z there) and put into the world.
+     * His skin as it is posed now, to cast rays at: where the collar lies on his shoulders, how far behind him each row
+     * of the cape hangs, where the cord crosses his collarbones. Hits on the parts `skip` names are passed through.
+     */
+    const posedSkin = (m: THREE.SkinnedMesh) => {
+      const count = m.geometry.attributes.position.count;
+      const positions = new Float32Array(3 * count);
+      const v = new THREE.Vector3();
+      m.updateMatrixWorld(true);
+      for (let i = 0; i < count; i++) m.getVertexPosition(i, v).applyMatrix4(m.matrixWorld).toArray(positions, 3 * i);
+      const posed = new THREE.BufferGeometry();
+      posed.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      if (m.geometry.index) posed.setIndex(m.geometry.index);
+      const tree = new MeshBVH(posed);
+      const names = boneNames(m);
+      const ray = new THREE.Ray();
+      return (origin: THREE.Vector3, direction: THREE.Vector3, skip: RegExp) => {
+        ray.set(origin, direction.clone().normalize());
+        const hits = tree.raycast(ray, THREE.DoubleSide).sort((p, q) => p.distance - q.distance);
+        for (const h of hits) {
+          if (!h.face || skip.test(names[h.face.a])) continue;
+          const normal = h.face.normal.clone();
+          if (normal.dot(ray.direction) > 0) normal.negate();
+          return { point: h.point.clone(), normal };
+        }
+        return null;
+      };
+    };
+
+    const smooth = (e0: number, e1: number, x: number) => {
+      const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0)));
+      return t * t * (3 - 2 * t);
+    };
+
+    /** Where the collar's ends are, in his frame, for the clasp. */
+    let collarEnds: [THREE.Vector3, THREE.Vector3] | null = null;
+
+    /**
+     * The cape laid on him as he stands now, in his model's own frame (he faces +z, his left is +x), then put into the
+     * world. Its collar goes round the base of his neck from the top of one shoulder to the other, on his skin; each
+     * row below hangs just behind his back as it is, widening to the hem.
      */
     const shape = () => {
       const root = world.heroModel()!;
       root.updateMatrixWorld(true);
-      const toRoot = root.matrixWorld.clone().invert();
-      const at = chest!.getWorldPosition(new THREE.Vector3()).applyMatrix4(toRoot);
-      const top = at.y + 0.15;
-      const back = at.z - 0.15;
+      const toWorld = root.matrixWorld.clone();
+      const toRoot = toWorld.clone().invert();
+      const turn = new THREE.Quaternion().setFromRotationMatrix(toWorld);
+      const inWorld = (p: THREE.Vector3) => p.clone().applyMatrix4(toWorld);
+      const inRoot = (p: THREE.Vector3) => p.clone().applyMatrix4(toRoot);
+      const dirWorld = (d: THREE.Vector3) => d.clone().applyQuaternion(turn);
+      const skin = posedSkin(body!);
+      const throughArms = /(Head|HeadTop_End|ForeArm|Hand|Thumb|Index|Middle|Ring|Pinky)/;
+      const base = inRoot(neck!.getWorldPosition(new THREE.Vector3()));
+      // The collar: an oval round the base of his neck, from the top of his right shoulder, behind, to the top of his
+      // left (0.15 m out to the sides, 0.085 m behind), laid on his skin by rays from above and outside.
+      const reach = 1.45;
+      const collar: THREE.Vector3[] = [];
+      for (let i = 0; i <= ACROSS; i++) {
+        const a = (i / ACROSS - 0.5) * 2 * reach;
+        const out = new THREE.Vector3(Math.sin(a), 0, -Math.cos(a));
+        const target = base.clone().add(new THREE.Vector3(0.15 * Math.sin(a), -0.03, -0.085 * Math.cos(a)));
+        const from = target.clone().addScaledVector(out, 0.3).add(new THREE.Vector3(0, 0.4, 0));
+        const hit = skin(inWorld(from), dirWorld(target.clone().sub(from)), throughArms);
+        collar.push(hit ? inRoot(hit.point.addScaledVector(hit.normal, 0.012)) : target.clone().add(new THREE.Vector3(0, 0.05, 0)));
+      }
+      collarEnds = [collar[ACROSS].clone(), collar[0].clone()];
+      // The rows: each column from its collar point to its place on the hem, kept just behind his back.
       const position = geometry.attributes.position;
-      for (let i = 0; i < position.count; i++) {
-        const u = rest[3 * i] + 0.5; // 0 left to 1 right
-        const v = 0.5 - rest[3 * i + 1]; // 0 top to 1 bottom
-        const width = WIDTH_TOP + (WIDTH_BOTTOM - WIDTH_TOP) * v;
-        const x = (u - 0.5) * width;
-        // Its sides come forward round his back at the top, flatter lower down.
-        const wrap = 0.07 * (1 - v) * (x / (WIDTH_TOP / 2)) ** 2;
-        position.setXYZ(i, x, top - v * LENGTH, back - 0.03 * v + wrap);
+      const back = new THREE.Vector3(0, 0, 1);
+      const columns: THREE.Vector3[][] = [];
+      for (let i = 0; i <= ACROSS; i++) {
+        const hem = (i / ACROSS - 0.5) * WIDTH_BOTTOM;
+        const column = [collar[i]];
+        for (let j = 1; j <= DOWN; j++) {
+          const v = j / DOWN;
+          const x = THREE.MathUtils.lerp(collar[i].x, hem, smooth(0, 0.55, v));
+          const y = collar[i].y - LENGTH * v;
+          const hit = skin(inWorld(new THREE.Vector3(x, y, base.z - 1)), dirWorld(back), throughArms);
+          const behind = hit ? inRoot(hit.point).z - 0.025 : column[j - 1].z;
+          // Never further forward than the row above (the cape falls; it does not tuck in under his seat).
+          column.push(new THREE.Vector3(x, y, Math.min(behind, column[j - 1].z + 0.01 * (j > 2 ? 0 : 1))));
+        }
+        columns.push(column);
+      }
+      // A little smoothing across, so the hem and the rows are not jagged where his body is.
+      for (let pass = 0; pass < 2; pass++) {
+        for (let j = 1; j <= DOWN; j++) {
+          const zs = columns.map((c) => c[j].z);
+          for (let i = 1; i < ACROSS; i++) columns[i][j].z = Math.min(zs[i], (zs[i - 1] + zs[i] + zs[i + 1]) / 3);
+        }
+      }
+      // PlaneGeometry's vertices go row by row from the top, left to right as seen from its +z side (his back): its
+      // left is his right.
+      for (let j = 0; j <= DOWN; j++) for (let i = 0; i <= ACROSS; i++) {
+        const p = columns[i][j];
+        position.setXYZ(j * (ACROSS + 1) + i, p.x, p.y, p.z);
       }
       position.needsUpdate = true;
       mesh.position.set(0, 0, 0);
       mesh.quaternion.identity();
       mesh.scale.set(1, 1, 1);
       mesh.updateMatrixWorld(true);
-      geometry.applyMatrix4(root.matrixWorld);
+      geometry.applyMatrix4(toWorld);
       geometry.computeVertexNormals();
       geometry.computeBoundingSphere();
+
+      // The clasp: a leather cord from each end of the collar, over the collarbones, to a brooch at his throat.
+      if (clasp) clasp.removeFromParent();
+      clasp = new THREE.Group();
+      const front = (x: number, y: number) => {
+        const hit = skin(inWorld(new THREE.Vector3(x, y, base.z + 1)), dirWorld(new THREE.Vector3(0, 0, -1)), throughArms);
+        return hit ? inRoot(hit.point.addScaledVector(hit.normal, 0.01)) : new THREE.Vector3(x, y, base.z + 0.08);
+      };
+      const brooch = front(0, base.y - 0.06);
+      const path = new THREE.CatmullRomCurve3([collarEnds[0], front(0.08, base.y - 0.03), brooch, front(-0.08, base.y - 0.03), collarEnds[1]]);
+      const cord = new THREE.Mesh(new THREE.TubeGeometry(path, 40, 0.005, 6, false), createToonMaterial({ color: 0x4a3020, rimStrength: 0.05 }));
+      const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.019, 0.008, 20).rotateX(Math.PI / 2), createToonMaterial({ color: 0xd4a843, glint: 0.6, rimStrength: 0.3 }));
+      pin.position.copy(brooch).add(new THREE.Vector3(0, 0, 0.004));
+      const stone = new THREE.Mesh(new THREE.SphereGeometry(0.008, 12, 8), createToonMaterial({ color: 0x2f6d6a, glint: 0.8 }));
+      stone.position.copy(pin.position).add(new THREE.Vector3(0, 0, 0.005));
+      clasp.add(cord, pin, stone);
+      for (const part of clasp.children) part.castShadow = true;
+      clasp.applyMatrix4(toWorld);
+      world.scene.add(clasp);
+      chest!.attach(clasp);
     };
 
     /** The cape made afresh where he is (first, and after he is put somewhere else, a faint or a door). */
@@ -177,11 +303,21 @@ export const capeFeature: FeatureDef = {
         if (cloth && drape) drape.removeCloth(cloth);
         cloth = null;
         shape();
-        // Its top row (the first ACROSS + 1 vertices of the grid) is pinned.
+        // The collar (the grid's top row) is pinned: at the back of his neck to his chest, on his shoulders to the
+        // collarbone on that side, and between the two a share of each.
         const position = geometry.attributes.position;
         const pinned = Array.from({ length: ACROSS + 1 }, (_, i) => i);
+        const root = world.heroModel()!;
+        const toRoot = root.matrixWorld.clone().invert();
         chest!.updateWorldMatrix(true, false);
-        pins = pinned.map((i) => ({ index: i, local: chest!.worldToLocal(new THREE.Vector3().fromBufferAttribute(position, i)) }));
+        shoulders!.left.updateWorldMatrix(true, false);
+        shoulders!.right.updateWorldMatrix(true, false);
+        pins = pinned.map((i) => {
+          const at = new THREE.Vector3().fromBufferAttribute(position, i);
+          const x = at.clone().applyMatrix4(toRoot).x;
+          const bone = x > 0 ? shoulders!.left : shoulders!.right;
+          return { index: i, chest: chest!.worldToLocal(at.clone()), shoulder: bone.worldToLocal(at.clone()), bone, share: smooth(0.04, 0.12, Math.abs(x)) };
+        });
         chest!.getWorldPosition(lastPin);
         mesh.visible = true;
         if (!drape) {
@@ -191,15 +327,10 @@ export const capeFeature: FeatureDef = {
         }
         cloth = await drape.addCloth(mesh, { pin: pinned, material: { density: DENSITY, bendStiffness: BEND, stretchStiffness: 10 * (DENSITY / 0.2), areaStiffness: 20 * (DENSITY / 0.2) } });
         if (!drape.meshColliders.length) {
-          const skin = body!.geometry.attributes.skinIndex;
-          const weight = body!.geometry.attributes.skinWeight;
-          const boneOf = (v: number) => {
-            let best = 0;
-            for (let k = 1; k < 4; k++) if (weight.getComponent(v, k) > weight.getComponent(v, best)) best = k;
-            return body!.skeleton.bones[skin.getComponent(v, best)]?.name ?? '';
-          };
-          const kept = new Uint8Array(body!.geometry.attributes.position.count);
-          for (let v = 0; v < kept.length; v++) kept[v] = /(Hips|Spine|Spine1|Spine2|Neck|Shoulder|UpLeg|Leg)$/.test(boneOf(v)) ? 1 : 0;
+          // His body without forearms and hands (thin and fast, they would fling it about); the upper arms are in, so
+          // the sides of the cape rest on them.
+          const names = boneNames(body!);
+          const kept = Uint8Array.from(names, (n) => (/(Hips|Spine|Spine1|Spine2|Neck|Shoulder|Arm|UpLeg|Leg)$/.test(n) ? 1 : 0));
           drape.addMesh(body!, { margin: 0.008, triangles: (a, b, c) => !!(kept[a] && kept[b] && kept[c]) });
         }
         drape.placeColliders();
@@ -237,6 +368,7 @@ export const capeFeature: FeatureDef = {
       };
     };
     const pinAt = new THREE.Vector3();
+    const onBone = new THREE.Vector3();
     const stats = () => ({
       damping: DAMPING,
       smoothing: SMOOTHING,
@@ -274,7 +406,11 @@ export const capeFeature: FeatureDef = {
         }
         lastPin.copy(now);
         if (step <= 0) return;
-        for (const p of pins) cloth.setPinPosition(p.index, pinAt.copy(p.local).applyMatrix4(chest.matrixWorld));
+        for (const p of pins) {
+          p.bone.updateWorldMatrix(true, false);
+          pinAt.copy(p.chest).applyMatrix4(chest.matrixWorld).lerp(onBone.copy(p.shoulder).applyMatrix4(p.bone.matrixWorld), p.share);
+          cloth.setPinPosition(p.index, pinAt);
+        }
         // drape.step() ignores a call while two steps are under way and that frame's time is lost; it is kept and
         // given to the next step that is taken (docs/cloth.md).
         owed += step;
@@ -317,3 +453,81 @@ export const capeFeature: FeatureDef = {
     };
   },
 };
+
+/**
+ * Wool, drawn: a ground colour with a fine weave, an embroidered band along the hem and sides (`band`, or none), and
+ * a dark ink line at the very edge, as the game's things have round them.
+ */
+function woolTexture(ground: string, band: string | null): THREE.CanvasTexture {
+  const [w, h] = [256, 512];
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const g = canvas.getContext('2d')!;
+  g.fillStyle = ground;
+  g.fillRect(0, 0, w, h);
+  let luck = 11;
+  const chance = () => (luck = (Math.imul(luck, 1664525) + 1013904223) >>> 0) / 4294967296;
+  // The weave: short threads across and down, a shade lighter or darker.
+  for (let i = 0; i < 7000; i++) {
+    const light = chance() < 0.5;
+    g.strokeStyle = light ? `rgba(255,240,220,${0.04 + chance() * 0.05})` : `rgba(20,8,10,${0.05 + chance() * 0.07})`;
+    g.lineWidth = 1;
+    const [x, y] = [chance() * w, chance() * h];
+    g.beginPath();
+    if (chance() < 0.5) {
+      g.moveTo(x, y);
+      g.lineTo(x + 3 + chance() * 4, y);
+    } else {
+      g.moveTo(x, y);
+      g.lineTo(x, y + 3 + chance() * 4);
+    }
+    g.stroke();
+  }
+  // A few long, soft streaks down it, as heavy wool has.
+  for (let i = 0; i < 18; i++) {
+    g.fillStyle = `rgba(0,0,0,${0.03 + chance() * 0.04})`;
+    g.fillRect(chance() * w, 0, 2 + chance() * 6, h);
+  }
+  if (band) {
+    // The band: a line of gold, a row of small diamonds, a line of gold; along the hem and up both sides.
+    const edge = 10;
+    const draw = (x0: number, y0: number, x1: number, y1: number, across: boolean) => {
+      g.fillStyle = band;
+      if (across) {
+        g.fillRect(x0, y0, x1 - x0, 2);
+        g.fillRect(x0, y1 - 2, x1 - x0, 2);
+        for (let x = x0 + 6; x < x1 - 4; x += 10) {
+          g.beginPath();
+          g.moveTo(x, (y0 + y1) / 2 - 3);
+          g.lineTo(x + 3, (y0 + y1) / 2);
+          g.lineTo(x, (y0 + y1) / 2 + 3);
+          g.lineTo(x - 3, (y0 + y1) / 2);
+          g.fill();
+        }
+      } else {
+        g.fillRect(x0, y0, 2, y1 - y0);
+        g.fillRect(x1 - 2, y0, 2, y1 - y0);
+        for (let y = y0 + 6; y < y1 - 4; y += 10) {
+          g.beginPath();
+          g.moveTo((x0 + x1) / 2 - 3, y);
+          g.lineTo((x0 + x1) / 2, y + 3);
+          g.lineTo((x0 + x1) / 2 + 3, y);
+          g.lineTo((x0 + x1) / 2, y - 3);
+          g.fill();
+        }
+      }
+    };
+    draw(edge, h - edge - 14, w - edge, h - edge, true);
+    draw(edge, edge + 20, edge + 14, h - edge - 14, false);
+    draw(w - edge - 14, edge + 20, w - edge, h - edge - 14, false);
+  }
+  // The ink line round it.
+  g.strokeStyle = '#141013';
+  g.lineWidth = 4;
+  g.strokeRect(2, 2, w - 4, h - 4);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
+  return texture;
+}
