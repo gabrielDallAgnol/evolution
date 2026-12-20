@@ -42,6 +42,13 @@ const BEND = asked('capebend', 0.02);
  */
 const STRETCH = asked('capestretch', 10);
 /** How much it grips his body (`&capefriction=`; the library's default is 0.6): low lets it slide over his arms. */
+/**
+ * What he does that no cloth can follow (`&caperigid=dodge,hit`; `&caperigid=` for none): a roll is a whole
+ * somersault, and the cape wound round his neck like a scarf and stayed caught there. While he does one of these the
+ * cape goes round with his chest as if sewn on, and is let go from where it is when he is done.
+ */
+const RIGID = new Set((ASKED.get('caperigid') ?? 'dodge').split(',').filter(Boolean));
+const SELF = ASKED.has('capeself') ? ASKED.get('capeself') === '1' : true;
 const FRICTION = ASKED.has('capefriction') ? Number(ASKED.get('capefriction')) : 0.6;
 /**
  * Calming it (`&capedamp=`, `&capesmooth=`). three-drape's damping slows the cloth against the world, not against him:
@@ -81,6 +88,16 @@ export const capeFeature: FeatureDef = {
     let error = '';
     let drapeModule: DrapeModule | null = null;
     let drape: Drape | null = null;
+    /**
+     * An unseen wall just in front of his chest, turned with him, that the cape stays behind: without it a roll threw
+     * the cape over his head, through it (his head is not in the collider), and it stayed caught in front of him.
+     * `&capewall=0` leaves it out; `&capewall=0.12` is how far in front of his middle it stands, in metres.
+     */
+    let wall: import('three-drape').Collider | null = null;
+    const WALL = ASKED.has('capewall') ? Number(ASKED.get('capewall')) : 0.12;
+    /** Seconds it has been folded over while he stands: past a second it is laid on him again. */
+    let foldedFor = 0;
+    let checkIn = 0;
     let cloth: DrapeCloth | null = null;
     let body: THREE.SkinnedMesh | null = null;
     let chest: THREE.Bone | null = null;
@@ -124,7 +141,8 @@ export const capeFeature: FeatureDef = {
           params: {
             dt: 1 / SUBSTEPS,
             iterations: ITERATIONS,
-            selfContact: false,
+            // The cloth against itself (`&capeself=0` to leave it out): without it a fold can pass through itself and stay folded.
+            selfContact: SELF,
             windDrag: asked('capedrag', 0.15),
             contactRadius: SUBSTEPS >= 150 ? 0.008 : 0.012,
             velocitySmoothing: SMOOTHING,
@@ -132,6 +150,7 @@ export const capeFeature: FeatureDef = {
           },
         });
         drape.addPlane(new THREE.Vector3(0, 1, 0), 0);
+        if (WALL > 0) wall = drape.addPlane(new THREE.Vector3(0, 0, -1), 0);
         backend = `WebGPU (${drape.precision})`;
       } catch (e) {
         error = String((e as Error)?.message ?? e);
@@ -302,6 +321,85 @@ export const capeFeature: FeatureDef = {
       chest!.attach(clasp);
     };
 
+    const clothMaterial = () => ({
+      density: DENSITY,
+      bendStiffness: BEND,
+      stretchStiffness: STRETCH * 10 * (DENSITY / 0.2),
+      areaStiffness: STRETCH * 20 * (DENSITY / 0.2),
+      friction: FRICTION,
+    });
+    /** The collar's vertices, and the cape's shape as it was laid on him (the cloth's rest shape). */
+    let pinned: number[] = [];
+    let restShape: Float32Array | null = null;
+    /** While sewn on (a roll): each vertex in his chest's frame as it was when the roll began. */
+    let rigid: Float32Array | null = null;
+    /** The cape as it was laid on him, in his chest's frame: the shape it is carried in through a roll. */
+    let laid: Float32Array | null = null;
+    /** Seconds since the roll began, to ease it into the laid shape. */
+    let sewnFor = 0;
+    /** How fast his chest is going (m/s), for letting the cape go at his speed. */
+    const chestVelocity = new THREE.Vector3();
+    const chestWas = new THREE.Vector3();
+    let releaseMs = 0;
+    const sewOn = () => {
+      if (cloth && drape) drape.removeCloth(cloth);
+      cloth = null;
+      const position = geometry.attributes.position;
+      const p = new THREE.Vector3();
+      chest!.updateWorldMatrix(true, false);
+      const toChest = chest!.matrixWorld.clone().invert();
+      rigid = new Float32Array(position.count * 3);
+      for (let i = 0; i < position.count; i++) p.fromBufferAttribute(position, i).applyMatrix4(toChest).toArray(rigid, 3 * i);
+      sewnFor = 0;
+    };
+    const followChest = (dt: number) => {
+      const position = geometry.attributes.position;
+      const p = new THREE.Vector3();
+      const q = new THREE.Vector3();
+      sewnFor += dt;
+      // From the shape it had to the shape it was laid in, over 0.15 s: let go in that shape it neither springs back
+      // nor turns inside out, as it did let go in the shape it had when the roll began.
+      const ease = smooth(0, 0.15, sewnFor);
+      chest!.updateWorldMatrix(true, false);
+      for (let i = 0; i < position.count; i++) {
+        p.fromArray(rigid!, 3 * i).lerp(q.fromArray(laid!, 3 * i), ease).applyMatrix4(chest!.matrixWorld);
+        position.setXYZ(i, p.x, p.y, p.z);
+      }
+      position.needsUpdate = true;
+      geometry.computeVertexNormals();
+      geometry.computeBoundingSphere();
+    };
+    /** Back to the solver from where it is now, its rest shape still the one it was laid in. */
+    const letGo = async () => {
+      building = true;
+      const from = performance.now();
+      try {
+        const position = geometry.attributes.position;
+        const now = Float32Array.from(position.array as ArrayLike<number>);
+        // addCloth reads the mesh's shape as its rest shape before it first waits: the laid shape is put in for that
+        // moment and the shape it is in now put back at once, so nothing is drawn between.
+        (position.array as Float32Array).set(restShape!);
+        // Already going at his speed along the ground, so that it is not left behind as he comes out of the roll. (Not
+        // up or down: coming out of a roll his chest rises fast, and given that the cape was thrown over his shoulders.)
+        const velocities = new Float32Array(now.length);
+        const along = new THREE.Vector3(world.hero.vx, 0, world.hero.vz);
+        for (let i = 0; i < position.count; i++) along.toArray(velocities, 3 * i);
+        const made = drape!.addCloth(mesh, { pin: pinned, material: clothMaterial(), start: { positions: now, velocities } });
+        (position.array as Float32Array).set(now);
+        position.needsUpdate = true;
+        cloth = await made;
+        rigid = null;
+        drape!.placeColliders();
+        owed = 0;
+      } catch (e) {
+        error = String((e as Error)?.message ?? e);
+        console.warn('Cape: could not be let go', e);
+      } finally {
+        releaseMs = performance.now() - from;
+        building = false;
+      }
+    };
+
     /** The cape made afresh where he is (first, and after he is put somewhere else, a faint or a door). */
     const build = async () => {
       building = true;
@@ -313,7 +411,16 @@ export const capeFeature: FeatureDef = {
         // The collar (the grid's top row) is pinned: at the back of his neck to his chest, on his shoulders to the
         // collarbone on that side, and between the two a share of each.
         const position = geometry.attributes.position;
-        const pinned = Array.from({ length: ACROSS + 1 }, (_, i) => i);
+        pinned = Array.from({ length: ACROSS + 1 }, (_, i) => i);
+        restShape = Float32Array.from(position.array as ArrayLike<number>);
+        rigid = null;
+        {
+          chest!.updateWorldMatrix(true, false);
+          const toChest = chest!.matrixWorld.clone().invert();
+          const p = new THREE.Vector3();
+          laid = new Float32Array(restShape.length);
+          for (let i = 0; i < position.count; i++) p.fromArray(restShape, 3 * i).applyMatrix4(toChest).toArray(laid, 3 * i);
+        }
         const root = world.heroModel()!;
         const toRoot = root.matrixWorld.clone().invert();
         chest!.updateWorldMatrix(true, false);
@@ -349,7 +456,7 @@ export const capeFeature: FeatureDef = {
           chest!.attach(mesh);
           return;
         }
-        cloth = await drape.addCloth(mesh, { pin: pinned, material: { density: DENSITY, bendStiffness: BEND, stretchStiffness: STRETCH * 10 * (DENSITY / 0.2), areaStiffness: STRETCH * 20 * (DENSITY / 0.2), friction: FRICTION } });
+        cloth = await drape.addCloth(mesh, { pin: pinned, material: clothMaterial() });
         if (!drape.meshColliders.length) {
           // His body without forearms and hands (thin and fast, they would fling it about); the upper arms are in, so
           // the sides of the cape rest on them.
@@ -406,6 +513,30 @@ export const capeFeature: FeatureDef = {
       stretchFrames++;
       return most;
     };
+    /**
+     * How much of it is folded over: the share of its triangles (per cent) whose inside faces away from him. Hanging or
+     * streaming out behind, its inside faces forward or down; folded up on itself, part of it faces back.
+     */
+    const ta = new THREE.Vector3();
+    const tb = new THREE.Vector3();
+    const tc = new THREE.Vector3();
+    const facing = new THREE.Vector3();
+    const folded = () => {
+      if (!chest) return 0;
+      const root = world.heroModel();
+      if (!root) return 0;
+      root.getWorldDirection(facing);
+      const position = geometry.attributes.position;
+      const index = geometry.index!;
+      let flipped = 0;
+      for (let k = 0; k < index.count; k += 3) {
+        ta.fromBufferAttribute(position, index.getX(k));
+        tb.fromBufferAttribute(position, index.getX(k + 1)).sub(ta);
+        tc.fromBufferAttribute(position, index.getX(k + 2)).sub(ta);
+        if (tb.cross(tc).normalize().dot(facing) < -0.3) flipped++;
+      }
+      return (300 * flipped) / index.count;
+    };
     const swing = () => {
       if (samples.length < 2) return { swingCm: 0, reachCm: 0, speedCmS: 0, frames: samples.length };
       const mean = samples.reduce((a, p) => a.add(p), new THREE.Vector3()).divideScalar(samples.length);
@@ -418,6 +549,10 @@ export const capeFeature: FeatureDef = {
       };
     };
     const pinAt = new THREE.Vector3();
+    const wallFacing = new THREE.Vector3();
+    const wallAt = new THREE.Vector3();
+    /** Times it was laid on him again after it was caught folded. */
+    let resets = 0;
     const onBone = new THREE.Vector3();
     const stats = () => ({
       damping: DAMPING,
@@ -425,6 +560,10 @@ export const capeFeature: FeatureDef = {
       density: DENSITY,
       ...swing(),
       stretch: STRETCH,
+      foldedPct: folded(),
+      /** How long it took to hand it back to the solver after a roll (ms): a hitch on screen if long. */
+      releaseMs,
+      resets,
       /** Per cent: the most any edge was longer than made, and the mean stretch of an edge over the frames. */
       stretchMostPct: 100 * stretchMost,
       stretchWhere,
@@ -439,6 +578,19 @@ export const capeFeature: FeatureDef = {
       error,
     });
 
+    // Every 10 s, its numbers to the server it came from (scratch/browser-errors.log, kind 'cape'), so that how it does
+    // on a phone can be read on the Mac (docs/error-reports.md). Only while the cloth is running.
+    const reporting = setInterval(() => {
+      if (!cloth || document.visibilityState !== 'visible') return;
+      const { backend: b, clothSpeed, stepMs, submitMs, foldedPct, resets: r, stretchMeanPct, triangles } = stats();
+      void fetch('/__report', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ at: new Date().toISOString(), kind: 'cape', page: location.pathname + location.search, backend: b, triangles, self: SELF, clothSpeed: +clothSpeed.toFixed(3), stepMs: +stepMs.toFixed(1), submitMs: +submitMs.toFixed(2), foldedPct: +foldedPct.toFixed(1), resets: r, stretchMeanPct: +stretchMeanPct.toFixed(2) }),
+      }).catch(() => undefined);
+    }, 10_000);
+    void reporting;
+
     return {
       update: ({ dt, hitstop }) => {
         if (body && !body.parent) {
@@ -450,7 +602,23 @@ export const capeFeature: FeatureDef = {
           if (!building && findBody()) void build();
           return;
         }
-        if (building || !cloth || !drape) return;
+        if (building || !drape) return;
+        {
+          const now = chest.getWorldPosition(new THREE.Vector3());
+          if (dt > 0) chestVelocity.subVectors(now, chestWas).divideScalar(dt);
+          chestWas.copy(now);
+        }
+        if (RIGID.has(world.heroState())) {
+          if (!rigid && cloth) sewOn();
+          if (rigid) followChest(hitstop ? 0 : Math.min(dt, 0.1));
+          chest.getWorldPosition(lastPin);
+          return;
+        }
+        if (rigid) {
+          void letGo();
+          return;
+        }
+        if (!cloth) return;
         const step = hitstop ? 0 : Math.min(dt, 0.1);
         chest.updateWorldMatrix(true, false);
         const now = chest.getWorldPosition(pinAt);
@@ -461,6 +629,29 @@ export const capeFeature: FeatureDef = {
         }
         lastPin.copy(now);
         if (step <= 0) return;
+        // The wall: its normal points back from him, standing WALL in front of his chest (his chest, not his feet:
+        // in a roll his chest goes forward past where his feet are, and a wall by his feet shoved the collar).
+        const root = world.heroModel();
+        if (wall && root && 'normal' in wall) {
+          root.getWorldDirection(wallFacing);
+          wallFacing.y = 0;
+          wallFacing.normalize();
+          chest.getWorldPosition(wallAt).addScaledVector(wallFacing, WALL);
+          wall.normal.copy(wallFacing).negate();
+          wall.offset = wall.normal.dot(wallAt);
+        }
+        // Caught folded over while he stands about (a fifth of it facing back for a second): laid on him again.
+        if ((checkIn -= step) <= 0) {
+          checkIn = 0.2;
+          const still = Math.hypot(world.hero.vx, world.hero.vz) < 0.5;
+          foldedFor = still && folded() > 20 ? foldedFor + 0.2 : 0;
+          if (foldedFor > 1) {
+            foldedFor = 0;
+            resets++;
+            void build();
+            return;
+          }
+        }
         for (const p of pins) {
           p.bone.updateWorldMatrix(true, false);
           pinAt.copy(p.chest).applyMatrix4(chest.matrixWorld).lerp(onBone.copy(p.shoulder).applyMatrix4(p.bone.matrixWorld), p.share);

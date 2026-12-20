@@ -45,6 +45,8 @@ export interface World {
   hero: Readonly<Body>;
   /** The hero's model once it is loaded (null before): his bones and skin, to read and to follow, never to move. */
   heroModel(): THREE.Object3D | null;
+  /** What he is doing, as his controller says it ('idle', 'walk', 'run', 'attack', 'dodge' for a roll, 'hit'...): to read. */
+  heroState(): string;
   /** A line in the place line at the top of the screen, for `seconds`. */
   say(text: string, seconds?: number): void;
 }

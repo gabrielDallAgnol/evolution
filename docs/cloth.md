@@ -52,6 +52,33 @@ has room. A phone has not been measured yet.
 `scripts/runs/cape.js` takes close views of him standing from behind, the side and the front
 (`scratch/shots/cape_view_*.jpg`).
 
+### Caught folded over, and the roll (21 December 2026)
+
+The owner saw the cape folded up on itself on his phone. `api.stats().foldedPct` gives the share of its triangles
+whose inside faces away from him (hanging or streaming behind, the inside faces forward or down; folded over, part of
+it faces back). `npm run play -- "?fair&cape&quality=low" run=scripts/runs/cape-folds.js size=500x600` plays strikes,
+rolls, turns and runs in real time, lets him stand 2.5 s after each, and says how much is folded then, with a picture
+from behind of each on one sheet (`scratch/shots/cape_fold__sheet.jpg`).
+
+What was found, one fix at a time (folded after: three strikes / roll / run and turn / roll while walking / turn round):
+
+| | Folded | What it looked like |
+|---|---|---|
+| As it was | 18 / 37 / 36 / 17 / 13% | sides folded by strikes; after a roll the whole cape **wound round his neck** like a scarf, or thrown over his head (his head is not in the collider) and caught in front of him for good |
+| A wall in front of his chest, turned with him (a plane collider moved each frame) | 5–33%, laid again 3 times | nothing in front of him any more; a roll still bunched it on his shoulders |
+| Through a roll (`dodge`), carried with his chest in the shape it was laid in, let go at his speed along the ground | 5 / 11 / 18 / 3 / 2%, never laid again | no bunching; folds where it passed through itself |
+| And self-contact | 0–6% | clean; a step 26–38 ms against 21–23 (light quality, M1) |
+
+Tried and dropped: carrying it through the roll **in the shape it had** when the roll began (let go, it sprang back
+over his head and came down inside out); letting it go **at his chest's whole speed** (coming out of a roll his chest
+rises fast, and the cape was thrown up onto his shoulders); his upper arms out of the collider (more folds, not fewer).
+
+As a last resort, folded over more than 20% for a second while he stands, it is laid on him again (`resets`).
+
+Switches: `&capewall=0` (no wall) or `=0.12` (metres in front of his chest), `&caperigid=dodge,hit` (what it is
+carried through; empty for nothing), `&capeself=0`. Under `?cape` it posts its numbers every 10 s to the server
+(`kind: "cape"` in `scratch/browser-errors.log`), so what a phone does can be read on the Mac.
+
 ### Fabric that does not stretch (20 December 2026)
 
 `stats()` measures every edge of the grid against its length as made: `stretchMeanPct` (the mean edge, over the frames)
