@@ -185,6 +185,20 @@ if (opt.strike) {
   console.log('right hand, degrees a frame:', turned.map((v) => Math.round(v)).join(' '));
   console.log('blow at', move.contact, 's; the next may begin at', move.free, 's');
 }
+// `trim=0.2`: that many seconds taken off the end (a strike of theirs ends on a flourish). `slow=1.15`: the whole move
+// played that many times slower: the frames are kept and only their rate changes, so nothing is blended.
+if (+(opt.trim ?? 0) > 0) {
+  move.frames.splice(Math.max(2, move.frames.length - Math.round(+opt.trim * fps)));
+  move.duration = (move.frames.length - 1) / fps;
+  if (move.free !== undefined) move.free = +Math.min(move.free, move.duration * 0.9).toFixed(3);
+}
+if (+(opt.slow ?? 1) !== 1) {
+  move.fps = +(fps / +opt.slow).toFixed(4);
+  move.duration = (move.frames.length - 1) / move.fps;
+  if (move.contact !== undefined) move.contact = +(move.contact * +opt.slow).toFixed(3);
+  if (move.free !== undefined) move.free = +(move.free * +opt.slow).toFixed(3);
+}
+if (opt.trim || opt.slow) console.log(`trimmed and slowed: ${move.frames.length} frames, ${move.duration.toFixed(3)} s, blow at ${move.contact} s`);
 const out = dir + name.replace(/ /g, '_') + '.json';
 fs.writeFileSync(out, JSON.stringify(move));
 console.log(out, frames.length, 'frames', move.duration.toFixed(3), 's');

@@ -369,3 +369,9 @@ not when it is furthest ahead).
 off; with the axe it is on. One, two and three presses give one, two and two strikes (never more than pressed; a
 press made while he is dashing to the animal is not kept). Two presses then W: one strike, and he is out of it 0.30 s
 after the press, the strike 61% through. Two presses then a roll: one strike, rolling 0.22 s after, 52% through.
+
+**Shorter and slower (the owner, 21 December 2026):** "remove the last 0.2 s of each ... so it is less dramatic, and
+slow them down 15%". `pose-rows-to-move.mjs ... trim=0.2 slow=1.15` (the frames are kept and played at 26.1 a second,
+so nothing is blended): the strikes are 0.61 and 1.57 s. The press check after it: one, two and three presses give
+one, two and two strikes; a roll takes over 52% through. Two of its cases ended early (a strike of 0.17 s; a dash
+that never began): the slime hits back and ends them, which the check does not tell apart from a fault.
