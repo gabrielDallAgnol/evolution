@@ -689,6 +689,19 @@ export function startGame(options: { awake?: boolean } = {}): void {
           .then((list) => list && console.info('walk and run of this body:\n' + list.map((g) => `${g.name} ${g.source}: ${g.seconds.toFixed(2)} s a stride, ${g.speed.toFixed(2)} m/s, gap ${g.gap.toFixed(2)}`).join('\n')))
           .catch((e) => console.error('body clips failed:', e));
       }
+      const triedGait = new Set<string>();
+      // `?stand=idle upright`: another baked move in place of his standing, to try a posture (scripts/motion/upright-idle.mjs).
+      {
+        const made = animator;
+        const stand = new URLSearchParams(location.search).get('stand');
+        const has = (bone: string) => !!loaded.root.getObjectByName(bone);
+        if (stand)
+          await loadBakedMove(stand).then((move) => {
+            if (!move) return console.warn(`?stand=${stand}: not found`);
+            made.addClip(bakedClip(move, 'stand', has));
+            triedGait.add('stand');
+          });
+      }
       // `?gait=genshin`: a walk and run of another character put on his body, in place of his own, to try them in
       // play (moves/<body>/genshin_walk.json and genshin_run.json, made by scripts/motion/pose-rows-to-move.mjs and
       // kept out of git: docs/genshin-reference.md). A test only.
@@ -699,10 +712,14 @@ export function startGame(options: { awake?: boolean } = {}): void {
         // (`?plain`: his own walk and run with nothing laid over them either, to set beside play as it is.)
         if (tried || new URLSearchParams(location.search).has('plain')) made.gaitAsMade = true;
         if (tried)
-          for (const game of ['walk', 'run'])
-            await loadBakedMove(`${tried} ${game}`).then((move) => {
-              if (!move) return console.warn(`?gait=${tried}: no ${game} found`);
+          // (And how he stands, `<name> idle`, if there is one: it takes the place of his own standing.)
+          for (const game of ['walk', 'run', 'stand'])
+            await loadBakedMove(`${tried} ${game === 'stand' ? 'idle' : game}`).then((move) => {
+              if (!move) return game === 'stand' ? undefined : console.warn(`?gait=${tried}: no ${game} found`);
+              if (game === 'stand' && triedGait.has('stand')) return;
               made.addClip(bakedClip(move, game, has));
+              triedGait.add(game);
+              if (game === 'stand') return;
               GAIT_SPEED[game] = move.speed;
               // He goes at the speed the move was made at, so that it is played neither faster nor with a longer
               // stride than made (heroAnimator.ts plays a stride faster and reaches further when he outpaces it).
@@ -720,6 +737,7 @@ export function startGame(options: { awake?: boolean } = {}): void {
           void loadBakedMove(file).then((move) => {
             if (!move) return;
             if (BODY_GAIT.own && (game === 'walk' || game === 'run')) return;
+            if (triedGait.has(game)) return;
             made.addClip(bakedClip(move, game, has));
             // (A move baked on this body has its speed measured on these legs: not to be stretched for longer ones.)
             if (move.loop) {

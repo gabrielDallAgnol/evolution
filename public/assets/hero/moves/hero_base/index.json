@@ -1239,5 +1239,13 @@
    "inside": 11
   },
   "source": "Mixamo axe_pack/standing_melee_combo_attack_ver_3"
+ },
+ "idle upright": {
+  "file": "idle_upright.json",
+  "duration": 8,
+  "loop": true,
+  "speed": 0,
+  "frames": 240,
+  "source": "idle, stood up straighter by scripts/motion/upright-idle.mjs; not judged by the pose lab's rules"
  }
 }

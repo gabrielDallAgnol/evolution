@@ -286,3 +286,41 @@ it. `addClip` now stops and uncaches the old actions.
 - **How it was found, to do again:** read the owner's tab, not a fresh page. `__GAME__.animator.glb.mixer._bindings`
   has, for `mixamorigHips.position`, the incoming value, the sum and the rest value; `_actions` not in
   `animator.clips` and `_isActiveAction` are the left-overs.
+
+### Their standing on him, and smaller hands (20 December 2026)
+
+The owner set their idle beside his, front and side: theirs upright, chest lifted, arms hanging straight, legs
+straight and close with the feet turned out; his with the head and shoulders forward, the elbows and knees bent, a
+wide stance, large hands.
+
+- `?gait=genshin` now also takes `genshin idle` for his standing, if the file is there (`game.ts`; the baked `idle`
+  no longer replaces it). Made from one row (`scratch/genshin/poses/idle.txt`, `fps=1 arms=8`): **one held pose, no
+  breathing**. The viewer gave the same pose at every time of the idle this time (in its Pose tab the time did not
+  move); the idle's movement was not read.
+- `?build=` also makes his hands smaller as a whole (0.8 at 1): the hand bones' scale, put back after every return to
+  the bound pose like the rest.
+- The viewer lays itself out differently in a narrow pane (no time under Pose, other buttons): set the pane to
+  1280 wide before driving it.
+
+Not done: his own idle remade to that posture in the pose lab (the one to keep; theirs is a test), his head's size,
+his legs' length. The pictures taken from a command (`?fair`, `look=`) did not frame him from the front and side as
+meant: the owner's own look in play is the check.
+
+### The owner did not like their standing on him; his own idle stood up straighter instead (20 December 2026)
+
+Their idle on his body leant and looked stiff (one held pose, arms dead straight). It is removed
+(`genshin_idle.json` deleted; `?gait=` still takes one if it is there).
+
+`node scripts/motion/upright-idle.mjs` makes `idle_upright.json` from his own `idle.json`, frame by frame, so the
+breathing and small movements stay: thighs and shins three quarters of the way to straight down (feet flat as they
+were, hips 1.2 cm higher), upper arms and forearms three quarters of the way to hanging by his sides with a little
+bend, the chest lifted 5 degrees and the head brought back 6. `share=`, `chest=` and `neck=` change how far.
+**`?stand=idle upright`** plays it as his standing. Seen on the stage from the front and the side beside his idle:
+legs straight, stance narrower, arm by his side, back upright. His own move, so it can be kept; not yet in the
+moves' index, not judged by the pose lab's rules, and not seen in play by me.
+
+**Kept, by the owner's word (20 December 2026):** `idle upright` is his standing (`GAME_MOVES.stand`; `?stand=idle`
+gives the old one). Before it was kept its legs were remade: turned bone by bone the feet crept 1.6 cm as he breathed
+(`check=moves`, standing; his idle holds them to 0.1), so each ankle now has one place for the whole move and thigh
+and shin are solved to it from the hips of each frame (`leg=`, `out=`, `ankle=` in `upright-idle.mjs`). Standing now:
+usual slide 0.2 cm, 0.1 cm under the ground. The creation screen still shows the idle as baked.

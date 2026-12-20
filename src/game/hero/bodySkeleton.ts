@@ -39,7 +39,7 @@ export const BASE_BODY = BODY_PARAM && /^\w+$/.test(BODY_PARAM) ? BODY_PARAM : '
  * measure (shoulders 23% and 14%): the chest's skin does not narrow with it.
  */
 const BUILD = Math.min(1, Math.max(0, Number((typeof location !== 'undefined' ? new URLSearchParams(location.search).get('build') : null) ?? 0) || 0));
-const BUILD_TOWARD = { trunk: 0.76, arm: 0.76, collarbone: 0.75 };
+const BUILD_TOWARD = { trunk: 0.76, arm: 0.76, collarbone: 0.75, hand: 0.8 };
 /** Whether his build is being tried otherwise (`?build=`): then a clip must not put the joints back where it has them. */
 export const BUILD_TRIED = BUILD > 0;
 
@@ -61,6 +61,10 @@ export function applyBuild(root: THREE.Object3D): void {
     if (share === undefined) return;
     const built = ((obj.userData.asBuilt as THREE.Vector3 | undefined) ??= obj.position.clone());
     obj.position.copy(built).multiplyScalar(1 + (share - 1) * BUILD);
+  });
+  // The hands, smaller as a whole (his are 14 cm from wrist to knuckle, large beside theirs).
+  root.traverse((obj) => {
+    if ((obj as THREE.Bone).isBone && /^(Left|Right)Hand$/.test(obj.name.replace(/^mixamorig:?/, ''))) obj.scale.setScalar(1 + (BUILD_TOWARD.hand - 1) * BUILD);
   });
   root.updateMatrixWorld(true);
 }
