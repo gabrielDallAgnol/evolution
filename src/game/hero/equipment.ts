@@ -1,3 +1,4 @@
+import { applyBuild } from './bodySkeleton';
 import * as THREE from 'three';
 import { BASE_BODY } from './bodySkeleton';
 import type { ImportedGlbCharacter } from '../../engine3d/glbLoader';
@@ -474,6 +475,7 @@ export class Equipment {
     for (const skeleton of this.skeletons) skeleton.pose();
     root.updateMatrixWorld(true);
     place();
+    applyBuild(root);
     root.position.copy(position);
     root.quaternion.copy(quaternion);
     root.updateMatrixWorld(true);

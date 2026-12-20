@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import { GAIT_SPEED } from './gaitClips';
+import { BUILD_TRIED, applyBuild } from './bodySkeleton';
 import { skeletonFit } from './bodySkeleton';
 import type { AnimState } from '../../engine/types';
 import { clipNameForState, type ImportedGlbCharacter } from '../../engine3d/glbLoader';
 import { ARM, BodyCollider, PART, discOf, samplePoints, shown, type Contact, type Disc } from './bodyCollider';
+import { InertialBlend } from '../../engine3d/inertialBlend';
 import { Limb, limitSwingTwist, rotateBoneWorld, setBoneWorldQuaternion, type JointMemory } from './ik';
 
 /**
@@ -34,6 +36,27 @@ const FADE_SECONDS: Record<string, number> = { attack1: 0.18, attack2: 0.18, att
 /** How far the hips come down at a full crouch, in metres. */
 const CROUCH_DEPTH = 0.53;
 const STANCE_FADE_SECONDS = 0.3;
+/** A move played once comes in over this long (and goes out over its `fadeOut`, 0.16 s if it has none). */
+const PERFORM_IN_SECONDS = 0.1;
+/**
+ * How one move is joined to the next (docs/hero-moves.md, scripts/runs/joins.js):
+ * - `inertial` (as it is): the new move plays whole at once, and the body comes to it from the pose and speed it had
+ *   (engine3d/inertialBlend.ts). It is laid over the finished pose, after the layers and the reaches, so that a layer
+ *   coming on or going off at a join (a baked move's, a thrown body's) is taken up as well: over the clips alone, a hand
+ *   still went 9.5 cm in a frame when a move tried by key began and ended;
+ * - `eased` (`?joins=eased`): the two are mixed for a while, the mixture eased in and out;
+ * - `crossfade` (`?joins=crossfade`): mixed, going evenly from one to the other, as before 20 December 2026.
+ */
+type Joins = 'inertial' | 'eased' | 'crossfade';
+const JOINS: Joins = ((): Joins => {
+  const asked = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('joins');
+  return asked === 'eased' || asked === 'crossfade' ? asked : 'inertial';
+})();
+const INERTIAL = JOINS === 'inertial';
+/** A join by inertia takes this many times as long as the cross-fade it stands in for. */
+const INERTIA_SECONDS = 1;
+/** A weight that goes evenly from 0 to 1, as the share of the pose it stands for. */
+const share = JOINS === 'eased' ? (w: number) => w * w * (3 - 2 * w) : (w: number) => w;
 /**
  * The ground speed at which the feet of the recorded walk and run stand still, in m/s (measured
  * on the planted foot). The hero moves faster than either: the stride is drawn out and the
@@ -401,6 +424,8 @@ export class HeroAnimator {
   private clipPose = new Float32Array(0);
   private clipHips = new THREE.Vector3();
   private hasClipPose = false;
+  /** What is left of the last join, laid over the clips (JOINS). */
+  private inertia: InertialBlend | null = null;
   private legs: { foot: THREE.Bone; limb: Limb }[] = [];
   private hands = new Map<Hand, HandRig>();
   private hips: THREE.Bone | null = null;
@@ -442,6 +467,15 @@ export class HeroAnimator {
    * had kept out of the log (scripts/runs/log-contact.js).
    */
   asBaked = false;
+  /**
+   * `?gait=<name>` (game.ts): a walk and run put on him to be seen as made. While he only stands, walks or runs, with
+   * no hand reaching, nothing is laid over the clips: no narrowing or lengthening of the step, no look of the head, no
+   * way of carrying, no keeping the arms clear, no shaping of the fingers, no fitting of the feet to the ground, no
+   * leaning of the whole body into a turn or a start. scripts/runs/gait-layers.js measures what is left. `?plain`
+   * does the same for his own walk and run.
+   */
+  gaitAsMade = false;
+  private plainGait = false;
   /** How far a wrist bends away from the forearm's line, and how far the forearm turns it, in radians. */
   wrist = { swing: WRIST_SWING, twist: WRIST_TWIST };
   /** For checks: how far short of the wanted turn the wrist stopped on each hand's last reach, in radians. */
@@ -700,8 +734,10 @@ export class HeroAnimator {
       for (const track of clip.tracks) track.shift(-start);
       clip.duration -= start;
     }
-    const upper = clip.tracks.filter((t) => UPPER_BODY.test(t.name.split('.')[0]));
-    const lower = clip.tracks.filter((t) => !UPPER_BODY.test(t.name.split('.')[0]));
+    // (`?build=`, bodySkeleton.ts: a clip that carries every joint's place would put his arms and trunk back as built.)
+    const kept = BUILD_TRIED ? clip.tracks.filter((t) => !t.name.endsWith('.position') || /Hips\.position$/.test(t.name)) : clip.tracks;
+    const upper = kept.filter((t) => UPPER_BODY.test(t.name.split('.')[0]));
+    const lower = kept.filter((t) => !UPPER_BODY.test(t.name.split('.')[0]));
     const make = (suffix: string, tracks: THREE.KeyframeTrack[]) => {
       const action = this.glb.mixer.clipAction(new THREE.AnimationClip(`${clip.name}:${suffix}`, clip.duration, tracks));
       action.timeScale = 0; // time is set by hand each frame
@@ -709,6 +745,17 @@ export class HeroAnimator {
       action.play();
       return action;
     };
+    // A clip of this name already there is taken out of the mixer first. Left in, it stayed at whatever weight it had
+    // when it was replaced, frozen, and was mixed into every pose from then on: a roll replaced by its baked move while
+    // it was playing left a crouch laid half and half over everything (found in the owner's browser, 20 December 2026,
+    // where the baked moves arrive after play has begun; from a command they arrive before the first frame).
+    const old = this.clips.get(clip.name);
+    if (old) {
+      for (const action of [old.upper, old.lower]) {
+        action.stop();
+        this.glb.mixer.uncacheAction(action.getClip());
+      }
+    }
     this.clips.set(clip.name, { upper: make('upper', upper), lower: make('lower', lower), duration: clip.duration });
   }
 
@@ -784,7 +831,8 @@ export class HeroAnimator {
   /** Change the clips and speeds the hero moves with; the old set fades out. */
   setLocomotion(next: LocomotionSet): void {
     const same = next.idle === this.set.idle && next.walk === this.set.walk && next.run === this.set.run;
-    if (!same) {
+    if (!same && INERTIAL) this.inertia?.begin(STANCE_FADE_SECONDS * INERTIA_SECONDS);
+    else if (!same) {
       this.previousSet = this.set;
       this.setBlend = 0;
     }
@@ -935,11 +983,19 @@ export class HeroAnimator {
     this.restoreClipPose();
     this.glb.mixer.update(0);
     this.rememberClipPose();
+    const plain = this.gaitAsMade && (f.state === 'idle' || f.state === 'walk' || f.state === 'run') && f.fall < 0.05 && !f.reaches.some((r) => r.weight > 0.001);
+    this.plainGait = plain;
+    if (INERTIAL) {
+      this.inertia ??= new InertialBlend(this.boneList, this.hips ?? null);
+      // (A baked move's layers go off and come on at once.)
+      if ((this.asBaked || plain) !== this.wasBaked) this.inertia.begin(0.16 * INERTIA_SECONDS);
+      this.wasBaked = this.asBaked || plain;
+    }
     this.glb.root.updateMatrixWorld(true);
 
     const thrown = f.state === 'dodge' || f.state === 'hit' || f.fall > 0.05;
     this.placeFeet(f, thrown ? 0 : 1);
-    if (this.asBaked) {
+    if (this.asBaked || plain) {
       // A baked move's hands moved by what the game asks (ReachSpec.shift), the arm bent for it, the hand turned as the
       // move has it.
       for (const reach of f.reaches) {
@@ -957,6 +1013,7 @@ export class HeroAnimator {
       }
       this.lastYaw = f.yaw;
       this.lastVelocity.copy(f.velocity);
+      this.join(f.dt);
       return;
     }
     this.straighten(f);
@@ -1026,6 +1083,15 @@ export class HeroAnimator {
 
     this.lastYaw = f.yaw;
     this.lastVelocity.copy(f.velocity);
+    this.join(f.dt);
+  }
+
+  private wasBaked = false;
+  /** What is left of the last join, laid over the finished pose (JOINS). The last thing in a frame. */
+  private join(dt: number): void {
+    if (!this.inertia) return;
+    // (Its bones' places in the world are read after this, by what hangs on him and by the checks.)
+    if (this.inertia.apply(dt)) this.glb.root.updateMatrixWorld(true);
   }
 
   // ----- where the body is, how it leans, whether it has fallen -----
@@ -1038,8 +1104,9 @@ export class HeroAnimator {
     const accel = _v2.subVectors(f.velocity, this.lastVelocity).divideScalar(dt).dot(forward);
     const moving = Math.min(1, f.velocity.length() / Math.max(this.set.runSpeed, 0.1));
     const steady = f.state === 'idle' || f.state === 'walk' || f.state === 'run' || f.state === 'block';
-    const bank = steady ? THREE.MathUtils.clamp(-turn * 0.035 * moving, -0.16, 0.16) : 0;
-    const pitch = steady ? THREE.MathUtils.clamp(accel * 0.012, -0.1, 0.12) : 0;
+    // (Not with a gait to be seen as made, `gaitAsMade`: the whole body leaning into a turn or a start is laid over it too.)
+    const bank = steady && !this.plainGait ? THREE.MathUtils.clamp(-turn * 0.035 * moving, -0.16, 0.16) : 0;
+    const pitch = steady && !this.plainGait ? THREE.MathUtils.clamp(accel * 0.012, -0.1, 0.12) : 0;
     this.lean.x = smooth(this.lean.x, bank, 9, dt);
     this.lean.y = smooth(this.lean.y, pitch, 7, dt);
 
@@ -1080,12 +1147,16 @@ export class HeroAnimator {
       if (!clip) continue;
       const target = name === current ? 1 : 0;
       let w = this.stateWeight.get(name)!;
-      w = THREE.MathUtils.clamp(w + (Math.sign(target - w) * dt) / FADE_SECONDS[name], 0, 1);
+      if (INERTIAL) {
+        if (w !== target) this.inertia?.begin(FADE_SECONDS[name] * INERTIA_SECONDS);
+        w = target;
+      } else w = THREE.MathUtils.clamp(w + (Math.sign(target - w) * dt) / FADE_SECONDS[name], 0, 1);
       this.stateWeight.set(name, w);
       // Each keeps its own clock so a swing that is fading out finishes where it was.
       if (name === current) this.stateTime.set(name, THREE.MathUtils.clamp(f.time01, 0, 0.9999) * clip.duration);
       if (w <= 0) continue;
       const upperHalf = UPPER_ONLY_STATES.has(name);
+      w = share(w);
       add(name, w, upperHalf ? 0 : w, this.stateTime.get(name)!);
       if (upperHalf) upperOnly += w;
       else fullBody += w;
@@ -1095,9 +1166,13 @@ export class HeroAnimator {
     if (p) {
       const clip = this.clips.get(p.name)!;
       p.t = Math.min(p.until ?? 1, p.t + (dt * p.rate) / p.duration);
-      p.weight = THREE.MathUtils.clamp(p.weight + (p.t < 1 ? dt / 0.1 : -dt / (p.fadeOut ?? 0.16)), 0, 1);
+      if (INERTIAL) {
+        const next = p.t < 1 ? 1 : 0;
+        if (p.weight !== next) this.inertia?.begin((next ? PERFORM_IN_SECONDS : p.fadeOut ?? 0.16) * INERTIA_SECONDS);
+        p.weight = next;
+      } else p.weight = THREE.MathUtils.clamp(p.weight + (p.t < 1 ? dt / PERFORM_IN_SECONDS : -dt / (p.fadeOut ?? 0.16)), 0, 1);
       if (p.weight > 0) {
-        const w = p.weight * p.strength;
+        const w = share(p.weight) * p.strength;
         add(p.name, w, p.upperOnly ? 0 : w, Math.min(p.t, 0.9999) * clip.duration);
         if (p.upperOnly) upperOnly += w;
         else fullBody += w;
@@ -1175,8 +1250,8 @@ export class HeroAnimator {
       part(set.walk, (1 - idleW) * (1 - t), this.stride);
       part(set.run, (1 - idleW) * t, this.stride);
     };
-    addSet(this.set, this.setBlend);
-    if (this.previousSet) addSet(this.previousSet, 1 - this.setBlend);
+    addSet(this.set, share(this.setBlend));
+    if (this.previousSet) addSet(this.previousSet, 1 - share(this.setBlend));
 
     for (const [name, clip] of this.clips) {
       const entry = mix.get(name);
@@ -1220,6 +1295,11 @@ export class HeroAnimator {
 
   // ----- feet on the ground they are over, tilted to match slopes; knees bend for a crouch -----
   private placeFeet(f: AnimatorFrame, wanted: number): void {
+    // (A gait to be seen as made is not fitted to the ground at all: on a slope his feet are where the move has them.)
+    if (this.plainGait) {
+      this.footWeight = 0;
+      return;
+    }
     this.footWeight = smooth(this.footWeight, wanted, 10, f.dt);
     if (!this.hips || this.legs.length < 2 || this.footWeight < 0.01) return;
     if (f.feet) {
@@ -1270,7 +1350,7 @@ export class HeroAnimator {
     const moving = THREE.MathUtils.clamp(this.speed / Math.max(this.set.walkSpeed * 0.6, 0.01), 0, 1);
     const longer = (this.reachOut - 1) * moving * this.moveLower;
     // (A longer stride is taken from a little lower down.)
-    const drop = (this.slopeDrop - f.crouch * CROUCH_DEPTH - Math.max(0, longer) * 0.09) * this.footWeight;
+    const drop = (this.slopeDrop - f.crouch * CROUCH_DEPTH - (this.plainGait ? 0 : Math.max(0, longer) * 0.09)) * this.footWeight;
     if (Math.abs(drop) > 0.001) {
       this.hips.getWorldPosition(_v2).y += drop;
       this.hips.parent!.worldToLocal(_v2);
@@ -1288,9 +1368,9 @@ export class HeroAnimator {
       // (Only a foot on or near the ground need keep pace with it. A leg swinging through is left
       // mostly as it was recorded: drawn out too, the knee comes up into the shield arm.)
       const swinging = THREE.MathUtils.smoothstep(t.position.y - baseY, 0.12, 0.34) * this.runShare;
-      const further = _v3.subVectors(t.position, middle).dot(ahead) * longer * (1 - 0.85 * swinging);
+      const further = this.plainGait ? 0 : _v3.subVectors(t.position, middle).dot(ahead) * longer * (1 - 0.85 * swinging);
       const out = _v3.subVectors(t.position, middle).dot(left) * (i === 0 ? 1 : -1); // how far to its own side
-      const narrow = out > half ? (half + (out - half) * 0.2 - out) * moving : 0;
+      const narrow = out > half && !this.plainGait ? (half + (out - half) * 0.2 - out) * moving : 0;
       if (Math.abs(t.offset) >= 0.005 || Math.abs(drop) >= 0.005 || Math.abs(narrow) >= 0.003 || Math.abs(further) >= 0.003) {
         t.position.y += t.offset;
         t.position.addScaledVector(ahead, further);
@@ -2094,6 +2174,7 @@ export class HeroAnimator {
     });
     root.updateMatrixWorld(true);
     work();
+    applyBuild(root);
     root.position.copy(position);
     root.quaternion.copy(quaternion);
     root.updateMatrixWorld(true);

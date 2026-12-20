@@ -3,7 +3,8 @@
 // stretch of strides of what makes a walk look like a person's. `bone(name)` gives a bone, `yaw` which way he faces.
 const gaitMeasure = (bone, yaw, frames, step) => {
   const V = (o) => o.getWorldPosition(new (o.position.constructor)());
-  const fwd = { x: Math.sin(yaw()), z: Math.cos(yaw()) };
+  // (Which way he goes is read again each frame: read once, a run that curved was measured across itself.)
+  const fwd = { x: 0, z: 1 };
   const along = (v) => v.x * fwd.x + v.z * fwd.z;
   const across = (v) => v.x * fwd.z - v.z * fwd.x;
   const deg = (r) => (r * 180) / Math.PI;
@@ -11,6 +12,7 @@ const gaitMeasure = (bone, yaw, frames, step) => {
   const note = (k, v) => ((rows[k] ??= []).push(v));
   for (let i = 0; i < frames; i++) {
     step();
+    { const y = yaw(); fwd.x = Math.sin(y); fwd.z = Math.cos(y); }
     const at = (n) => V(bone(n));
     const hips = at('Hips'), neck = at('Neck');
     note('hips up-down (cm)', hips.y * 100);

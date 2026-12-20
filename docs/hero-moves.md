@@ -405,3 +405,52 @@ sometimes stopped 14.7 cm short of where he takes it, coming at a run (the baked
 runs). Its spot comes from the move, and the move had moved. The slime moves are again those baked at 30 cm (elbows at
 82% under an 80% cap in the lab, but taken in the game). Note too that the slime fails now and then on main as well,
 "not taken, and nothing said why" (18 of 24 and 23 of 24 in two runs): the baked-uses check is not steady for it.
+
+## Joining one move to the next by inertia (20 December 2026)
+
+Until now a change of move (stand to strike, run to roll, a blow taken, a move tried by key) mixed the old and the new
+for 0.06 to 0.3 s, going evenly from one to the other. An even mixture starts and ends with a jump of speed, and for as
+long as it lasts no frame is either move.
+
+Now the new move plays whole from its first frame, and what is kept of the old is only how far each bone was from where
+the new one has it and how fast it was going. That difference is laid over the pose and taken away along a curve with no
+jump of speed or push at either end (David Bollo's "Inertialization", GDC 2018). It is in
+`src/engine3d/inertialBlend.ts`; the animator asks for a join wherever it used to begin a fade (`heroAnimator.ts`,
+`JOINS`), for the same length of time. `?joins=crossfade` plays them as before, `?joins=eased` mixes with the mixture
+eased in and out.
+
+**The measure: `npm run play -- "?fair" run=scripts/runs/joins.js`** (and with `"?fair&joins=crossfade"`). He strikes
+from standing, a walk and a run, rolls, stops, is struck, and tries a move by key. At each change it gives the *kink*:
+the most that a part's change of movement in one frame stands out from the three frames either side, in cm at 60
+frames a second, in his own frame. A move's own motion, however violent, changes over several frames; a join that
+jolts is one frame. Run it after any change to how moves are joined or to a fade's length.
+
+| | mixed evenly (before) | mixed, eased | by inertia, over the clips | by inertia, over the finished pose (now) |
+|---|---|---|---|---|
+| mean kink over 20 joins (cm) | 7.05 | 4.82 | 5.27 | 4.13 |
+| worst (cm) | 21.1 | 10.3 | 11.6 | 10.9 |
+| strike's end, standing | 5.4 | 3.7 | 1.3 | 1.2 |
+| a move by key begins, ends | 9.5, 8.8 | 9.5, 8.8 | 9.3, 9.5 | 1.1, 0.3 |
+
+The animation check is the same either way (14 of 29, the same 14), the movement check the same but for the punch,
+whose foot slides 15.4 cm where it slid 20.7, and the log's contact the same (hands 1.7 cm in, 1.6 before).
+
+What was learned on the way:
+
+- **Lay it over the finished pose, not the clips.** Over the clips alone a hand still went 9.5 cm in a frame when a move
+  tried by key began and ended: a baked move turns the layers off at once (`asBaked`), and that jump is not in the clips.
+  Laid on last, after layers and reaches, the join takes up whatever changed at once. The bones' places in the world must
+  be worked out again after it: left stale for one frame, the axe on his belt read 3.8 cm inside his thigh.
+- **The speed that counts is the body's less the new move's.** The new move's speed is not known on its first frame, so
+  the body goes on one frame as it was going and the join is measured on the next.
+- **When two joins are asked in one frame, the shorter counts.** A knock-down asks for the blow (0.06 s) and a change of
+  stance (0.3 s) together. With the longer, his forearm took 0.3 s to come round and went 10 cm through his chest.
+- **The first measure was wrong.** It took the largest change of movement after a join, and the new move, playing whole
+  at once, counted against itself. The kink (one frame against its neighbours) is what a join adds.
+- **Easing the mixture is nearly as good and is three lines** (4.82 against 7.05). What inertia adds is that the new
+  move is never diluted (a strike's end, 1.2 against 3.7) and that jumps which are not a mixture are taken up too.
+
+What is left: the roll (about 10 cm, in and out) and a blow taken (6 and 11 cm) still kink, at 0.1 and 0.06 s; some of
+that is meant (a blow is sudden). The run is not the same twice at one place: starting to run from standing, the state
+goes walk, run, walk, run in some runs and a hand moves 10 cm in a frame, by any way of joining. Nobody has looked at
+the new joins in play yet: an agent cannot see motion, and the owner should try `?joins=crossfade` beside it.

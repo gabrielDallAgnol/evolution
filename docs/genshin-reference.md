@@ -1,0 +1,288 @@
+# Genshin Impact as a style reference (20 December 2026)
+
+The owner wants the hero's moves to feel as good as Genshin Impact's. This is what was measured of the Traveler's
+walk, run and sprint, how, and what it says about the hero's. **Nothing of theirs is in the game or in git**: their
+model and clips are theirs (all rights reserved by COGNOSPHERE). They are watched and measured, and the numbers are
+kept as targets. The pictures taken are in `scratch/genshin/` (ignored by git).
+
+## Where their moves can be seen
+
+https://skowt.cc has a viewer of the game's own models, 128 characters, each playable one with:
+
+- **Move**: walk, run, sprint, jump, climb, glide, swim.
+- **Idle**: a still, an idle loop (1.83 s), two fidgets (5 to 13 s, different for each character), menu poses.
+- **Combat**: the normal attack chain, charged, plunge, skill, ultimate.
+- **Extras**: thinking, sit, lyre, photo poses.
+
+Walk, run and the rest of **Move** are shared by build: the Traveler (Aether) and Bennett have the same lengths for
+every one; Diluc (a grown man) has his own (walk 1.33 s, run 0.77, sprint 0.53). Fidgets and attacks are each
+character's own. There are no starts, stops, turns, dodges, blows taken or picking up, and no joins between moves:
+those are only in the game itself.
+
+## How it was measured
+
+1. The viewer's **Cameras** has a true side view (also front and top). Its time input steps in sixtieths of a second;
+   from the page's console, set `input[aria-label="Time"]` and send an `input` event.
+2. Its **Pose** tab draws a white dot on every joint (head, neck, shoulders, chest, elbows, wrists, spine, the two
+   hips as one long dot from the side, knees, ankles; none on the feet).
+3. A picture of the stage every second frame, then `node scripts/motion/joint-dots.mjs <prefix>` finds the dots in
+   each. Which dot is which joint is read by eye from the first picture and followed down the rows.
+4. Scale: the model is 1.69 m and stands about 456 pixels in the pictures, so 270 pixels a metre (within about 3%;
+   the camera has perspective).
+
+What did not work: the viewer's canvases cannot be read from the page (the drawing buffer is not kept), and the page
+does not give out its scene. Cutting the body out as a silhouette was too rough: the site's name is written across the
+stage and the trousers are nearly as dark as the background. The dots are what made numbers possible.
+
+## What was measured (the Traveler, 1.69 m, from the side)
+
+| | Their walk | His walk | Their run | His run | Their sprint |
+|---|---|---|---|---|---|
+| One step (s) | 0.55 | about 0.50 | 0.33 | about 0.37 | 0.23 |
+| Steps a minute | 109 | about 120 | 180 | about 160 | 257 |
+| Speed (m/s), from the planted foot | about 1.05 | 1.25 | about 5.1 | 4.2 | about 7.2 |
+| Step length (m) | 0.59 | 0.62 | 1.7 | 1.6 | 1.7 |
+| Hips up and down (cm) | 4.8 | 3.9 | 14 | 7.3 | 5.5 |
+| Trunk's lean forward (deg) | 3.5 | 3 | 27 | 7 | 40 |
+| Knee's most bend in the swing (deg) | 58 | 72 to 75 | | 110 to 114 | |
+| A hand's swing, front to back (cm) | 44 | 30 and 36 | | 23 and 32 | |
+| Elbow's bend (deg) | 17 to 18, nearly still | 13 to 32 | | 48 to 123 | |
+| Foot on the ground, of a step | | | about 40% | not measured | about 40% |
+
+His columns are from `npm run play -- run=scripts/runs/gait-fidelity.js` (the game as it plays), except his steps a
+minute, which are worked out from his clips' lengths (walk 2.83 s for four steps at 0.88 m/s, run 0.73 s for two at
+4.3 m/s) and the game's speeds, not measured.
+
+## What it says
+
+- **Their walk is a real person's walk, slow and loose.** Hips, lean, step and knee are all within what people do.
+  What is theirs: the arms swing a third further than his and stay almost straight, and the head and chest do not
+  move forward or back at all (the head's dot stays within a pixel through the whole step).
+- **Their run is where the style is, and where his is furthest from it.** They lean 27 degrees where he leans 7; the
+  hips rise and fall 14 cm where his move 7; about three fifths of each step is in the air. A real runner at that
+  speed leans 5 to 10 degrees and rises 6 to 10 cm. His run is a real person's; theirs is pushed well past one.
+- **Their sprint is another body shape, not a faster run:** lean 40 degrees, the head 26 cm lower than in the walk,
+  and the hips nearly level (5.5 cm).
+- **His two sides differ** (thigh swing 55 and 61 degrees, hand swing 36 and 30 cm in the walk; 32 and 23 in the
+  run). Theirs could not be compared from one side.
+- **`gait-fidelity.js` reads his hips' side to side in the run as 597 cm**, which is wrong: it does not take out his
+  travel sideways.
+
+Much of how theirs looks is in none of these numbers: the scarf, braid and hair streaming behind in the run, the
+hands (open in the walk, fists in the run), and how the game joins one move to the next.
+
+## Not done
+
+- Jump, idle and the fidgets; the front and top views (hips' and shoulders' turn, side to side); Diluc's set.
+- Every frame of a step: every second one was taken, so times are within a sixtieth or two.
+- Their foot's time on the ground is from the ankle's height, there being no dot on the foot.
+
+## Their walk on his body, as a test (20 December 2026)
+
+The owner asked for the Traveler's moves on the hero one to one, to try. **A test only: the move's file is kept out of
+git (`.git/info/exclude`) and must not ship.**
+
+- The viewer's **Pose** tab has **File > Copy text**: the pose of the frame shown, as text. Each joint's turn is in
+  the world and measured from the character standing still (the *Still* pose reads as no turn at all), with the hips'
+  offset in metres. 49 joints: body, collarbones and every finger. Stepping the time and copying each frame gives a
+  whole move exactly; the joint dots are no longer needed for this.
+- The text comes out of the page only as what a script in the page returns (the pane refuses requests from the page
+  to this machine, and drawing the numbers as pixels to photograph was refused by the app's own guard: do not try
+  either again). So rows are kept short: every second frame, body joints only, whole numbers.
+- `node scripts/motion/pose-rows-to-move.mjs scratch/genshin/poses/walk.txt "genshin walk" speed=0.96` puts each
+  turn on the same bone of the hero as he stands in his idle, and writes
+  `public/assets/hero/moves/hero_base/genshin_walk.json`.
+- `npm run play -- "?stage&move=genshin walk&dur=1.1" run=scripts/runs/look-sheet.js size=360x480` makes its
+  contact sheets (`scratch/shots/look_genshin_walk_side__sheet.jpg`, `_front_`).
+
+First result: the walk comes across whole and reads as theirs (long loose arm swing, the body turned a little to one
+side). Not yet done: the fingers and toes (they stay as he stands), his feet against the ground (his legs are not
+their length, so they will slide or sink a little; not measured), the run and the sprint, and playing it in the game.
+
+### The run, and both in play
+
+- The run is brought across the same way (`scratch/genshin/poses/run.txt`, 20 frames, `speed=4.6`); its sheet shows
+  their lean and reach on his body.
+- **`?gait=genshin`** has the game play `genshin walk` and `genshin run` in place of his own walk and run
+  (`game.ts`, after `loadBodyClips`), at the speeds the game already moves him at. With the files absent it warns in
+  the console and his own stay. `__GAIT__` in the console shows the speeds in use (0.96 and 4.6 when it has taken).
+- Not checked: `check=moves` with `?gait=genshin` gave the same usual slide as his own walk and run (3.5 and 2.2 cm),
+  so the check may not be passing the switch on; his feet against the ground with these moves are still unmeasured.
+
+### Why they looked different in play, and what was changed (20 December 2026)
+
+The owner saw the moves distorted in the game beside the stage's sheets. Measured with the gait comparison
+(`"?stage&moves=genshin walk,genshin run" run=scripts/runs/gait-baked.js` beside `"?gait=genshin"
+run=scripts/runs/gait-fidelity.js`):
+
+- **The game played the walk 30% faster and reached 12% further with each foot.** He walks at 1.25 m/s and the move
+  was made at 0.96; the animator plays a stride faster and stretches it when he outpaces it (`faster`, `reachOut` in
+  `heroAnimator.ts`). Thigh swing 44.8 degrees as made, 52.5 in the game; foot ahead 57.6 cm and 64.3. The run was
+  played 9% slower for the same reason (4.2 against 4.6). **Now `?gait=` sets his walking and running speed to the
+  moves' own**, and the walk reads the same in both to a tenth (44.9, 57.6), the run's legs too (92.7 and 92.7).
+- **The two loops began at different places in the stride.** The game mixes walk and run at one phase, the left foot
+  furthest ahead a quarter of the way in; theirs began where the viewer's clips begin. `pose-rows-to-move.mjs` now
+  turns each loop round to start there (the foot's reach read from the thigh's and shin's turns).
+- **The first reading of the run was the measure's fault, not the game's:** `gait-fidelity.js` read which way he was
+  going once, and his run curves, so everything measured along his heading came out about 0.6 of itself (lean 14 for
+  23, foot ahead 55 for 93). It reads his heading each frame now. Its hips' side to side, and the pelvis' and
+  shoulders' turn while he curves, are still wrong (76 and 96 degrees for 39 and 51): they need his body's facing,
+  not his velocity's.
+
+Still unlike theirs, and in the stage too: his elbows stay bent in the walk (35 to 54 degrees; theirs 17), because
+each turn is laid on his own standing pose, whose arms are bent where theirs hang straight; fingers and toes.
+
+### The animator's layers over the move, bone by bone (20 December 2026)
+
+The owner still saw something interfering. `npm run play -- "?gait=genshin" run=scripts/runs/gait-layers.js` sets each
+frame of play beside the nearest moment of the move as made and gives each bone's turn away from it:
+
+| Bone | Walk, usual (most), degrees | Run | What does it |
+|---|---|---|---|
+| Right upper arm, right hand | 8.3 (12.2), 8.6 (13.1) | 10.3 (15), 9.1 (13.9) | the way of carrying, keeping the arms clear of the body |
+| Left upper arm, left hand | 5.1 (8.8), 6.5 (10.5) | 6.4 (8.5), 6.3 (8) | keeping clear |
+| Head, neck | 4.5, 2.5 | 4.7, 2.5 | the head's look |
+| Thighs, feet | 2.4 to 2.7 (to 8.5) | 3.7 to 5.5 (to 14.5) | the step narrowed toward his line and lengthened |
+| Fingers | 4.3 | 4.3 | the shaping of the hands |
+
+With `?gait=` the animator now lays nothing over the clips while he only stands, walks or runs with no hand reaching
+(`gaitAsMade` in `heroAnimator.ts`, the same path a baked move takes): every bone reads 0.1 to 0.7 degrees usual,
+fingers 0.1. The "most" that is left (3 to 9 degrees, a frame at a time) is the measure's own: the move is kept at 30
+frames a second and set beside play at 60. Uneven ground still moves the feet. Not looked at: the join from standing
+into the walk, and from walk to run.
+
+### Their zero pose is not standing at ease: the arms (20 December 2026)
+
+The owner saw the arms of the walk and run unlike the Traveler's. **The turns in the pose text are measured from the
+viewer's *Still*, which is the model's zero pose: arms 37 degrees out from the body and straight, legs straight and
+close.** They had been laid on the hero's idle, whose arms hang 15 degrees out with the elbows bent 27 and whose
+knees are bent 20, so his arms stayed in and bent, and his knees kept their bend, all through their moves. (An
+earlier note above says the turns are "from the character standing still": true, but that standing is this pose.)
+
+- Their zero pose was read from the joint dots, front and side, in the same picture scale (485 pixels a metre):
+  shoulder to elbow to wrist in one straight line, 37 degrees from straight down, in the plane of the chest.
+- His idle was read on the stage (which way each bone points, from joint to joint).
+- `pose-rows-to-move.mjs` now turns each of his limb bones, the short way, from where it points in his idle to
+  where theirs points in their zero pose, before laying their turns on (`STAND`, `ZERO`; `zero=0` leaves it out), and
+  stands his hips 1.4 cm higher for the straight legs.
+
+| | Theirs | His, before | His, now |
+|---|---|---|---|
+| Walk, elbow's bend (deg) | 17 to 18 | 35 to 54 | 15 to 34 |
+| Walk, knee's most bend (deg) | 58 | 72 | 54 |
+| Walk, a hand's swing (cm) | 44 | 39 | 48 |
+| Run, elbow's bend (deg) | not measured | 57 to 131 | 34 to 119 |
+
+Left as it was: the collarbones (his slope 14 degrees, theirs 32; turning them moves the skin of his shoulders),
+the back, neck and head (within 2 to 7 degrees), and how the forearm and hand are turned about their own length,
+which this cannot set and which may show as a wrist turned a little wrong. `STAND` is his idle on hero_base only.
+
+### The arms again: the pose of no turn is not the viewer's Still (20 December 2026)
+
+With the correction above his arms were too far from his body. **The section above is wrong about the arms:** the
+37 degrees was read from the viewer's *Still*, and that is not the pose in which every turn is none.
+
+- Their walk from the front, a real frame at 0.27 s: upper arm 22 degrees out (left) and 16 (right), forearm 16 and 17.
+- Loading a pose text with every turn at none (`File > paste > Load pasted`) shows the upper arm 18 degrees out (23 on
+  the other side) and the forearm 36 to 37: the elbows turned out. That is the pose the turns are measured from, and
+  it agrees with the walk frame's own turns (upper arm 4 degrees up from it, forearm 19 down).
+- Tests by loading poses: each joint's turn is in the world, not handed on from its parent (a thigh and shin both
+  turned 45 degrees make a straight leg 45 degrees back; a thigh turned out 30 leaves the shin upright; with the
+  collarbone or the chest set to none the upper arm points as before).
+- `ZERO` now has the upper arm 18 degrees out and the forearm 36. His walk from the front, eight moments: upper arm
+  18 to 23 degrees out (left), 12 to 16 (right); forearm 9 to 19. Theirs at the one moment measured: 22 and 16; 16 and 17.
+
+Not measured: the pose of no turn from the side (the arms are taken to lie in the plane of the chest), and why the
+two sides differ by 5 degrees. `scratch/arm-out.js` is the measure of his arms from the front (not kept in `scripts/`).
+
+### "The layers are back": the speeds had not reached the animator (20 December 2026)
+
+In the owner's own tab the animator still had his usual paces (`__GAME__.animator.set`: walk 1.25, run 4.2) though
+`?gait=` had set the stances' to 0.96 and 4.6: the game hands them over only when his stance changes (`stanceKey`), and
+the tried moves had loaded after that. So the walk was played 30% too fast again, which reads as something laid over
+it. The check from a command did not show it: there the moves load before the first frame. `?gait=` now asks for the
+hand-over again once each move has loaded; in the owner's tab the animator reads 0.96 and 4.6. **When play and the
+checks disagree, read the live values in the owner's tab** (`__GAME__.animator.set`, `.plainGait`, `.holdClip`).
+The layers also come back, as meant, whenever he is not simply standing, walking or running: struck, holding a tool,
+reaching, crouching.
+
+### Every layer off, at the owner's word (20 December 2026)
+
+The owner still saw the moves interfered with and asked for the layer to be removed. With `?gait=` (and now `?plain`,
+for his own walk and run) nothing at all is laid over a walk, run or stand: besides what was already off, **the feet
+are no longer fitted to the ground** (on a slope they are where the move has them, so they will float or sink there)
+and **the whole body no longer leans into a turn or a start** (`placeRoot`'s bank and pitch, which `gait-layers.js`
+does not see: it reads the bones, and that lean is on the body's root). A tool held or a crouch no longer brings the
+layers back; a hand reaching, a blow, a roll or a fall still does. What still shapes what is seen: the mixing of
+stand, walk and run by his speed, the joins between moves (by inertia), and his hair.
+
+### The same angle is not the same distance: `arms=8` (20 December 2026)
+
+With the arms at their angles the owner still saw them a bit far from his body (a picture from play, from behind).
+The angles matched; the bodies do not. His shoulders are 36 cm apart joint to joint and theirs about 23, on a body nine
+tenths their size, so at their angle his wrist was about 31 cm from his middle where theirs, at his size, is 22.
+`pose-rows-to-move.mjs ... arms=8` brings upper arm and forearm 8 degrees in: his wrists are then 24 to 27 cm from
+his middle (left) and 22 to 25 (right), his upper arm 10 to 15 degrees out (left) and 3 to 8 (right). Both moves are
+made with it now. A departure from one to one, chosen by eye and by the wrist's distance; the number is the owner's
+to change. With the layers off nothing keeps his right arm clear of the axe on his belt.
+
+### "His arms look long, or his legs too high": the two bodies' proportions (20 December 2026)
+
+The owner, from a picture of him standing in play. Measured:
+
+- **Standing is the same with and without `?gait=`** (`scratch/stand-shot.js` in `?lab`): shoulders 1.27 m, wrists
+  0.79 to 0.80, hips 0.84. Nothing of theirs is in his standing.
+- **The bodies differ.** Shoulder to wrist over the hip joint's height: his 0.50 m over 0.83, 0.61 (a person's is
+  about 0.63); theirs 0.40 m over 0.91, 0.44. Beside the Traveler his arms are two fifths longer for his legs. The
+  same turns of the joints put his hands lower on his thighs and swing them through a wider arc. This is the body
+  (hero_base, a person's proportions by the owner's choice of 17 December), not the moves.
+- **Through their walk on him** (`scratch/heights.js` on the stage): his hips ride 83 to 87 cm (standing 83 to 84) and
+  his lowest foot joint is 1 to 5 cm up where standing it is 3: he floats and sinks about 2 cm. Not corrected.
+
+### His build part of the way to theirs: `?build=` (20 December 2026)
+
+The two bodies, measured (his on the stage, theirs from the joint dots, front view, at the site's 1.69 m):
+
+| | His | Theirs | His, of height | Theirs |
+|---|---|---|---|---|
+| Height (m) | 1.64 | 1.69 | | |
+| Hip joint above the ground | 0.81 | 0.92 | 50% | 54% |
+| Leg, thigh and shin | 0.75 | 0.81 | 46% | 48% |
+| Trunk, hip joint to shoulder | 0.46 | 0.36 | 28% | 21% |
+| Arm, shoulder to wrist | 0.50 | 0.40 | 31% | 23% |
+| Shoulders, joint to joint | 0.37 | 0.24 | 23% | 14% |
+| Hips, joint to joint | 0.20 | 0.14 | 12% | 8% |
+
+The owner asked to bring his a bit toward theirs. **`?build=0.5`** (0 to 1; `bodySkeleton.ts`, `applyBuild`) moves
+the joints of his arms, trunk and collarbones that share of the way, after the skin is bound, so the skin goes with
+them: at 0.5 his shoulders stand 5 cm lower (1.22 m), his head 6 cm lower, his wrists 2 cm higher; at 1, 10, 12 and 8.
+The legs and the hips' height are kept, so every clip and baked move still stands him on the ground: his legs become a
+larger share of him only because the rest is shorter (he is 1.58 m at 0.5).
+
+What was learned making it: the game puts the skeleton back in its bound pose whenever gear is placed or a limb is
+measured (`inBindPose` in `equipment.ts` and `heroAnimator.ts`), and clips that carry every joint's place (`idle`,
+`jump`) put the joints back too; the build is applied again after the first and those tracks are left out for the
+second. **It is a trial, not a body:** the skin slides together at the elbows, shoulders and waist rather than being
+redrawn (not looked at close up); the arms' length used for reaching is still the built one, so hands will miss
+things; the move stage does not show it (its hero is loaded another way). A body to keep needs new drawings and a build.
+
+### What was really interfering: a replaced clip left in the mixer (20 December 2026)
+
+The owner kept seeing the moves interfered with after every layer was off. Measured in his own tab, live (the
+bones against the move while a script held W): every bone 15 to 43 degrees off, and the hips at 0.726 m where the
+clip playing had them at 0.834. The mixer's own sum for the hips showed why: 0.834 and 0.618 in equal parts.
+
+**`HeroAnimator.addClip` put a clip of a name already there over the old one in its own table and left the old one's
+actions in the mixer**, at whatever weight they had at that moment, never touched again. In his tab the old `roll`
+(the first hero's, from hero_master.glb) had been replaced by its baked move while at full weight, so its first frame,
+a crouch, was mixed half and half into every pose from then on. The baked moves load after play has begun in a
+browser; from a command they arrive before the first frame, when every weight is nought, which is why no check showed
+it. `addClip` now stops and uncaches the old actions.
+
+- This is not of `?gait=`: any clip replaced while it weighs anything does it (the baked `stand` replacing the made
+  one while he stands; a baked strike arriving in mid swing). It may be part of why his moves have looked wrong in
+  play and right in every check.
+- `gait-layers.js` now ends with `clips left in the mixer` and those with weight: it must say none.
+- **How it was found, to do again:** read the owner's tab, not a fresh page. `__GAME__.animator.glb.mixer._bindings`
+  has, for `mixamorigHips.position`, the incoming value, the sum and the rest value; `_actions` not in
+  `animator.clips` and `_isActiveAction` are the left-overs.

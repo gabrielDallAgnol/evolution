@@ -49,7 +49,8 @@ const gaitMeasure = (bone, yaw, frames, step) => {
 for (let i = 0; i < 200 && !window.__STAGE__; i++) await new Promise((r) => setTimeout(r, 100));
 const S = window.__STAGE__;
 const out = {};
-for (const name of ['walk', 'run']) {
+// (`&moves=genshin walk,genshin run` measures other moves in their place.)
+for (const name of (new URLSearchParams(location.search).get('moves') ?? 'walk,run').split(',')) {
   await S.poseMove(name, 0);
   let t = 0;
   out[name] = gaitMeasure(S.bone, () => 0, 120, () => S.poseNow(name, (t += 1 / 60)));

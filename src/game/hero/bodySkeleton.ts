@@ -32,6 +32,39 @@ export const BASE_BODY = BODY_PARAM && /^\w+$/.test(BODY_PARAM) ? BODY_PARAM : '
  * covers that much more ground, so the speeds at which its planted foot stands still (CLIP_SPEED in
  * heroAnimator.ts) grow by as much.
  */
+/**
+ * `?build=<0 to 1>`: how far his build is moved toward the Traveler's of Genshin Impact (docs/genshin-reference.md, the
+ * two bodies measured, 20 December 2026): each length times this at 1. The trunk (hip joint to shoulder) is 28% of
+ * his height and 21% of theirs; the arm (shoulder to wrist) 31% and 23%. The collarbone is taken less far than the
+ * measure (shoulders 23% and 14%): the chest's skin does not narrow with it.
+ */
+const BUILD = Math.min(1, Math.max(0, Number((typeof location !== 'undefined' ? new URLSearchParams(location.search).get('build') : null) ?? 0) || 0));
+const BUILD_TOWARD = { trunk: 0.76, arm: 0.76, collarbone: 0.75 };
+/** Whether his build is being tried otherwise (`?build=`): then a clip must not put the joints back where it has them. */
+export const BUILD_TRIED = BUILD > 0;
+
+/**
+ * Put the joints where `?build=` has them: each named bone's place under its parent, as the body was built, times its
+ * share. Shorter arms and trunk, narrower shoulders; the legs and the hips' height are kept, so every clip and baked
+ * move still stands him on the ground. Called once the skin is bound (refitSkeleton), and again after anything has
+ * put the skeleton back in its bound pose (the two `inBindPose`), which undoes it. What is measured in the bound pose
+ * (the arms' length, for reaching) is still of the body as built: a trial of proportions, not a body.
+ */
+export function applyBuild(root: THREE.Object3D): void {
+  if (BUILD <= 0) return;
+  const by: Record<string, number> = {};
+  for (const n of ['Spine', 'Spine1', 'Spine2', 'Neck', 'LeftShoulder', 'RightShoulder']) by[n] = BUILD_TOWARD.trunk;
+  for (const n of ['LeftArm', 'RightArm']) by[n] = BUILD_TOWARD.collarbone;
+  for (const n of ['LeftForeArm', 'RightForeArm', 'LeftHand', 'RightHand']) by[n] = BUILD_TOWARD.arm;
+  root.traverse((obj) => {
+    const share = (obj as THREE.Bone).isBone ? by[obj.name.replace(/^mixamorig:?/, '')] : undefined;
+    if (share === undefined) return;
+    const built = ((obj.userData.asBuilt as THREE.Vector3 | undefined) ??= obj.position.clone());
+    obj.position.copy(built).multiplyScalar(1 + (share - 1) * BUILD);
+  });
+  root.updateMatrixWorld(true);
+}
+
 export const skeletonFit = {
   legs: 1,
   /** The hips' place at rest before the refit and after, and how much higher they stand. */
@@ -118,6 +151,8 @@ export async function refitSkeleton(glb: ImportedGlbCharacter, body = BASE_BODY)
   };
   for (const bone of bones) if (!(bone.parent as THREE.Bone | null)?.isBone) place(bone);
   for (const skeleton of skeletons) skeleton.calculateInverses();
+  // `?build=`: his build moved part of the way to another's, after the skin is bound, so that the skin goes with the joints.
+  applyBuild(root);
   const legLength = (pos: (b: THREE.Bone) => THREE.Vector3) => {
     const [leg, foot] = ['LeftLeg', 'LeftFoot'].map((n) => bones.find((b) => short(b) === n));
     return leg && foot ? pos(leg).length() + pos(foot).length() : 1;
