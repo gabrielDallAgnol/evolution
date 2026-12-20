@@ -37,6 +37,13 @@ const SUBSTEPS = asked('capedt', 120);
 const DENSITY = asked('capedensity', 0.9);
 const BEND = asked('capebend', 0.02);
 /**
+ * How hard it resists stretching (`&capestretch=`), as a multiple of the library's default for its weight: 1 is
+ * the library's own cloth (stretch 10, area 20 for 0.2 kg/m²) made as heavy as this one. Measured as `stretchPct`.
+ */
+const STRETCH = asked('capestretch', 10);
+/** How much it grips his body (`&capefriction=`; the library's default is 0.6): low lets it slide over his arms. */
+const FRICTION = ASKED.has('capefriction') ? Number(ASKED.get('capefriction')) : 0.6;
+/**
  * Calming it (`&capedamp=`, `&capesmooth=`). three-drape's damping slows the cloth against the world, not against him:
  * it takes the swing out, but while he runs it also holds the cape back like air (docs/cloth.md). Smoothing replaces
  * part of each vertex's speed with its neighbours' and leaves the whole cape's motion alone: it takes out ripples.
@@ -44,7 +51,7 @@ const BEND = asked('capebend', 0.02);
 const DAMPING = ASKED.has('capedamp') ? Number(ASKED.get('capedamp')) : 4;
 const SMOOTHING = ASKED.has('capesmooth') ? Number(ASKED.get('capesmooth')) : 0.5;
 /** Optimizer iterations a substep (`&capeiter=`; the library's default is 15). */
-const ITERATIONS = asked('capeiter', 10);
+const ITERATIONS = asked('capeiter', 15);
 const WIDTH_BOTTOM = 0.7;
 const LENGTH = 1.0;
 
@@ -320,17 +327,35 @@ export const capeFeature: FeatureDef = {
         });
         chest!.getWorldPosition(lastPin);
         mesh.visible = true;
+        // Every edge of the grid and its length as made: how far the cloth is stretched is measured against these.
+        edges = [];
+        {
+          const index = geometry.index!;
+          const seen = new Set<number>();
+          const a = new THREE.Vector3();
+          const b = new THREE.Vector3();
+          for (let k = 0; k < index.count; k += 3) {
+            for (const [p, q] of [[0, 1], [1, 2], [2, 0]]) {
+              const [i, j] = [index.getX(k + p), index.getX(k + q)].sort((x, y) => x - y);
+              if (seen.has(i * 100000 + j)) continue;
+              seen.add(i * 100000 + j);
+              edges.push([i, j, a.fromBufferAttribute(position, i).distanceTo(b.fromBufferAttribute(position, j))]);
+            }
+          }
+        }
+        stretchMost = stretchSum = stretchFrames = 0;
         if (!drape) {
           // No solver: the cape goes with his chest as it hangs.
           chest!.attach(mesh);
           return;
         }
-        cloth = await drape.addCloth(mesh, { pin: pinned, material: { density: DENSITY, bendStiffness: BEND, stretchStiffness: 10 * (DENSITY / 0.2), areaStiffness: 20 * (DENSITY / 0.2) } });
+        cloth = await drape.addCloth(mesh, { pin: pinned, material: { density: DENSITY, bendStiffness: BEND, stretchStiffness: STRETCH * 10 * (DENSITY / 0.2), areaStiffness: STRETCH * 20 * (DENSITY / 0.2), friction: FRICTION } });
         if (!drape.meshColliders.length) {
           // His body without forearms and hands (thin and fast, they would fling it about); the upper arms are in, so
           // the sides of the cape rest on them.
           const names = boneNames(body!);
-          const kept = Uint8Array.from(names, (n) => (/(Hips|Spine|Spine1|Spine2|Neck|Shoulder|Arm|UpLeg|Leg)$/.test(n) ? 1 : 0));
+          const parts = ASKED.get('capearms') === '0' ? /(Hips|Spine|Spine1|Spine2|Neck|Shoulder|UpLeg|Leg)$/ : /(Hips|Spine|Spine1|Spine2|Neck|Shoulder|Arm|UpLeg|Leg)$/;
+          const kept = Uint8Array.from(names, (n) => (parts.test(n) ? 1 : 0));
           drape.addMesh(body!, { margin: 0.008, triangles: (a, b, c) => !!(kept[a] && kept[b] && kept[c]) });
         }
         drape.placeColliders();
@@ -356,6 +381,31 @@ export const capeFeature: FeatureDef = {
     const chestAt = new THREE.Vector3();
     const chestTurn = new THREE.Quaternion();
     const chestScale = new THREE.Vector3();
+    /** The grid's edges as made ([a, b, length]), and how stretched they have been (per cent): most, and mean of frames. */
+    let edges: Array<[number, number, number]> = [];
+    let stretchMost = 0;
+    let stretchSum = 0;
+    let stretchFrames = 0;
+    /** Where the most stretched edge was (row and column of the grid, 0 at the collar). */
+    let stretchWhere = '';
+    const ea = new THREE.Vector3();
+    const eb = new THREE.Vector3();
+    /** This frame: the share by which the most stretched edge is longer than made, and the mean over all edges. */
+    const measureStretch = () => {
+      const position = geometry.attributes.position;
+      let most = 0;
+      let sum = 0;
+      for (const [i, j, rest] of edges) {
+        const strain = ea.fromBufferAttribute(position, i).distanceTo(eb.fromBufferAttribute(position, j)) / rest - 1;
+        if (strain > stretchMost && strain > most) stretchWhere = `rows ${Math.floor(i / (ACROSS + 1))}-${Math.floor(j / (ACROSS + 1))}, columns ${i % (ACROSS + 1)}-${j % (ACROSS + 1)}`;
+        most = Math.max(most, strain);
+        sum += Math.max(0, strain);
+      }
+      stretchMost = Math.max(stretchMost, most);
+      stretchSum += edges.length ? sum / edges.length : 0;
+      stretchFrames++;
+      return most;
+    };
     const swing = () => {
       if (samples.length < 2) return { swingCm: 0, reachCm: 0, speedCmS: 0, frames: samples.length };
       const mean = samples.reduce((a, p) => a.add(p), new THREE.Vector3()).divideScalar(samples.length);
@@ -374,6 +424,11 @@ export const capeFeature: FeatureDef = {
       smoothing: SMOOTHING,
       density: DENSITY,
       ...swing(),
+      stretch: STRETCH,
+      /** Per cent: the most any edge was longer than made, and the mean stretch of an edge over the frames. */
+      stretchMostPct: 100 * stretchMost,
+      stretchWhere,
+      stretchMeanPct: stretchFrames ? (100 * stretchSum) / stretchFrames : 0,
       backend,
       triangles: 2 * ACROSS * DOWN,
       substepsPerSecond: SUBSTEPS,
@@ -435,6 +490,7 @@ export const capeFeature: FeatureDef = {
           travelTime += step;
         }
         samples.push(onHim.clone());
+        measureStretch();
         if (samples.length > 3000) samples.shift();
         if (info) {
           const s = stats();
@@ -446,6 +502,7 @@ export const capeFeature: FeatureDef = {
         mesh,
         rebuild: () => void build(),
         swingReset: () => {
+          stretchMost = stretchSum = stretchFrames = 0;
           samples = [];
           travel = travelTime = 0;
         },

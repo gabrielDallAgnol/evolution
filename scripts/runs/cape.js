@@ -12,7 +12,7 @@ const phase = async (name, ms) => {
   cape().swingReset();
   await wait(ms);
   const s = cape().stats();
-  out[name] = { swingCm: +s.swingCm.toFixed(1), reachCm: +s.reachCm.toFixed(1), speedCmS: +s.speedCmS.toFixed(0), clothSpeed: +(s.clothSpeed * 100).toFixed(0), stepMs: +s.stepMs.toFixed(0) };
+  out[name] = { swingCm: +s.swingCm.toFixed(1), reachCm: +s.reachCm.toFixed(1), speedCmS: +s.speedCmS.toFixed(0), clothSpeed: +(s.clothSpeed * 100).toFixed(0), stepMs: +s.stepMs.toFixed(0), stretchMost: +s.stretchMostPct.toFixed(1), stretchMean: +s.stretchMeanPct.toFixed(2), where: s.stretchWhere };
   await shot(`cape_${name}`);
 };
 await phase('stand', 2000);
@@ -34,4 +34,4 @@ key('keydown', 'ShiftLeft'); await phase('run', 3000);
 key('keydown', 'KeyA'); await phase('turn', 2000); key('keyup', 'KeyA');
 key('keyup', 'ShiftLeft'); key('keyup', 'KeyW'); await phase('stop', 2500);
 const s = cape().stats();
-return { damping: s.damping, smoothing: s.smoothing, density: s.density, backend: s.backend, ...out };
+return { stretch: s.stretch, damping: s.damping, smoothing: s.smoothing, density: s.density, backend: s.backend, ...out };

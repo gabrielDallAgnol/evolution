@@ -52,6 +52,24 @@ has room. A phone has not been measured yet.
 `scripts/runs/cape.js` takes close views of him standing from behind, the side and the front
 (`scratch/shots/cape_view_*.jpg`).
 
+### Fabric that does not stretch (20 December 2026)
+
+`stats()` measures every edge of the grid against its length as made: `stretchMeanPct` (the mean edge, over the frames)
+and `stretchMostPct` (the most any edge was, in any frame) with `stretchWhere`. Light quality, one run each:
+
+| `&capestretch=` (times the library's stiffness for its weight) | Stand mean | Run mean | Run most | Note |
+|---|---|---|---|---|
+| 1 | 2.2% | 4.5% | 83% | |
+| 3 | 0.7% | 1.8% | 70% | |
+| 10 | 0.2% | 1.05% | 50% | |
+| 30 | 0.3% | 1.0% | 56% | 186% once walking, swing doubled: the solver's limit |
+| 10, 15 iterations | 0.2% | 0.84% | 42% | chosen: 22 ms a step against 17 |
+| 10, 15 iterations, 150 substeps/s | 0.4% | 0.74% | 38% | 182% once standing |
+
+The worst edges move about from run to run (the side under the collar end, down the back, after a stop), with or
+without his upper arms in the collider, and friction 0.05 to 0.6 made no difference: they are single frames where the
+learned optimizer has not finished its work in a fast move, not one place catching. Chosen: stretch 10, 15 iterations.
+
 ### Calming the cape (20 December 2026)
 
 Weight does not stop a cape swinging: gravity pulls light and heavy cloth alike, and a pendulum's swing does not
