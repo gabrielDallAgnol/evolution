@@ -1,0 +1,96 @@
+# Cloth: a trial of three-drape (NeDO in WebGPU)
+
+A test only, on its own page. Nothing in the game uses it. Tried on 20 December 2026, on the branch `feat/cloth-nedo-test`.
+
+[three-drape](https://github.com/serdarozturk/three-drape) (Apache-2.0, v0.1.0, one maintainer) runs NeDO, a learned cloth
+optimizer from NVIDIA and Dalian University of Technology, in WebGPU compute shaders. It is not on npm. It is installed
+from git, pinned to commit `682ba9a`, and ships as TypeScript (hence `@webgpu/types` and `src/webgpu.d.ts`). It needs
+three.js 0.160 or later; the game has 0.187.
+
+## Running it
+
+| Address | What |
+|---|---|
+| http://localhost:5173/?cloth=flag | A banner 1.2 × 1.6 m pinned along its top edge; wind x and z on sliders |
+| `?cloth=cape` | A cape 0.56 × 0.95 m on the hero (hero_base, his baked walk and run blended by a slider) as he goes round a ring. Its top row is pinned to his `Spine2` bone and moved each frame with `setPinPosition`. His body is a mesh collider without arms and hands. |
+| `?cloth=drop` | A sheet 1.4 m square dropped onto a ball |
+
+Switches: `&res=16|32|64` (segments a side), `&dt=150` (substeps a second; 300 is what the network was trained at and
+the library's default), `&iter=8` (optimizer iterations a substep, default 15), `&pending=1` (every step finished
+before the next is started), `&self=1` (cloth-cloth contact), `&gpu=0` (as a browser without WebGPU), `&backend=cpu`.
+
+From a command, with numbers and a picture in `scratch/shots/cloth_<case>_<res>.jpg`:
+
+```bash
+npm run play -- "?cloth=cape&res=32&dt=150" run=scripts/runs/cloth.js size=960x600
+```
+
+The overlay and `__CLOTH__.stats()` give the backend, triangles, frame rate, the main thread's share of a step
+(`submit`), the time from a step to its positions written back (`step whole`), and **cloth speed**: seconds of cloth
+simulated for each second of the world.
+
+## How it is wired, and why
+
+- `main.ts` imports `labs/clothLab.ts` only for `?cloth`; the lab imports three-drape only once WebGPU has answered.
+  In a build three-drape is its own chunk (145 KB) and the weights (`public/assets/cloth/nedo-48.bin`, 118 KB) are
+  fetched only by the lab; the service worker does not keep the weights (`globIgnores` in `vite.config.ts`).
+- The drawing stays on the game's `WebGLRenderer`. three-drape opens its own WebGPU device, and after each step
+  reads the positions back to the CPU and writes them into the mesh, then works out the normals there.
+- Without WebGPU the lab asks for `backend: 'webgpu'` (never `'auto'`, which falls back to the CPU solver with only a
+  warning), shows the cloth still and writes a warning to the console.
+- **`drape.step()` drops a call while `maxPending` (2) steps are under way**, and that frame's time is lost: the cloth
+  goes slower than the world, while the frame rate looks perfect. The lab keeps the dropped time and gives it to the
+  next step it takes (up to `maxSubsteps`, 8). Any use in the game must do the same, and watch the cloth's speed, not
+  the frame rate.
+- The library's `selfContact` is on by default; the lab turns it off.
+
+## What it cost (Apple M1, 8 GB, headless Chromium with Metal, float16)
+
+The game's frame rate stayed at 60 in every case, because the cloth runs beside the frame and not in it. What limits it
+is whether the cloth keeps up with time.
+
+At dt = 1/300 (the library's default), maxPending 2:
+
+| Case | res | Triangles | Submit (main thread) | Step whole | Cloth speed |
+|---|---|---|---|---|---|
+| flag | 16 | 512 | 0.16 ms | 79 ms (8 substeps) | 61% |
+| flag | 32 | 2,048 | 0.12 ms | 108 ms | 45% |
+| flag | 64 | 8,192 | 0.24 ms | 206 ms | 25% |
+| cape | 16 | 512 | 0.51 ms | 65 ms | 74% |
+| cape | 32 | 2,048 | 0.43 ms | 121 ms | 41% |
+| cape | 64 | 8,192 | 0.35 ms | 286 ms | 18% |
+| drop | 32 | 2,048 | 0.33 ms | 78 ms | 57% |
+| drop, self-contact on | 32 | 2,048 | 0.20 ms | 92 ms | 53% |
+
+At dt = 1/150 (3 substeps a frame at 60 fps):
+
+| Case | res | Step whole | Cloth speed |
+|---|---|---|---|
+| flag | 32 | 16 ms | 100% |
+| cape | 32 | 19 ms (2.5 ms submit) | 100%; 88% in a second run |
+| drop | 32 | 71 ms | 94% |
+| flag | 64 | 192 ms | 52% |
+| cape | 64 | 208 ms | 49% |
+
+flag, res 32, dt 1/300 with 8 iterations in place of 15: 95%.
+
+One step with every step waited for (`&pending=1`, 5 substeps): 23 ms at res 16, 28 ms at res 32, 83 ms at res 64. A
+substep costs about 5 ms at res 32 on this machine; 300 of them a second would need 3.3 ms. Below about 1,000 vertices
+the cost hardly falls with fewer vertices: it is the number of passes (15 iterations a substep), not the size.
+
+The numbers vary from run to run by 10 to 20%. Once the cloth falls behind it takes bigger steps (8 substeps) and can
+stay behind, so a case near the limit reads 100% in one run and 88% in the next. All of it is on a laptop under other
+work, headless; a phone's chip will be slower.
+
+## What was seen
+
+- The banner hangs, blows and settles; the sheet drapes the ball; the cape stays on his back and swings out as he goes
+  round. At dt = 1/150 none of them blew up. (Seen in stills only; nobody has watched them move yet.)
+- With self-contact off the folds of the dropped sheet pass through each other at its sides, as expected.
+- The cape's mesh collider is skinned on the CPU every step: about 0.3 ms of the main thread for hero_base.
+
+## Not tried
+
+- A phone. WebGPU there needs a recent Chrome on Android or iOS 26 Safari; `npm run phone` serves the lab to try it.
+- The owner's own browser (not headless), and a film of the cape in motion.
+- Cloth in the game itself, under the game's own GPU load: here the scene is nearly empty.

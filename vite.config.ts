@@ -93,7 +93,7 @@ const installable = () =>
     workbox: {
       globPatterns: ['**/*'],
       // Hair styles only `?hair=` asks for (30 MB) are not fetched to install; one that is tried is kept from then on.
-      globIgnores: ['assets/hero/hair/!(hero_base_vroid_male.*)'],
+      globIgnores: ['assets/hero/hair/!(hero_base_vroid_male.*)', 'assets/cloth/**'],
       runtimeCaching: [{ urlPattern: ({ sameOrigin, url }) => sameOrigin && url.pathname.includes('/assets/'), handler: 'StaleWhileRevalidate', options: { cacheName: 'tried' } }],
       maximumFileSizeToCacheInBytes: 64 * 1048576,
       cleanupOutdatedCaches: true,
