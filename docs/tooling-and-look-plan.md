@@ -304,6 +304,26 @@ may show more: `?smooth=msaa` there to compare, with the report's frame times.
 >
 > Done when: the numbers are here; `check:frame` passes; nothing sheltered gets wet in `?water&rain`.
 
+### What was done and learned (20 December 2026): not built, and why
+
+Cascades were not built. What was looked at first says they would buy little here and cost a great deal.
+
+- **Near him the shadows are already sharp:** one map of 2048 points over 26 m is 1.3 cm a point, and it steps by whole
+  points as he moves.
+- **Far from him there is little ground to see a shadow on.** `?shadowreach=2` (full quality; kept as a switch) makes
+  the one map reach twice as far each way at the same sharpness. From above, home and woods, the two pictures are
+  nearly the same (`scratch/shots/sh1_home.jpg`, `sh2_home.jpg`): trees cast a shadow only within 24 m of him
+  (`forest.ts`), and from the play camera the ground beyond 13 m is behind grass and trunks. It adds 9 draws and 30k
+  triangles to the shadow pass, and put the cave 3 draws over the frame budget.
+- **three's cascades have to be written into every lit material.** The game's are its own (toon, water's light,
+  wetness, rocks, hair), each changed as it is compiled: weeks of risk to every one of them for the little above.
+- The map's step was a 2048th of its width whatever the map's size, so half a point in light quality. It is now by the
+  map's own width. A measure for edges that crawl (`scripts/runs/shadow-crawl.js`) showed no difference, and cannot
+  yet tell shadows from trees changing their detail: it is kept with that said in it.
+- Frame times could not be compared: the machine was busy and the same view read 17 ms and 30 ms an hour apart.
+
+Worth coming back to only if the world opens up (a meadow, the valley), where far ground is in view.
+
 ## Prompt 10: air, distance and clouds
 
 > Try `@takram/three-atmosphere` and `@takram/three-clouds` for the sky, distance haze and clouds, driven by

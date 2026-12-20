@@ -153,7 +153,8 @@ export class FollowCamera {
     camera.lookAt(focus);
 
     // Snap directional shadow target to texel grid to eliminate shadow-edge shimmer while moving.
-    const texel = (SHADOW_HALF * 2) / 2048;
+    // (By the map's own width: it was by a 2048th whatever the map, half a point at light quality's 1024.)
+    const texel = (SHADOW_HALF * 2) / this.keyLight.shadow.mapSize.x;
     const snapX = Math.round(focus.x / texel) * texel;
     const snapY = Math.round(focus.y / texel) * texel;
     const snapZ = Math.round(focus.z / texel) * texel;
