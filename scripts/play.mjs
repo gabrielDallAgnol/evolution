@@ -55,7 +55,7 @@ async function open(url) {
     const gone = new Promise((r) => chrome.once('exit', r));
     chrome.kill();
     await gone;
-    fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+    try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch { /* Chrome helper may still be releasing the temp profile */ }
   };
   try {
     const port = await new Promise((resolve, reject) => {

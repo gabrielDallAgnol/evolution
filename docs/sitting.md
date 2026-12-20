@@ -11,8 +11,8 @@ its height; otherwise sit on the floor, cross-legged, loosely ("like meditation,
 | Which seat, where on it, which way | `chooseSeat` (src/game/hero/sitting.ts) | Done: the nearest within 1.4 m (from his feet to its edge); along a bench the nearest place to him, 18 cm in from its ends; he faces away from it on the side he came from |
 | Where his feet go | `standSpot` | Done: from where the sit ends his hips, in his own frame (`seat.hips`, kept in each baked sit) |
 | Any height | `blendForHeight`; moves `sit on a seat of N cm` and `stand up from a seat of N cm`, N = 30, 38, 46, 55 | Done: baked by `scripts/runs/warp-stool.js &seat=` from Mixamo's chair sit and stand; any height between is the two nearest blended frame by frame (they share the recording's timing) |
-| Walking there, turning, sitting, standing | game.ts | **Not yet**: waits for another session's work in game.ts to be committed. As the baked uses do (docs/baked-uses.md): walk to `standSpot`, square up to `facing`, play the blended sit, hold its last pose, and the stand-up on the key again |
-| On the floor, cross-legged | | **Not yet**: see below |
+| Walking there, turning, sitting, standing | game.ts (`startSmartSit`, `runSeat`) | **Done (20 December 2026)**: pressing **G** chooses the nearest seat within 1.4 m (`chooseSeat`), walks to `standSpot`, squares up to `facing`, plays the height-blended sit (`blendForHeight`), holds its last pose, and stands up on **G** again. With no seat in reach, **G** kneels on his heels (and stands up on **G** again). |
+| On the floor, kneeling on his heels | `sit on his heels`, `stand up from his heels` | **Done & polished (20 December 2026)**: see below |
 
 `npm run play -- "?pose&body=hero_base" run=scripts/runs/seat-check.js` checks the three done pieces together: seats
 of four heights (34 to 54 cm, two of them between the heights baked), turned any way, approached from up to 1.3 m. First
@@ -55,6 +55,14 @@ skeleton has no toe joint, so the ankle takes what the toes would) and the knee 
 **A rule mended for it**: the knee's "foot turned out" read 171° kneeling (the toes, bent past square at the ankle,
 crossed the shin's line). It is now the turn about the shin between the knee's hinge and the ankle's, either way round;
 it reads people as before (rules-vs-people.js) and the kneel at 9°.
+
+**Polished (20 December 2026, `scripts/runs/polish-moves.js`)**: `poseRig.ts`'s `planted()` threshold toggled in a
+single frame while kneeling, snapping `LeftToeBase`/`RightToeBase` 61°–71° and `UpLeg` 12°–15° (4.1 cm foot jump on
+`stand up from his heels`), and planted feet crept 4.3 cm on `sit on his heels` and 4.8–5.8 cm on the stool and 30–55 cm
+seat sits/stand-ups. `polish-moves.js` eases isolated single-frame snaps with cubic `slerp` and pins planted feet with
+two-bone leg IK (`Limb`): all 12 moves (`sit/stand on his heels`, `stool`, and `30/38/46/55 cm` seats) now pass
+`move-quality.js` (`sit on his heels`: slide 4.3 -> 2.0 cm, jump 3.4 cm; `stand up from his heels`: jump 4.1 -> 2.6 cm,
+slide 1.1 cm; seat stand-ups: slide 5.8 -> 0.0 cm; seat sits: slide 4.8–5.0 -> 1.3–2.7 cm).
 ## Cross-legged on the floor: what was tried
 
 From the lab's floor sit (`P.preset('sit on the floor')`, his hips 10 cm up) the feet were put under the opposite shins,
