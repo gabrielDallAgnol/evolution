@@ -94,6 +94,10 @@ export const capeFeature: FeatureDef = {
      * `&capewall=0` leaves it out; `&capewall=0.12` is how far in front of his middle it stands, in metres.
      */
     let wall: import('three-drape').Collider | null = null;
+    let ground: import('three-drape').Collider | null = null;
+    /** Frames in a row with an edge stretched past 150 per cent: three and it has blown up, and is laid on him again. */
+    let tornFrames = 0;
+    let blowUps = 0;
     const WALL = ASKED.has('capewall') ? Number(ASKED.get('capewall')) : 0.12;
     /** Seconds it has been folded over while he stands: past a second it is laid on him again. */
     let foldedFor = 0;
@@ -149,7 +153,9 @@ export const capeFeature: FeatureDef = {
             damping: DAMPING,
           },
         });
-        drape.addPlane(new THREE.Vector3(0, 1, 0), 0);
+        // The ground, moved each frame to the height of his feet (in the pool, its bed: a floor left at 0 had the cape
+        // under it when he waded in, and the cape blew up).
+        ground = drape.addPlane(new THREE.Vector3(0, 1, 0), 0);
         if (WALL > 0) wall = drape.addPlane(new THREE.Vector3(0, 0, -1), 0);
         backend = `WebGPU (${drape.precision})`;
       } catch (e) {
@@ -564,6 +570,7 @@ export const capeFeature: FeatureDef = {
       /** How long it took to hand it back to the solver after a roll (ms): a hitch on screen if long. */
       releaseMs,
       resets,
+      blowUps,
       /** Per cent: the most any edge was longer than made, and the mean stretch of an edge over the frames. */
       stretchMostPct: 100 * stretchMost,
       stretchWhere,
@@ -582,11 +589,11 @@ export const capeFeature: FeatureDef = {
     // on a phone can be read on the Mac (docs/error-reports.md). Only while the cloth is running.
     const reporting = setInterval(() => {
       if (!cloth || document.visibilityState !== 'visible') return;
-      const { backend: b, clothSpeed, stepMs, submitMs, foldedPct, resets: r, stretchMeanPct, triangles } = stats();
+      const { backend: b, clothSpeed, stepMs, submitMs, foldedPct, resets: r, blowUps: torn, stretchMeanPct, triangles } = stats();
       void fetch('/__report', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ at: new Date().toISOString(), kind: 'cape', page: location.pathname + location.search, backend: b, triangles, self: SELF, clothSpeed: +clothSpeed.toFixed(3), stepMs: +stepMs.toFixed(1), submitMs: +submitMs.toFixed(2), foldedPct: +foldedPct.toFixed(1), resets: r, stretchMeanPct: +stretchMeanPct.toFixed(2) }),
+        body: JSON.stringify({ at: new Date().toISOString(), kind: 'cape', page: location.pathname + location.search, backend: b, triangles, self: SELF, clothSpeed: +clothSpeed.toFixed(3), stepMs: +stepMs.toFixed(1), submitMs: +submitMs.toFixed(2), foldedPct: +foldedPct.toFixed(1), resets: r, blowUps: torn, stretchMeanPct: +stretchMeanPct.toFixed(2), heroY: +world.hero.y.toFixed(2) }),
       }).catch(() => undefined);
     }, 10_000);
     void reporting;
@@ -629,6 +636,7 @@ export const capeFeature: FeatureDef = {
         }
         lastPin.copy(now);
         if (step <= 0) return;
+        if (ground && 'offset' in ground) ground.offset = world.hero.y;
         // The wall: its normal points back from him, standing WALL in front of his chest (his chest, not his feet:
         // in a roll his chest goes forward past where his feet are, and a wall by his feet shoved the collar).
         const root = world.heroModel();
@@ -668,7 +676,10 @@ export const capeFeature: FeatureDef = {
           simulated += Math.min(owed, drape.maxSubsteps * drape.params.dt);
           owed = 0;
           lastPromise = promise;
-          promise.catch((e) => (error = String(e)));
+          // (A step under way when the cloth is taken off for a roll or laid again is cut short: AbortError, expected.)
+          promise.catch((e) => {
+            if ((e as Error)?.name !== 'AbortError') error = String(e);
+          });
         }
         real += step;
         // Where its bottom is on him (the positions of the last step written back).
@@ -681,7 +692,16 @@ export const capeFeature: FeatureDef = {
           travelTime += step;
         }
         samples.push(onHim.clone());
-        measureStretch();
+        // Blown up (an edge at two and a half times its length, or no number at all): laid on him again at once.
+        const most = measureStretch();
+        tornFrames = !(most < 1.5) ? tornFrames + 1 : 0;
+        if (tornFrames >= 3) {
+          tornFrames = 0;
+          blowUps++;
+          console.warn('Cape: it blew up; laid on him again');
+          void build();
+          return;
+        }
         if (samples.length > 3000) samples.shift();
         if (info) {
           const s = stats();

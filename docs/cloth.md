@@ -52,6 +52,19 @@ has room. A phone has not been measured yet.
 `scripts/runs/cape.js` takes close views of him standing from behind, the side and the front
 (`scratch/shots/cape_view_*.jpg`).
 
+### Blown up in the pool (21 December 2026)
+
+On the owner's phone the cape kept up with time (98 to 100 per cent, a step of 14 to 55 ms, 560 triangles, self-contact
+on: its reports in `scratch/browser-errors.log`) but blew up, its mean edge 343 then 915 per cent of its length, the
+moment he waded into the pool's deep part, his feet 0.74 m below 0. The cape's floor was a plane at height 0: in the
+pool the lower half of the cape was under it, and the solver shoved it up through it at once. The floor is now moved
+each frame to the height of his feet. And three frames in a row with an edge past 2.5 times its length lays it on him
+again at once (`blowUps`). `npm run play -- "?water&cape&quality=low" run=scripts/runs/cape-pool.js size=500x600`
+stands, walks and rolls him in the deep part: mean stretch 0.2 to 0.6 per cent, nothing blown up.
+
+An `AbortError` is expected: a step under way when the cloth is taken off (a roll, laying it again) is cut short. It
+is no longer shown.
+
 ### Caught folded over, and the roll (21 December 2026)
 
 The owner saw the cape folded up on itself on his phone. `api.stats().foldedPct` gives the share of its triangles
