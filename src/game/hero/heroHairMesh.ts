@@ -539,11 +539,14 @@ export async function hairMeshFor(body: string, head: THREE.Bone, place: THREE.M
   if (!/^\w+$/.test(STYLE)) return null;
   const base = `${import.meta.env.BASE_URL}assets/hero/hair/${body}_${STYLE}`;
   try {
-    const res = await fetch(`${base}.glb`, { method: 'HEAD' });
+    // (Asked for once, in the ordinary way: a question about a file only (HEAD) is not answered by what an installed
+    // game keeps on the phone, and he had no hair with no network. A server that has no such file sends the page.)
+    const res = await fetch(`${base}.glb`);
     if (!res.ok || !(res.headers.get('content-type') ?? '').includes('gltf')) return null;
+    const bytes = await res.arrayBuffer();
     const fitRes = await fetch(`${base}.json`);
     const fit: Fit = fitRes.ok ? await fitRes.json() : { centre: [0, 1.5, 0], axes: [0.1, 0.12, 0.12] };
-    const gltf = await createGlbLoader().loadAsync(`${base}.glb`);
+    const gltf = await createGlbLoader().parseAsync(bytes, `${base.slice(0, base.lastIndexOf('/') + 1)}`);
     let source: THREE.Mesh | null = null;
     gltf.scene.traverse((o) => {
       if (!source && (o as THREE.Mesh).isMesh) source = o as THREE.Mesh;

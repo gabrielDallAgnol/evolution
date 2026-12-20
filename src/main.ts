@@ -10,6 +10,9 @@ import { buildHeroRig3D } from './engine3d/heroBuilder';
 import { createDungeonStage } from './engine3d/stage3d';
 import { savedLook } from './game/hero/heroLook';
 
+// When this build was made, for whoever asks which one a phone is running (docs/playing-on-a-phone.md).
+document.documentElement.dataset.build = __BUILD__;
+
 type WorkspaceMode = 'arena' | 'studio';
 type RenderStyle = 'hades' | 'deadcells';
 

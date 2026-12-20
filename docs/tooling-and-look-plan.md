@@ -167,6 +167,19 @@ the book's cover (2000×1194, 12 MB, at home whether or not a book is open), the
 > Done when: installed, it starts in aeroplane mode; after a new build it shows the new version on the second start;
 > `npm run load-time` on a second visit is reported.
 
+### What was done and learned (20 December 2026)
+
+Done, and proved on the Mac by `npm run check:pwa`: the phone's build installs, starts with its server stopped with no
+file missing (3.1 s), plays the old build on the first start after a new one and the new on the second, and keeps what
+was saved. 60 MB in 225 files are kept. The whole account, and how to install, is in docs/playing-on-a-phone.md.
+
+- **Not done, and the owner's to choose:** a phone only keeps the game from https or localhost, and `npm run phone`
+  serves plain http on Wi-Fi. The three ways (a cable to an Android phone, a trusted certificate, a web host) are in
+  that document; `npm run phone` serves https by itself once a certificate is in `scratch/cert/`. Until one is chosen,
+  the phone plays as before and nothing is kept. Moving to https also starts a new save on the phone.
+- The check's first run found the hero bald with no network (a HEAD request). Fixed.
+- `npm run load-time` had been failing in a fresh browser since the creation screen was added. Fixed.
+
 ---
 
 # Phase C: the look

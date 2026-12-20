@@ -21,6 +21,57 @@ the code as some ninety separate files, which is slow to start on a phone. (The 
 
 On the phone, Share → *Add to Home Screen* opens it full screen, without Safari's bars.
 
+## Installed, with no network (20 December 2026)
+
+The phone's build is now an installable app (`vite-plugin-pwa`, in `vite.config.ts`, for `--mode phone` only): a
+manifest (The Spire, full screen, landscape, icons in `public/icons/` from `node scripts/icons.mjs`) and a service
+worker that keeps every file the build holds, 60 MB in 225 files, whatever their kind. Hair styles that only `?hair=`
+asks for (30 MB) are left out, and kept from the first time one is tried. Once kept, the game starts with no network
+and with the Mac off.
+
+**A new build** is fetched in the background on the next start with the Mac in reach; that start still plays the old
+one, and the start after it plays the new. Only files that changed are fetched again. Which build a phone is running is
+on the first line of the performance report (`build 2026-12-20T13:47:27 (kept on this device)`) and in
+`document.documentElement.dataset.build`.
+
+**The saved house and the hero's look are not touched** by any of this: they are in the browser's own storage for the
+address, and the service worker only manages its store of files.
+
+**It needs https, or localhost.** A browser runs a service worker only from a secure address, and
+`http://192.168.0.179:5182` is not one: there the game plays exactly as before and keeps nothing. Three ways to a
+secure address, the owner's to choose between:
+
+| Way | For | What it takes |
+|---|---|---|
+| The phone's own `localhost`, over a cable | Android | `adb reverse tcp:5182 tcp:5182` on the Mac, then open `http://localhost:5182` in Chrome on the phone. No certificate. |
+| A certificate the phone trusts | iPhone and Android, on Wi-Fi | `mkcert` on the Mac (`mkcert -install`, then `mkcert -key-file scratch/cert/key.pem -cert-file scratch/cert/cert.pem 192.168.0.179 localhost`), and its root certificate put on the phone and trusted there (iPhone: send `rootCA.pem` to it, install the profile, then Settings → General → About → Certificate Trust Settings). With the two files in `scratch/cert/`, `npm run phone` serves over https by itself. The Mac's address must stay the same. |
+| The build on a web host with https | Any phone, anywhere | Upload `scratch/dist-phone/` to a static host. This puts the game on the internet. |
+
+A self-signed certificate that the phone has only been told to go past is not enough: Safari and Chrome both refuse a
+service worker over it.
+
+**The address is the save.** A phone that has played at `http://192.168.0.179:5182` has its house saved under that
+address. At `https://…` it starts with no house and no hero.
+
+To install: on the iPhone, Safari → Share → *Add to Home Screen*; on Android, Chrome → menu → *Install app* (or *Add to
+Home screen*). Open it once with the Mac in reach and leave it on the title a minute, for the files to be kept.
+
+**The check** is `npm run check:pwa` (`scripts/pwa-check.mjs`, about a minute): it builds the phone's game into
+`scratch/dist-pwa`, serves it on localhost to a fresh Chrome, waits until the files are kept, stops the server and
+starts the game again, builds again, and looks for the old build on the first start and the new on the second, with
+what was saved still there. Run it after any change to how the game fetches a file. On 20 December 2026, on the Mac
+with no limit on the network: first start ready at 4.3 s, started from the kept files with the server stopped at 3.1 s,
+223 files and 59 MB kept. Its first run found that with no network he had no hair: the hair's model was first asked
+about with a HEAD request, which a service worker's store does not answer (`heroHairMesh.ts` now fetches it once).
+
+Not checked: a real phone. Whether iOS shows it in landscape and full screen from the manifest, and how long 60 MB
+takes to be kept over Wi-Fi, are to be seen on one. `npm run load-time` on a phone build reports almost nothing over the
+wire on a first visit, because the service worker fetches the files and the limit on the network is on the page only;
+time a first visit on a build made without `--mode phone`.
+
+`npm run load-time` had waited five minutes and failed in any fresh browser since the creation screen was added,
+because a browser with no hero made stops there. It now gives its browser a hero first, as the check above does.
+
 The save belongs to the browser, so the phone has its own house, apart from the Mac's.
 
 ## The controls (`src/game/touchControls.ts`)

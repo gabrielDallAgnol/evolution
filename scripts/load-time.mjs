@@ -48,6 +48,9 @@ const send = (method, params = {}) => new Promise((r) => {
 });
 await send('Network.enable');
 await send('Network.setCacheDisabled', { cacheDisabled: true });
+await send('Page.enable');
+// (A browser with no hero made shows the creation screen and waits there: this one is given a hero, as if made before.)
+await send('Page.addScriptToEvaluateOnNewDocument', { source: `try { if (!localStorage.getItem('spire.hero.v1')) localStorage.setItem('spire.hero.v1', '{"outfit":"hero_start"}'); } catch {}` });
 if (!fast) await send('Network.emulateNetworkConditions', { offline: false, latency: 20, downloadThroughput: 5e6, uploadThroughput: 2e6 });
 const start = Date.now();
 await send('Page.navigate', { url });

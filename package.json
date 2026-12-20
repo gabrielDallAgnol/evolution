@@ -16,6 +16,7 @@
     "load-time": "node scripts/load-time.mjs",
     "stress": "node scripts/stress.mjs",
     "check:uses": "node scripts/play.mjs \"?trials\" run=scripts/runs/use-check.js",
+    "check:pwa": "node scripts/pwa-check.mjs",
     "check:frame": "node scripts/play.mjs \"?fair&quality=low&budget\" run=scripts/runs/frame-parts.js && node scripts/play.mjs \"?fair&quality=high&budget\" run=scripts/runs/frame-parts.js",
     "check:gait": "node scripts/play.mjs \"?stage\" run=scripts/runs/gait-reference.js"
   },
@@ -29,7 +30,8 @@
     "meshoptimizer": "^1.3.0",
     "sharp": "^0.35.6",
     "typescript": "^5.6.3",
-    "vite": "^6.0.0"
+    "vite": "^6.0.0",
+    "vite-plugin-pwa": "^2.0.0"
   },
   "dependencies": {
     "leafthrough": "0.1.8",

@@ -231,7 +231,7 @@ export class PerfReport {
   text(): string {
     const load = (window as unknown as { __LOAD__?: { marks: Record<string, number>; files: number; megabytes: number; twice: string[] } }).__LOAD__;
     const lines = [
-      `THE SPIRE PERFORMANCE REPORT  ${new Date().toISOString()}  ${location.host}${location.pathname}${location.search}`,
+      `THE SPIRE PERFORMANCE REPORT  ${new Date().toISOString()}  ${location.host}${location.pathname}${location.search}  build ${__BUILD__}${navigator.serviceWorker?.controller ? ' (kept on this device)' : ''}`,
       `device: ${navigator.userAgent}`,
       `screen ${screen.width}x${screen.height}, window ${innerWidth}x${innerHeight}, pixel ratio ${devicePixelRatio}, cores ${navigator.hardwareConcurrency ?? '?'}`,
       `graphics: ${this.gpu}; shaders made ${this.shaders}; quality ${QUALITY.name} (?quality=high or low to choose)`,
