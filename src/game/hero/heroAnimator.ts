@@ -537,12 +537,21 @@ export class HeroAnimator {
 
   private lean = new THREE.Vector2();
   private lastYaw = 0;
+  private turnRate = 0;
   private lastVelocity = new THREE.Vector3();
+  private lastPos = new THREE.Vector3();
   private lookYaw = 0;
   private lookPitch = 0;
   private lookWeight = 0;
   private footWeight = 1;
   private slopeDrop = 0;
+  /** Standing ankle height above the ground, measured in bind pose, to keep running soles from sinking under the floor. */
+  private footRestY = 0.08;
+  /** World-space foot locking during locomotion so planted feet do not slide on turns, stops, or circles. */
+  private footLock = [
+    { active: false, pos: new THREE.Vector3(), weight: 0 },
+    { active: false, pos: new THREE.Vector3(), weight: 0 },
+  ];
 
   constructor(private glb: ImportedGlbCharacter) {
     glb.mixer.stopAllAction();
@@ -568,7 +577,10 @@ export class HeroAnimator {
     // In the T-pose the arms run along X and the palms face the ground: read the hand axes there.
     this.inBindPose(() => {
       if (this.hips) this.hipHeight = this.hips.getWorldPosition(new THREE.Vector3()).y;
-      if (this.legs.length === 2) this.hipWidth = this.legs[0].limb.root.getWorldPosition(new THREE.Vector3()).distanceTo(this.legs[1].limb.root.getWorldPosition(new THREE.Vector3()));
+      if (this.legs.length === 2) {
+        this.hipWidth = this.legs[0].limb.root.getWorldPosition(new THREE.Vector3()).distanceTo(this.legs[1].limb.root.getWorldPosition(new THREE.Vector3()));
+        this.footRestY = 0.5 * (this.legs[0].foot.getWorldPosition(new THREE.Vector3()).y + this.legs[1].foot.getWorldPosition(new THREE.Vector3()).y);
+      }
       for (const side of ['Left', 'Right'] as const) {
         const [arm, fore, hand] = [bone(`${side}Arm`), bone(`${side}ForeArm`), bone(`${side}Hand`)];
         if (!arm || !fore || !hand) continue;
@@ -1024,6 +1036,7 @@ export class HeroAnimator {
       }
       this.lastYaw = f.yaw;
       this.lastVelocity.copy(f.velocity);
+      this.lastPos.copy(f.position);
       this.join(f.dt);
       // (A move seen as made still takes a reach that must be exact: a strike's edge onto its target, strikeAim.ts.)
       let exact = false;
@@ -1102,6 +1115,7 @@ export class HeroAnimator {
 
     this.lastYaw = f.yaw;
     this.lastVelocity.copy(f.velocity);
+    this.lastPos.copy(f.position);
     this.join(f.dt);
     // A reach that must be exact is made again last of all: what is left of a join, the keeping clear of the body and
     // the shaping of the hand all come after the reaches and each moved a tool sent just so by a few centimetres.
@@ -1128,6 +1142,7 @@ export class HeroAnimator {
     // Bank into turns; tip forward when speeding up and back when stopping.
     let turn = f.yaw - this.lastYaw;
     turn = Math.atan2(Math.sin(turn), Math.cos(turn)) / dt;
+    this.turnRate = smooth(this.turnRate, Math.abs(turn), 14, dt);
     const forward = _v.set(Math.sin(f.yaw), 0, Math.cos(f.yaw));
     const accel = _v2.subVectors(f.velocity, this.lastVelocity).divideScalar(dt).dot(forward);
     const moving = Math.min(1, f.velocity.length() / Math.max(this.set.runSpeed, 0.1));
@@ -1230,6 +1245,9 @@ export class HeroAnimator {
     this.setBlend = Math.min(1, this.setBlend + dt / STANCE_FADE_SECONDS);
     if (this.setBlend >= 1) this.previousSet = null;
 
+    // When turning on the spot, blend a light walk step so the feet step round instead of scraping in a circle.
+    const turnPace = this.turnRate > 0.6 ? THREE.MathUtils.clamp((this.turnRate - 0.6) * 0.24, 0, this.set.walkSpeed * 0.72) : 0;
+    const gaitSpeed = Math.max(this.speed, turnPace);
     const runT = THREE.MathUtils.clamp((this.speed - this.set.walkSpeed) / Math.max(this.set.runSpeed - this.set.walkSpeed, 0.01), 0, 1);
     this.runShare = runT * THREE.MathUtils.clamp(this.speed / Math.max(this.set.walkSpeed * 0.7, 0.01), 0, 1);
     const walk = this.clips.get(this.set.walk);
@@ -1242,7 +1260,7 @@ export class HeroAnimator {
       // old skeleton covers more ground on longer legs (bodySkeleton.ts).
       const stride = (name: string, fallback: number) => GAIT_SPEED[name] ?? (CLIP_SPEED[name] ? CLIP_SPEED[name] * skeletonFit.legs : fallback);
       const natural = THREE.MathUtils.lerp(stride(this.set.walk, this.set.walkSpeed), stride(this.set.run, this.set.runSpeed), runT);
-      const faster = THREE.MathUtils.clamp(this.speed / natural, 0.45, 2);
+      const faster = THREE.MathUtils.clamp(gaitSpeed / natural, 0.45, 2);
       this.reachOut = Math.max(0.8, Math.pow(faster, THREE.MathUtils.lerp(STRIDE_SHARE.walk, STRIDE_SHARE.run, runT)));
       this.stride = (this.stride + (dt * faster) / this.reachOut / cycle) % 1;
     }
@@ -1266,7 +1284,7 @@ export class HeroAnimator {
 
     const addSet = (set: LocomotionSet, share: number) => {
       if (share <= 0) return;
-      const idleW = 1 - THREE.MathUtils.clamp(this.speed / (set.walkSpeed * 0.7), 0, 1);
+      const idleW = 1 - THREE.MathUtils.clamp(gaitSpeed / (set.walkSpeed * 0.7), 0, 1);
       const t = THREE.MathUtils.clamp((this.speed - set.walkSpeed) / Math.max(set.runSpeed - set.walkSpeed, 0.01), 0, 1);
       const part = (name: string, weight: number, phase: number | null) => {
         const clip = this.clips.get(name);
@@ -1399,18 +1417,61 @@ export class HeroAnimator {
     const left = _axis.set(Math.cos(f.yaw), 0, -Math.sin(f.yaw));
     const middle = this.hips.getWorldPosition(_v2);
     const ahead = _strideDir.set(Math.sin(f.yaw), 0, Math.cos(f.yaw));
+    const teleported = this.frame > 1 && f.position.distanceToSquared(this.lastPos) > 0.25;
+    const canLock = !this.asBaked && !teleported && this.moveLower > 0.7 && (f.state === 'idle' || f.state === 'walk' || f.state === 'run') && f.fall < 0.05;
+    const activeMotion = this.speed > 0.03 || this.turnRate > 0.4;
     this.legs.forEach(({ foot, limb }, i) => {
       const t = targets[i];
+      const rawY = t.position.y;
       // (Only a foot on or near the ground need keep pace with it. A leg swinging through is left
       // mostly as it was recorded: drawn out too, the knee comes up into the shield arm.)
-      const swinging = THREE.MathUtils.smoothstep(t.position.y - baseY, 0.12, 0.34) * this.runShare;
+      const swinging = THREE.MathUtils.smoothstep(rawY - baseY, 0.12, 0.34) * this.runShare;
       const further = this.plainGait ? 0 : _v3.subVectors(t.position, middle).dot(ahead) * longer * (1 - 0.85 * swinging);
       const out = _v3.subVectors(t.position, middle).dot(left) * (i === 0 ? 1 : -1); // how far to its own side
       const narrow = out > half && !this.plainGait ? (half + (out - half) * 0.2 - out) * moving : 0;
-      if (Math.abs(t.offset) >= 0.005 || Math.abs(drop) >= 0.005 || Math.abs(narrow) >= 0.003 || Math.abs(further) >= 0.003) {
-        t.position.y += t.offset;
-        t.position.addScaledVector(ahead, further);
-        t.position.addScaledVector(left, narrow * (i === 0 ? 1 : -1));
+      t.position.y += t.offset;
+      t.position.addScaledVector(ahead, further);
+      t.position.addScaledVector(left, narrow * (i === 0 ? 1 : -1));
+      // Keep running and stepping soles from sinking under the floor.
+      let lifted = false;
+      if (!this.asBaked && this.moveLower > 0.5) {
+        const minFootY = baseY + t.offset + this.footRestY - 0.004;
+        if (t.position.y < minFootY) {
+          t.position.y = minFootY;
+          lifted = true;
+        }
+      }
+      // World-space foot locking: pin a planted foot where it touches down so stops, turns, and circles do not skate.
+      const lock = this.footLock[i];
+      let locked = false;
+      if (!canLock) {
+        lock.active = false;
+        lock.weight = 0;
+      } else {
+        const aboveGround = rawY - (baseY + t.offset + this.footRestY);
+        const planted = aboveGround < 0.04 && activeMotion;
+        if (planted && !lock.active) {
+          lock.pos.copy(t.position);
+          lock.active = true;
+        } else if (lock.active) {
+          const stretch = Math.hypot(lock.pos.x - t.position.x, lock.pos.z - t.position.z);
+          if (!planted || stretch > 0.28) lock.active = false;
+        }
+        lock.weight = smooth(lock.weight, lock.active ? 1 : 0, lock.active ? 55 : 20, f.dt);
+        if (lock.weight > 0.01) {
+          let dx = (lock.pos.x - t.position.x) * lock.weight;
+          let dz = (lock.pos.z - t.position.z) * lock.weight;
+          const d = Math.hypot(dx, dz);
+          if (d > 0.26) {
+            dx *= 0.26 / d;
+            dz *= 0.26 / d;
+          }
+          t.position.x += dx;
+          t.position.z += dz;
+          locked = true;
+        }
+      }
+      if (lifted || locked || Math.abs(t.offset) >= 0.005 || Math.abs(drop) >= 0.005 || Math.abs(narrow) >= 0.003 || Math.abs(further) >= 0.003) {
         limb.reach(t.position, this.footWeight);
       }
       if (t.normal) {

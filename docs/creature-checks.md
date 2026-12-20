@@ -64,3 +64,23 @@ First measured 14 December 2026. **None of this is fixed yet.**
 His speed is sound: starts and stops are 15 to 34 m/s², and frame rate changes the distance by 1.4 % at most. Two moves begin at full speed at once: the roll (6.4 m/s in one frame, 384 m/s²) and the step into a punch (108). That is what makes them answer at once, so it is a choice to weigh and not plainly a fault.
 
 The cause is one thing: his steps are fitted to his speed, which holds while the speed does. When it changes, or one clip gives way to another, nothing keeps a foot that is down where it is. The rabbit has that (`tread` in `rabbit.ts`).
+
+### Foot locking, ground clamp, and turning steps (20 December 2026)
+
+Added in `src/game/hero/heroAnimator.ts` (`placeFeet` and `playClips`):
+- **World-space foot locking**: when a foot is within 4 cm of its standing ankle height (`footRestY`, measured in bind pose) while moving or turning, its world XZ position is pinned via two-bone leg IK (`Limb.reach`, up to 26 cm reach, eased smoothly on lift).
+- **Ground-sink clamp**: in locomotion, each foot target is clamped to at least `baseY + offset + footRestY - 0.004`, stopping running soles from sinking below the floor.
+- **Turning on the spot**: `playClips` tracks `turnRate` and blends a light walk pace (`turnPace`) when rotating in place, so the hero steps around instead of spinning rigidly on both soles.
+
+Measured with `npm run play -- check=moves` on `hero_base` (before -> after):
+
+| Move | Peak slide (cm) | Usual slide (cm) | Under ground (cm) |
+|---|---|---|---|
+| Walking | 31.4 -> 23.2 | 3.5 -> 1.1 | 0.9 -> 1.8 |
+| Running | 45.9 -> 33.2 | 2.2 -> 1.2 | 3.6 -> 1.3 |
+| Walk, run, walk | 32.3 -> 28.4 | 2.9 -> 1.3 | 1.4 -> 1.9 |
+| Running, about turn | 51.8 -> 33.2 | 2.3 -> 1.3 | 3.0 -> 3.4 |
+| Walking in a circle | 21.0 -> 35.3 | 10.6 -> 4.0 | 2.4 -> 1.5 |
+| Running in a circle | 32.5 -> 36.7 | 8.0 -> 2.8 | 3.0 -> 1.0 |
+| Turning on the spot | 50.2 -> 30.4 | 44.8 -> 8.5 | 0.9 -> 1.2 |
+
