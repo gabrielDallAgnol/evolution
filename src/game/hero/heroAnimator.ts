@@ -204,6 +204,17 @@ export interface ReachSpec {
    */
   firm?: boolean;
   /**
+   * For a baked move (`asBaked`), the only reach it takes: the hand moved from where the move has it by this much, in
+   * the world, by `weight` (`target` is not used). So that a lift made for a log lying just so takes a log lying a
+   * little higher, lower or to one side. Its turn is kept as the move has it.
+   */
+  shift?: THREE.Vector3;
+  /**
+   * Taken during a baked move as well (`asBaked`): the wrist drawn from where the move has it toward `target` by
+   * `weight`, its turn kept as the move has it. For a hand that must arrive on a thing the move did not quite reach.
+   */
+  baked?: boolean;
+  /**
    * The point of the hand that is to arrive on `target`, in the hand bone's own space: where
    * the palm holds a handle. Omit for the wrist.
    */
@@ -929,6 +940,16 @@ export class HeroAnimator {
     const thrown = f.state === 'dodge' || f.state === 'hit' || f.fall > 0.05;
     this.placeFeet(f, thrown ? 0 : 1);
     if (this.asBaked) {
+      // A baked move's hands moved by what the game asks (ReachSpec.shift), the arm bent for it, the hand turned as the
+      // move has it.
+      for (const reach of f.reaches) {
+        const rig = (reach.shift || reach.baked) && reach.weight > 0.001 ? this.hands.get(reach.hand) : null;
+        if (!rig) continue;
+        const end = rig.limb.end;
+        end.getWorldQuaternion(_q2);
+        rig.limb.reach(reach.shift ? end.getWorldPosition(_v).add(reach.shift) : reach.target, reach.weight);
+        setBoneWorldQuaternion(end, _q2);
+      }
       this.measureTorso();
       for (const [hand, rig] of this.hands) {
         this.worldToTorso(rig.limb.end.getWorldPosition(_v), this.clipHandAt[hand]);

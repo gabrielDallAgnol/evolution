@@ -72,3 +72,27 @@ Two faults found on the way, both in the pose lab's bookkeeping, not the body:
 - While carried, the slime does not breathe or blink (its own update is off): it is placed, not alive.
 - `aside` (a thing to his side) is read from the bake but no use has one yet: its sign is not tried.
 - The shuffle slides his feet; a small step made in the pose lab would be better.
+
+## A log not where the lift was made, and the slime at his hips (20 December 2026)
+
+The owner could not pick logs up on the phone and saw the slime carried at his hips under hands held at his chest.
+
+- **The log.** The phone's error report had every try missed with him exactly on his spot and square (0 cm, 0°), the
+  palms 11.9 cm off and 8 cm under the log's ends. Logs lie where they fall (`restHeight`), and one on a bump or a
+  slope is higher than the one the lift was made with; nothing moved a baked move's hands. Raised 8 cm, the trial log
+  was never taken (`scripts/runs/log-height.js`, `&dy=`). Now the lift's hands are moved by how far the log is from
+  where the move had it at the touch (`ReachSpec.shift`, up to 16 cm), eased in as they come down and out after he has
+  it. Raised 8 and 12 cm it is taken; `?noshift` turns it off to compare. Every try that went to the log in
+  `check:uses` took it (19/19, 22/22); with `?noshift`, one seed took 13 of 21.
+- **The check is unsteady.** The same command gives different counts from run to run (8/21 once, 22/22 the next); a
+  failed put-down leaves the log carried and every later try fails behind it. Trust a run that took everything; run a
+  poor one again before believing it.
+- **The slime.** The lab's pick-up ends with the wrists 128 cm up and its record of the slime at 92 cm, and its hands
+  stop 45 cm up as he crouches, about 20 cm over a slime on the ground (the crouch is too shallow on hero_base). The
+  lab's checks do not compare a held thing with the hands, so it passed. Rebaking changed nothing. Now a carried slime
+  sits between his palms wherever they are; his wrists are drawn to its sides as he comes down (`ReachSpec.baked`);
+  and as he takes it, it hops up into his hands in 0.3 s (`SLIME_HOP`), a young slime that wants to be held.
+  `npm run play -- run=scripts/runs/slime-carry.js` takes it from four sides with a picture of each carry.
+- **Still to do:** remake the slime pick-up with a deeper crouch (its hands should reach the ground), and give the
+  bake a check that a held thing is between the hands.
+

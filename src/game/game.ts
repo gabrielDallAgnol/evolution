@@ -1711,6 +1711,15 @@ export function startGame(options: { awake?: boolean } = {}): void {
    * was made (for the slime: the lab's palms are on its skin, and a palm measured from the hand's bones read 7 cm off
    * with the hands just so). The one touch check any baked use can have (docs/baked-uses.md).
    */
+  /** How far a baked lift moves the hands onto a log that does not lie where the move was made with it (see its use). */
+  const SHIFT_MOST = new URLSearchParams(location.search).has('noshift') ? 0 : 0.16; // (`?noshift`: as before, to compare)
+  const liftShift = new THREE.Vector3();
+  const _madeAt = new THREE.Vector3();
+  /** A slime hopping up into his hands as he takes it: where it hopped from, and how long ago. */
+  let slimeHop: { from: THREE.Vector3; time: number } | null = null;
+  const SLIME_HOP = 0.3;
+  /** Where a baked slime pick-up draws each wrist, beside the slime (see its use). */
+  const slimeGrip = { left: new THREE.Vector3(), right: new THREE.Vector3() };
   const offWhereMade = (t: UseTask, prop: string, middle: THREE.Vector3): number => {
     const move = t.clip ? bakedLogMoves.get(t.clip) : undefined;
     const made = move && t.baked && bakedPropAt(t.clip!, prop, t.baked.contact * move.duration, new THREE.Vector3());
@@ -1731,6 +1740,7 @@ export function startGame(options: { awake?: boolean } = {}): void {
       (window as unknown as Record<string, unknown>).__TAKEN_OFF__ = off;
       if (equipment?.held) holdTool(null);
       carriedSlime = slime;
+      slimeHop = { from: slime.object.position.clone(), time: 0 };
       waitingSlime = null;
       slimes?.hold?.(slime, 'carried');
       t.usable.taken = true;
@@ -2233,6 +2243,39 @@ export function startGame(options: { awake?: boolean } = {}): void {
       // (Let go of at once when a recording sets it down: the actor's hands come away as he rises, and hands kept on
       // it, with the chest following them, folded him double over it.)
       if (t.action === 'drop' && t.contactDone && !bakedContact.has(t.clip ?? '')) holdWithBothHands(t.usable.object, 1 - THREE.MathUtils.smoothstep((progress - contactAt) / (1 - contactAt), 0, t.clip ? 0.3 : 0.6), !t.clip);
+    }
+    // A baked lift takes the log where it lies: if it lies higher, lower or aside from where the move was made with it
+    // (on a bump, a stone, a slope: up to SHIFT_MOST), the hands are moved by that much as they come down onto it, and
+    // eased back to the move's own after they have it. (A log 8 cm higher than where the lift was made was never
+    // taken, its palms 8 to 12 cm under its ends: 20 December 2026, scripts/runs/log-height.js.)
+    if (t.action === 'lift' && t.clip && bakedContact.has(t.clip) && t.usable.object && !slimeOf.get(t.usable)) {
+      const move = bakedLogMoves.get(t.clip);
+      if (!t.contactDone) {
+        const made = move && bakedPropAt(t.clip, 'log', contactAt * move.duration, _madeAt);
+        if (made) {
+          made.applyAxisAngle(_UP, heroYaw).add(_dir.set(body.x, drawY, body.z));
+          t.usable.object.getWorldPosition(liftShift).sub(made);
+          if (liftShift.length() > SHIFT_MOST) liftShift.setLength(SHIFT_MOST);
+        } else liftShift.set(0, 0, 0);
+      }
+      const w = t.contactDone ? 1 - THREE.MathUtils.smoothstep((progress - contactAt) / Math.max(1e-3, 1 - contactAt), 0, 0.4) : THREE.MathUtils.smoothstep(progress / contactAt, 0.3, 0.92);
+      if (w > 0.001 && liftShift.lengthSq() > 1e-6) for (const hand of ['left', 'right'] as const) reaches.push({ hand, target: liftShift, weight: w, shift: liftShift });
+    }
+    // A baked slime pick-up: the hands drawn onto its sides as he comes down to it, wherever it is, and let go back to
+    // the move's own once he has it (it rides between his palms from then on). On hero_base the move's hands stopped
+    // some 20 cm over a slime on the ground and it jumped up into them (20 December 2026).
+    const slimeHere = slimeOf.get(t.usable);
+    if (slimeHere && t.action === 'lift' && t.clip && bakedContact.has(t.clip)) {
+      const w = t.contactDone ? 1 - THREE.MathUtils.smoothstep((progress - contactAt) / Math.max(1e-3, 1 - contactAt), 0, 0.35) : THREE.MathUtils.smoothstep(progress / contactAt, 0.25, 0.9);
+      if (w > 0.001 && !t.contactDone) {
+        const middle = slimeMiddle(slimeHere);
+        const left = _dir.set(Math.cos(heroYaw), 0, -Math.sin(heroYaw));
+        // The wrists a little out from its sides and under its middle, so the palms come on under its round.
+        const out = slimeHere.body.radius * 0.62 + 0.05;
+        slimeGrip.left.copy(middle).addScaledVector(left, out).y -= slimeHere.body.height * 0.1;
+        slimeGrip.right.copy(middle).addScaledVector(left, -out).y -= slimeHere.body.height * 0.1;
+      }
+      if (w > 0.001) for (const hand of ['left', 'right'] as const) reaches.push({ hand, target: slimeGrip[hand], weight: w, baked: true });
     }
     // At the end of a baked lift, where each hand is on the log, in the log's own frame: carried, they stay there.
     if (t.action === 'lift' && t.usable.label === 'log' && t.clip && bakedContact.has(t.clip) && t.contactDone && progress > 0.97 && t.usable.object) noteEndGrip(t.usable.object);
@@ -3276,10 +3319,32 @@ export function startGame(options: { awake?: boolean } = {}): void {
     // A slime in his arms is where the baked move has it: as the pick-up or set-down goes, and after, where the
     // pick-up ended (the upper body holds that pose: refreshStance).
     if (carriedSlime) {
+      // Between his palms, wherever the hands are. (Placed where the baked move's record had it, it hung at his hips
+      // 38 cm under hands held at his chest: the lab's move ends with them there and its record of the slime does
+      // not, 20 December 2026, scripts/runs/slime-carry.js.)
+      const palms = (['left', 'right'] as const).map((hand) => {
+        const bone = animator!.handBone(hand);
+        const knuckle = bone?.children.find((c) => /Middle1$/.test(c.name));
+        return bone && knuckle ? bone.getWorldPosition(new THREE.Vector3()).lerp(knuckle.getWorldPosition(new THREE.Vector3()), 0.6) : null;
+      });
       const clip = task?.clip === 'lift_slime' || task?.clip === 'put_slime' ? task.clip : 'lift_slime';
       const move = bakedLogMoves.get(clip);
-      const at = move && bakedPropAt(clip, 'slime', task?.clip === clip ? (animator.performing ?? 1) * move.duration : move.duration, _slimeAt);
-      if (at) {
+      const at = palms[0] && palms[1] ? _slimeAt.addVectors(palms[0], palms[1]).multiplyScalar(0.5) : move && bakedPropAt(clip, 'slime', task?.clip === clip ? (animator.performing ?? 1) * move.duration : move.duration, _slimeAt);
+      if (at && palms[0] && palms[1]) {
+        carriedSlime.object.position.set(at.x, at.y - carriedSlime.body.height / 2, at.z);
+        // Taken from the ground, it hops up into his hands (a young slime wants to be held): from where it sat, in an
+        // arc, over SLIME_HOP seconds. His hands do not reach the ground for it (the move's crouch is too shallow on
+        // hero_base: the wrists stop 45 cm up), and put there in one frame it jumped 25 cm.
+        if (slimeHop) {
+          slimeHop.time += dt;
+          const u = Math.min(1, slimeHop.time / SLIME_HOP);
+          const e = u * u * (3 - 2 * u);
+          carriedSlime.object.position.lerpVectors(slimeHop.from, carriedSlime.object.position, e);
+          carriedSlime.object.position.y += Math.sin(Math.PI * u) * 0.08;
+          if (u >= 1) slimeHop = null;
+        }
+        carriedSlime.object.rotation.y = heroYaw + Math.PI;
+      } else if (at) {
         at.applyAxisAngle(_UP, heroYaw).add(_dir.set(body.x, drawY, body.z));
         carriedSlime.object.position.set(at.x, at.y - carriedSlime.body.height / 2, at.z);
         carriedSlime.object.rotation.y = heroYaw + Math.PI;
@@ -3572,14 +3637,16 @@ export function startGame(options: { awake?: boolean } = {}): void {
       return level.usables
         .filter((u) => u.label === label && u.object)
         .map((u) => {
-          const home = { p: u.object!.position.clone(), q: u.object!.quaternion.clone() };
+          const home = { p: u.object!.position.clone(), q: u.object!.quaternion.clone(), h: u.height };
           return {
             get x() { return u.x; },
             get z() { return u.z; },
             get taken() { return !!u.taken; },
-            place: (x: number, z: number, yaw: number) => {
+            /** `up`: that much higher than where it lay (on a bump, a stone; negative in a hollow), for scripts/runs/log-height.js. */
+            place: (x: number, z: number, yaw: number, up = 0) => {
               level.group.attach(u.object!);
-              u.object!.position.set(x, home.p.y, z);
+              u.object!.position.set(x, home.p.y + up, z);
+              u.height = home.h + up;
               u.object!.quaternion.copy(home.q);
               u.object!.rotateY(yaw);
               u.object!.visible = true;
