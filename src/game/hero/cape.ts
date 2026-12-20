@@ -27,6 +27,13 @@ const DOWN = asked('capedown', LIGHT ? 20 : 24);
  * triangles at 150 got half of real time, the scene's drawing sharing the chip (docs/cloth.md).
  */
 const SUBSTEPS = asked('capedt', 120);
+/**
+ * The cloth: a heavy wool cloak. Surface density in kg/m² (`&capedensity=`; light cotton is about 0.15, the first cape
+ * 0.25) and bending stiffness (`&capebend=`: higher gives fewer, rounder folds). Stretch and area stiffness rise with
+ * the weight, so a heavier cape hangs as long and does not sag like rubber.
+ */
+const DENSITY = asked('capedensity', 0.6);
+const BEND = asked('capebend', 0.012);
 /** Optimizer iterations a substep (`&capeiter=`; the library's default is 15). */
 const ITERATIONS = asked('capeiter', 10);
 const WIDTH_TOP = 0.42;
@@ -89,10 +96,10 @@ export const capeFeature: FeatureDef = {
             dt: 1 / SUBSTEPS,
             iterations: ITERATIONS,
             selfContact: false,
-            windDrag: 0.4,
+            windDrag: asked('capedrag', 0.25),
             contactRadius: SUBSTEPS >= 150 ? 0.008 : 0.012,
             velocitySmoothing: 0.05,
-            damping: 0.3,
+            damping: 0.5,
           },
         });
         drape.addPlane(new THREE.Vector3(0, 1, 0), 0);
@@ -175,7 +182,7 @@ export const capeFeature: FeatureDef = {
           chest!.attach(mesh);
           return;
         }
-        cloth = await drape.addCloth(mesh, { pin: pinned, material: { density: 0.25, bendStiffness: 3e-3 } });
+        cloth = await drape.addCloth(mesh, { pin: pinned, material: { density: DENSITY, bendStiffness: BEND, stretchStiffness: 10 * (DENSITY / 0.2), areaStiffness: 20 * (DENSITY / 0.2) } });
         if (!drape.meshColliders.length) {
           const skin = body!.geometry.attributes.skinIndex;
           const weight = body!.geometry.attributes.skinWeight;
