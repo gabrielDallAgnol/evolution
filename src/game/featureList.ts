@@ -6,6 +6,7 @@ import { caveFeature } from './world/cave';
 import { firefliesFeature } from './world/fireflies';
 import { impactWordsFeature } from './combat/impactWords';
 import { readerFeature } from './reader/reader';
+import { pictureFeature } from './picture';
 
 /**
  * Every feature in the game, in the order they are made and updated each frame (features.ts).
@@ -21,4 +22,5 @@ export const FEATURES: readonly FeatureDef[] = [
   caveFeature,
   outcropFeature,
   firefliesFeature,
+  pictureFeature,
 ];

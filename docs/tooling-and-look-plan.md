@@ -228,6 +228,49 @@ was saved. 60 MB in 225 files are kept. The whole account, and how to install, i
 > Done when: `check:frame` and `scripts/runs/frame-cost.js` before and after, in both qualities, are written here; light
 > quality loses under one millisecond a frame; the contact sheet is sent to the owner, who chooses.
 
+### What was done and learned (20 December 2026)
+
+The chain is built (`src/game/picture.ts`, a feature with a new `draw` hook) and **is off unless a grade is asked for**
+(`?grade=plain`, `warm` or `storybook`), because it costs more than the plan allowed and which grade is the owner's to
+choose. The sheets to choose from: `scratch/shots/grade_morning__sheet.jpg`, `grade_noon__sheet.jpg`,
+`grade_evening__sheet.jpg` (six views, each as it was and with the three grades).
+
+- **How it sits with the outlines and the tone mapping.** The world is drawn into a buffer exactly as to the screen:
+  three develops a picture (tone mapping by material, the screen's colour space) only for the screen or a headset's
+  buffer, so the buffer is marked as a headset's. The outlines are meshes and come with it. With every part off the
+  picture is the old one: over four views the difference is 0.00 to 0.11 of 255, which is what two unchanged runs differ
+  by. Shade (n8ao, half size), bloom (three's, quarter size) and the grade then work on the developed picture.
+- **The grade is arithmetic, not a lookup table:** a tint for the dark, one for the light, contrast, colour and dark
+  corners, set for night, dawn, day and dusk and blended by the hour (`GRADES` in picture.ts). A painted table could
+  take its place later; nothing else would change.
+- **Two things had to be taught that the main picture may be a buffer:** the water (it skipped its own set-up and went
+  dark and flat: `isMainPicture`, `copyDrawnSoFar` in `src/engine3d/screenBuffer.ts`), and `shot=` with `view=` in
+  `npm run play` (it drew past the chain: `g.draw()`).
+- **What it costs, and the plan's limit is not met.** On the Mac's chip at 2560×1440 (`frame-cost.js`'s size; the
+  machine was busy and the same view read ±3 ms between runs):
+
+  | | A frame without | With | |
+  |---|---|---|---|
+  | Light quality, the grade only | 10.6 to 24 ms | +4 to +5 ms | the plan allowed 1 ms |
+  | Full quality, shade + bloom + grade | 12 to 34 ms | +10 to +20 ms | |
+  | The same with no smoothing in the buffer (`?ms=0`) | | grade +0 to +1.5 ms; all +1 to +10 ms | edges are then jagged |
+
+  **Nearly all of it is the smoothing of edges.** Any pass over the finished picture has to bring the four-sample
+  picture down to one first, and that alone is 4 ms at this size, whether the world is drawn into our buffer or to the
+  screen and copied (both were tried; light quality uses the copy, which needs no buffer of its own). Without smoothing
+  the grade is free. So the choice is not which effects but how edges are smoothed: as now (and pay 4 ms at this size
+  before any effect), or in the last pass (FXAA: nearly free, slightly softer thin lines), which would also let the
+  canvas itself go unsmoothed (`?aa=0`), and that alone made the plain frame about 15% cheaper.
+- `check:frame` passes without it (it is off) and with it (`&grade=warm`, full quality, home: 502 draws against 482).
+- **Seen, not explained:** one run of the sheets had the hero with no hair in every picture; the next run and single
+  shots had it. His hair is fetched differently since prompt 7 (`heroHairMesh.ts`); if it is seen again, look there
+  first.
+- Not done: the creation screen draws by itself and is not graded; shade is drawn over see-through things (mist at
+  the foot of the falls is a little darker); nothing was measured on a phone.
+
+**For the owner to choose:** a grade from the sheets; and whether edges may be smoothed in the last pass instead, which
+is what makes any of this affordable on the phone.
+
 ## Prompt 9: shadows sharp near him and steady far off
 
 > Replace the sun's single shadow map with cascades (three's CSM addon, or the same done by hand if it does not sit with

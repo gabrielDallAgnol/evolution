@@ -108,7 +108,8 @@ const installable = () =>
  * scratch/cert/ (key.pem and cert.pem: docs/playing-on-a-phone.md says how), `npm run phone` serves over https.
  */
 const CERT = path.resolve(__dirname, 'scratch/cert');
-const https = fs.existsSync(path.join(CERT, 'key.pem')) && fs.existsSync(path.join(CERT, 'cert.pem')) ? { key: fs.readFileSync(path.join(CERT, 'key.pem')), cert: fs.readFileSync(path.join(CERT, 'cert.pem')) } : undefined;
+// (Only the phone's own server: `npm run preview` and the install check stay on plain http at localhost.)
+const https = process.argv.some((a) => a.includes('dist-phone')) && fs.existsSync(path.join(CERT, 'key.pem')) && fs.existsSync(path.join(CERT, 'cert.pem')) ? { key: fs.readFileSync(path.join(CERT, 'key.pem')), cert: fs.readFileSync(path.join(CERT, 'cert.pem')) } : undefined;
 
 export default defineConfig(({ mode }) => ({
   base: './',

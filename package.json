@@ -35,6 +35,7 @@
   },
   "dependencies": {
     "leafthrough": "0.1.8",
+    "n8ao": "^2.1.2",
     "three": "^0.187.0",
     "three-mesh-bvh": "^0.10.1"
   }

@@ -47,6 +47,10 @@ secure address, the owner's to choose between:
 | A certificate the phone trusts | iPhone and Android, on Wi-Fi | `mkcert` on the Mac (`mkcert -install`, then `mkcert -key-file scratch/cert/key.pem -cert-file scratch/cert/cert.pem 192.168.0.179 localhost`), and its root certificate put on the phone and trusted there (iPhone: send `rootCA.pem` to it, install the profile, then Settings → General → About → Certificate Trust Settings). With the two files in `scratch/cert/`, `npm run phone` serves over https by itself. The Mac's address must stay the same. |
 | The build on a web host with https | Any phone, anywhere | Upload `scratch/dist-phone/` to a static host. This puts the game on the internet. |
 
+**Chosen, 20 December 2026: the certificate.** `mkcert` is installed and the certificate made for `192.168.0.186`, in
+`scratch/cert/` (not in git), with the root certificate to put on the phone beside it as `rootCA.pem`. If the Mac's
+address changes, make it again with the new address.
+
 A self-signed certificate that the phone has only been told to go past is not enough: Safari and Chrome both refuse a
 service worker over it.
 

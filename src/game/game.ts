@@ -181,7 +181,7 @@ export function startGame(options: { awake?: boolean } = {}): void {
   root.addEventListener('pointerdown', unlockAudio, { passive: true });
 
   // ----- Renderer, scene, light -----
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: new URLSearchParams(location.search).get('aa') !== '0', powerPreference: 'high-performance' });
   setPicture(renderer);
   window.addEventListener('beforeunload', () => {
     renderer.forceContextLoss();
@@ -775,6 +775,9 @@ export function startGame(options: { awake?: boolean } = {}): void {
   for (const f of featureList) if (f.hideInMirror) water.hideInMirror.push(...f.hideInMirror);
   /** The feature that has the controls now (a screen of its own is open), if any. */
   const holding = () => featureList.find((f) => f.holdsControls?.()) ?? null;
+  /** The frame's picture: by the feature that owns it (picture.ts), or plainly. */
+  const painter = featureList.find((f) => f.draw) ?? null;
+  const drawWorld = () => (painter ? painter.draw!() : renderer.render(scene, camera));
   /** The first name a feature gives the place the hero is in, or null. */
   const featurePlace = (x: number, z: number) => {
     for (const f of featureList) {
@@ -3478,7 +3481,7 @@ export function startGame(options: { awake?: boolean } = {}): void {
     if (render) {
       const from = performance.now();
       water.reflect(renderer, scene, camera);
-      renderer.render(scene, camera);
+      drawWorld();
       lastDraw = performance.now() - from;
     }
   };
@@ -3501,7 +3504,7 @@ export function startGame(options: { awake?: boolean } = {}): void {
   }));
   addReportButton(pauseScreen, perf, () => {
     water.reflect(renderer, scene, camera);
-    renderer.render(scene, camera);
+    drawWorld();
   });
   perf.watch(scene);
   (window as unknown as Record<string, unknown>).__PERF__ = perf;
@@ -3572,6 +3575,8 @@ export function startGame(options: { awake?: boolean } = {}): void {
     body,
     controller,
     level,
+    /** Draw the frame as play does, with the picture's own passes (picture.ts): for a script that has moved the camera itself. */
+    draw: () => drawWorld(),
     wood,
     house,
     water,
@@ -3762,7 +3767,7 @@ export function startGame(options: { awake?: boolean } = {}): void {
       view.yaw = START_YAW + turn;
       updateCamera(0, null, true);
       water.reflect(renderer, scene, camera);
-      renderer.render(scene, camera);
+      drawWorld();
       await new Promise((r) => setTimeout(r, 0));
     }
     view.yaw = titleYaw;

@@ -158,7 +158,7 @@ const HANDS = `
       g.camera.position.set(view[0], view[1], view[2]);
       g.camera.lookAt(view[3], view[4], view[5]);
       g.camera.updateMatrixWorld();
-      g.renderer.render(g.scene, g.camera);
+      (g.draw ?? (() => g.renderer.render(g.scene, g.camera)))(); // (through the picture's own passes, when it has them: picture.ts)
     }
     window.shots[name] = window.taken[name] = g.renderer.domElement.toDataURL('image/jpeg', 0.9);
   };
@@ -225,7 +225,7 @@ const LAB_PAGE = /^\?(pose|stage|create)\b/.test(switches);
 async function check(base, what) {
   const [name, only = ''] = what.split(':');
   if (name !== 'verify' && name !== 'moves') throw new Error(`no check called "${name}"`);
-  const page = await open(`${base}/?${name}=${encodeURIComponent(only)}${['armed', 'rawweights', 'oldposture'].filter((w) => switches.includes(w)).map((w) => `&${w}`).join('')}${['body=\\w+', 'gaitspeed=[\\w:.,]+'].map((k) => (switches.match(new RegExp(`[?&](${k})`)) ?? ['', ''])[1]).filter(Boolean).map((w) => `&${w}`).join('')}`);
+  const page = await open(`${base}/?${name}=${encodeURIComponent(only)}${['armed', 'rawweights', 'oldposture'].filter((w) => switches.includes(w)).map((w) => `&${w}`).join('')}${['body=\\w+', 'gaitspeed=[\\w:.,]+', 'joins=\\w+'].map((k) => (switches.match(new RegExp(`[?&](${k})`)) ?? ['', ''])[1]).filter(Boolean).map((w) => `&${w}`).join('')}`);
   try {
     const at = `window.__${name.toUpperCase()}__`;
     for (let i = 0; i < 1200; i++) {
@@ -269,6 +269,7 @@ try {
         console.log(`${first.failed.length} of ${first.rows.length} scenarios have something wrong`);
         for (const r of first.rows) if (first.failed.includes(r.scenario)) console.log(`  ${r.scenario}: ${wrong(r)}`);
         bad ||= first.failed.length > 0;
+        if (process.env.PLAY_ROWS) console.log(JSON.stringify(first.rows));
       } else console.table(first.rows.map((r) => ({ move: r.scenario, 'slide cm': +r.slide.toFixed(1), 'usual cm': +r.usual.toFixed(1), 'under cm': +r.under.toFixed(1), 'start m/s²': +r.start.toFixed(0), 'rate %': r.rate === null ? null : +r.rate.toFixed(1) })));
       if (twice) {
         const second = await check(base, value);

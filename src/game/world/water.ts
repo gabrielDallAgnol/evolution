@@ -1,3 +1,4 @@
+import { copyDrawnSoFar, isMainPicture } from '../../engine3d/screenBuffer';
 import { groundTiles, TILE } from './groundCover';
 import * as THREE from 'three';
 import { WATER_LIGHT_PARS, waterUniforms } from '../../engine3d/waterLight';
@@ -627,7 +628,7 @@ export function createWater(level: { group: THREE.Group }): Water {
   surface.renderOrder = 2;
   surface.onBeforeRender = (renderer, _scene, camera) => {
     view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-    if (renderer.getRenderTarget()) return;
+    if (!isMainPicture(renderer)) return;
     // What has been drawn so far is what is seen through the water.
     renderer.getDrawingBufferSize(screen);
     if (behind.value.image.width !== screen.x || behind.value.image.height !== screen.y) {
@@ -635,7 +636,7 @@ export function createWater(level: { group: THREE.Group }): Water {
       behind.value = new THREE.FramebufferTexture(screen.x, screen.y);
       behind.value.minFilter = behind.value.magFilter = THREE.LinearFilter;
     }
-    renderer.copyFramebufferToTexture(behind.value);
+    copyDrawnSoFar(renderer, behind.value);
   };
   group.add(surface);
 

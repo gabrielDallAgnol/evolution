@@ -75,6 +75,11 @@ export interface Feature {
   holdsControls?(): boolean;
   /** A name for where the hero is (the place line), or null to leave it to the level. */
   placeName?(x: number, z: number): string | null;
+  /**
+   * Draws the frame, in place of the plain `renderer.render(scene, camera)`: for the one feature that owns the final
+   * picture (picture.ts). The first feature in the list that has it is the one used.
+   */
+  draw?(): void;
   /** Anything scripts and the console should reach: `__GAME__.features.<name>`. */
   api?: unknown;
 }
