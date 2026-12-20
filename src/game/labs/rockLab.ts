@@ -8,6 +8,7 @@
  *
  * From a script: `__ROCK__` (see the end of this file).
  */
+import { STONE_SKINS, type StoneSkin } from '../world/rocks/skins';
 import * as THREE from 'three';
 import { addDaylight, setPicture, SUN_OFFSET } from '../world/daylight';
 import { rockMaterial, setRockSkin } from '../world/rocks/rockMaterial';
@@ -192,6 +193,16 @@ export function startRockLab(start: string | null): void {
       }
       const tex = url === 'test' ? skin : url === 'painted' ? paintedStone(1) : await new THREE.TextureLoader().loadAsync(url);
       setRockSkin(material, tex, metres);
+    },
+    /**
+     * Try a stone's look live (rocks/skins.ts): a kind's name ('cliff', 'wet'...) for its look as set, or a look of
+     * your own: `{ file: 'assets/land/textures/rock_boulder.png', metres: 2.6, stone: 1.2, wide: 1.9, ink: 0.8, light: 1.1 }`.
+     */
+    look: async (look: string | (Partial<StoneSkin> & { file: string })) => {
+      const l = typeof look === 'string' ? STONE_SKINS[look as keyof typeof STONE_SKINS] : { metres: 3, ...look };
+      if (!l?.file) return;
+      const tex = await new THREE.TextureLoader().loadAsync(`/${l.file.replace(/^\/+/, '')}`);
+      setRockSkin(material, tex, l.metres, l);
     },
     stats: () => Object.fromEntries([...rocks].map(([k, r]) => [k, { triangles: triangles(r.geometry), size: r.geometry.boundingBox!.getSize(new THREE.Vector3()).toArray() }])),
     scene,
