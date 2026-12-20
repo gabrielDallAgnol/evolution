@@ -123,7 +123,7 @@ only at 87% of the use, long after the taking at 50%.
 A reach can now be `firm` (`ReachSpec.firm`): the correction may move the elbow and the shoulder, and the hand is then
 put back on its target. Picking up uses it. Axe 7 of 7 taken at 0.0 cm (was 0 of 7), apple 6/6, jar 5/5, mushroom
 6/6. A real upper arm presses a little into the side; it does not pull the hand off what it is taking.
-Measured with `scratch/runs/axe-take.js` (`&thing=apple`) and `scratch/runs/reach-trace.js` (the hand against its
+Measured with `scripts/runs/take-check.js` (`&thing=apple`) and `scripts/runs/reach-trace.js` (the hand against its
 target every frame, and what the correction found in the way).
 
 ## Not done yet

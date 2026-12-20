@@ -63,7 +63,7 @@ press at the right moment chains as the recording does. Measured with
 
 The owner found the axe strikes too dramatic for a plain attack. Every attack in Mixamo's axe pack is a fighting-game
 swing: 4 to 5 m of hand travel a blow, the axe up to 45 cm over his head, the chest turned 150 to 200° (measured on
-his body with `scratch/runs/strike-size.js`). The three strikes are still cut from the one combo, so they still run
+his body with `scripts/runs/strike-size.js`). The three strikes are still cut from the one combo, so they still run
 into each other, but baked with `tone: 0.5` (`bake-library.js`): every frame blended halfway toward the recording's
 ready stance at 0 s. The timing and the follow-through stay the recording's; the wind-up, spin and travel halve.
 Broken frames went from 27, 35, 18 to 11, 5, 3; the worst stress from 183% to 107%.
