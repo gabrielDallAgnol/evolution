@@ -40,8 +40,18 @@ export const BASE_BODY = BODY_PARAM && /^\w+$/.test(BODY_PARAM) ? BODY_PARAM : '
  */
 const BUILD = Math.min(1, Math.max(0, Number((typeof location !== 'undefined' ? new URLSearchParams(location.search).get('build') : null) ?? 0) || 0));
 const BUILD_TOWARD = { trunk: 0.76, arm: 0.76, collarbone: 0.75, hand: 0.8 };
-/** Whether his build is being tried otherwise (`?build=`): then a clip must not put the joints back where it has them. */
-export const BUILD_TRIED = BUILD > 0;
+/**
+ * His hips and belly are made narrower (`?slim=<0 to 1>`, 0.6 as he is played), side to side and front to back, by that share of SLIM_TOWARD.
+ * The hips' and the lower back's bones are scaled across, and the bones after them scaled back, so that legs, chest,
+ * arms and head keep their size; the hip joints come in with the hips. A trial like `?build=`: the skin is squeezed,
+ * not redrawn, and a leg swung far under scaled hips is a little sheared.
+ */
+const SLIM_ASKED = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('slim') : null;
+/** (0.6 unless asked otherwise: the owner's choice of 20 December 2026, from pictures at 0, 0.6 and 1. `?slim=0` is the body as built.) */
+const SLIM = SLIM_ASKED === null ? 0.6 : Math.min(1, Math.max(0, Number(SLIM_ASKED) || 0));
+const SLIM_TOWARD = { hips: 0.82, belly: 0.8 };
+/** Whether his build is being tried otherwise (`?build=`, `?slim=`): then a clip must not put the joints back where it has them. */
+export const BUILD_TRIED = BUILD > 0 || SLIM > 0;
 
 /**
  * Put the joints where `?build=` has them: each named bone's place under its parent, as the body was built, times its
@@ -51,6 +61,19 @@ export const BUILD_TRIED = BUILD > 0;
  * (the arms' length, for reaching) is still of the body as built: a trial of proportions, not a body.
  */
 export function applyBuild(root: THREE.Object3D): void {
+  if (SLIM > 0) {
+    const hips = 1 + (SLIM_TOWARD.hips - 1) * SLIM, belly = 1 + (SLIM_TOWARD.belly - 1) * SLIM;
+    // Each bone's own scale, so that across it the hips are `hips`, the lower back `belly`, and all the rest 1.
+    // The hips are narrowed side to side only. Narrowed front to back as well, a thigh swung forward was shortened with
+    // them (a scale across and a turn about the side-to-side axis do not go in either order), each step reached 11%
+    // less and his feet slid 5.9 cm walking where the limit is 4. Side to side alone, the swing of a leg is untouched.
+    const across: Record<string, [number, number]> = { Hips: [hips, 1], Spine: [belly / hips, belly], Spine1: [1, 1], Spine2: [1 / belly, 1 / belly], LeftUpLeg: [1 / hips, 1], RightUpLeg: [1 / hips, 1] };
+    root.traverse((obj) => {
+      const by = (obj as THREE.Bone).isBone ? across[obj.name.replace(/^mixamorig:?/, '')] : undefined;
+      if (by !== undefined) obj.scale.set(by[0], 1, by[1]);
+    });
+    root.updateMatrixWorld(true);
+  }
   if (BUILD <= 0) return;
   const by: Record<string, number> = {};
   for (const n of ['Spine', 'Spine1', 'Spine2', 'Neck', 'LeftShoulder', 'RightShoulder']) by[n] = BUILD_TOWARD.trunk;

@@ -735,7 +735,7 @@ export class HeroAnimator {
       clip.duration -= start;
     }
     // (`?build=`, bodySkeleton.ts: a clip that carries every joint's place would put his arms and trunk back as built.)
-    const kept = BUILD_TRIED ? clip.tracks.filter((t) => !t.name.endsWith('.position') || /Hips\.position$/.test(t.name)) : clip.tracks;
+    const kept = BUILD_TRIED ? clip.tracks.filter((t) => !t.name.endsWith('.scale') && (!t.name.endsWith('.position') || /Hips\.position$/.test(t.name))) : clip.tracks;
     const upper = kept.filter((t) => UPPER_BODY.test(t.name.split('.')[0]));
     const lower = kept.filter((t) => !UPPER_BODY.test(t.name.split('.')[0]));
     const make = (suffix: string, tracks: THREE.KeyframeTrack[]) => {

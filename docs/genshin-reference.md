@@ -324,3 +324,18 @@ gives the old one). Before it was kept its legs were remade: turned bone by bone
 (`check=moves`, standing; his idle holds them to 0.1), so each ankle now has one place for the whole move and thigh
 and shin are solved to it from the hips of each frame (`leg=`, `out=`, `ankle=` in `upright-idle.mjs`). Standing now:
 usual slide 0.2 cm, 0.1 cm under the ground. The creation screen still shows the idle as baked.
+
+### Slimmer hips and belly: `?slim=` (20 December 2026)
+
+The owner asked for his hips and belly a bit slimmer. **`?slim=0.6`** (0 to 1; `bodySkeleton.ts`, with `applyBuild`)
+scales the hips' bone and the lower back's across (side to side and front to back; 0.82 and 0.8 at 1) and scales
+the bones after them back, so legs, chest, arms and head keep their size and the hip joints come in with the hips.
+Clips' scale tracks are left out while it is tried. Seen standing from the front and the back at 0, 0.6 and 1
+(`scratch/front.js`, which turns the game's camera to his own heading: the way to photograph him square on). Not
+looked at: him moving (a thigh swung far under scaled hips is sheared a little), and close up.
+
+**`slim` is 0.6 as he is played, by the owner's word (20 December 2026); `?slim=0` is the body as built.** Made the
+default, the first form (hips narrowed front to back as well) slid his feet 5.9 cm walking and 4.4 running against a
+limit of 4: a thigh swung forward under hips scaled front to back is shortened with them, so each step reached 11%
+less. The hips are narrowed side to side only now (the belly both ways): walking 3.2 cm, running 1.7, standing 0.3,
+as before it. The uses check was not run with it, at the owner's word.
