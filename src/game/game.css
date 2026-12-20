@@ -273,7 +273,7 @@
   grid-template-columns: repeat(3, 64px);
   grid-template-areas:
     'tool use block'
-    '. roll attack';
+    'do roll attack';
   gap: 10px;
   pointer-events: none;
 }
@@ -282,6 +282,36 @@
 #touch-buttons [data-action='use'] { grid-area: use; }
 #touch-buttons [data-action='tool'] { grid-area: tool; }
 #touch-buttons [data-action='block'] { grid-area: block; }
+#touch-buttons #touch-do { grid-area: do; font-size: 13px; }
+/* The ring of actions (touchControls.ts RING), centred on the finger that pressed "Do". */
+#touch-ring {
+  position: absolute;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+#touch-ring.hidden { display: none; }
+#touch-ring .touch-ring-item {
+  position: absolute;
+  left: -34px;
+  top: -24px;
+  width: 68px;
+  height: 48px;
+  border-radius: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font: 600 12px/1.1 system-ui, sans-serif;
+  color: #fff;
+  background: rgba(20, 24, 28, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+}
+#touch-ring .touch-ring-item.chosen {
+  background: rgba(240, 200, 110, 0.92);
+  color: #1b1b1b;
+  border-color: #fff;
+}
 
 .touch-btn {
   pointer-events: auto;

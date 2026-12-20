@@ -197,6 +197,13 @@ export interface ReachSpec {
    */
   resting?: boolean;
   /**
+   * A hand taking hold of something: keeping the arm out of the body may move the elbow and shoulder but not the
+   * hand, which is put back on `target` afterwards. (Turned away at the shoulder, a hand going for an axe at waist
+   * height grazed the ribs with the upper arm and was carried 17 cm off it, so it was never taken: 20 December 2026.)
+   * A real upper arm presses a little into the side; it does not pull the hand off what it is taking. Default false.
+   */
+  firm?: boolean;
+  /**
    * The point of the hand that is to arrive on `target`, in the hand bone's own space: where
    * the palm holds a handle. Omit for the wrist.
    */
@@ -413,6 +420,8 @@ export class HeroAnimator {
   keepClearOfShield = true;
   /** For checks: set to an array to have every contact found while keeping clear written into it. */
   trace: string[] | null = null;
+  /** Where a firm reach (ReachSpec.firm) has each hand this frame, and how much. */
+  private firm = { left: { target: new THREE.Vector3(), weight: 0 }, right: { target: new THREE.Vector3(), weight: 0 } };
   /** Off only for comparing: leaves arms and held things wherever the clips and reaches put them. */
   keepClearOfBody = true;
   /**
@@ -968,6 +977,7 @@ export class HeroAnimator {
       this.clipHandTurn[hand].copy(rig.limb.end.quaternion);
     }
     this.touching.left = this.touching.right = 0;
+    this.firm.left.weight = this.firm.right.weight = 0;
     this.landing.left = this.landing.right = null;
     this.seated.left = this.seated.right = 0;
     this.collider.update();
@@ -1331,6 +1341,10 @@ export class HeroAnimator {
     const hand = rig.limb.end;
     if (reach.at || reach.palm) this.touching[reach.hand] = Math.max(this.touching[reach.hand], reach.weight);
     if (reach.at) this.landing[reach.hand] = reach.at;
+    if (reach.firm && !reach.at) {
+      this.firm[reach.hand].target.copy(target);
+      this.firm[reach.hand].weight = reach.weight;
+    }
     this.seated[reach.hand] = Math.max(this.seated[reach.hand], (reach.seat ?? 0) * reach.weight);
     // With a point of the hand named, that point is what arrives: this far of the way there.
     const wanted = _hit;
@@ -1902,6 +1916,14 @@ export class HeroAnimator {
           if (at) {
             const moved = _w.copy(at).applyMatrix4(end.matrixWorld).sub(_hit);
             rig.limb.reach(end.getWorldPosition(_s).sub(moved), 1);
+          }
+          // A firm reach: the hand back on what it is taking, the arm as the correction left it otherwise.
+          const firm = this.firm[hand];
+          if (firm.weight > 0.001) {
+            end.getWorldQuaternion(_q2);
+            rig.limb.reach(firm.target, firm.weight);
+            setBoneWorldQuaternion(end, _q2);
+            this.turnHand(rig, _q2);
           }
         }
       }

@@ -149,7 +149,9 @@
   "from": 0.492,
   "to": 1.7,
   "inPlace": true,
-  "note": "cut from the recorded combo so that 66% of each (when the next may start, chop.ts FREE) is where the next begins, and its blow at 42% (CONTACT)"
+  "note": "cut from the recorded combo so that 66% of each (when the next may start, chop.ts FREE) is where the next begins, and its blow at 42% (CONTACT); toned to half (tone 0.5 from the recording's ready stance at 0 s): the whole recording was too big for a plain blow, the axe 45 cm over his head and the chest turned round (20 December 2026)",
+  "tone": 0.5,
+  "toneAt": 0
  },
  {
   "name": "combat strike 2",
@@ -158,7 +160,9 @@
   "from": 1.229,
   "to": 2.59,
   "inPlace": true,
-  "note": "cut from the recorded combo so that 66% of each (when the next may start, chop.ts FREE) is where the next begins, and its blow at 42% (CONTACT)"
+  "note": "cut from the recorded combo so that 66% of each (when the next may start, chop.ts FREE) is where the next begins, and its blow at 42% (CONTACT); toned to half (tone 0.5 from the recording's ready stance at 0 s): the whole recording was too big for a plain blow, the axe 45 cm over his head and the chest turned round (20 December 2026)",
+  "tone": 0.5,
+  "toneAt": 0
  },
  {
   "name": "combat strike 3",
@@ -167,7 +171,9 @@
   "from": 2.154,
   "to": 3.45,
   "inPlace": true,
-  "note": "cut from the recorded combo so that 66% of each (when the next may start, chop.ts FREE) is where the next begins, and its blow at 42% (CONTACT)"
+  "note": "cut from the recorded combo so that 66% of each (when the next may start, chop.ts FREE) is where the next begins, and its blow at 42% (CONTACT); toned to half (tone 0.5 from the recording's ready stance at 0 s): the whole recording was too big for a plain blow, the axe 45 cm over his head and the chest turned round (20 December 2026)",
+  "tone": 0.5,
+  "toneAt": 0
  },
  {
   "name": "combat roll",

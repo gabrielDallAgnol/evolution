@@ -2259,7 +2259,7 @@ export function startGame(options: { awake?: boolean } = {}): void {
       // Palm down onto a thing lying below the shoulder, forward for one above.
       if (t.usable.height > 1.25) palm.copy(forward);
       else palm.set(0, -1, 0);
-      reaches.push({ hand: t.hand, target: reachTarget, weight: shape, palm });
+      reaches.push({ hand: t.hand, target: reachTarget, weight: shape, palm, firm: true });
       restOnKnee(t.hand, crouch);
     }
     if (progress >= 1) finishUse(t);

@@ -4,8 +4,10 @@
  * - Left side: a stick that appears where the thumb goes down. How far it is pushed says how fast he goes,
  *   as a pad's stick does (`moveAnalog`).
  * - Right side: drag to turn the camera; pinch anywhere with two fingers to zoom.
- * - Buttons, bottom right: strike (held: swing after swing), use, roll, tool, block (held). Top: pause, and the keys of
- *   features that have no button of their own (the reader, R; the impact words' test, P), pressed as the keyboard would.
+ * - Buttons, bottom right: strike (held: swing after swing), use, roll, tool, block (held). Top: pause.
+ * - The ring (bottom right, "Do"): press, drag toward an action and let go. Everything that is only a key on the
+ *   keyboard (kneel, sit, lie down, the reader...) is there, pressed as the keyboard would, so it needs no button
+ *   of its own. Let go near the middle and nothing happens.
  *
  * Shown on a touch screen (`pointer: coarse`), or anywhere with `?touch`; `?notouch` hides them.
  */
@@ -44,10 +46,24 @@ const BUTTONS: Array<{ label: string; action: 'attack' | 'use' | 'roll' | 'tool'
  * Keys that features read (features.ts: `step.input.keysPressed`), given a button: the button presses the key as the
  * keyboard does, so the feature needs nothing for touch. Shown top right, left of the pause.
  */
-const KEY_BUTTONS: Array<{ label: string; code: string; title: string }> = [
-  { label: 'Read', code: 'KeyR', title: 'The reader (R)' },
-  { label: 'Pow', code: 'KeyP', title: 'Impact words, to try (P)' },
+const KEY_BUTTONS: Array<{ label: string; code: string; title: string }> = [];
+
+/**
+ * The ring of actions that are keys on the keyboard (game.ts TRY_KEYS and features' keys), in order round the ring
+ * from the top, clockwise. A key that starts a pose (kneel, sit, lie down) is pressed again from the ring to come out.
+ */
+const RING: Array<{ label: string; code: string }> = [
+  { label: 'Kneel', code: 'Digit0' },
+  { label: 'Sit', code: 'KeyG' },
+  { label: 'Lie down', code: 'KeyB' },
+  { label: 'Stretch', code: 'KeyI' },
+  { label: 'Hand', code: 'KeyO' },
+  { label: 'Pow', code: 'KeyP' },
+  { label: 'Read', code: 'KeyR' },
 ];
+/** How far from the middle, in CSS pixels, the ring's actions sit, and how far a drag must go to choose one. */
+const RING_RADIUS = 92;
+const RING_CHOOSE = 34;
 
 export function addTouchControls(hud: HTMLElement, input: Input): HTMLElement {
   const layer = document.createElement('div');
@@ -57,7 +73,11 @@ export function addTouchControls(hud: HTMLElement, input: Input): HTMLElement {
     <div id="touch-move"><div class="touch-stick hidden"><div class="touch-knob"></div></div></div>
     <button id="touch-pause" class="touch-btn" aria-label="Pause">❚❚</button>
     <div id="touch-keys">${KEY_BUTTONS.map((b) => `<button class="touch-btn" data-code="${b.code}" aria-label="${b.title}">${b.label}</button>`).join('')}</div>
-    <div id="touch-buttons">${BUTTONS.map((b) => `<button class="touch-btn" data-action="${b.action}">${b.label}</button>`).join('')}</div>`;
+    <div id="touch-buttons">${BUTTONS.map((b) => `<button class="touch-btn" data-action="${b.action}">${b.label}</button>`).join('')}<button class="touch-btn" id="touch-do" aria-label="Actions: press, drag to one, let go">Do</button></div>
+    <div id="touch-ring" class="hidden">${RING.map((r, i) => {
+      const a = (i / RING.length) * Math.PI * 2;
+      return `<div class="touch-ring-item" style="transform: translate(${(Math.sin(a) * RING_RADIUS).toFixed(1)}px, ${(-Math.cos(a) * RING_RADIUS).toFixed(1)}px)">${r.label}</div>`;
+    }).join('')}</div>`;
   hud.appendChild(layer);
 
   const moveZone = layer.querySelector<HTMLElement>('#touch-move')!;
@@ -179,6 +199,66 @@ export function addTouchControls(hud: HTMLElement, input: Input): HTMLElement {
     el.addEventListener('pointercancel', up);
     el.addEventListener('click', (e) => e.stopPropagation());
   }
+
+  // ----- The ring: press "Do", drag toward an action, let go -----
+  const doButton = layer.querySelector<HTMLElement>('#touch-do')!;
+  const ring = layer.querySelector<HTMLElement>('#touch-ring')!;
+  const items = [...ring.querySelectorAll<HTMLElement>('.touch-ring-item')];
+  let ringId: number | null = null;
+  let rx = 0;
+  let ry = 0;
+  // (The way is read from where the finger went down, not from the ring's middle: near the screen's edge the ring is
+  // moved in to be seen, and a finger let go where it went down must choose nothing.)
+  let sx = 0;
+  let sy = 0;
+  let chosen = -1;
+  const choose = (dx: number, dy: number) => {
+    const far = Math.hypot(dx, dy);
+    // Round the ring from the top, clockwise, as the items are laid out; the nearest by angle.
+    const angle = (Math.atan2(dx, -dy) + Math.PI * 2) % (Math.PI * 2);
+    chosen = far < RING_CHOOSE ? -1 : Math.round(angle / ((Math.PI * 2) / RING.length)) % RING.length;
+    items.forEach((el, i) => el.classList.toggle('chosen', i === chosen));
+  };
+  doButton.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (ringId !== null) return;
+    ringId = e.pointerId;
+    capture(doButton, e.pointerId);
+    doButton.classList.add('down');
+    // The ring is centred on the finger, kept on the screen.
+    const margin = RING_RADIUS + 40;
+    rx = Math.min(Math.max(e.clientX, margin), window.innerWidth - margin);
+    ry = Math.min(Math.max(e.clientY, margin), window.innerHeight - margin);
+    const box = layer.getBoundingClientRect();
+    ring.style.left = `${rx - box.left}px`;
+    ring.style.top = `${ry - box.top}px`;
+    ring.classList.remove('hidden');
+    sx = e.clientX;
+    sy = e.clientY;
+    choose(0, 0);
+  });
+  doButton.addEventListener('pointermove', (e) => {
+    if (e.pointerId === ringId) choose(e.clientX - sx, e.clientY - sy);
+  });
+  const endRing = (e: PointerEvent, cancelled: boolean) => {
+    if (e.pointerId !== ringId) return;
+    ringId = null;
+    doButton.classList.remove('down');
+    ring.classList.add('hidden');
+    const pick = cancelled ? -1 : chosen;
+    chosen = -1;
+    items.forEach((el) => el.classList.remove('chosen'));
+    if (pick < 0) return;
+    const code = RING[pick].code;
+    const key = code.startsWith('Key') ? code.slice(3).toLowerCase() : code.slice(5);
+    window.dispatchEvent(new KeyboardEvent('keydown', { code, key }));
+    // Up on the next frame: the game's input reads a key pressed between two frames.
+    requestAnimationFrame(() => window.dispatchEvent(new KeyboardEvent('keyup', { code, key })));
+  };
+  doButton.addEventListener('pointerup', (e) => endRing(e, false));
+  doButton.addEventListener('pointercancel', (e) => endRing(e, true));
+  doButton.addEventListener('click', (e) => e.stopPropagation());
 
   // Nothing on the layer should start a text selection, a callout or a page zoom.
   layer.addEventListener('contextmenu', (e) => e.preventDefault());

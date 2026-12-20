@@ -3,7 +3,7 @@
 // rules as a person's motion (PoseRig.ranges 'person', the pose read from the bones), and with `&save=1` written to
 // public/assets/hero/moves/hero_base/ with its line in index.json (its check, and `source`).
 //   npm run play -- "?pose&body=hero_base&save=1" run=scripts/runs/bake-library.js
-// The list is scripts/runs/library-moves.json: { name, file, clip, from?, to?, loop?, cap? }. `&only=name,name` bakes some.
+// The list is scripts/runs/library-moves.json: { name, file, clip, from?, to?, loop?, cap?, inPlace?, ground?, tone?, toneAt? }. `&only=name,name` bakes some.
 for (let i = 0; i < 100 && !window.__POSE__; i++) await new Promise((r) => setTimeout(r, 100));
 const P = window.__POSE__;
 const q = new URLSearchParams(location.search);
@@ -32,6 +32,22 @@ for (const m of list) {
   for (let n = 0; from + n / fps <= to + 1e-6; n++) frames.push(ip.flatMap((i) => [...i.evaluate(from + n / fps)].map((v) => +v.toFixed(5))));
   // (A loop's last frame is its first: left out, as a bake's loop has it.)
   if (m.loop) frames.pop();
+  // Toned down: every frame blended toward one pose of the same recording (`toneAt`, in seconds: his ready stance) so
+  // that only `tone` of the motion is kept (0..1). For a recorded fight that is too big for a plain blow: the timing,
+  // the follow-through and the way one strike runs into the next stay the recording's; the wind-up over the head, the
+  // spin and the travel shrink. Strikes cut from one recording toned from the same pose still join where they did.
+  if (m.tone != null) {
+    const base = ip.flatMap((i) => [...i.evaluate(m.toneAt ?? 0)]);
+    const qa = new THREE.Quaternion();
+    const qb = new THREE.Quaternion();
+    frames.forEach((f) => {
+      for (let c = 0; c < 3; c++) f[c] = +(base[c] + (f[c] - base[c]) * m.tone).toFixed(5);
+      for (let k = 3; k + 3 < f.length; k += 4) {
+        qa.fromArray(base, k).slerp(qb.fromArray(f, k), m.tone).toArray(f, k);
+        for (let j = k; j < k + 4; j++) f[j] = +f[j].toFixed(5);
+      }
+    });
+  }
   // In place: the hips' travel along the ground taken out (they stay over where they began), for a move the game moves
   // him through itself (the roll, a strike's step: game.ts sets his speed). `inPlace: true` in the list.
   if (m.inPlace) {

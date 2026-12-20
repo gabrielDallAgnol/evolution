@@ -1052,16 +1052,17 @@
   "loop": false,
   "speed": 0,
   "cap": 0.8,
-  "framesBroken": 27,
+  "framesBroken": 11,
   "frames": 37,
-  "mostStress": 1.83,
-  "mostAt": "left knee at 0.50 s (combat strike 1)",
-  "skinCm": 0,
-  "thingCm": 15.1,
-  "thingIn": "the log in the left foot at 0.03 s (combat strike 1)",
+  "mostStress": 1.07,
+  "mostAt": "left knee at 0.47 s (combat strike 1)",
+  "skinCm": 1.7,
+  "thingCm": 16.5,
+  "thingIn": "the log in the left foot at 1.03 s (combat strike 1)",
   "rules": {
-   "stress": 75,
-   "range": 46
+   "stress": 11,
+   "range": 2,
+   "inside": 13
   },
   "source": "Mixamo axe_pack/standing_melee_combo_attack_ver_2 0.492-1.70 s"
  },
@@ -1071,16 +1072,16 @@
   "loop": false,
   "speed": 0,
   "cap": 0.8,
-  "framesBroken": 35,
+  "framesBroken": 5,
   "frames": 41,
-  "mostStress": 1.39,
-  "mostAt": "left shoulder at 0.07 s (combat strike 2)",
-  "skinCm": 0,
-  "thingCm": 10.3,
-  "thingIn": "the log in the right foot at 1.33 s (combat strike 2)",
+  "mostStress": 0.89,
+  "mostAt": "left knee at 0.03 s (combat strike 2)",
+  "skinCm": 2.4,
+  "thingCm": 16.7,
+  "thingIn": "the log in the left foot at 0.37 s (combat strike 2)",
   "rules": {
-   "range": 47,
-   "stress": 83
+   "stress": 5,
+   "inside": 14
   },
   "source": "Mixamo axe_pack/standing_melee_combo_attack_ver_2 1.229-2.59 s"
  },
@@ -1090,16 +1091,15 @@
   "loop": false,
   "speed": 0,
   "cap": 0.8,
-  "framesBroken": 18,
+  "framesBroken": 3,
   "frames": 39,
-  "mostStress": 1.22,
-  "mostAt": "right shoulder at 0.47 s (combat strike 3)",
+  "mostStress": 0.96,
+  "mostAt": "left hip at 0.80 s (combat strike 3)",
   "skinCm": 0,
-  "thingCm": 16,
-  "thingIn": "the log in the right foot at 0.40 s (combat strike 3)",
+  "thingCm": 8.8,
+  "thingIn": "the log in the left foot at 1.27 s (combat strike 3)",
   "rules": {
-   "range": 9,
-   "stress": 30
+   "stress": 3
   },
   "source": "Mixamo axe_pack/standing_melee_combo_attack_ver_2 2.154-3.45 s"
  },
