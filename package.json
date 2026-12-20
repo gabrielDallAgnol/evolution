@@ -27,6 +27,7 @@
     "@gltf-transform/functions": "^4.5.1",
     "@mediapipe/tasks-vision": "^1.4.0",
     "@types/three": "^0.187.0",
+    "@webgpu/types": "^0.1.74",
     "ktx2-encoder": "^0.6.0",
     "meshoptimizer": "^1.3.0",
     "sharp": "^0.35.6",
@@ -38,6 +39,7 @@
     "leafthrough": "0.1.8",
     "n8ao": "^2.1.2",
     "three": "^0.187.0",
+    "three-drape": "github:serdarozturk/three-drape#682ba9aa1f15a6a4fd73a3331c966fac496c8fb4",
     "three-mesh-bvh": "^0.10.1"
   }
 }

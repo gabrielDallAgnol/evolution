@@ -133,9 +133,9 @@ async function open(url) {
 const HANDS = `
   const until = async (ok) => { const end = Date.now() + 60000; while (!ok()) { if (Date.now() > end) throw new Error('the game did not load'); await new Promise((r) => setTimeout(r, 100)); } };
   // (The book lab, ?book, and the rock lab, ?rock, are driven the same way: their __BOOK__ and __ROCK__ step, draw and show like the game.)
-  await until(() => window.__BOOK__?.ready || window.__ROCK__?.ready || (window.__GAME__?.heroModel && window.__GAME__.equipment));
-  if (window.__BOOK__ || window.__ROCK__) {
-    window.g = window.__BOOK__ ?? window.__ROCK__;
+  await until(() => window.__BOOK__?.ready || window.__ROCK__?.ready || window.__CLOTH__?.ready || (window.__GAME__?.heroModel && window.__GAME__.equipment));
+  if (window.__BOOK__ || window.__ROCK__ || window.__CLOTH__) {
+    window.g = window.__BOOK__ ?? window.__ROCK__ ?? window.__CLOTH__;
     g.manual = true;
   } else {
     const { allLoaded, fixChance } = await import('/src/game/repeatable.ts');

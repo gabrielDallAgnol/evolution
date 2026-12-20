@@ -43,6 +43,15 @@ export interface World {
   alone: boolean;
   /** Where the hero is and how fast they go. Read it; never move it. */
   hero: Readonly<Body>;
+  /** The hero's model once it is loaded (null before): his bones and skin, to read and to follow, never to move. */
+  heroModel(): THREE.Object3D | null;
+  /** What he is doing, as his controller says it ('idle', 'walk', 'run', 'attack', 'dodge' for a roll, 'hit'...): to read. */
+  heroState(): string;
+  /**
+   * The baked move he is playing where he stands, by its name ('knocked out onto his back', 'sit on his heels'...), with
+   * ' (held)' once it holds its last pose; or null. To read.
+   */
+  heroMove(): string | null;
   /** A line in the place line at the top of the screen, for `seconds`. */
   say(text: string, seconds?: number): void;
 }
