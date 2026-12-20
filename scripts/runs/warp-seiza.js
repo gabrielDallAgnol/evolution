@@ -3,7 +3,7 @@
 // left out: the kneel-down to its upright kneel, held, and bent by the warp (__POSE__.warp) so that his hips go down
 // onto his heels and his hands lie on his thighs; the stand-up the same backwards.
 //   npm run play -- "?pose&body=hero_base" run=scripts/runs/warp-seiza.js size=600x600     (`&save=1` writes them)
-// `&down=1.8` where the kneel-down's kneel ends, `&upfrom=2.6` where the stand-up's rise begins, `&heels=0.3` the hips'
+// `&down=1.8` where the kneel-down's kneel ends, `&upfrom=4.4` where the stand-up's rise begins, `&heels=0.3` the hips'
 // height on the heels, `&back=0.06` how far behind the feet the hips go.
 for (let i = 0; i < 100 && !window.__POSE__; i++) await new Promise((r) => setTimeout(r, 100));
 const P = window.__POSE__;
@@ -13,28 +13,41 @@ const THREE = await import('/node_modules/.vite/deps/three.js');
 const { createGlbLoader } = await import('/src/engine3d/glbLoader.ts');
 const fps = 30;
 const clips = (await createGlbLoader().parseAsync(await (await fetch('/evolution-3d/mixamo/hero_base/singles.glb')).arrayBuffer(), '')).animations;
-const framesOf = (name, from, to) => {
+// `&speed=1.4` how much faster than recorded (the actor goes down slowly, to pray: 3.4 s down and 5.5 up was too slow
+// in play, 20 December 2026). The arms are not the actor's: his hands come together to pray on the way down, which read
+// as a strange pose. They hang as at the recording's start (`armsFrom`) and the warp puts the hands on the thighs.
+const speed = +(q.get('speed') ?? 1.4);
+const ARMS = /(Shoulder|Arm|Hand)/;
+const framesOf = (name, from, to, armsAt = null) => {
   const clip = clips.find((c) => c.name === name);
   const turns = clip.tracks.filter((t) => t.name.endsWith('.quaternion'));
   const ip = [clip.tracks.find((t) => /Hips\.position$/.test(t.name)), ...turns].map((t) => t.createInterpolant());
   const frames = [];
-  for (let n = 0; from + n / fps <= Math.min(to, clip.duration) + 1e-6; n++) frames.push(ip.flatMap((i) => [...i.evaluate(from + n / fps)].map((v) => +v.toFixed(5))));
-  return { bones: turns.map((t) => t.name.split('.')[0]), frames };
+  for (let n = 0; from + (n * speed) / fps <= Math.min(to, clip.duration) + 1e-6; n++) frames.push(ip.flatMap((i) => [...i.evaluate(from + (n * speed) / fps)].map((v) => +v.toFixed(5))));
+  const bones = turns.map((t) => t.name.split('.')[0]);
+  if (armsAt != null) {
+    const arms = ip.flatMap((i) => [...i.evaluate(armsAt)].map((v) => +v.toFixed(5)));
+    bones.forEach((b, k) => {
+      if (!ARMS.test(b)) return;
+      for (const f of frames) for (let j = 3 + k * 4; j < 7 + k * 4; j++) f[j] = arms[j];
+    });
+  }
+  return { bones, frames };
 };
 const down = +(q.get('down') ?? 1.8);
-const upFrom = +(q.get('upfrom') ?? 2.6);
+const upFrom = +(q.get('upfrom') ?? 4.4); // (from 2.6 he waited 1.5 s upright on his knees first: the actor's pause)
 const heels = +(q.get('heels') ?? 0.3);
 const back = +(q.get('back') ?? 0.06);
-const hold = 1.6;
+const hold = +(q.get('hold') ?? 0.6);
 // Down: to the kneel, then the kneel held while the warp takes him onto his heels.
-const d = framesOf('kneel_down_pray', 0, down);
+const d = framesOf('kneel_down_pray', 0, down, 0);
 const last = d.frames[d.frames.length - 1];
 for (let n = 0; n < hold * fps; n++) d.frames.push([...last]);
 const sitRec = { bones: d.bones, frames: d.frames, duration: (d.frames.length - 1) / fps, cap: 0.8 };
 // Up: the kneel held first (the warp starts him on his heels), then the recording's rise.
-const u = framesOf('kneel_up_pray', upFrom, 99);
+const u = framesOf('kneel_up_pray', upFrom, 99, 99);
 const first = u.frames[0];
-const upHold = 1.2;
+const upHold = +(q.get('uphold') ?? 0.5);
 const pre = Array.from({ length: Math.round(upHold * fps) }, () => [...first]);
 const upRec = { bones: u.bones, frames: [...pre, ...u.frames], duration: (pre.length + u.frames.length - 1) / fps, cap: 0.8 };
 // Where things are in the held kneel.
@@ -49,10 +62,18 @@ const onThigh = (k, sat) => {
   const p = hip.clone().lerp(knee, 0.62);
   return [p.x * 1.05, p.y + (sat ? 0.075 : 0.02), p.z + (sat ? 0.0 : 0.07)];
 };
+// The front of a thigh, a little above the knee, where it is at a frame of a recording.
+const thighAt = (rec, n, k) => {
+  const w = at(rec, n);
+  const p = w.hipsL[k].clone().lerp(w.knees[k], 0.62);
+  return [p.x * 1.05, p.y + 0.02, p.z + 0.07];
+};
 // Sat on the heels: upright, the head level, the hands flat on the thighs.
 const SAT = { lean: +(q.get('lean') ?? 0.08), curl: 0, nod: 0, palmDown: true };
 const tDown = (sitRec.frames.length - 1 - hold * fps) / fps;
 const sitKeys = [
+  // The hands go to the thighs as he bends to go down, and stay on them.
+  { t: tDown * 0.45, palms: [[0, thighAt(sitRec, Math.round(tDown * 0.45 * fps), 0)], [1, thighAt(sitRec, Math.round(tDown * 0.45 * fps), 1)]] },
   { t: tDown, palms: [[0, onThigh(0, false)], [1, onThigh(1, false)]], exact: { palmDown: true } },
   { t: tDown + hold * 0.75, palms: [[0, onThigh(0, true)], [1, onThigh(1, true)]], hips: seat, exact: SAT },
   { t: sitRec.duration, palms: [[0, onThigh(0, true)], [1, onThigh(1, true)]], hips: seat, exact: SAT },

@@ -2461,11 +2461,22 @@ export function startGame(options: { awake?: boolean } = {}): void {
     // The hero walks; holding Shift runs. A stick says how fast by how far it is pushed.
     if (!frame.runHeld && !frame.moveAnalog) move.multiplyScalar(locomotion.walkSpeed / locomotion.runSpeed);
     if (!rules.canMove) move.set(0, 0);
+    // A move tried where he stands (kneeling, sitting, lying down: TRY_KEYS) keeps him where he is. Pushed to go from
+    // a pose he holds, he gets up first (its `back` move), and walks when he is up. (Before 20 December 2026 he slid
+    // along the ground on his knees.)
+    if (trying) {
+      if (trying.held && move.lengthSq() > 0.04) {
+        // (The key of the pose he holds: pressed again, it plays the way out.)
+        const code = [...heldBy.keys()].find((k) => TRY_KEYS[k]?.back && trying!.name === TRY_KEYS[k].move);
+        if (code) tryKey(code);
+      }
+      move.set(0, 0);
+    }
     const before = controller.state;
     // Once a blow has landed and been followed through, a step ends the swing: no waiting out the rest of it.
     const steppingOut = before === 'attack' && controller.time > 0.7 && move.length() > 0.01 && bufAttack <= 0 && bufRoll <= 0;
     if (steppingOut) controller.setState('walk', true, 0.12);
-    const locked = (before === 'attack' && !steppingOut) || before === 'dodge' || before === 'hit';
+    const locked = (before === 'attack' && !steppingOut) || before === 'dodge' || before === 'hit' || !!trying;
 
     // Buffered tool switch fires as soon as hero is free.
     if (bufTool > 0 && equipment && !toolSwitch && !task && !carried && downTime < 0 && !locked) {

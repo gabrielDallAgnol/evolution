@@ -67,3 +67,19 @@ by hand would be rounds of guessing.
 **What would end it**: a recording of a person sitting cross-legged (Mixamo has floor sitting idles: docs/hero-moves.md,
 18 December). Read as a lab pose (`readPose`), it is the crossed pose a real body takes; he would get down as the
 lab's floor sit does and be eased into it, and the reverse to stand.
+
+## The kneel made quicker, the praying arms taken out, and no sliding on the knees (20 December 2026)
+
+The owner found the kneel too slow, the arms strange on the way down, and that he could walk while kneeling.
+
+- The arms were the actor's: "Falling To Knees In Prayer" brings the hands together to pray going down. Now the arms
+  (shoulders, arms, hands) are held as at the recording's start, hanging, and the warp puts the hands on the front of
+  the thighs from part-way down (45% of the descent, the thigh where it is at that moment) and keeps them there.
+- Too slow: 3.4 s down and 5.5 s up. The recordings play 1.4× faster (`&speed`), the held kneel is 0.6 s, not 1.6
+  (`&hold`), and the stand-up starts at 4.4 s of its recording, not 2.6: from 2.6 he waited 1.5 s upright on his knees
+  before rising, the actor's pause. Now 1.9 s down, 2.3 s up. Broken frames 93 and 138 → 45 and 49.
+- A move tried where he stands (TRY_KEYS: kneeling, the stool, lying down) holds him in place (game.ts: `trying`
+  sets the move to nothing and locks strikes). Pushed to go from a pose he holds, he plays its way out first, then
+  walks. Checked by `npm run play -- run=scripts/runs/kneel-move.js`: hips 30 cm up kneeling, in place; 81 cm up
+  after 2.5 s of pushing; walking by 4 s.
+
