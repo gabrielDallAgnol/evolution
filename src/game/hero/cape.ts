@@ -43,11 +43,13 @@ const BEND = asked('capebend', 0.02);
 const STRETCH = asked('capestretch', 10);
 /** How much it grips his body (`&capefriction=`; the library's default is 0.6): low lets it slide over his arms. */
 /**
- * What he does that no cloth can follow (`&caperigid=dodge,hit`; `&caperigid=` for none): a roll is a whole
- * somersault, and the cape wound round his neck like a scarf and stayed caught there. While he does one of these the
+ * What he does that no cloth can follow, by his state or the baked move he plays (`&caperigid=dodge,hit`;
+ * `&caperigid=` for none): a roll is a whole somersault, and the cape wound round his neck like a scarf and stayed
+ * caught there; lying on his back the cape was caught between him and the ground and blew up. (Not the held end of
+ * getting up: carried stiff from his bent back, it stood out behind him like a board.) While he does one of these the
  * cape goes round with his chest as if sewn on, and is let go from where it is when he is done.
  */
-const RIGID = new Set((ASKED.get('caperigid') ?? 'dodge').split(',').filter(Boolean));
+const RIGID = new Set((ASKED.get('caperigid') ?? 'dodge,knocked out onto his back,knocked out onto his back (held),get up from his back').split(',').filter(Boolean));
 const SELF = ASKED.has('capeself') ? ASKED.get('capeself') === '1' : true;
 const FRICTION = ASKED.has('capefriction') ? Number(ASKED.get('capefriction')) : 0.6;
 /**
@@ -615,7 +617,7 @@ export const capeFeature: FeatureDef = {
           if (dt > 0) chestVelocity.subVectors(now, chestWas).divideScalar(dt);
           chestWas.copy(now);
         }
-        if (RIGID.has(world.heroState())) {
+        if (RIGID.has(world.heroState()) || RIGID.has(world.heroMove() ?? '')) {
           if (!rigid && cloth) sewOn();
           if (rigid) followChest(hitstop ? 0 : Math.min(dt, 0.1));
           chest.getWorldPosition(lastPin);

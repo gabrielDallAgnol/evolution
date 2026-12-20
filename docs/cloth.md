@@ -62,6 +62,13 @@ each frame to the height of his feet. And three frames in a row with an edge pas
 again at once (`blowUps`). `npm run play -- "?water&cape&quality=low" run=scripts/runs/cape-pool.js size=500x600`
 stands, walks and rolls him in the deep part: mean stretch 0.2 to 0.6 per cent, nothing blown up.
 
+Then lying on his back (B: knocked out, and B again to get up), in the shallows: the cape was caught between him and
+the ground and blew up six times. Lying down is now carried like the roll: `knocked out onto his back` (and its held
+pose) and `get up from his back` are in the carried moves; `World.heroMove()` says which baked move he plays, with
+` (held)` once it holds its last pose. Not the held end of getting up: carried stiff from his bent back it stood out
+like a board. `scripts/runs/cape-lie.js` (`&at=here` on land): no blow-ups, nothing folded. Left: as he walks out of
+the held pose it flares out behind him once and settles within a second.
+
 An `AbortError` is expected: a step under way when the cloth is taken off (a roll, laying it again) is cut short. It
 is no longer shown.
 
