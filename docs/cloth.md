@@ -33,6 +33,30 @@ In the whole game on the M1 the scene's drawing shares the chip with the cloth:
 So at full quality on this machine it does not keep up with time and the cape lags as he runs; on light quality it
 has room. A phone has not been measured yet.
 
+### Calming the cape (20 December 2026)
+
+Weight does not stop a cape swinging: gravity pulls light and heavy cloth alike, and a pendulum's swing does not
+depend on its weight. Weight only lessens what the air does to it. three-drape's `damping` slows the cloth against the
+**world**, not against him, so while he runs it holds the cape back like air; `velocitySmoothing` evens out ripples
+and leaves the whole cape's motion alone.
+
+`api.stats()` measures the middle of the cape's bottom edge in his chest's frame: `swingCm` (root mean square from
+where it usually is), `reachCm` (the most) and `speedCmS`. `scripts/runs/cape.js` gives them standing, walking,
+running, turning and stopping. Light quality, one run each:
+
+| Setting | Stand | Walk | Run | Stop |
+|---|---|---|---|---|
+| damping 0.5, smoothing 0.05 | 2.8 cm | 15 cm | 58 cm | 45 cm |
+| damping 2 | 1.6 | 14 | 55 | 28 |
+| damping 4 | 0.9 | 13 | 53 | 20 |
+| damping 2, smoothing 0.3 | 1.0 | 12.5 | 59 | 7 (47 in a second run) |
+| that, air drag 0.1, density 1 | 1.4 | 12 | 56 | 36 |
+
+Damping calms him standing; nothing tried here changes running (about 55 to 65 cm, reaching 90). That is how the cape
+hangs from him, not the cloth. Runs of the same setting differ by up to six times after a stop, because the run is
+played in real time with keys and three-drape steps on its own clock: small differences between settings are not
+readable from it. Chosen: damping 2, smoothing 0.3.
+
 ## Running it
 
 | Address | What |

@@ -34,6 +34,13 @@ const SUBSTEPS = asked('capedt', 120);
  */
 const DENSITY = asked('capedensity', 0.6);
 const BEND = asked('capebend', 0.012);
+/**
+ * Calming it (`&capedamp=`, `&capesmooth=`). three-drape's damping slows the cloth against the world, not against him:
+ * it takes the swing out, but while he runs it also holds the cape back like air (docs/cloth.md). Smoothing replaces
+ * part of each vertex's speed with its neighbours' and leaves the whole cape's motion alone: it takes out ripples.
+ */
+const DAMPING = ASKED.has('capedamp') ? Number(ASKED.get('capedamp')) : 2;
+const SMOOTHING = ASKED.has('capesmooth') ? Number(ASKED.get('capesmooth')) : 0.3;
 /** Optimizer iterations a substep (`&capeiter=`; the library's default is 15). */
 const ITERATIONS = asked('capeiter', 10);
 const WIDTH_TOP = 0.42;
@@ -98,8 +105,8 @@ export const capeFeature: FeatureDef = {
             selfContact: false,
             windDrag: asked('capedrag', 0.25),
             contactRadius: SUBSTEPS >= 150 ? 0.008 : 0.012,
-            velocitySmoothing: 0.05,
-            damping: 0.5,
+            velocitySmoothing: SMOOTHING,
+            damping: DAMPING,
           },
         });
         drape.addPlane(new THREE.Vector3(0, 1, 0), 0);
@@ -205,8 +212,36 @@ export const capeFeature: FeatureDef = {
       }
     };
 
+    /**
+     * How much the cape moves on him: the middle of its bottom edge, in his chest bone's frame, every frame. `swing` is
+     * how far it strays from where it usually is (cm, root mean square) and `reach` the most; `speed` how fast it goes
+     * on him (cm/s, mean). Reset with `api.swingReset()`.
+     */
+    const bottom = DOWN * (ACROSS + 1) + Math.floor(ACROSS / 2);
+    let samples: THREE.Vector3[] = [];
+    let travel = 0;
+    let travelTime = 0;
+    const onHim = new THREE.Vector3();
+    const chestAt = new THREE.Vector3();
+    const chestTurn = new THREE.Quaternion();
+    const chestScale = new THREE.Vector3();
+    const swing = () => {
+      if (samples.length < 2) return { swingCm: 0, reachCm: 0, speedCmS: 0, frames: samples.length };
+      const mean = samples.reduce((a, p) => a.add(p), new THREE.Vector3()).divideScalar(samples.length);
+      const far = samples.map((p) => p.distanceTo(mean));
+      return {
+        swingCm: 100 * Math.sqrt(far.reduce((a, d) => a + d * d, 0) / far.length),
+        reachCm: 100 * Math.max(...far),
+        speedCmS: travelTime ? (100 * travel) / travelTime : 0,
+        frames: samples.length,
+      };
+    };
     const pinAt = new THREE.Vector3();
     const stats = () => ({
+      damping: DAMPING,
+      smoothing: SMOOTHING,
+      density: DENSITY,
+      ...swing(),
       backend,
       triangles: 2 * ACROSS * DOWN,
       substepsPerSecond: SUBSTEPS,
@@ -254,12 +289,31 @@ export const capeFeature: FeatureDef = {
           promise.catch((e) => (error = String(e)));
         }
         real += step;
+        // Where its bottom is on him (the positions of the last step written back).
+        // (By the bone's place and turn only: its matrix may carry the model's scale, and this is in metres.)
+        chest.matrixWorld.decompose(chestAt, chestTurn, chestScale);
+        onHim.fromBufferAttribute(geometry.attributes.position, bottom).applyMatrix4(mesh.matrixWorld).sub(chestAt).applyQuaternion(chestTurn.invert());
+        const previous = samples[samples.length - 1];
+        if (previous) {
+          travel += previous.distanceTo(onHim);
+          travelTime += step;
+        }
+        samples.push(onHim.clone());
+        if (samples.length > 3000) samples.shift();
         if (info) {
           const s = stats();
           info.textContent = `cape ${backend} · ${s.triangles} tris · cloth ${(s.clothSpeed * 100).toFixed(0)}% of real time · step ${s.stepMs.toFixed(0)} ms · main ${s.submitMs.toFixed(1)} ms${error ? ` · ${error}` : ''}`;
         }
       },
-      api: { stats, mesh, rebuild: () => void build() },
+      api: {
+        stats,
+        mesh,
+        rebuild: () => void build(),
+        swingReset: () => {
+          samples = [];
+          travel = travelTime = 0;
+        },
+      },
     };
   },
 };
