@@ -56,8 +56,22 @@ both ways (each block's details have their own luck, so the nine copies drawn fo
 `__ROCK__.skin('painted', 3.5)`. The outcrop wears it. Small and regular, it read as a built wall: blocks must be big
 and uneven, and laid large (7 m to a tile on a wall).
 
-**Skins drawn by Gemini** (`rocks/skins.ts`): one per kind of stone (`cliff`, `cave`, `wet`, `boulder`), each a file or
-null. Null wears the skin drawn in code. The prompts and how to put one in: [gemini-art-brief.md](gemini-art-brief.md).
+**Skins: Gemini's pictures, laid by code** (`rocks/skins.ts`, 19 December 2026). A drawing is only the grain and colour
+of a stone; how it lies on a rock is code. With `stone` set, the surface is cut into irregular stones (Voronoi, in world
+metres, wider than tall with `wide`), each showing its own piece of the picture, turned up to ±26° and shifted, a
+little lighter or darker, warmer or cooler, darker near its crack, with thin ink in the cracks that fades with
+distance. So one picture makes a wall of any size and never repeats, and a look that is wrong is fixed by a number
+(`light`, `contrast`, `tint`, `stone`, `wide`, `ink`, `vary`), not by asking for a new drawing. Try a look live:
+`__ROCK__.look('cliff')` or `__ROCK__.look({ file, metres, stone, ... })` in `?rock`.
+
+What was learnt: Gemini's cliff drawing was even blocks in rows (a built wall), and cutting a picture of blocks into
+stones still shows its blocks; the cliff is now made from the boulders' granite, warmed and toned down (`rock_cliff.png`
+is kept, unused). Small stones (1.2 m) with strong ink read as crazy paving; big ones (2.2 m, twice as wide as tall)
+with faint ink read as bedded rock. The wet stone as drawn read black by the water: `light: 1.35`. The cave's drawing
+is right as drawn: no stones.
+
+Cost: three Voronoi searches a pixel at most; the blend between the three sides is sharper when cut, so most pixels
+need one. Light quality (phones) does not cut (`QUALITY.stoneCells`): the picture as drawn, toned.
 
 ## The rock lab
 
