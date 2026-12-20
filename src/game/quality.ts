@@ -25,10 +25,12 @@ export const QUALITY = LIGHT
       detailReach: 0.6,
       /** How finely the outcrop's rocks are divided, against full (triangles go by its square: rockShape.ts). */
       rockFineness: 0.65,
+      /** Whether the rocks' painted stone is cut into stones with cracks (rocks/skins.ts), or laid as drawn. */
+      stoneCells: false,
       /** Most frames drawn a second (0: as many as the screen shows). A phone drawing all it can gets hot. */
       framesPerSecond: 30,
     }
-  : { name: 'full', sharpness: 2, shadowSize: 2048, softShadows: true, mirror: true, groundReach: 1, detailReach: 1, rockFineness: 1, framesPerSecond: 0 };
+  : { name: 'full', sharpness: 2, shadowSize: 2048, softShadows: true, mirror: true, groundReach: 1, detailReach: 1, rockFineness: 1, stoneCells: true, framesPerSecond: 0 };
 
 // The water's light on everything near it, and its bed: the lighter way (waterLight.ts). Set here, before any shader is made.
 waterLook.plain = LIGHT;
