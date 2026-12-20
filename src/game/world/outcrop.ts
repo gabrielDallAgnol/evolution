@@ -11,7 +11,7 @@ import { makeRock } from './rocks/rocks';
 import { QUALITY } from '../quality';
 import { attachInkOutline } from '../../engine3d/toonMaterial';
 import { mergeGeometries, mergeVertices, toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { splitForRays } from './raySplit';
+import { forRays } from './raySplit';
 import type { RockKind } from './rocks/rockShape';
 import type { TreeKind } from './level';
 
@@ -470,7 +470,7 @@ export const outcropFeature: FeatureDef = {
     attachInkOutline(wall, 0.03, 0x1b1612);
     group.add(wall);
     // The camera keeps off the wall as it is drawn, as well as the boxes of what is solid (raySplit.ts).
-    for (const tile of splitForRays(wall, 4)) {
+    for (const tile of forRays(wall, 4)) {
       tile.visible = false;
       group.add(tile);
       world.level.cameraSolids.push(tile);
@@ -523,7 +523,7 @@ export const outcropFeature: FeatureDef = {
       const merged = new THREE.Mesh(mergeGeometries(solid), new THREE.MeshBasicMaterial());
       merged.name = 'Outcrop_Solid';
       // (In tiles, so the camera's rays test only the few they cross: raySplit.ts.)
-      for (const tile of splitForRays(merged, 6)) {
+      for (const tile of forRays(merged, 6)) {
         tile.visible = false;
         group.add(tile);
         world.level.cameraSolids.push(tile);

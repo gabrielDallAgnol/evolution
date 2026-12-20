@@ -158,6 +158,37 @@ the book's cover (2000×1194, 12 MB, at home whether or not a book is open), the
 > Done when: the fuzz gives the same answers and its time is written here; the camera does not pass through the cave
 > wall from any of eight sides (a run in `scripts/runs/` that proves it).
 
+### What was done and learned (20 December 2026)
+
+`three-mesh-bvh` (0.10) is in, and used in the two places where measuring showed a mesh was being questioned slowly.
+
+| | Before | After | The same answers? |
+|---|---|---|---|
+| `__POSE__.fuzz(110, seed)`, one seed | 7.0 s | 1.7 s | Yes, on seeds 1 to 8: the same limbs found in the same bones at the same depths |
+| One question of the skin (`SkinInside.measure`, standing: 170 points, 13,170 skin points) | 69 ms | 12.8 ms | |
+| The camera's five rays of a frame, in the cave (Mac) | 1,553 µs against 209 tiles | 19 µs against 4 meshes | Yes: over 240 camera places the distances add up to 827.76 m and 827.75 m |
+
+- **The skin inside the body** (`src/game/labs/poseSkin.ts`). Nearly all of the fuzz's time was this one question: how
+  many times the rest of the body's surface wraps round a point, a sum over every triangle for each of 170 points.
+  Now a tree of boxes over the posed skin (fitted again to each pose, 1 ms) is asked first: twelve rays from the
+  point, each leaving of the surface counting one and each entering taking one away. All but one of them even means
+  outside, and that settles most points. The rest get 48 rays, and only a point that comes out between 0.2 and 0.8
+  gets the whole sum. `__POSE__.skinExact(true)` asks the whole sum of every point, as before. Baking a move asks the
+  same question every third frame, so bakes are quicker by the same measure (not timed).
+  **To prove it again:** `npm run play -- "?pose&body=hero_base&seeds=1,2,3,4" run=scripts/runs/fuzz-time.js`.
+- **The camera** (`forRays` in `src/game/world/raySplit.ts`). The plan was wrong here: the camera already kept out of
+  the cave's shell, the outcrop's wall and its rocks, by cutting each into tiles so a ray tested fewer triangles. It
+  still cost 1.5 ms a frame in the cave on the Mac, which on a phone is a good part of a frame. Each is now one
+  invisible mesh with a tree of boxes. `?raytiles` cuts tiles as before, to compare (the plan's `?camhit=0` would
+  have turned off something that was already on).
+  **To prove it again:** `npm run play -- "?cave" run=scripts/runs/camera-walls.js`: ten places in and by the cave,
+  eight sides, three heights; the line from his head to the camera crosses no drawn rock in any of the 240.
+- **Not done, because a tree would not help:** the log's contact (`scripts/runs/log-contact.js`) and the skin in held
+  things test each skin point against a round shape by arithmetic, which is already as quick as it can be. The
+  animation check's own body probe (`verify.ts`) asks the same wrapping question as the fuzz and could take the same
+  change; `?verify` plays in real time, so it would not finish sooner.
+- Not checked: the frame time on a phone in the cave before and after (the report's `cpu` column there will show it).
+
 ## Prompt 7: on the phone's home screen
 
 > Add `vite-plugin-pwa` to the phone build only: a manifest (name, icons, landscape, full screen) and a service worker

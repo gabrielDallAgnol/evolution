@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { splitForRays } from './raySplit';
+import { forRays } from './raySplit';
 import type { Fruit } from './food';
 import { depthAt, landHeight, onWaterPath, POOL, shoreAt, WET_LAND } from './land';
 import { inOutcrop, onCaveView } from './outcropPlace';
@@ -260,7 +260,7 @@ export function buildLevel({ trials = false } = {}): Level {
     const under = new THREE.Mesh(new THREE.BoxGeometry(440, 3, 440).translate(FOREST.x, -1.5, FOREST.z), mat(PALETTE.ground));
     under.name = 'Under_Top';
     // (In tiles, so the camera's rays test only the few they cross: raySplit.ts.)
-    for (const tile of splitForRays(under, 24)) {
+    for (const tile of forRays(under, 24)) {
       group.add(tile);
       cameraSolids.push(tile);
     }

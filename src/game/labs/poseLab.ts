@@ -1209,6 +1209,8 @@ export async function startPoseLab(): Promise<void> {
     },
     /** How deep each forearm, hand, shin and foot is inside the rest of the body's real skin, now. */
     skin: () => skin.measure().map((h) => ({ ...h, cm: Number(h.cm.toFixed(1)) })),
+    /** Ask the skin the slow way it was asked before 20 December 2026 (every point the whole sum), to compare: poseSkin.ts. */
+    skinExact: (on = true) => ((skin.exact = on), { asked: skin.asked, summed: skin.summed, spent: skin.spent, points: rig.mesh.geometry.attributes.position.count }),
     /**
      * The rules tried against the real skin: many pulls of dots chosen by chance (the same chance for the same
      * `seed`) to places in and round the body, with the rules stopping them, and after each the skin asked whether

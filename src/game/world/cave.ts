@@ -4,7 +4,7 @@ import { unlitLight } from './daytime';
 import { CAVE_LINE, inCave, OUTCROP, SHAFT } from './outcropPlace';
 import { rockMaterial } from './rocks/rockMaterial';
 import { wearStoneSkin } from './rocks/skins';
-import { splitForRays } from './raySplit';
+import { forRays } from './raySplit';
 import { growIvy, ivyMaterial } from './ivy';
 
 /**
@@ -200,7 +200,7 @@ export const caveFeature: FeatureDef = {
     }
 
     // ----- The camera keeps inside the rock that is seen, not only the boxes of what is solid -----
-    for (const tile of splitForRays(shell, 4)) {
+    for (const tile of forRays(shell, 4)) {
       tile.visible = false;
       group.add(tile);
       world.level.cameraSolids.push(tile);

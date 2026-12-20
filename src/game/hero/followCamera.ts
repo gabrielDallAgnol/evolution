@@ -70,6 +70,8 @@ export class FollowCamera {
     start: { x: number; y: number; z: number }
   ) {
     this.focus = new THREE.Vector3(start.x, start.y + CAMERA_FOCUS_HEIGHT, start.z);
+    // (Solids with a tree of boxes (raySplit.ts) then give only their nearest hit, which is all that is used.)
+    (this.raycaster as THREE.Raycaster & { firstHitOnly?: boolean }).firstHitOnly = true;
   }
 
   /** A jolt of `amount` (a heavy step, a blow): it dies away by itself. */
