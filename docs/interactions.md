@@ -111,6 +111,21 @@ wider bow (0.55), nothing.
 
 **Drinking**: the cupped hand comes up palm up under the chin, and the face stays clear of it.
 
+## Things at waist height were never taken on hero_base (20 December 2026)
+
+The old axe in the chopping block, and the apple and the jar of `?trials`, were missed at the moment of taking by
+13 to 22 cm, every time; the mushroom on the ground was taken. The arm could reach (the shoulder 47 cm from the
+point): with `?noclear` the hand landed at 0.0 cm. Reaching down and forward, the upper arm grazed the ribs (2 to 4 cm
+into Spine1), and keeping the arm out of the body (heroAnimator `keepClear`), when swinging the elbow did not clear
+it, turned the whole arm at the shoulder, eased in over frames, and the hand went with it. It came back onto the thing
+only at 87% of the use, long after the taking at 50%.
+
+A reach can now be `firm` (`ReachSpec.firm`): the correction may move the elbow and the shoulder, and the hand is then
+put back on its target. Picking up uses it. Axe 7 of 7 taken at 0.0 cm (was 0 of 7), apple 6/6, jar 5/5, mushroom
+6/6. A real upper arm presses a little into the side; it does not pull the hand off what it is taking.
+Measured with `scratch/runs/axe-take.js` (`&thing=apple`) and `scratch/runs/reach-trace.js` (the hand against its
+target every frame, and what the correction found in the way).
+
 ## Not done yet
 
 - **The three-hit combo** crushes 603 skin triangles, over the check's limit of 550: the first thing the new
