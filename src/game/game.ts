@@ -2,6 +2,7 @@ import './game.css';
 import * as THREE from 'three';
 import { HairCheck, hairCheckFor } from './labs/hairCheck';
 import { BAKED_USES, bakedClip, bakedHold, GAME_MOVES, loadBakedMove, logContact, TRY_KEYS, useSpot, type BakedMove, type UseSpot } from './hero/bakedMoves';
+import { blendForHeight, chooseSeat, SEAT_HEIGHTS, sitMoveName, standMoveName, standSpot, type SeatedMove } from './hero/sitting';
 import { Slime } from './creatures/slime';
 import { HeroController3D } from '../engine3d/animator3d';
 import { Particles3D, SlashRibbon3D } from '../engine3d/fx3d';
@@ -650,6 +651,9 @@ export function startGame(options: { awake?: boolean } = {}): void {
   // Hide the built-in procedural fallback while hero_master.glb downloads so the player never flashes.
   hero.group.visible = false;
   hero.clothCape.mesh.visible = false;
+  let seatHasBone: ((bone: string) => boolean) | null = null;
+  const seatSits: Array<{ height: number; move: SeatedMove }> = [];
+  const seatStands: Array<{ height: number; move: SeatedMove }> = [];
 
   void (async () => {
     const buffer = await heroFile;
@@ -751,6 +755,12 @@ export function startGame(options: { awake?: boolean } = {}): void {
               // (The slime and the rabbit are loaded now: made at the first key, they were not there for its first seconds.)
               makeTryThings();
             });
+        // Baked sits and stand-ups at four seat heights, blended to any seat's exact height (sitting.ts, docs/sitting.md).
+        seatHasBone = has;
+        for (const h of SEAT_HEIGHTS) {
+          void loadBakedMove(sitMoveName(h)).then((move) => move && seatSits.push({ height: h, move: move as SeatedMove }));
+          void loadBakedMove(standMoveName(h)).then((move) => move && seatStands.push({ height: h, move: move as SeatedMove }));
+        }
       }
       equipment = new Equipment(loaded, hero);
       // __HAIRMESH__() is the modelled hair, when the body wears one (src/game/hero/heroHairMesh.ts): .swing, .freedom.
@@ -1095,9 +1105,144 @@ export function startGame(options: { awake?: boolean } = {}): void {
     void Slime.make(0.55).then((young) => young && tryThings.slime.add(young.object));
     void Rabbit.make(1).then((one) => one && tryThings.rabbit.add(one.object));
   };
+  // ----- Smart sitting: on the nearest seat within reach at its height, or kneeling on his heels (sitting.ts, docs/sitting.md) -----
+  const seatBlendCache = new Map<number, { sitClip: string; standClip: string; sitMove: SeatedMove; standMove: SeatedMove }>();
+  let seatState: {
+    phase: 'approach' | 'turn' | 'sit' | 'held' | 'stand';
+    spot: { x: number; z: number; yaw: number };
+    toward: THREE.Vector2;
+    sitClip: string;
+    standClip: string;
+    sitMove: SeatedMove;
+    standMove: SeatedMove;
+    time: number;
+    best: number;
+    since: number;
+    from?: { x: number; z: number; yaw: number };
+  } | null = null;
+  const ensureSeatClips = (height: number) => {
+    const cm = Math.round(height * 100);
+    const cached = seatBlendCache.get(cm);
+    if (cached) return cached;
+    if (!animator || !seatHasBone || !seatSits.length || !seatStands.length) return null;
+    const sitMove = blendForHeight(seatSits, height, `sit_${cm}`);
+    const standMove = blendForHeight(seatStands, height, `stand_${cm}`);
+    if (!sitMove || !standMove) return null;
+    const sitClip = `seat:sit:${cm}`;
+    const standClip = `seat:stand:${cm}`;
+    animator.addClip(bakedClip(sitMove, sitClip, seatHasBone));
+    animator.addClip(bakedHold(sitMove, `${sitClip}:held`, seatHasBone));
+    animator.addClip(bakedClip(standMove, standClip, seatHasBone));
+    const entry = { sitClip, standClip, sitMove, standMove };
+    seatBlendCache.set(cm, entry);
+    return entry;
+  };
+  const startSmartSit = () => {
+    if (!animator || task || carried || toolSwitch) return;
+    if (seatState) {
+      if (seatState.phase === 'held') {
+        seatState.phase = 'stand';
+        seatState.time = 0;
+        animator.perform(seatState.standClip, { keep: true, fadeOut: 0.35 });
+      }
+      return;
+    }
+    if (heldBy.has('Digit0')) {
+      tryKey('Digit0');
+      return;
+    }
+    const choice = chooseSeat(house.builds.seats(), body.x, body.z);
+    if (choice && seatSits.length >= SEAT_HEIGHTS.length && seatStands.length >= SEAT_HEIGHTS.length) {
+      const clips = ensureSeatClips(choice.seat.height);
+      if (clips) {
+        const spot = standSpot(choice, clips.sitMove);
+        seatState = {
+          phase: 'approach',
+          spot,
+          toward: new THREE.Vector2(Math.sin(spot.yaw), Math.cos(spot.yaw)),
+          ...clips,
+          time: 0,
+          best: Infinity,
+          since: 0,
+        };
+        return;
+      }
+    }
+    // No seat within reach: kneel on his heels on the floor.
+    tryKey('Digit0');
+  };
+  const runSeat = (dt: number): boolean => {
+    const s = seatState;
+    if (!s || !animator) return false;
+    s.time += dt;
+    if (s.phase === 'approach') {
+      const dx = s.spot.x - body.x;
+      const dz = s.spot.z - body.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist < s.best - 0.05) [s.best, s.since] = [dist, s.time];
+      if (dist > 0.25 && s.time - s.since > 1.5) {
+        seatState = null;
+        return false;
+      }
+      if (dist > 0.07) {
+        const pace = Math.min(1, dist / 0.5 + 0.22) * (locomotion.walkSpeed / locomotion.runSpeed);
+        move.set(dx, dz).multiplyScalar(pace / dist);
+        if (dist < 0.45) {
+          const blend = 1 - dist / 0.45;
+          facing.lerp(s.toward, THREE.MathUtils.clamp(blend * 0.5 + 0.15, 0, 1)).normalize();
+        }
+      } else {
+        s.phase = 'turn';
+        s.time = 0;
+      }
+      return true;
+    }
+    move.set(0, 0);
+    if (s.phase === 'turn') {
+      facing.copy(s.toward);
+      const off = s.spot.yaw - heroYaw;
+      if (Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) < 0.14 || s.time > 0.65) {
+        s.phase = 'sit';
+        s.time = 0;
+        s.from = { x: body.x, z: body.z, yaw: heroYaw };
+        animator.perform(s.sitClip, { keep: true, fadeOut: 0.35 });
+      }
+      return true;
+    }
+    if (s.phase === 'sit') {
+      if (s.from && s.time < 0.4 + dt) {
+        const u = THREE.MathUtils.smootherstep(Math.min(1, s.time / 0.35), 0, 1);
+        const turn = s.spot.yaw - s.from.yaw;
+        const delta = Math.atan2(Math.sin(turn), Math.cos(turn));
+        body.x = THREE.MathUtils.lerp(s.from.x, s.spot.x, u);
+        body.z = THREE.MathUtils.lerp(s.from.z, s.spot.z, u);
+        heroYaw = s.from.yaw + delta * u;
+        facing.set(Math.sin(heroYaw), Math.cos(heroYaw));
+      }
+      if (s.time >= s.sitMove.duration) {
+        animator.perform(`${s.sitClip}:held`, { keep: true, seconds: 3600 });
+        s.phase = 'held';
+        s.time = 0;
+      }
+      return true;
+    }
+    if (s.phase === 'held') return true;
+    if (s.phase === 'stand') {
+      if (s.time >= s.standMove.duration) {
+        seatState = null;
+        return false;
+      }
+      return true;
+    }
+    return false;
+  };
   const tryKey = (code: string) => {
+    if (code === 'KeyG') {
+      startSmartSit();
+      return;
+    }
     const keyed = TRY_KEYS[code];
-    if (!keyed || !animator || task || carried || toolSwitch) return;
+    if (!keyed || !animator || task || seatState || carried || toolSwitch) return;
     const back = heldBy.get(code);
     const name = back ?? keyed.move;
     const move = tryMoves.get(name);
@@ -2582,8 +2727,9 @@ export function startGame(options: { awake?: boolean } = {}): void {
       if (!task && !locked && rules.canMove && ((kind === 'carry' && !equipment?.held) || (kind === 'work' && equipment?.held === 'axe'))) startUse();
     }
     if (task && task.phase !== 'act' && (move.length() > 0.01 || bufRoll > 0 || bufAttack > 0)) task = null;
+    if (seatState && (seatState.phase === 'approach' || seatState.phase === 'turn') && (move.length() > 0.01 || bufRoll > 0 || bufAttack > 0)) seatState = null;
     feetOn = undefined;
-    const using = runTask(dt);
+    const using = runTask(dt) || runSeat(dt);
     // Off the ladder for any other reason (knocked down): on the ground, beside it.
     if (task?.action !== 'climb' && body.y > 0.05 && Math.hypot(body.x - LADDER.x, body.z - LADDER.z) < 1) body.y = 0;
     if (settling) {
@@ -2599,9 +2745,10 @@ export function startGame(options: { awake?: boolean } = {}): void {
     updateTry(dt);
     // While a baked move plays, its arms are as the pose lab left them, clear of his body and of what he holds: the
     // animator's own clearing of the arms moved them, and a forearm went into the log (scripts/runs/log-contact.js).
-    const bakedPlaying = !!(trying || (task?.clip && bakedContact.has(task.clip) && task.phase === 'act'));
+    const seatBaked = !!(seatState && (seatState.phase === 'sit' || seatState.phase === 'held' || seatState.phase === 'stand'));
+    const bakedPlaying = !!(trying || seatBaked || (task?.clip && bakedContact.has(task.clip) && task.phase === 'act'));
     if (animator && !NO_CLEAR) animator.keepClearOfBody = !bakedPlaying;
-    if (animator) animator.asBaked = bakedPlaying && (animator.performing !== null || !!trying?.held);
+    if (animator) animator.asBaked = bakedPlaying && (animator.performing !== null || !!trying?.held || seatState?.phase === 'held');
     if (carried?.object && !task?.from) {
       // It is the arms that hold it, not the chest: it stays level and square ahead however the body
       // rolls in its stride, and only its weight shows, sinking a little after each step.

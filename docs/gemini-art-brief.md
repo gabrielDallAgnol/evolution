@@ -58,6 +58,10 @@ and in the cave a darkness with daylight at the mouth and under a crack); and th
 
 ## The stone textures (1 to 4)
 
+**Since 19 December 2026 a stone drawing is only surface:** code cuts it into stones, turns and tones each, and sets
+light, tint and contrast (`rocks/skins.ts`, `docs/rocks.md`). A drawing that is a little too dark or too regular is
+fixed there by a number; draw again only when the grain or colour itself is wrong.
+
 ### How a stone texture gets into the game
 
 The rocks are shaped in code (`docs/rocks.md`); their colour comes from a **skin**: a square picture that tiles both
