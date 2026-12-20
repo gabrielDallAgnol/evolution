@@ -339,3 +339,112 @@ default, the first form (hips narrowed front to back as well) slid his feet 5.9 
 limit of 4: a thigh swung forward under hips scaled front to back is shortened with them, so each step reached 11%
 less. The hips are narrowed side to side only now (the belly both ways): walking 3.2 cm, running 1.7, standing 0.3,
 as before it. The uses check was not run with it, at the owner's word.
+
+## Their normal attack on him: `?strike=genshin` (20 December 2026)
+
+A test, as the walk and run: the files (`genshin_strike_1..3.json`) are kept out of git and must not ship.
+
+- **The viewer's "Normal attack" (8.90 s) is five separate strikes end to end**, not one move: cuts at 1.03, 2.63, 3.82
+  and 5.82 s, found as frames where every joint jumps (the whole body 50 to 107 degrees a joint in a sixtieth of a
+  second, the hips up to 38 cm) with slow movement either side. Each strike is: a jump into the swing, the blow, a
+  held pose, a slow return to standing. **Each begins from the held pose of the one before**, not from standing, which
+  is how the game chains them. The first three were brought across (`scratch/genshin/poses/strike1..3.txt`, 31, 48 and
+  36 frames at 30 a second); the fourth and fifth, the charged attack and the plunge were not.
+- Thinning the frames was tried and dropped: between frames 4 apart a joint is up to 15 degrees from a straight
+  blend. Every second frame was taken, as for the walk. Each file was checked against sums worked out in the page.
+- `pose-rows-to-move.mjs ... loop=0 arms=8 fingers=combat_strike_1 strike=1`: `fingers=` takes both hands' fingers from
+  another baked move's first frame (closed on a grip; theirs are not brought across), and `strike=1` finds the blow
+  as the end of the right hand's last burst of turning and keeps it in the move (`contact`, and `free`, 0.2 s later,
+  when the next may begin). Blows at 0.23, 0.23 and 0.27 s. The right hand's whole turn was already taken from their
+  wrist; the forearm's twist is in the forearm's own turn.
+- **`?strike=genshin`** (game.ts, as `?gait=`): the three play in place of attack1..3, each at its own length, the
+  blow where the move has it, the next taken from `free`, with nothing laid over a strike (`strikeAsMade` in
+  heroAnimator.ts) and no step forward from the game. The axe at wood is still the chop stroke.
+- **Measured, not judged:** `npm run play -- "?fair&strike=genshin" run=scripts/runs/strike-layers.js` strikes three
+  times in rhythm and sets every frame beside the same moment of the move: all bones 0.15 to 0.24 degrees off as a
+  rule, each strike played 0.40 to 0.47 s before the next takes over, clips left in the mixer none. The "most" (to 20
+  degrees, a frame or two) is the join by inertia still being taken up after the first 0.2 s, and 30 frames a second
+  set beside 60.
+- Not done: each strike played alone to its end; the strikes in the owner's own tab; their travel (strike 3 turns
+  right round and its hips move 11 cm, played in place); the axe in the stage's contact sheets (the stage shows him
+  bare-handed: `look_genshin_strike_N_side__sheet.jpg`).
+
+### "It deforms him a bit, and it is a bit fast" (the owner, 20 December 2026)
+
+Measured on the stage, on his real skin, their three strikes beside his own three
+(`npm run play -- "?stage&moves=genshin strike 1,...,combat strike 3" run=scripts/runs/strike-compare.js`):
+
+| | Theirs on him | His own |
+|---|---|---|
+| Right hand's top speed (m/s) | 28, 38, 40 | 4.2, 4.8, 4.8 |
+| The most a joint turns in a sixtieth of a second | 61°, 95°, 70° | 14°, 14°, 12° |
+| Chest's whole turn over the strike | 435°, 417°, 612° | 185°, 206°, 150° |
+| Skin stretched at its worst (triangles of 20,564; standing 268) | 2184, 1963, 1868 | 1165, 1162, 1488 |
+| Skin crushed at its worst (standing 262; the clay look is past 550) | 572, 731, 590 | 574, 580, 499 |
+| Back's bones, triangles strained over standing (Spine, Spine1, Spine2) | +212 to +319 each | +80 to +128 |
+
+- **The speed is theirs, as made.** A blow of theirs goes from wound up to landed in two or three sixtieths of a
+  second: no arm moves at 30 to 40 m/s (a hard sword cut is 10 to 15). It is drawn to be seen with their game's slash
+  trail, flash and stop on a hit over it, which the viewer and this game do not show. Nothing in the bringing across
+  adds speed: in play the bones are 0.2° from the move.
+- **The deforming is mostly his back.** Their strikes turn the trunk two to three times as far as his own, and his
+  skin has three back bones and no twist bones to spread it over; theirs is a body made for these poses. Stretched
+  skin is up by half to nearly double; crushed skin is about as his own strikes have it. His arms being a quarter
+  longer than theirs for his size also makes the same turn a longer, faster arc.
+- Not looked at: where on the back it shows (no close picture), and theirs slowed down or toned toward his stance.
+
+### A slower, softer set to try: `?strike=genshin soft` (20 December 2026)
+
+The owner asked for theirs a bit slower and softened. `pose-rows-to-move.mjs ... cap=22 soften=0.4` makes a second set
+(`genshin_soft_strike_1..3.json`, kept out of git as the first) from the same rows:
+
+- **`cap=22`**: no joint turns more than 22 degrees in a sixtieth of a second (his own strikes: 12 to 14; theirs: 61 to
+  95). Where one would, time is drawn out there and only there; the holds and the slow parts keep their length.
+- **`soften=0.4`**: two fifths of the back's, neck's and head's turn away from the hips is taken out.
+
+| | Theirs as made | Soft | His own |
+|---|---|---|---|
+| Length (s) | 1.0, 1.57, 1.17 | 1.2, 1.8, 1.47 | 1.2, 1.33, 1.27 |
+| Blow at (s) | 0.23, 0.23, 0.27 | 0.46, 0.47, 0.53 | 0.50, 0.56, 0.53 |
+| Right hand's top speed (m/s) | 28, 38, 40 | 10, 12, 15 | 4.2, 4.8, 4.8 |
+| Chest's whole turn | 435°, 417°, 612° | 319°, 340°, 537° | 185°, 206°, 150° |
+| Skin stretched at its worst | 2184, 1963, 1868 | 2026, 1939, 1768 | 1165, 1162, 1488 |
+| Skin crushed at its worst | 572, 731, 590 | 544, 508, 562 | 574, 580, 499 |
+
+In play (`"?fair&strike=genshin soft" run=scripts/runs/strike-layers.js`): bones 0.12 to 0.13 degrees from the move,
+clips left in the mixer none.
+
+**The softening hardly helped the skin** (stretched down by 1% to 7%): the stretch is at the wind-up, 0.1 to 0.2 s in,
+and its bones are the thighs and hips first (the lunge 33 cm down with the legs wide), then the back. His own strikes
+stretch the same places. Taking turn out of the back was the wrong lever; the depth of the lunge, or the skin at his
+hips, is the right one. `?build=` (his build toward theirs) can be tried with it: `?strike=genshin soft&build=0.5`
+(not measured: the stage does not show `?build=`).
+
+Made on the way: the blow of a strike is now found from the frames as they came and carried through the drawing
+out of time (found after it, every joint goes at the cap and the "last burst" was the return to standing).
+
+### The soft set with a shallower lunge: `lunge=0.6` (20 December 2026)
+
+By the owner's word. `pose-rows-to-move.mjs ... cap=22 soften=0.4 lunge=0.6`, then
+`npm run play -- "?pose&body=hero_base&moves=genshin soft strike 1,genshin soft strike 2,genshin soft strike 3&save=1" run=scripts/runs/ground-lift.js`.
+`?strike=genshin soft` now plays this.
+
+- **`lunge=0.6`**: the legs keep three fifths of their turn away from standing, measured from the way the hips face
+  (so strike 3 still turns him round), the hips' travel along the ground is kept by the same share, and the hips come
+  down less: up to 18, 17 and 14 cm higher than theirs.
+- **The hips' height worked out from the legs was not good enough**: thigh and shin taken as two equal lengths, with no
+  ankle or toe, left his feet up to 8 cm in the ground. `ground-lift.js` then lifts each frame by what his real skin
+  is under (4, 11 and 9 cm at the most); after it nothing is under. His lowest foot joint is then 2 to 10 cm up
+  (standing 2.5 to 3.6): **he is off the ground by a few centimetres in places**, the price of lifting the whole body
+  for the lowest point of one foot. Legs solved to feet planted on the ground (as `upright-idle.mjs` does for his
+  standing) would be the right way.
+
+| | Theirs as made | Soft | Soft, shallower | His own |
+|---|---|---|---|---|
+| Skin stretched at its worst | 2184, 1963, 1868 | 2026, 1939, 1768 | 1814, 1690, 1534 | 1165, 1162, 1488 |
+| Skin crushed at its worst | 572, 731, 590 | 544, 508, 562 | 532, 480, 470 | 574, 580, 499 |
+
+Stretched skin is down 17%, 14% and 18% from theirs as made, and crushed skin is under his own strikes' in all three.
+The right thigh is still the most strained bone (+260 to +312 triangles over standing). In play: bones 0.12 degrees
+from the move, clips left in the mixer none. Seen: strike 1 from the front, eight stills. Not seen: it moving, strikes
+2 and 3, his feet sliding.

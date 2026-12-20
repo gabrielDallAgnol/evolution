@@ -36,6 +36,12 @@ const idle = JSON.parse(fs.readFileSync(dir + 'idle.json', 'utf8'));
 const bones = idle.bones, stand = idle.frames[0].slice();
 const local0 = Object.fromEntries(bones.map((b, k) => [b, stand.slice(3 + k * 4, 7 + k * 4)]));
 const world = (local) => { const w = {}; for (const b of bones) { const p = parentOf(b); w[b] = p ? unit(mul(w[p], local[b])) : local[b]; } return w; };
+// `fingers=combat_strike_1`: the fingers of both hands as another baked move has them at its start (closed on a grip,
+// for a move with a tool in the hand: their own fingers are not brought across, and his standing hand is open).
+if (opt.fingers) {
+  const from = JSON.parse(fs.readFileSync(dir + opt.fingers + '.json', 'utf8'));
+  from.bones.forEach((b, k) => { if (/Hand(Thumb|Index|Middle|Ring|Pinky)/.test(b) && local0[b]) local0[b] = from.frames[0].slice(3 + k * 4, 7 + k * 4); });
+}
 const world0 = world(local0);
 
 // Their turns are measured from their own zero pose, which is not a person standing at ease: the arms are held 37
@@ -64,7 +70,82 @@ if (opt.zero !== '0') {
   stand[1] += 0.014;
 }
 
-const rows = fs.readFileSync(file, 'utf8').trim().split('\n').map((r) => r.split(',').map(Number));
+let rows = fs.readFileSync(file, 'utf8').trim().split('\n').map((r) => r.split(',').map(Number));
+// `timed=1`: each row begins with its frame's number in sixtieths of a second, and frames that could be left out are
+// (rows thinned in the viewer where a straight blend between two kept frames is within 2 degrees of the frame between:
+// docs/strike-aim.md). They are filled in again here, at `fps`.
+if (opt.timed) {
+  const unitQ = (q) => { const l = Math.hypot(...q) || 1; return q.map((v) => v / l); };
+  const sl = (a, b, t) => { let d = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3]; const sg = d < 0 ? -1 : 1; d = Math.min(1, Math.abs(d)); const th = Math.acos(d); if (th < 1e-4) return unitQ(a.map((v, k) => v + (sg * b[k] - v) * t)); return unitQ(a.map((v, k) => (v * Math.sin((1 - t) * th) + sg * b[k] * Math.sin(t * th)) / Math.sin(th))); };
+  const at = rows.map((r) => r[0] / 60), body = rows.map((r) => r.slice(1));
+  const out = [];
+  for (let f = 0; f / fps <= at[at.length - 1] + 1e-6; f++) {
+    const t = f / fps; let i = 1; while (i < at.length - 1 && at[i] < t) i++;
+    const u = Math.min(1, Math.max(0, (t - at[i - 1]) / (at[i] - at[i - 1]))), a = body[i - 1], b = body[i], row = a.slice();
+    for (let k = 0; k < 3; k++) row[k] = a[k] + (b[k] - a[k]) * u;
+    for (let j = 0; j < JOINTS.length; j++) sl(unitQ(a.slice(3 + j * 4, 7 + j * 4)), unitQ(b.slice(3 + j * 4, 7 + j * 4)), u).forEach((v, k) => { row[3 + j * 4 + k] = v * 1000; });
+    out.push(row);
+  }
+  console.log(`timed: ${rows.length} rows filled in to ${out.length} frames`);
+  rows = out;
+}
+/** The frames as they came, and when each is played (seconds) once time has been drawn out: for finding the blow. */
+let cameRows = rows, cameAt = null;
+// `soften=0.4`: that share of the back's, neck's and head's turn away from the hips is taken out (their strikes turn the
+// trunk two to three times as far as his own, and his skin has three back bones to spread it over: it stretches).
+// `cap=22`: no joint may turn more than that many degrees in a sixtieth of a second: where one would, time is drawn
+// out there, and only there (a blow of theirs lands in two or three sixtieths, made to be seen under a slash trail). The
+// holds and the slow parts keep their length. Both are departures from one to one, for a second set to try.
+{
+  const Q = (row, j) => unit(row.slice(3 + JOINTS.indexOf(j) * 4, 7 + JOINTS.indexOf(j) * 4));
+  const put = (row, j, q) => q.forEach((v, k) => { row[3 + JOINTS.indexOf(j) * 4 + k] = v * 1000; });
+  const slerp = (a, b, t) => { let d = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3]; const sg = d < 0 ? -1 : 1; d = Math.min(1, Math.abs(d)); const th = Math.acos(d); if (th < 1e-4) return unit(a.map((v, k) => v + (sg * b[k] - v) * t)); return unit(a.map((v, k) => (v * Math.sin((1 - t) * th) + sg * b[k] * Math.sin(t * th)) / Math.sin(th))); };
+  const soften = +(opt.soften ?? 0), cap = +(opt.cap ?? 0);
+  if (soften) for (const row of rows) for (const j of ['spine', 'chest', 'neck', 'head']) { const h = Q(row, 'hips'); put(row, j, mul(h, slerp([0, 0, 0, 1], mul(inv(h), Q(row, j)), 1 - soften))); }
+  // `lunge=0.6`: the legs keep that share of their turn away from standing (measured from the way the hips face, so a
+  // strike that turns him round still does), and the hips come down only as far as legs so bent bring them: the drop
+  // is worked out from the legs before and after (thigh and shin as two equal lengths) and the difference taken off
+  // the hips' own, so that what was in the air stays in the air and the lower foot stays on the ground. The hips'
+  // travel along the ground is kept by the same share. (The stretch of his skin in their strikes is at the hips and
+  // thighs in the wind-up, 33 cm down with the legs wide: docs/genshin-reference.md.)
+  const lunge = +(opt.lunge ?? 1);
+  if (lunge < 1) {
+    const turnDir = (q, v) => { const [x, y, z, w] = q, [a, b, c] = v; const tx = 2 * (y * c - z * b), ty = 2 * (z * a - x * c), tz = 2 * (x * b - y * a); return [a + w * tx + y * tz - z * ty, b + w * ty + z * tx - x * tz, c + w * tz + x * ty - y * tx]; };
+    const LEG = 0.75 / scale; // his leg (thigh and shin), in their metres as the rows have them
+    const down = (row) => Math.max(...['L', 'R'].map((sd) => 0.5 * (-turnDir(Q(row, 'hip-' + sd), ZERO[(sd === 'L' ? 'Left' : 'Right') + 'UpLeg'])[1] - turnDir(Q(row, 'knee-' + sd), ZERO[(sd === 'L' ? 'Left' : 'Right') + 'Leg'])[1])));
+    let most = 0;
+    for (const row of rows) {
+      const h = Q(row, 'hips'), yaw = unit([0, h[1], 0, h[3] || 1e-9]);
+      const before = down(row);
+      for (const j of ['hip-L', 'knee-L', 'ankle-L', 'hip-R', 'knee-R', 'ankle-R']) put(row, j, mul(yaw, slerp([0, 0, 0, 1], mul(inv(yaw), Q(row, j)), lunge)));
+      const rise = (down(row) - before) * LEG * 10000;
+      most = Math.max(most, rise);
+      row[1] += rise;
+      row[0] *= lunge;
+      row[2] *= lunge;
+    }
+    console.log(`lunge ${lunge}: the hips up to ${(most / 100 * scale).toFixed(1)} cm higher`);
+  }
+  if (cap) {
+    const deg = (a, b) => (2 * Math.acos(Math.min(1, Math.abs(a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3]))) * 180) / Math.PI;
+    // Each step's length: as it was, or as long as its fastest joint needs under the cap. (The first step too: a
+    // strike of theirs begins with a jump from the pose before.)
+    const at = [0];
+    for (let i = 1; i < rows.length; i++) { const most = Math.max(...JOINTS.map((j) => deg(Q(rows[i], j), Q(rows[i - 1], j)))); at.push(at[i - 1] + Math.max(1, most / (cap * (60 / fps))) / fps); }
+    const out = [];
+    for (let f = 0; f / fps <= at[at.length - 1] + 1e-6; f++) {
+      const t = f / fps; let i = 1; while (i < at.length - 1 && at[i] < t) i++;
+      const u = Math.min(1, Math.max(0, (t - at[i - 1]) / (at[i] - at[i - 1]))), a = rows[i - 1], b = rows[i], row = a.slice();
+      for (let k = 0; k < 3; k++) row[k] = a[k] + (b[k] - a[k]) * u;
+      for (const j of JOINTS) put(row, j, slerp(Q(a, j), Q(b, j), u));
+      out.push(row);
+    }
+    console.log(`cap ${cap}: ${rows.length} frames drawn out to ${out.length}`);
+    cameRows = rows.map((r) => r.slice());
+    cameAt = at;
+    rows = out;
+  }
+}
 const frames = rows.map((row) => {
   const turn = {};
   JOINTS.forEach((j, k) => { turn['mixamorig' + BONE[j]] = unit(row.slice(3 + k * 4, 7 + k * 4)); });
@@ -89,6 +170,21 @@ if (loop && speed > 0) {
   console.log('left foot furthest ahead at frame', furthest, '-> loop starts at', start);
 }
 const move = { name, fps, duration: loop ? frames.length / fps : (frames.length - 1) / fps, loop, speed, cap: 1, skip: ['all'], bones, frames };
+// A strike (`strike=1`): the moment of its blow, read from the right hand's turning: the end of the last burst of
+// speed (over half the most; the first step is left out, a strike of theirs begins with a jump from standing or from the
+// strike before). Kept in the move as `contact` (seconds), with `free`, when the next strike may begin (their chain
+// starts each strike from the held pose after the blow of the one before).
+if (opt.strike) {
+  const at = (row) => unit(row.slice(3 + JOINTS.indexOf('wrist-R') * 4, 7 + JOINTS.indexOf('wrist-R') * 4));
+  const turned = cameRows.map((row, i) => (i < 2 ? 0 : (2 * Math.acos(Math.min(1, Math.abs(at(row).reduce((s, v, k) => s + v * at(cameRows[i - 1])[k], 0)))) * 180) / Math.PI));
+  const most = Math.max(...turned);
+  let last = turned.length - 1;
+  while (turned[last] < most * 0.5) last--;
+  move.contact = +(cameAt ? cameAt[last] : last / fps).toFixed(3);
+  move.free = +Math.min(move.duration * 0.8, move.contact + 0.2).toFixed(3);
+  console.log('right hand, degrees a frame:', turned.map((v) => Math.round(v)).join(' '));
+  console.log('blow at', move.contact, 's; the next may begin at', move.free, 's');
+}
 const out = dir + name.replace(/ /g, '_') + '.json';
 fs.writeFileSync(out, JSON.stringify(move));
 console.log(out, frames.length, 'frames', move.duration.toFixed(3), 's');

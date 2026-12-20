@@ -243,6 +243,13 @@ export interface ReachSpec {
    */
   at?: THREE.Vector3;
   /**
+   * With `grip` and `at`: the hand is turned exactly as the grip says and its point put exactly on the target, in this
+   * frame, the elbow placed and the forearm rolled for whatever asks least of the wrist, with nothing eased. For a
+   * tool that must arrive just so in a fast swing (strikeAim.ts): the usual way seeks comfort and comes late. The
+   * wrist's range still holds: what it cannot give is left short (`wristShort`).
+   */
+  exact?: boolean;
+  /**
    * 0..1: how nearly what the hand holds is in the place it is being put, or still in the
    * place it is being taken from. A tool sliding into its loop lies against the body, so it
    * is kept out of the body less and less as it goes home.
@@ -283,7 +290,7 @@ export interface AnimatorFrame {
   /** 0 upright .. 1 flat on the back. */
   fall: number;
   /** Where each ankle goes, in the world, when the feet are on something other than the ground (a ladder). */
-  feet?: { left: THREE.Vector3; right: THREE.Vector3; weight: number };
+  feet?: { left: THREE.Vector3; right: THREE.Vector3; weight: number; turns?: { left: THREE.Quaternion; right: THREE.Quaternion } };
   /** With `feet`: how far the hips are moved over them, in the world. */
   hipShift?: THREE.Vector3;
   /**
@@ -475,6 +482,8 @@ export class HeroAnimator {
    * does the same for his own walk and run.
    */
   gaitAsMade = false;
+  /** `?strike=<name>` (game.ts): strikes put on him to be seen as made: nothing is laid over a strike while it plays. */
+  strikeAsMade = false;
   private plainGait = false;
   /** How far a wrist bends away from the forearm's line, and how far the forearm turns it, in radians. */
   wrist = { swing: WRIST_SWING, twist: WRIST_TWIST };
@@ -983,7 +992,9 @@ export class HeroAnimator {
     this.restoreClipPose();
     this.glb.mixer.update(0);
     this.rememberClipPose();
-    const plain = this.gaitAsMade && (f.state === 'idle' || f.state === 'walk' || f.state === 'run') && f.fall < 0.05 && !f.reaches.some((r) => r.weight > 0.001);
+    const plain =
+      (this.gaitAsMade && (f.state === 'idle' || f.state === 'walk' || f.state === 'run') && f.fall < 0.05 && !f.reaches.some((r) => r.weight > 0.001)) ||
+      (this.strikeAsMade && f.state === 'attack' && !f.swinging);
     this.plainGait = plain;
     if (INERTIAL) {
       this.inertia ??= new InertialBlend(this.boneList, this.hips ?? null);
@@ -1014,6 +1025,14 @@ export class HeroAnimator {
       this.lastYaw = f.yaw;
       this.lastVelocity.copy(f.velocity);
       this.join(f.dt);
+      // (A move seen as made still takes a reach that must be exact: a strike's edge onto its target, strikeAim.ts.)
+      let exact = false;
+      for (const reach of f.reaches)
+        if (reach.exact && reach.weight > 0.001) {
+          this.reachWith(reach, f);
+          exact = true;
+        }
+      if (exact) this.glb.root.updateMatrixWorld(true);
       return;
     }
     this.straighten(f);
@@ -1084,6 +1103,15 @@ export class HeroAnimator {
     this.lastYaw = f.yaw;
     this.lastVelocity.copy(f.velocity);
     this.join(f.dt);
+    // A reach that must be exact is made again last of all: what is left of a join, the keeping clear of the body and
+    // the shaping of the hand all come after the reaches and each moved a tool sent just so by a few centimetres.
+    let again = false;
+    for (const reach of f.reaches)
+      if (reach.exact && reach.weight > 0.001) {
+        this.reachWith(reach, f);
+        again = true;
+      }
+    if (again) this.glb.root.updateMatrixWorld(true);
   }
 
   private wasBaked = false;
@@ -1314,6 +1342,14 @@ export class HeroAnimator {
         rotateBoneWorld(this.hips, _q.setFromAxisAngle(_v.set(Math.sin(f.yaw), 0, Math.cos(f.yaw)), f.trunk.hipTilt * f.feet.weight));
       }
       this.legs.forEach(({ limb }, i) => limb.reach(i === 0 ? f.feet!.left : f.feet!.right, f.feet!.weight));
+      // (And each foot turned as given, in the world: an ankle held in its place while the leg above it turns still
+      // swings the toes round it, 12 cm across the ground in a recorded strike.)
+      const turns = f.feet.turns;
+      if (turns)
+        this.legs.forEach(({ foot }, i) => {
+          foot.getWorldQuaternion(_q2);
+          setBoneWorldQuaternion(foot, _q2.slerp(i === 0 ? turns.left : turns.right, f.feet!.weight));
+        });
       return;
     }
 
@@ -1456,6 +1492,10 @@ export class HeroAnimator {
       rig.limb.reach(hand.getWorldPosition(_s).sub(off), 1);
       return off.length();
     };
+    if (reach.exact && reach.grip && reach.at) {
+      this.reachExactly(rig, reach.hand, reach.grip, target, reach.at, reach.weight);
+      return;
+    }
     if (reach.at) land();
     else rig.limb.reach(target, reach.weight);
     // How the hand is to be turned, if the reach says: the elbow is placed with that in mind.
@@ -1611,10 +1651,97 @@ export class HeroAnimator {
     rotateBoneWorld(mid, _q.setFromAxisAngle(axis, this.forearmRoll[hand] * weight));
   }
 
+  /**
+   * A hand turned exactly as `grip` (in the world) with its point `at` on `target`, all in this frame (ReachSpec.exact).
+   * Three rounds of: the hand turned and its point landed; the elbow swung round the line from shoulder to wrist to
+   * where the wrist is bent least (staying where it is while the wrist is within half a radian, so that it does not
+   * flick); the forearm rolled about its own length by what is left of the turn about it. Last, the wrist's range is
+   * kept. `weight` under 1 goes that share of the way from the arm as it was.
+   */
+  private reachExactly(rig: HandRig, side: Hand, grip: THREE.Quaternion, target: THREE.Vector3, at: THREE.Vector3, weight: number): void {
+    const { root, mid, end: hand } = rig.limb;
+    const before = [root.quaternion.clone(), mid.quaternion.clone(), hand.quaternion.clone()];
+    const land = () => {
+      const off = _w.copy(at).applyMatrix4(hand.matrixWorld).sub(target);
+      rig.limb.reach(hand.getWorldPosition(_s).sub(off), 1);
+      setBoneWorldQuaternion(hand, grip);
+      hand.updateWorldMatrix(false, true);
+      return off.length();
+    };
+    setBoneWorldQuaternion(hand, grip);
+    hand.updateWorldMatrix(false, true);
+    land();
+    land();
+    // The elbow, round the line from shoulder to wrist, and with it the forearm's roll about its own length: each
+    // place of the elbow is judged by what the wrist would still be short of the grip there, within its real range.
+    const a = root.getWorldPosition(_a);
+    const axis = _axis.subVectors(hand.getWorldPosition(_c), a);
+    if (axis.length() > 0.02) {
+      axis.normalize();
+      const foreQ = mid.getWorldQuaternion(new THREE.Quaternion());
+      const along0 = _v.subVectors(hand.getWorldPosition(_c), mid.getWorldPosition(_b)).normalize().clone();
+      const turn = new THREE.Quaternion();
+      const fore = new THREE.Quaternion();
+      const along = new THREE.Vector3();
+      const bend = new THREE.Quaternion();
+      const kept = new THREE.Quaternion();
+      let best = { cost: Infinity, angle: 0, roll: 0 };
+      for (let step = -18; step < 18; step++) {
+        const angle = (step / 18) * Math.PI;
+        turn.setFromAxisAngle(axis, angle);
+        fore.copy(turn).multiply(foreQ);
+        along.copy(along0).applyQuaternion(turn);
+        const need = _q.copy(fore).multiply(rig.rest).invert().premultiply(grip);
+        let roll = 2 * Math.atan2(need.x * along.x + need.y * along.y + need.z * along.z, need.w);
+        if (roll > Math.PI) roll -= Math.PI * 2;
+        if (roll < -Math.PI) roll += Math.PI * 2;
+        roll = THREE.MathUtils.clamp(roll, -FOREARM_ROLL, FOREARM_ROLL);
+        fore.premultiply(_q2.setFromAxisAngle(along, roll));
+        bend.copy(fore).multiply(rig.rest).invert().multiply(grip);
+        limitSwingTwist(kept.copy(bend), rig.fingers, this.wrist.swing, this.wrist.twist);
+        // (Staying where the elbow is counts a little, so that it does not flick between two places as good.)
+        const cost = kept.angleTo(bend) + 0.04 * Math.abs(angle) + 0.02 * Math.abs(roll);
+        if (cost < best.cost) best = { cost, angle, roll };
+      }
+      if (Math.abs(best.angle) > 1e-3) rotateBoneWorld(root, _q.setFromAxisAngle(axis, best.angle));
+      if (Math.abs(best.roll) > 1e-3) {
+        const now = _axis.subVectors(hand.getWorldPosition(_a), mid.getWorldPosition(_b)).normalize();
+        rotateBoneWorld(mid, _q.setFromAxisAngle(now, best.roll));
+      }
+      setBoneWorldQuaternion(hand, grip);
+      hand.updateWorldMatrix(false, true);
+    }
+    // What a wrist can give, and the point back on its target with the hand so.
+    this.turnHand(rig, _q4.copy(grip));
+    for (let pass = 0; pass < 2; pass++) {
+      const off = _w.copy(at).applyMatrix4(hand.matrixWorld).sub(target);
+      hand.getWorldQuaternion(_q2);
+      rig.limb.reach(hand.getWorldPosition(_s).sub(off), 1);
+      setBoneWorldQuaternion(hand, _q2);
+      hand.updateWorldMatrix(false, true);
+    }
+    this.forearmRoll[side] = 0;
+    if (weight < 0.999) {
+      [root, mid, hand].forEach((bone, i) => bone.quaternion.copy(before[i].slerp(bone.quaternion, weight)));
+      root.updateWorldMatrix(false, true);
+    }
+  }
+
+  /** Where the body's root was last put (the game's place for him as of the last update). */
+  get rootPosition(): THREE.Vector3 {
+    return this.glb.root.position;
+  }
+
   /** Where a knee is now, in the world: the joint between thigh and shin. */
   kneePoint(side: Hand, out: THREE.Vector3): THREE.Vector3 | null {
     const leg = this.legs[side === 'left' ? 0 : 1];
     return leg ? leg.limb.mid.getWorldPosition(out) : null;
+  }
+
+  /** How a foot is turned now, in the world. */
+  footTurn(side: Hand, out: THREE.Quaternion): THREE.Quaternion | null {
+    const leg = this.legs[side === 'left' ? 0 : 1];
+    return leg ? leg.foot.getWorldQuaternion(out) : null;
   }
 
   /** Where an ankle is now, in the world. */

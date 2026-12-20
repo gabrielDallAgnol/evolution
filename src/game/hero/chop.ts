@@ -50,6 +50,15 @@ interface Stroke {
   back: Moment;
   bite: Moment;
   past: Moment;
+  /**
+   * For a stroke aimed at a point on a surface (`beginAimed`): the plane of the swing given outright, in his own frame
+   * (x to his right, y up, z ahead). `ahead` is the way the edge must go in (against the surface's normal) and `over`
+   * the way the handle lies at the blow, square to it. `raised` is the same line while the axe is drawn back: up over
+   * his right shoulder, whatever the target, and the plane turns from that to `over` as the arm comes down. (With one
+   * plane all through, a low or near target, whose handle lies over or points down at the blow, had the axe drawn
+   * back down beside his hip and swung up through his own body.) `roll` and `fall` are then not used.
+   */
+  plane?: { over: [number, number, number]; ahead: [number, number, number]; raised: [number, number, number] };
 }
 
 const across = (roll: number): Stroke => ({
@@ -73,6 +82,21 @@ const LYING: Stroke = {
   past: { arm: 136, reach: 0.4, axe: 88, twist: 0.34, lean: 0.56, crouch: 0.56, hips: 0.06, hipTurn: 0.16, hipTilt: -0.06, tilt: 0.16, left: [-0.28, 0.7, 0.1] },
 };
 
+/**
+ * The pace of a stroke. `takeUp`, `fade`: seconds for the arm to be taken up by the stroke and given back; `letGo`: when
+ * it is given back (0..1). `arm`, `axe`: how late in the way down each does most of its going (1: evenly; higher: nearly
+ * all of it in the last frames, the snap). `out`: from when to when the axe is levered out of what it bit (0..1).
+ *
+ * `aimed` was set from the two characters studied (20 December 2026): in both the hand goes steadily through the
+ * wind-up, then four to five times as fast for two or three sixtieths of a second, stops in two more, is held (0.2 to
+ * 0.7 s) and comes back slowly. As first made, the aimed stroke jumped at its start (the edge at 18 m/s in the first
+ * frame), stood nearly dead at the top (1 m/s), took six frames to gather speed, and was thrown back to his side at
+ * the end (10 m/s).
+ */
+const PACE = {
+  chop: { takeUp: 0.09, fade: 0.28, letGo: 0.8, arm: 1.7, axe: 2.5, out: [0.52, 0.78] },
+  aimed: { takeUp: 0.2, fade: 0.5, letGo: 0.9, arm: 2.4, axe: 3.4, out: [0.62, 0.96] },
+};
 /** Feet this near to where they belong stay put. */
 const STAY = 0.13;
 /** How much further out to the side than the shoulder the axe is drawn back, clear of the head. */
@@ -137,6 +161,15 @@ export class Chop {
   readonly at = { hand: new THREE.Vector3(), turn: new THREE.Quaternion() };
   private stroke: Stroke = STANDING[0];
   private bites = false;
+  private quick = false;
+  /** The point this stroke was made for (`beginAimed`), or null for a chop at wood. */
+  private aimed: { point: THREE.Vector3 } | null = null;
+  /** Where `place` last had his right shoulder. */
+  private shoulder = new THREE.Vector3();
+  /** What the last aimed stroke worked out, for a check to read. */
+  get plan(): { arm: number; reach: number; crouch: number; shiftCm: number } {
+    return { arm: this.stroke.bite.arm, reach: this.stroke.bite.reach, crouch: +this.stroke.bite.crouch.toFixed(2), shiftCm: +(this.shift.length() * 100).toFixed(1), shift: [this.shift.dot(this.right), this.shift.y, this.shift.dot(this.fwd)].map((v) => Math.round(v * 100)) } as never;
+  }
   private weight = 0;
   private time = 0;
   private swinging = false;
@@ -177,6 +210,7 @@ export class Chop {
    */
   begin(hit: THREE.Vector3 | null, round: number, body: THREE.Vector3, yaw: number, step: number, lowAt: number | null): THREE.Vector2 {
     this.chained = this.active;
+    this.aimed = null;
     this.stroke = structuredClone(lowAt !== null ? LYING : STANDING[step % 2]);
     // Nobody swings twice the same: a little higher or flatter, wound up more or less, quicker or slower.
     const give = (by: number) => (Math.random() - 0.5) * 2 * by;
@@ -229,6 +263,7 @@ export class Chop {
       this.nod.at = this.nod.speed = 0;
     }
     this.started = true;
+    this.quick = false;
     this.swinging = true;
     this.time = 0;
     // The way of the axe is given here, clear of the body; only the arms are kept out of it.
@@ -244,9 +279,147 @@ export class Chop {
     return stand;
   }
 
+  /** The stroke for a point on a surface, worked out (see `beginAimed`): it is left as the stroke now on. */
+  private planAimed(point: THREE.Vector3, normal: THREE.Vector3, body: THREE.Vector3, yaw: number, step: number, kneel: boolean) {
+    this.setFrame(yaw);
+    const local = (v: THREE.Vector3): [number, number, number] => [v.dot(this.right), v.y, v.dot(this.fwd)];
+    const into = _v.copy(normal).normalize().negate().clone();
+    const height = point.y - body.y;
+    // How far down the body goes for it: not at all above the chest, most of the way for something at the shin.
+    // (In a fight he stays on his feet: the knees bend no further than a fighter's stance, and the trunk bends for the
+    // rest. Down onto a knee is for work, `kneel`: the owner's word, 20 December 2026.)
+    const down = THREE.MathUtils.clamp((1.05 - height) / 0.85, kneel ? 0 : 0.14, kneel ? 0.85 : 0.34);
+    const bend = kneel ? 0 : THREE.MathUtils.clamp((0.8 - height) / 0.5, 0, 1);
+    const base = across(0);
+    // Three strokes, one for each press of a combo (`step`, the game's place in it), each drawn back another way:
+    // the first down from over his right shoulder; the second a backhand, drawn back across his chest to his left
+    // shoulder with the chest wound the other way; the third from high over his head, wound up longer, sunk deeper
+    // and slower, the heavy one (as the last of Razor's chain is: 0.62 s of wind-up where his others have 0.2 to 0.3).
+    const kind = step % 3;
+    const out = rad([22, -42, 4][kind]);
+    const stroke: Stroke = { ...base, plane: { over: [0, 1, 0], ahead: local(into), raised: [Math.sin(out), Math.cos(out), kind === 2 ? -0.35 : 0] } };
+    const deep = kind === 2 ? Math.min(kneel ? 0.9 : 0.42, down + (kneel ? 0.12 : 0.07)) : down;
+    stroke.bite = { ...base.bite, axe: 0, crouch: deep, lean: 0.14 + 0.42 * deep + 0.5 * bend, hips: 0.08 + 0.08 * deep + 0.05 * bend };
+    stroke.back = { ...base.back, crouch: -0.01 + 0.2 * down, lean: -0.16 + 0.1 * down };
+    stroke.past = { ...base.past, crouch: deep, lean: 0.1 + 0.4 * deep };
+    if (kind === 1) {
+      // (The chest and hips wound to his left and unwinding to the right, the free hand out of the way.)
+      Object.assign(stroke.back, { twist: 0.55, hipTurn: 0.26, tilt: 0.16, hipTilt: -0.08, arm: 24, left: [-0.34, 0.92, -0.1] });
+      Object.assign(stroke.bite, { twist: -0.3, hipTurn: -0.2, tilt: -0.14, hipTilt: 0.08, left: [-0.3, 1.0, 0.2] });
+    }
+    if (kind === 2) Object.assign(stroke.back, { arm: 2, axe: -72, twist: -0.5, lean: -0.24, crouch: -0.04 });
+    this.stroke = stroke;
+    this.chained = this.active;
+    const give = (by: number) => (Math.random() - 0.5) * 2 * by;
+    this.tempo = (kind === 2 ? 0.86 : 1.06) + give(0.04);
+    this.struck = false;
+    this.bites = true;
+    const origin = new THREE.Vector3();
+    const want = _w3.copy(point).sub(body).clone();
+    // Which way the handle lies in the surface: it points to the target from where his forearm comes from, a place
+    // under his right shoulder as the body will be at the blow (an elbow hanging), as a hammer's does. So for a point
+    // at his shoulder's height the handle stands up and the fist is under it; for one at his knee it lies over and
+    // the fist comes down on it from above. (Standing up for every height, the wrist was 45 degrees short of it low down.)
+    this.place(stroke.bite, origin);
+    const from = this.shoulder.clone();
+    from.y -= 0.3;
+    // (He will stand so that the point is an arm and an axe ahead of that place: the feet are found below.)
+    const handle = new THREE.Vector3().copy(this.right).multiplyScalar(want.dot(this.right) - from.dot(this.right)).addScaledVector(this.fwd, 0.55);
+    handle.y = height - from.y;
+    handle.addScaledVector(into, -handle.dot(into));
+    if (handle.lengthSq() < 1e-4) handle.copy(_UP).addScaledVector(into, -_UP.dot(into));
+    stroke.plane!.over = local(handle.normalize());
+    // The arm for where the fist must then be, up and across: every angle and four reaches tried, the nearest kept.
+    let best = { off: Infinity, arm: 100, reach: 0.42 };
+    for (const reach of [0.42, 0.34, 0.5, 0.28, 0.56])
+      for (let arm = 15; arm <= 170; arm += 5) {
+        stroke.bite.arm = arm;
+        stroke.bite.reach = reach;
+        const e = this.place(stroke.bite, origin).edge;
+        // (By its height alone: where it is across and ahead is for the feet. Scored together with how far across it
+        // was, height was given up for it: the arm then had 30 cm straight down to make up, in nearly every stroke.)
+        const off = Math.abs(e.y - height) + 0.0004 * Math.abs(arm - 95) + 0.05 * Math.abs(reach - 0.42);
+        if (off < best.off) best = { off, arm, reach };
+      }
+    stroke.bite.arm = best.arm;
+    stroke.bite.reach = best.reach;
+    stroke.past.arm = Math.min(175, best.arm + 40);
+    const edge = this.place(stroke.bite, origin).edge.clone();
+    return { stroke, edge, down, want };
+  }
+
+  /**
+   * Where he should stand, facing `yaw`, for a stroke at a point to be made with nothing left for the arm to make up:
+   * the place from which the stroke as worked out puts the edge exactly on the point. Nothing is begun. The game sends
+   * him there before the stroke (a dash, game.ts), so that every strike at an animal is made from the same good place.
+   */
+  perfectStand(point: THREE.Vector3, normal: THREE.Vector3, body: THREE.Vector3, yaw: number, step: number, kneel = false): THREE.Vector2 {
+    const kept = { stroke: this.stroke, chained: this.chained, tempo: this.tempo, struck: this.struck, bites: this.bites };
+    const { edge } = this.planAimed(point, normal, body, yaw, step, kneel);
+    Object.assign(this, kept);
+    return new THREE.Vector2(point.x - this.fwd.x * edge.dot(this.fwd) - this.right.x * edge.dot(this.right), point.z - this.fwd.z * edge.dot(this.fwd) - this.right.z * edge.dot(this.right));
+  }
+
+  /**
+   * Begin a stroke made for one point on one surface: the middle of the edge is to land on `point` with the edge going
+   * in against `normal` (both in the world). Nothing recorded is played: the stroke is the same model as the chop's
+   * (hips, then chest, then arm, then axe, in one plane), with the plane, the arm and the body worked out from the
+   * target (docs/strike-aim.md, "A strike generated for its target"):
+   *
+   * - the plane holds the way in and a line from over his right shoulder (more from the side every other stroke), so
+   *   at the blow the handle lies in the surface and the edge goes square into it;
+   * - **the body goes down for a low point** (the hips sink up to a third of a metre, as both characters studied do,
+   *   and the trunk bends with them) and stays up for a high one;
+   * - the arm's angle and reach are then found for the edge's height, and the feet for its distance (a step if it is
+   *   more than a hand's breadth out, else the arm makes it up).
+   *
+   * Returns where the feet belong.
+   */
+  beginAimed(point: THREE.Vector3, normal: THREE.Vector3, body: THREE.Vector3, yaw: number, step: number, kneel = false): THREE.Vector2 {
+    const { stroke, edge, down, want } = this.planAimed(point, normal, body, yaw, step, kneel);
+    // The feet for its distance, and the arm for whatever is left, to the centimetre.
+    const stand = new THREE.Vector2(body.x, body.z);
+    const ahead = want.dot(this.fwd) - edge.dot(this.fwd);
+    if (Math.abs(ahead) > STAY) stand.addScaledVector(_w.set(this.fwd.x, this.fwd.z), ahead - Math.sign(ahead) * STAY * 0.5);
+    // And across: the swing is in front of his right shoulder, so he stands with the point there, not before his
+    // middle. (Left where he was, the arm made up 30 cm across his chest and the wrist was 15 to 27 degrees short.)
+    const aside = want.dot(this.right) - edge.dot(this.right);
+    if (Math.abs(aside) > STAY) stand.addScaledVector(_w.set(this.right.x, this.right.z), aside - Math.sign(aside) * STAY * 0.5);
+    this.shift.copy(point).sub(_v.set(stand.x, body.y, stand.y)).sub(edge);
+    this.aimed = { point: point.clone() };
+
+    const held = this.equipment.heldObject();
+    if (held) {
+      held.updateWorldMatrix(true, false);
+      held.getWorldPosition(this.from.hand).sub(body);
+      held.getWorldQuaternion(this.from.turn);
+    }
+    Object.assign(this.from, this.chained ? this.now : { ...stroke.back, twist: 0, lean: 0, crouch: 0, hips: 0, hipTurn: 0, hipTilt: 0, tilt: 0, left: [-0.24, 0.78, 0.08] });
+    if (!this.chained) {
+      for (const part of BODY) this.body[part] = this.speed[part] = 0;
+      this.left.set(-0.24, 0.78, 0.08);
+      this.leftSpeed.set(0, 0, 0);
+      this.nod.at = this.nod.speed = 0;
+    }
+    this.started = true;
+    this.quick = false;
+    this.swinging = true;
+    this.time = 0;
+    this.animator.setRider('right', null);
+    const spread = { left: [-0.13, 0.2 + 0.08 * down], right: [0.15, -0.17 - 0.06 * down] };
+    for (const foot of ['left', 'right'] as const) {
+      this.animator.anklePoint(foot, this.feetFrom[foot]);
+      const [r, f] = spread[foot];
+      this.feetTo[foot].set(stand.x, body.y + 0.085, stand.y).addScaledVector(this.right, r).addScaledVector(this.fwd, f);
+    }
+    return stand;
+  }
+
   /** Let go: the arm goes back to whatever else it was doing. */
-  end(): void {
+  end(quick = false): void {
     this.swinging = false;
+    // (`quick`: he is walking off. The arm and above all the feet are given back in a tenth of a second.)
+    if (quick) this.quick = true;
   }
 
   private setFrame(yaw: number): void {
@@ -263,11 +436,21 @@ export class Chop {
       .addScaledVector(right, SHOULDER.right * Math.cos(m.twist) + BEND * Math.sin(m.tilt))
       .addScaledVector(fwd, SHOULDER.right * Math.sin(m.twist) + BEND * Math.sin(m.lean) + m.hips);
     shoulder.y += SHOULDER.up - m.crouch * CROUCH_DROP - BEND * (1 - Math.cos(m.lean)) + SHOULDER.right * Math.sin(m.tilt);
+    this.shoulder.copy(shoulder);
     // The plane of the swing: where it starts from (up and over to the right) and where it goes (ahead and down).
     const roll = rad(stroke.roll);
     const fall = rad(stroke.fall);
     const ahead = _b.copy(fwd).multiplyScalar(Math.cos(fall)).addScaledVector(_UP, -Math.sin(fall));
     const over = _c.copy(_UP).multiplyScalar(Math.cos(roll)).addScaledVector(right, Math.sin(roll));
+    if (stroke.plane) {
+      const [a, o] = [stroke.plane.ahead, stroke.plane.over];
+      ahead.copy(right).multiplyScalar(a[0]).addScaledVector(_UP, a[1]).addScaledVector(fwd, a[2]);
+      over.copy(right).multiplyScalar(o[0]).addScaledVector(_UP, o[1]).addScaledVector(fwd, o[2]);
+      // From drawn back (the arm as `back` has it) to the blow (as `bite` has it): raised, then as the target asks.
+      const r = stroke.plane.raised;
+      const down = THREE.MathUtils.smoothstep((m.arm - stroke.back.arm) / Math.max(1, stroke.bite.arm - stroke.back.arm), 0.25, 1);
+      over.lerp(_z.copy(right).multiplyScalar(r[0]).addScaledVector(_UP, r[1]).addScaledVector(fwd, r[2]), 1 - down);
+    }
     over.addScaledVector(ahead, -over.dot(ahead)).normalize();
     const at = (angle: number, out: THREE.Vector3) => out.copy(over).multiplyScalar(Math.cos(rad(angle))).addScaledVector(ahead, Math.sin(rad(angle)));
 
@@ -298,7 +481,10 @@ export class Chop {
 
   update(dt: number, time: number, position: THREE.Vector3, yaw: number): ChopFrame | null {
     if (!this.started) return null;
-    this.weight = THREE.MathUtils.clamp(this.weight + (this.swinging && time < 0.8 ? dt / 0.09 : -dt / 0.28), 0, 1);
+    // How an aimed stroke's speed rises and falls (PACE): set beside the two characters studied (docs/strike-aim.md,
+    // "Speed through the strike"). The chop at wood keeps its own.
+    const pace = this.aimed ? PACE.aimed : PACE.chop;
+    this.weight = THREE.MathUtils.clamp(this.weight + (this.swinging && time < pace.letGo ? dt / pace.takeUp : -dt / (this.quick ? 0.1 : pace.fade)), 0, 1);
     if (this.swinging) this.time = time;
     else if (this.weight <= 0) {
       this.started = false;
@@ -313,7 +499,10 @@ export class Chop {
 
     if (t < STRIKE) {
       // Drawn back: off quickly, slowing to the top. The axe swings back past the hand and hangs there.
-      const k = 1 - (1 - ramp(t, 0, STRIKE)) ** 2.2;
+      // (Aimed: off gently from wherever the axe was, quickest in the middle, and still creeping at the top, so that
+      // it neither jumps at the start nor stands dead before it comes down.)
+      const r = ramp(t, 0, STRIKE);
+      const k = this.aimed ? 0.93 * THREE.MathUtils.smootherstep(r, 0, 1) + 0.07 * r : 1 - (1 - r) ** 2.2;
       this.between(from, back, { hips: ramp(t, 0, 0.2) ** 0.8, chest: k, arm: k, axe: THREE.MathUtils.smootherstep(t, 0.02, STRIKE) });
       // A dip first, to push up from.
       this.now.crouch += Math.sin(Math.PI * ramp(t, 0, 0.17)) * 0.11;
@@ -335,16 +524,16 @@ export class Chop {
         this.between(back, bite, {
           hips: Math.sin((ramp(t, STRIKE - 0.03, CONTACT - 0.04) * Math.PI) / 2),
           chest: THREE.MathUtils.smoothstep(t, STRIKE - 0.02, CONTACT - 0.01),
-          arm: go(STRIKE, 1.7),
-          axe: go(STRIKE + 0.03, 2.5),
+          arm: go(STRIKE, pace.arm),
+          axe: go(STRIKE + 0.03, pace.axe),
         });
       } else if (this.bites) {
         // Stopped dead in the wood while the body still settles onto it, then levered out and drawn back.
         const settle = Math.exp(-(t - CONTACT) * 26);
-        const out = THREE.MathUtils.smoothstep(t, 0.52, 0.78);
+        const out = THREE.MathUtils.smoothstep(t, pace.out[0], pace.out[1]);
         this.between(bite, back, { hips: out * 0.5, chest: out * 0.55, arm: out * 0.5, axe: out * 0.42 });
         this.now.crouch += (1 - settle) * 0.05 * (1 - out);
-        this.now.axe += Math.sin((t - CONTACT) * 230) * settle * 3 - Math.sin(ramp(t, 0.49, 0.58) * Math.PI) * 9;
+        this.now.axe += Math.sin((t - CONTACT) * 230) * settle * 3 - Math.sin(ramp(t, pace.out[0] - 0.03, pace.out[0] + 0.06) * Math.PI) * 9;
       } else {
         // Nothing in the way: the weight of it carries the arm on round and the body after it.
         const on = 1 - (1 - ramp(t, CONTACT, 0.6)) ** 2.4;
@@ -354,7 +543,7 @@ export class Chop {
       this.place(this.now, position);
       at.hand.copy(this.placed.hand);
       at.turn.copy(this.placed.turn);
-      const landing = t < CONTACT ? THREE.MathUtils.smoothstep(t, STRIKE, CONTACT) : 1 - THREE.MathUtils.smoothstep(t, 0.52, 0.78);
+      const landing = t < CONTACT ? THREE.MathUtils.smoothstep(t, STRIKE, CONTACT) : 1 - THREE.MathUtils.smoothstep(t, pace.out[0], pace.out[1]);
       at.hand.addScaledVector(this.shift, landing);
       if (t < CONTACT) at.hand.addScaledVector(this.right, WIDE * (1 - THREE.MathUtils.smoothstep(t, STRIKE, CONTACT - 0.01)));
     }
@@ -365,7 +554,8 @@ export class Chop {
       const k = THREE.MathUtils.smoothstep(t, start, start + 0.16);
       const far = this.feetFrom[side].distanceTo(this.feetTo[side]);
       this.feet[side].lerpVectors(this.feetFrom[side], this.feetTo[side], k);
-      this.feet[side].y += Math.sin(Math.PI * k) * Math.min(0.07, far * 0.4);
+      // (Aimed: a real step, the foot clear of the ground. Lifted 2 to 4 cm over a 20 cm step, it read as a foot sliding.)
+      this.feet[side].y += Math.sin(Math.PI * k) * (this.aimed && far > 0.03 ? Math.min(0.13, 0.05 + far * 0.5) : Math.min(0.07, far * 0.4));
     }
     this.follow(dt, t);
     const { body } = this;
@@ -428,10 +618,17 @@ export class Chop {
     this.grip.invert().multiply(_q).premultiply(this.at.turn);
     hand.worldToLocal(held.getWorldPosition(this.gripAt));
     const { left, body } = this;
+    // An aimed stroke lands the edge itself, exactly (ReachSpec.exact): the body is already where it must be for it.
+    let rightAt = this.at.hand;
+    if (this.aimed) {
+      held.getWorldScale(_z);
+      rightAt = _aimAt.copy(this.at.hand).add(_x.copy(CUT_EDGE).multiply(_z).applyQuaternion(this.at.turn));
+      hand.worldToLocal(held.localToWorld(this.gripAt.copy(CUT_EDGE)));
+    }
     this.leftAt.copy(position).addScaledVector(this.right, left.x).addScaledVector(this.fwd, left.z + body.hips);
     this.leftAt.y += left.y - body.crouch * CROUCH_DROP;
     return [
-      { hand: 'right', target: this.at.hand, weight, grip: this.grip, at: this.gripAt, follow: false },
+      { hand: 'right', target: rightAt, weight, grip: this.grip, at: this.gripAt, follow: false, exact: this.aimed !== null },
       { hand: 'left', target: this.leftAt, weight: weight * 0.85, follow: false },
     ];
   }
@@ -442,6 +639,8 @@ const _a = new THREE.Vector3();
 const _b = new THREE.Vector3();
 const _c = new THREE.Vector3();
 const _w = new THREE.Vector2();
+const _w3 = new THREE.Vector3();
+const _aimAt = new THREE.Vector3();
 const _v = new THREE.Vector3();
 const _x = new THREE.Vector3();
 const _y = new THREE.Vector3();
