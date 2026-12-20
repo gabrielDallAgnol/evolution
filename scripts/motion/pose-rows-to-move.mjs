@@ -126,6 +126,51 @@ let cameRows = rows, cameAt = null;
     }
     console.log(`lunge ${lunge}: the hips up to ${(most / 100 * scale).toFixed(1)} cm higher`);
   }
+  const turnV = (q, v) => { const [x, y, z, w] = q, [a, b, c] = v; const tx = 2 * (y * c - z * b), ty = 2 * (z * a - x * c), tz = 2 * (x * b - y * a); return [a + w * tx + y * tz - z * ty, b + w * ty + z * tx - x * tz, c + w * tz + x * ty - y * tx]; };
+  // `upright=0.3`: the trunk brought that share of the way back to upright: each of the hips, back, chest, neck, head
+  // and collarbones has its own up-and-down line turned that share of the way to straight up, keeping its turn about
+  // that line. For a strike that leans further forward than wanted; the arms and legs are left as they are.
+  const upright = +(opt.upright ?? 0);
+  if (upright) for (const row of rows) for (const j of ['hips', 'spine', 'chest', 'neck', 'head', 'clavicle-L', 'clavicle-R']) {
+    const q = Q(row, j);
+    put(row, j, unit(mul(slerp([0, 0, 0, 1], arc(turnV(q, [0, 1, 0]), [0, 1, 0]), upright), q)));
+  }
+  // `backleg=0.5`: a foot behind his hips goes only that share as far behind them. The foot's place is worked out
+  // from the thigh and shin (two equal lengths), its distance behind the hips (the way they face) is cut to that
+  // share at the same height and the same distance to the side, and thigh and shin are solved to it with the knee
+  // bending the way it did. A foot ahead of the hips is left alone. (Turning the leg's bones less would stand the leg
+  // up straighter and push the foot into the ground: the foot is moved and the knee bends for it.)
+  const backleg = +(opt.backleg ?? 1);
+  if (backleg < 1) for (const row of rows) {
+    // (The way his hips face, flat on the ground: read from where their front points, not from their turn about
+    // upright, which is far out when they are tipped well forward, as in a deep lunge.)
+    const f3 = turnV(Q(row, 'hips'), [0, 0, 1]), fl = Math.hypot(f3[0], f3[2]) || 1, fwd = [f3[0] / fl, 0, f3[2] / fl];
+    for (const sd of ['L', 'R']) {
+      const side = sd === 'L' ? 'Left' : 'Right';
+      const d1 = turnV(Q(row, 'hip-' + sd), ZERO[side + 'UpLeg']), d2 = turnV(Q(row, 'knee-' + sd), ZERO[side + 'Leg']);
+      const n1 = Math.hypot(...d1), n2 = Math.hypot(...d2), u1 = d1.map((v) => v / n1), u2 = d2.map((v) => v / n2);
+      const foot = u1.map((v, k) => 0.5 * (v + u2[k]));
+      const behind = -(foot[0] * fwd[0] + foot[2] * fwd[2]);
+      if (behind <= 0) continue;
+      const to = foot.map((v, k) => v + fwd[k] * behind * (1 - backleg));
+      const L = Math.min(0.999, Math.hypot(...to)), t = to.map((v) => v / Math.hypot(...to));
+      // The knee's side of the line from hip to foot, as it was.
+      const along = u1[0] * t[0] + u1[1] * t[1] + u1[2] * t[2];
+      let pole = u1.map((v, k) => v - t[k] * along); const pl = Math.hypot(...pole);
+      pole = pl > 1e-4 ? pole.map((v) => v / pl) : fwd;
+      const sin = Math.sqrt(1 - L * L);
+      // (The knee no lower than it was: with the foot nearer, a knee bending the way it did goes down, and in a deep
+      // lunge into the ground. The knee's side is turned toward straight up, as little as keeps its height.)
+      const upAlong = t[1]; let upPole = [-t[0] * upAlong, 1 - t[1] * upAlong, -t[2] * upAlong]; const ul = Math.hypot(...upPole);
+      if (ul > 1e-4) {
+        upPole = upPole.map((v) => v / ul);
+        for (let step = 0; step <= 10 && t[1] * L + pole[1] * sin < u1[1] - 1e-4; step++) { const mixed = pole.map((v, k) => v * (1 - 0.1) + upPole[k] * 0.1), ml = Math.hypot(...mixed) || 1; pole = mixed.map((v) => v / ml); }
+      }
+      const e1 = t.map((v, k) => v * L + pole[k] * sin), e2raw = t.map((v, k) => v * L - 0.5 * e1[k]), e2n = Math.hypot(...e2raw), e2 = e2raw.map((v) => v / e2n);
+      put(row, 'hip-' + sd, unit(mul(arc(u1, e1), Q(row, 'hip-' + sd))));
+      put(row, 'knee-' + sd, unit(mul(arc(u2, e2), Q(row, 'knee-' + sd))));
+    }
+  }
   if (cap) {
     const deg = (a, b) => (2 * Math.acos(Math.min(1, Math.abs(a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3]))) * 180) / Math.PI;
     // Each step's length: as it was, or as long as its fastest joint needs under the cap. (The first step too: a
@@ -191,6 +236,18 @@ if (+(opt.trim ?? 0) > 0) {
   move.frames.splice(Math.max(2, move.frames.length - Math.round(+opt.trim * fps)));
   move.duration = (move.frames.length - 1) / fps;
   if (move.free !== undefined) move.free = +Math.min(move.free, move.duration * 0.9).toFixed(3);
+}
+// `ending=0.3,2`: the last 0.3 s is drawn out, he going slower and slower through it until at its very end he is
+// going at half his speed (one over the second number). For a strike cut off in mid-swing by `trim`, which otherwise
+// stops dead at full speed. Frames are blended (each bone's turn the short way round).
+if (opt.ending) {
+  const [tail, by] = opt.ending.split(',').map(Number), F = move.frames, D = (F.length - 1) / fps, out = [];
+  const at = (pos) => { const f = Math.min(F.length - 1.0001, pos * fps), i = Math.floor(f), u = f - i, a = F[i], b = F[i + 1], row = a.slice(); for (let k = 0; k < 3; k++) row[k] = a[k] + (b[k] - a[k]) * u; for (let k = 3; k < a.length; k += 4) { const x = a.slice(k, k + 4), y = b.slice(k, k + 4), sg = x[0] * y[0] + x[1] * y[1] + x[2] * y[2] + x[3] * y[3] < 0 ? -1 : 1; unit(x.map((v, j) => v * (1 - u) + sg * y[j] * u)).forEach((v, j) => { row[k + j] = +v.toFixed(5); }); } return row; };
+  for (let pos = 0; pos < D - 1e-6; ) { out.push(at(pos)); const through = Math.max(0, (pos - (D - tail)) / tail); pos += (1 - (1 - 1 / by) * through) / fps; }
+  out.push(at(D));
+  if (move.contact !== undefined && move.contact > D - tail) move.contact = +Math.min((out.length - 1) / fps, move.contact + (out.length - F.length) / fps * ((move.contact - (D - tail)) / tail)).toFixed(3);
+  move.frames = out;
+  move.duration = (out.length - 1) / fps;
 }
 if (+(opt.slow ?? 1) !== 1) {
   move.fps = +(fps / +opt.slow).toFixed(4);

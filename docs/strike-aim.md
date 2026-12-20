@@ -375,3 +375,42 @@ slow them down 15%". `pose-rows-to-move.mjs ... trim=0.2 slow=1.15` (the frames 
 so nothing is blended): the strikes are 0.61 and 1.57 s. The press check after it: one, two and three presses give
 one, two and two strikes; a roll takes over 52% through. Two of its cases ended early (a strike of 0.17 s; a dash
 that never began): the slime hits back and ends them, which the check does not tell apart from a fault.
+
+### Fine adjustments to Bennett's two strikes (the owner, 21 December 2026)
+
+"The first strike can slow a bit on its final part; on both, the lean a bit less forward; the back leg a bit less
+back, like half way." Made with
+`timed=1 cap=22 upright=0.3 backleg=0.5 trim=0.2 [ending=0.3,2.5 for the first] slow=1.15`, then `ground-legs.js`.
+Measured on the stage (`"?stage&moves=genshin main strike 1,genshin main strike 2" run=scripts/runs/strike-shape.js`):
+
+| | Strike 1, before and now | Strike 2, before and now |
+|---|---|---|
+| Chest leans forward at the most | 30°, 19° | 57°, 38° |
+| Back foot behind the hip joint while held | about 34 cm, 18 | about 50 cm, 26 |
+| Hand through its last quarter second | 7 to 11 m/s, ending at 9; now 7 falling to 5, ending at 1.3 | as it was |
+| Length | 0.61 s, 0.80 s | 1.57 s, 1.57 s |
+
+- **`ending=tail,by`**: the last `tail` seconds drawn out, slower and slower, to one over `by` of his speed at the
+  very end. The first strike had been cut off in mid-swing by `trim` and stopped dead at 9 to 11 m/s.
+- **`upright=share`**: each of the hips, back, chest, neck, head and collarbones has its own up-and-down line turned
+  that share of the way to straight up, keeping its turn about that line.
+- **`backleg=share`**: a foot behind his hips goes that share as far behind, at the same height and to the same side,
+  thigh and shin solved to it with the knee no lower than it was. Two things got wrong first: the way his hips face
+  was read from their turn about upright, which is far out when they are tipped well forward (it is read from where
+  their front points, flattened); and the knee, bending the way it did with the foot nearer, went into the ground.
+- **`scripts/runs/ground-legs.js` in place of `ground-lift.js` for these.** His feet floated: in the second strike
+  his back foot, up on its toes in the lunge, would be 20 cm under the ground on his longer legs, and lifting the
+  whole body by the lowest point left him 6 to 21 cm in the air for the whole move (he began it 18 cm up). Each foot
+  that would be under is now raised and its knee bends, and the body stays where the move has it: his lowest foot
+  joint rides 1.5 to 5.5 cm up (standing: 2.5 to 3.6), nothing is under, and his hips go as low as the move means
+  (46 cm in the second, where the lifted one read 63).
+
+In play: bones 0.07 degrees from the move, clips left in the mixer none; two presses at a slime give strikes at 0.07
+and 0.75 s. Seen as 40 stills from his side and 40 from the front. Not seen moving.
+
+**The back-leg change taken out (the owner, 21 December 2026: "you basically broke the leg").** Both strikes are made
+again without `backleg=`; the lean, the first strike's ending and `ground-legs.js` are kept. `backleg=` stays in the
+converter but is used by nothing: bringing a trailing foot half way in with the knee solved to it bent the leg in a
+way that read as broken in play, which no number here caught (the knees' bend stayed between 6 and 90 degrees). A
+lunge's back leg is better left as recorded. As they are now: the back foot rides on its toes on the ground, the
+knees bend 6 to 90 degrees, a foot that would be 8 and 14 cm under is raised and nothing is under the ground.
