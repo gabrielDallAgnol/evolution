@@ -998,6 +998,7 @@ export function startGame(options: { awake?: boolean } = {}): void {
     modes,
     alone,
     hero: body,
+    heroModel: () => glb?.root ?? null,
     say: (text, seconds = 5) => (news = { text, time: seconds }),
   };
   const features = makeFeatures(FEATURES, world);

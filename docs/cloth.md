@@ -7,6 +7,32 @@ optimizer from NVIDIA and Dalian University of Technology, in WebGPU compute sha
 from git, pinned to commit `682ba9a`, and ships as TypeScript (hence `@webgpu/types` and `src/webgpu.d.ts`). It needs
 three.js 0.160 or later; the game has 0.187.
 
+## The cape in the game: `?cape` (20 December 2026)
+
+`src/game/hero/cape.ts`, a feature (one line in `featureList.ts`), made only with `?cape` in the address. A cape
+curved round his back, its top row pinned to his `Spine2` bone; his body without arms and hands as the collider, and
+the ground. Made again where he is when he is put somewhere else (a jump of more than 1.5 m), and on a new body when
+his outfit changes it. Without WebGPU it hangs still from the bone and the place line says so. To give it the hero's
+model, `World` gained `heroModel()` (to read, never to move).
+
+`&capeinfo` puts a line of numbers at the foot of the screen; `&capeacross=`, `&capedown=`, `&capedt=` (substeps a
+second) and `&capeiter=` change it. Defaults: 18 × 24 (864 triangles) on a computer, 14 × 20 (560) on light
+quality, 120 substeps a second and 10 iterations. `npm run play -- "?fair&cape" run=scripts/runs/cape.js` stands,
+walks, runs and stops him in real time and says the cloth's speed.
+
+In the whole game on the M1 the scene's drawing shares the chip with the cloth:
+
+| Quality | Cape | Step | Cloth speed |
+|---|---|---|---|
+| full | 1,320 tris, 150/s, 15 it | 82–262 ms | 47–82% (two runs) |
+| full | 864 tris, 120/s, 10 it | 96–130 ms | 68–72% |
+| light | 384 tris, 90/s, 8 it | 9–10 ms | 100% |
+| light | 864 tris, 120/s, 10 it | 14–17 ms | 100% |
+| light | 1,320 tris, 150/s, 15 it | 27–28 ms | 99–100% |
+
+So at full quality on this machine it does not keep up with time and the cape lags as he runs; on light quality it
+has room. A phone has not been measured yet.
+
 ## Running it
 
 | Address | What |
