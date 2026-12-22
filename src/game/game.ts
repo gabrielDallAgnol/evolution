@@ -63,6 +63,7 @@ import { RainMap } from './world/rainMap';
 import { markSkin, STUFF, Wetness, type Stuff } from './world/wetness';
 import { Chop, CHOP_SECONDS, CONTACT, CUT_EDGE, FREE, STRIKE } from './hero/chop';
 import { StrikeAim, type StrikeTarget } from './hero/strikeAim';
+import { StrikePlant } from './hero/strikePlant';
 import { createHouse, forgetHouse, LADDER, type Site } from './home/house';
 import { createBookScreen } from './home/book';
 import type { Critter, Herd } from './creatures/herd';
@@ -93,7 +94,19 @@ const TURN_SPEED = 13;
  * 0.36). Slowed more he skidded less, and his feet slid back under him: the recording's own feet want 5 to 6 m/s as
  * they come down (docs/hero-moves.md).
  */
-const rollSpeed = (time01: number) => 6.6 - 1.6 * THREE.MathUtils.smoothstep(time01, 0.3, 0.8) - 1.5 * THREE.MathUtils.smoothstep(time01, 0.78, 1);
+const ROLL_TOP = 6.6;
+/**
+ * He gathers that speed over the first tenth of it (0.06 s), from the speed he had (`from`), and makes the ground lost up
+ * over the next third, so that a roll goes as far as it did: given all of it in one frame, every part of him at a walk
+ * jumped 9 cm.
+ */
+const ROLL_GATHERS = 0.1;
+const ROLL_REPAYS = 0.35;
+const rollSpeed = (time01: number, from: number) => {
+  const lost = 1 - THREE.MathUtils.smoothstep(time01, 0, ROLL_GATHERS);
+  const repaid = ((Math.PI * ROLL_GATHERS) / (4 * ROLL_REPAYS)) * Math.sin(Math.PI * THREE.MathUtils.clamp((time01 - ROLL_GATHERS) / ROLL_REPAYS, 0, 1));
+  return ROLL_TOP + (ROLL_TOP - from) * (repaid - lost) - 1.6 * THREE.MathUtils.smoothstep(time01, 0.3, 0.8) - 1.5 * THREE.MathUtils.smoothstep(time01, 0.78, 1);
+};
 /** Blows miss him for this long from the start of a roll, however long the roll is shown for. */
 const ROLL_DODGES = 0.52;
 /** When in the roll his shoulders come down on the ground, 0..1. */
@@ -530,34 +543,11 @@ export function startGame(options: { awake?: boolean } = {}): void {
   /** A way to move was asked for last frame, and one was newly asked for during the strike now on. */
   let moveWanted = false;
   let moveTapped = false;
-  /**
-   * His feet held where they stand through a recorded strike at nothing. The recordings were made in place (the game
-   * moved him), so with no step into the strike their feet drifted 20 to 35 cm each over the ground. Each foot is kept
-   * where and how it stood when the strike began, all through it; the legs bend for whatever the hips do. (Kept only from a fifth
-   * of the way in, once the recording had stepped into its own wide stance, a single strike still slid 34 to 38 cm:
-   * the step out to that stance and back from it is itself a shuffle along the ground.)
-   */
-  const strikePlant = { left: new THREE.Vector3(), right: new THREE.Vector3(), weight: 0, set: false, turns: { left: new THREE.Quaternion(), right: new THREE.Quaternion() } };
+  /** His feet through a recorded strike at nothing (hero/strikePlant.ts). */
+  const strikePlant = new StrikePlant((x, z) => groundUnderHero(x, z));
   const plantedFeet = (dt: number) => {
-    const striking = controller.state === 'attack' && !chopSwing && !swing?.at && !triedStrikes[controller.comboStep % 3] && !!animator;
-    if (!striking) {
-      // Let go over a quarter of a second once the strike is over, as his standing comes back under him. (Let go
-      // inside the strike's last tenth, the feet flew out to the recording's wide stance and back.)
-      strikePlant.set = false;
-      strikePlant.weight = Math.max(0, strikePlant.weight - dt / 0.25);
-      if (moveWanted || controller.state === 'dodge' || controller.state === 'hit' || Math.hypot(body.vx, body.vz) > 0.3) strikePlant.weight = 0;
-      return strikePlant.weight > 0.01 ? strikePlant : undefined;
-    }
-    if (!strikePlant.set) {
-      if (strikePlant.weight < 0.5)
-        for (const side of ['left', 'right'] as const) {
-          animator!.anklePoint(side, strikePlant[side]);
-          animator!.footTurn(side, strikePlant.turns[side]);
-        }
-      strikePlant.set = true;
-    }
-    strikePlant.weight = 1;
-    return strikePlant;
+    if (animator && controller.state === 'attack' && !chopSwing && !swing?.at && !triedStrikes[controller.comboStep % 3]) return strikePlant.hold(animator, dt, controller.pos, controller.vel, heroYaw);
+    return strikePlant.release();
   };
   const _aimStands = new THREE.Vector3();
   /** `?aim=0`: his strikes as recorded, aimed at nothing. */
@@ -1067,6 +1057,8 @@ export function startGame(options: { awake?: boolean } = {}): void {
   /** Unit direction the hero faces on the floor plane (x, z). Starts facing the house. */
   const facing = new THREE.Vector2(-0.8, -0.6);
   const rollDir = new THREE.Vector2(1, 0);
+  /** How fast he was already going that way when the roll began, in m/s. */
+  let rollFrom = 0;
   /** Drawn height: follows the body but eases, so stairs read as a slope rather than a judder. */
   let drawY = body.y;
 
@@ -3103,9 +3095,8 @@ export function startGame(options: { awake?: boolean } = {}): void {
     const steppingOut = before === 'attack' && wantsToMove && bufAttack <= 0 && bufRoll <= 0 && (controller.time > 0.7 || (moveTapped && controller.time > swingFreeNow));
     if (steppingOut) {
       controller.setState('walk', true, 0.12);
-      // (And his feet are let go at once: held to where the strike had them while he walked off, his legs crossed.)
+      // (And his feet are let go at once, here and by the animator: held to where the strike had them, his legs crossed.)
       chop?.end(true);
-      strikePlant.weight = 0;
       moveTapped = false;
     }
     // Out of a roll or a stagger on foot, with a way held, once his feet are under him (OUT).
@@ -3509,6 +3500,7 @@ export function startGame(options: { awake?: boolean } = {}): void {
       // Roll where the stick points, or the way the hero faces.
       if (moving) rollDir.copy(move).normalize();
       else rollDir.copy(facing);
+      rollFrom = THREE.MathUtils.clamp(body.vx * rollDir.x + body.vz * rollDir.y, 0, ROLL_TOP);
       facing.copy(rollDir);
       controller.setState('dodge', true, 0.05);
       audio.roll();
@@ -3671,7 +3663,7 @@ export function startGame(options: { awake?: boolean } = {}): void {
         body.vz = (dz / far) * speed;
       }
     } else if (state === 'dodge') {
-      const speed = rollSpeed(controller.time);
+      const speed = rollSpeed(controller.time, rollFrom);
       body.vx = rollDir.x * speed;
       body.vz = rollDir.y * speed;
       if (!rollLanded && controller.time >= ROLL_LANDS) {

@@ -196,6 +196,48 @@ export class Limb {
     readonly end: THREE.Object3D
   ) {}
 
+  /** Which way the middle joint is out from the line between the two ends, as a unit vector (left as it was for a straight limb). */
+  bentToward(out: THREE.Vector3): THREE.Vector3 {
+    this.root.getWorldPosition(_a);
+    _ac.subVectors(this.end.getWorldPosition(_c), _a);
+    _ab.subVectors(this.mid.getWorldPosition(_b), _a);
+    _ab.addScaledVector(_ac, -_ab.dot(_ac) / Math.max(_ac.lengthSq(), 1e-8));
+    if (_ab.lengthSq() > 1e-6) out.copy(_ab).normalize();
+    return out;
+  }
+
+  /**
+   * The end put on `target` (or as near as the limb goes) with the middle joint out toward `way`, whichever way it was
+   * bent before: for a limb all but straight, whose own bend says nothing of which way it should go. Each bone is swung
+   * there without being turned about its own length; the end is left turned as `turn`, in the world.
+   */
+  place(target: THREE.Vector3, way: THREE.Vector3, turn: THREE.Quaternion): void {
+    const { root, mid, end } = this;
+    // (Again, for what is left: his hips are scaled, so a thigh is not quite as long one way as another, and a turn in the
+    // world not quite what it says. Once over missed by up to 2 cm.)
+    for (let round = 0; round < 3; round++) {
+      root.getWorldPosition(_a);
+      mid.getWorldPosition(_b);
+      end.getWorldPosition(_c);
+      const upper = _ab.subVectors(_b, _a).length();
+      const lower = _cb.subVectors(_c, _b).length();
+      _at.subVectors(target, _a);
+      const far = THREE.MathUtils.clamp(_at.length(), Math.abs(upper - lower) + 0.02, (upper + lower) * 0.999);
+      _at.normalize();
+      const along = (upper * upper - lower * lower + far * far) / (2 * far);
+      _ac.copy(way).addScaledVector(_at, -way.dot(_at)).normalize();
+      // Where the joint goes, from the root; then the end from there.
+      _axis0.copy(_at).multiplyScalar(along).addScaledVector(_ac, Math.sqrt(Math.max(0, upper * upper - along * along)));
+      _axis1.copy(_at).multiplyScalar(far).add(_a);
+      rotateBoneWorld(root, _q.setFromUnitVectors(_ab.normalize(), _axis0.normalize()));
+      mid.getWorldPosition(_b);
+      _cb.subVectors(end.getWorldPosition(_c), _b).normalize();
+      rotateBoneWorld(mid, _q.setFromUnitVectors(_cb, _axis1.sub(_b).normalize()));
+      if (end.getWorldPosition(_c).distanceToSquared(target) < 1e-7) break;
+    }
+    setBoneWorldQuaternion(end, turn);
+  }
+
   /**
    * Move the end toward `target` by `weight` (0..1). With `keepEndRotation` the end bone keeps
    * the world orientation the animation gave it (a foot stays flat, a hand keeps its grip angle).

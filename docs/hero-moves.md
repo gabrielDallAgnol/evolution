@@ -460,6 +460,17 @@ section is what was done about them. The run is not the same twice at one place:
 goes walk, run, walk, run in some runs and a hand moves 10 cm in a frame, by any way of joining. Nobody has looked at
 the new joins in play yet: an agent cannot see motion, and the owner should try `?joins=crossfade` beside it.
 
+**Added on 22 December 2026.** Three things a join now does (numbers and what else was tried: "Into a roll, into a
+strike" in [gait-reference.md](gait-reference.md)):
+
+- **A part going away from where it is wanted keeps its speed**, slows and comes back, at most 17° further off (`CARRY`).
+  It was stopped dead in that frame. The hips are not carried so: it helped no kink, and took him 4 cm into the ground as
+  he got up.
+- **Some bones may be given longer than the rest** (`linger`): the legs into a roll, 0.13 s to the body's 0.1; the arms out
+  of a stroke he rolls from, 0.24. The legs were at 0.17 first, with smaller kinks (worst 14 cm against 16), and he hung
+  8 to 12 cm off the ground for two frames in the roll: `hurt-ground.js` showed it, no check of the feet did.
+- **What moves a bone after the join says so** (`note`), so that the next join goes on from what was seen.
+
 ## Struck, thrown and rolling (22 December 2026)
 
 Everything here is measured by `scripts/runs/hurt-felt.js` (presses, sides, jolts, a faint) and `hurt-ground.js` (how

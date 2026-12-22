@@ -61,6 +61,8 @@ const JOINS: Joins = ((): Joins => {
 const INERTIAL = JOINS === 'inertial';
 /** A join by inertia takes this many times as long as the cross-fade it stands in for. */
 const INERTIA_SECONDS = 1;
+/** Into a roll the legs take longer than the rest (0.1 s): in mid-stride a thigh may be 60 degrees from where the roll has it. */
+const LEGS_INTO_ROLL = 0.13;
 /** A weight that goes evenly from 0 to 1, as the share of the pose it stands for. */
 const share = JOINS === 'eased' ? (w: number) => w * w * (3 - 2 * w) : (w: number) => w;
 /**
@@ -137,6 +139,9 @@ const FOOT_STEP_SECONDS = 0.16;
 const FOOT_TWIST = 0.7;
 /** The furthest a held foot is ever shown turned from under him, in radians. */
 const FOOT_TWIST_MOST = 0.95;
+/** How high the heel is lifted as a foot goes round on its ball (metres), and the tip of the foot that keeps the ball down (radians). */
+const HEEL_UP = 0.03;
+const HEEL_TIP = 0.22;
 /** A foot the clips carry this many times faster than he goes is being swung forward, wherever its height. */
 const SWUNG = 1.5;
 /** How high the toes are kept over their standing height as the foot swings past, in metres. */
@@ -326,8 +331,8 @@ export interface AnimatorFrame {
    * recording's (nothing is laid over it). Without it, `fall` tips him over backward about his heels.
    */
   down?: { clip: 'knockdown' | 'get_up'; time01: number } | null;
-  /** Where each ankle goes, in the world, when the feet are on something other than the ground (a ladder). */
-  feet?: { left: THREE.Vector3; right: THREE.Vector3; weight: number; turns?: { left: THREE.Quaternion; right: THREE.Quaternion } };
+  /** Where each ankle goes, in the world, when the feet are on something other than the ground (a ladder), or held to it by what he does. With `holds` (`set` when they stand there, `coming` on their way), his own hold on the ground has them from there afterwards. */
+  feet?: { left: THREE.Vector3; right: THREE.Vector3; weight: number; holds?: 'set' | 'coming'; turns?: { left: THREE.Quaternion; right: THREE.Quaternion } };
   /** With `feet`: how far the hips are moved over them, in the world. */
   hipShift?: THREE.Vector3;
   /**
@@ -388,6 +393,10 @@ interface FootHold {
   twistFrom: number;
   /** Raised by this much, eased, so that a foot on its way past does not brush the ground. */
   lift: number;
+  /** How much it is up on its ball, going round on it, 0..1. */
+  spin: number;
+  /** Given to this hold by a strike (`feet.holds`), last frame. */
+  handed: boolean;
   /** Where the clips had the foot last frame, to know how fast they are carrying it. */
   raw: THREE.Vector3;
 }
@@ -401,6 +410,8 @@ const footHold = (): FootHold => ({
   from: new THREE.Vector3(),
   twistFrom: 0,
   lift: 0,
+  spin: 0,
+  handed: false,
   raw: new THREE.Vector3(),
 });
 
@@ -647,6 +658,8 @@ export class HeroAnimator {
   private footRestY = 0.08;
   /** The same for the joint at the root of the toes. */
   private toeRestY = 0.025;
+  /** How each foot is turned standing flat, for someone facing down +z. */
+  private flatFeet: THREE.Quaternion[] = [];
   /** Each foot's hold on the ground while he stands, walks and runs (`holdFoot`). */
   private footLock: FootHold[] = [footHold(), footHold()];
   /** Where the clips have each foot this frame, and the ground under it (`placeFeet`). */
@@ -685,6 +698,9 @@ export class HeroAnimator {
         const toes = this.legs.flatMap(({ toe }) => (toe ? [toe.getWorldPosition(new THREE.Vector3()).y] : []));
         const head = bone('Head');
         if (head) this.faceAhead.applyQuaternion(head.getWorldQuaternion(new THREE.Quaternion()).invert());
+        for (const { foot, limb } of this.legs) this.legBones.add(limb.root).add(limb.mid).add(foot);
+        const facing = this.glb.root.getWorldQuaternion(new THREE.Quaternion()).invert();
+        this.flatFeet = this.legs.map(({ foot }) => foot.getWorldQuaternion(new THREE.Quaternion()).premultiply(facing));
         if (toes.length) this.toeRestY = toes.reduce((sum, y) => sum + y, 0) / toes.length;
       }
       for (const side of ['Left', 'Right'] as const) {
@@ -1127,7 +1143,9 @@ export class HeroAnimator {
     this.glb.root.updateMatrixWorld(true);
 
     const thrown = f.state === 'dodge' || f.state === 'hit' || f.fall > 0.05 || !!f.down;
-    this.placeFeet(f, thrown ? 0 : 1);
+    // (Struck and still on his feet, they hold the ground and step: a stagger slid each of them 90 to 115 cm over it.)
+    const reeling = f.state === 'hit' && f.fall <= 0.05 && !f.down;
+    this.placeFeet(f, thrown && !reeling ? 0 : 1);
     if (baked || plain) {
       this.life.drop(f);
       // A baked move's hands moved by what the game asks (ReachSpec.shift), the arm bent for it, the hand turned as the
@@ -1267,7 +1285,28 @@ export class HeroAnimator {
         this.reachWith(reach, f);
         again = true;
       }
-    if (again) this.glb.root.updateMatrixWorld(true);
+    if (again) {
+      this.glb.root.updateMatrixWorld(true);
+      this.inertia?.note(); // (what the next join goes on from)
+    }
+  }
+
+  private readonly legBones = new Set<THREE.Object3D>();
+  private armBones: Set<THREE.Object3D> | null = null;
+  /**
+   * What was holding the arms is dropped this frame, all at once: the join of this frame takes them on from where they
+   * are and as fast as they were going, over so many seconds (longer than the body is given). False when moves are not
+   * joined so (`?joins=`), and the arms must be given back some other way.
+   */
+  letArmsGo(seconds: number): boolean {
+    if (!this.inertia) return false;
+    if (!this.armBones) {
+      this.armBones = new Set();
+      for (const { collar, limb } of this.hands.values()) for (const bone of [collar, limb.root, limb.mid, limb.end]) if (bone) this.armBones.add(bone);
+    }
+    this.inertia.begin(seconds);
+    this.inertia.linger(this.armBones, seconds);
+    return true;
   }
 
   private wasBaked = false;
@@ -1282,8 +1321,57 @@ export class HeroAnimator {
   private join(dt: number): void {
     if (!this.inertia) return;
     // (Its bones' places in the world are read after this, by what hangs on him and by the checks.)
-    if (this.inertia.apply(dt)) this.glb.root.updateMatrixWorld(true);
+    this.legs.forEach(({ foot, limb }, i) => {
+      const pin = this.footPins[i];
+      if (!pin.on) return;
+      foot.getWorldQuaternion(pin.turn);
+      pin.thigh.copy(limb.root.quaternion);
+      pin.shin.copy(limb.mid.quaternion);
+      limb.bentToward(pin.knee);
+    });
+    const moved = this.inertia.apply(dt);
+    if (moved) this.glb.root.updateMatrixWorld(true);
+    // What is left of a join is laid over the turns of the bones, and carried a foot standing on the ground up to 15 cm
+    // about on it. Such a foot is put back: it may be as far from its place as it was when it was set down, less and less.
+    // The leg is then the one it had before the join, swung to there, the knee coming round to that leg's from where it
+    // was shown. (Bent from the joined leg, which passes through straight, the knee went backward and came round 17 cm in
+    // a frame as he struck from standing.)
+    // (With no join on as well: the lean and the breath, laid over after the feet were placed, move them by a centimetre or two.)
+    let again = false;
+    this.legs.forEach(({ foot, limb }, i) => {
+      const pin = this.footPins[i];
+      if (!pin.on) {
+        pin.out = Infinity;
+        foot.getWorldQuaternion(pin.shown);
+        limb.bentToward(pin.way);
+        return;
+      }
+      const out = _v.subVectors(foot.getWorldPosition(_v2), pin.at);
+      const far = out.length();
+      pin.out = Math.min(far, pin.out * Math.exp(-10 * dt));
+      pin.way.lerp(pin.knee, 1 - Math.exp(-15 * dt)).normalize();
+      // (And turned no further from how it is to stand than it was: held by the ankle alone, its toes still swung.)
+      foot.getWorldQuaternion(_q2);
+      const off = _q2.angleTo(pin.turn);
+      const left = pin.shown.angleTo(pin.turn) * Math.exp(-10 * dt);
+      if (off > left + 1e-4) _q2.slerp(pin.turn, 1 - left / off);
+      pin.shown.copy(_q2);
+      limb.root.quaternion.copy(pin.thigh);
+      limb.mid.quaternion.copy(pin.shin);
+      limb.root.updateWorldMatrix(false, true);
+      limb.place(_v2.copy(pin.at).addScaledVector(out, far > 1e-5 ? pin.out / far : 0), pin.way, _q2);
+      again = true;
+    });
+    if (again) {
+      this.glb.root.updateMatrixWorld(true);
+      this.inertia.note();
+    }
   }
+  /**
+   * Where a foot standing on the ground is to be, and how far from there the last frame showed it (`join`); and the leg
+   * as it is before a join is laid over it: its bones' turns, its knee's way out (`knee`), and the way the knee is shown.
+   */
+  private readonly footPins = [0, 1].map(() => ({ on: false, at: new THREE.Vector3(), out: Infinity, turn: new THREE.Quaternion(), shown: new THREE.Quaternion(), thigh: new THREE.Quaternion(), shin: new THREE.Quaternion(), knee: new THREE.Vector3(0, 0, 1), way: new THREE.Vector3(0, 0, 1) }));
 
   // ----- where the body is, how it leans, whether it has fallen -----
   private placeRoot(f: AnimatorFrame): void {
@@ -1347,7 +1435,10 @@ export class HeroAnimator {
       const target = name === current ? 1 : 0;
       let w = this.stateWeight.get(name)!;
       if (INERTIAL) {
-        if (w !== target) this.inertia?.begin((target ? FADE_IN[name] : FADE_OUT[name]) * INERTIA_SECONDS);
+        if (w !== target) {
+          this.inertia?.begin((target ? FADE_IN[name] : FADE_OUT[name]) * INERTIA_SECONDS);
+          if (target && name === 'roll') this.inertia?.linger(this.legBones, LEGS_INTO_ROLL);
+        }
         w = target;
       } else w = THREE.MathUtils.clamp(w + (Math.sign(target - w) * dt) / (target ? FADE_IN[name] : FADE_OUT[name]), 0, 1);
       this.stateWeight.set(name, w);
@@ -1518,6 +1609,7 @@ export class HeroAnimator {
 
   // ----- feet on the ground they are over, tilted to match slopes; knees bend for a crouch -----
   private placeFeet(f: AnimatorFrame, wanted: number): void {
+    this.footPins[0].on = this.footPins[1].on = false;
     // (A gait to be seen as made is not fitted to the ground at all: on a slope his feet are where the move has them.)
     if (this.plainGait) {
       this.footWeight = 0;
@@ -1558,6 +1650,20 @@ export class HeroAnimator {
           foot.getWorldQuaternion(_q2);
           setBoneWorldQuaternion(foot, _q2.slerp(i === 0 ? turns.left : turns.right, f.feet!.weight));
         });
+      this.legs.forEach(({ foot, toe }, i) => {
+        if (!f.feet!.holds || !toe) return;
+        const pin = this.footPins[i];
+        pin.at.copy(i === 0 ? f.feet!.left : f.feet!.right);
+        pin.on = f.feet!.holds === 'set';
+        // His own hold takes them from here when this is over, and steps them home one at a time.
+        const lock = this.footLock[i];
+        toe.getWorldPosition(_a);
+        lock.active = lock.handed = true;
+        lock.pos.copy(pin.at);
+        lock.heading = Math.atan2(_a.x - pin.at.x, _a.z - pin.at.z);
+        lock.off.set(0, 0, 0);
+        lock.twist = 0;
+      });
       return;
     }
 
@@ -1614,7 +1720,8 @@ export class HeroAnimator {
     const middle = this.hips.getWorldPosition(_v2);
     const ahead = _strideDir.set(Math.sin(f.yaw), 0, Math.cos(f.yaw));
     const teleported = this.frame > 1 && f.position.distanceToSquared(this.lastPos) > 0.25;
-    const canLock = !this.asBaked && !teleported && this.moveLower > 0.7 && (f.state === 'idle' || f.state === 'walk' || f.state === 'run') && f.fall < 0.05;
+    const reeling = f.state === 'hit' && !f.down;
+    const canLock = !this.asBaked && !teleported && (reeling || (this.moveLower > 0.7 && (f.state === 'idle' || f.state === 'walk' || f.state === 'run'))) && f.fall < 0.05;
     this.legs.forEach(({ foot, limb }, i) => {
       const t = targets[i];
       const rawY = t.position.y;
@@ -1629,7 +1736,7 @@ export class HeroAnimator {
       t.position.addScaledVector(left, narrow * (i === 0 ? 1 : -1));
       // Keep running and stepping soles from sinking under the floor.
       let lifted = false;
-      if (!this.asBaked && this.moveLower > 0.5) {
+      if (!this.asBaked && (this.moveLower > 0.5 || reeling)) {
         const minFootY = baseY + t.offset + this.footRestY - 0.004;
         if (t.position.y < minFootY) {
           t.position.y = minFootY;
@@ -1656,6 +1763,11 @@ export class HeroAnimator {
         limb.reach(t.position, this.footWeight);
       }
       if (Math.abs(lock.twist) > 0.002) rotateBoneWorld(foot, _q.setFromAxisAngle(UP, lock.twist * this.footWeight));
+      // (Going round on its ball: the heel is up, and the toes are tipped down to where they were.)
+      if (lock.spin > 0) rotateBoneWorld(foot, _q.setFromAxisAngle(_v3.set(Math.cos(lock.heading), 0, -Math.sin(lock.heading)), HEEL_TIP * lock.spin * this.footWeight));
+      const pin = this.footPins[i];
+      pin.on = canLock && lock.active && this.footWeight > 0.95;
+      pin.at.copy(t.position);
       if (t.sloped) {
         // Align foot sole gently toward the slope normal (clamped to avoid awkward ankle hyperextension).
         _q.setFromUnitVectors(UP, t.normal);
@@ -1684,33 +1796,49 @@ export class HeroAnimator {
     const { foot, toe } = this.legs[i];
     const dt = Math.max(f.dt, 1e-4);
     // How fast the clips are carrying the foot over the ground.
-    const raw = Math.hypot(t.position.x - lock.raw.x, t.position.z - lock.raw.z) / dt;
+    const byX = t.position.x - lock.raw.x;
+    const byZ = t.position.z - lock.raw.z;
+    const raw = Math.hypot(byX, byZ) / dt;
     lock.raw.copy(t.position);
     // (No hold is as long as a leg's stride: one that is was taken before he was moved some other way.)
-    if (lock.active && Math.hypot(lock.pos.x - t.position.x, lock.pos.z - t.position.z) > FOOT_LOST) this.letGo(lock, 0);
+    // (Not in the middle of a step: `pos` is then where it stood before, and is left behind.)
+    if (lock.active && lock.step < 0 && Math.hypot(lock.pos.x - t.position.x, lock.pos.z - t.position.z) > FOOT_LOST) this.letGo(lock, 0);
     if (!canLock) {
       this.letGo(lock, teleported ? 0 : Math.exp(-16 * f.dt));
       t.position.add(lock.off);
       return;
     }
+    // (Walking or running off from a strike, the feet are the walk's at once, and the join takes them there: held to where
+    // the strike had them they had to catch up, 8 cm of a frame's step.)
+    if (lock.handed && f.state !== 'hit' && f.velocity.length() > 0.3) this.letGo(lock, 0);
+    lock.handed = false;
     const other = this.footLock[1 - i];
     const near = aboveGround < FOOT_DOWN;
-    const resting = f.velocity.length() < 0.15 && this.turnRate < 3;
+    const reeling = f.state === 'hit';
+    const resting = !reeling && f.velocity.length() < 0.15 && this.turnRate < 3;
     // Which way the clips have the toes pointing, over the ground.
     let heading = f.yaw;
     let toeClear = 1;
+    let sole = 0; // from the ankle to the ball of the foot, over the ground
     if (toe) {
       toe.getWorldPosition(_a);
       foot.getWorldPosition(_b);
       // (Its height over the ankle, from where the ankle is to be: the hips may have been lowered since.)
       toeClear = t.position.y + _a.y - _b.y - f.position.y - t.offset - this.toeRestY;
       heading = Math.atan2(_a.x - _b.x, _a.z - _b.z);
+      sole = Math.hypot(_a.x - _b.x, _a.z - _b.z);
     }
     let lift = 0;
+    let spun = 0;
     if (lock.step >= 0) {
       lock.step += f.dt / FOOT_STEP_SECONDS;
       const s = Math.min(1, lock.step);
       const left = 1 - THREE.MathUtils.smoothstep(s, 0, 1);
+      // (A blow's recording throws a foot back 36 cm in two frames: the step takes that up over its own time.)
+      if (reeling) {
+        lock.from.x -= byX;
+        lock.from.z -= byZ;
+      }
       lock.off.copy(lock.from).multiplyScalar(left);
       lock.twist = lock.twistFrom * left;
       lift = Math.min(0.07, 0.35 * lock.from.length() + 0.05 * Math.abs(lock.twistFrom)) * Math.sin(Math.PI * s);
@@ -1723,9 +1851,19 @@ export class HeroAnimator {
         lock.twist = 0;
       }
     } else if (lock.active) {
+      // (No further than an ankle and a hip turn: a quick turn about, with the other foot in the air, takes it round.
+      // It goes round on its ball then, heel off the ground, as a foot does: turned about the ankle, the toes swept 16 cm
+      // over the ground.)
+      const asked = Math.atan2(Math.sin(lock.heading - heading), Math.cos(lock.heading - heading));
+      lock.twist = THREE.MathUtils.clamp(asked, -FOOT_TWIST_MOST, FOOT_TWIST_MOST);
+      if (asked !== lock.twist) {
+        const round = heading + lock.twist;
+        lock.pos.x += sole * (Math.sin(lock.heading) - Math.sin(round));
+        lock.pos.z += sole * (Math.cos(lock.heading) - Math.cos(round));
+        lock.heading = round;
+        spun = 1;
+      }
       lock.off.set(lock.pos.x - t.position.x, 0, lock.pos.z - t.position.z);
-      // (No further than an ankle and a hip turn: a quick turn about, with the other foot in the air, takes it round.)
-      lock.twist = THREE.MathUtils.clamp(Math.atan2(Math.sin(lock.heading - heading), Math.cos(lock.heading - heading)), -FOOT_TWIST_MOST, FOOT_TWIST_MOST);
       const far = lock.off.length();
       const round = Math.abs(lock.twist);
       // (Setting off, the clips swing it away while the standing pose still keeps it low: it goes with them then. Held
@@ -1734,7 +1872,7 @@ export class HeroAnimator {
       const swung = this.turnRate < 3 && pace > Math.max(0.3, this.speed) && raw > Math.max(0.8, SWUNG * pace);
       if (!near || swung) lock.active = false;
       else if (
-        (far > (this.speed < 0.6 ? FOOT_STRETCH.still : FOOT_STRETCH.moving) || round > FOOT_TWIST || (resting && (far > 0.03 || round > 0.12))) &&
+        (far > (this.speed < 0.6 && !reeling ? FOOT_STRETCH.still : FOOT_STRETCH.moving) || round > FOOT_TWIST || (resting && (far > 0.03 || round > 0.12))) &&
         (other.step < 0 || far > 0.4)
       ) {
         lock.step = 0;
@@ -1760,15 +1898,18 @@ export class HeroAnimator {
     }
     lock.lift = smooth(lock.lift, clear, 25, f.dt);
     if (lock.lift < 0.0005 && clear === 0) lock.lift = 0;
+    lock.spin = smooth(lock.spin, spun, 25, f.dt);
+    if (lock.spin < 0.01) lock.spin = 0;
     t.position.add(lock.off);
-    t.position.y += lift + lock.lift;
+    t.position.y += lift + lock.lift + HEEL_UP * lock.spin;
   }
 
   /** Something else has the foot: it holds the ground no longer, and this share of how far off it was shown is left. */
   private letGo(lock: FootHold, left: number): void {
-    lock.active = false;
+    lock.active = lock.handed = false;
     lock.step = -1;
     lock.lift = 0;
+    lock.spin *= left;
     lock.twist *= left;
     lock.off.multiplyScalar(left);
     if (lock.off.lengthSq() < 4e-6) lock.off.set(0, 0, 0);
@@ -2106,6 +2247,16 @@ export class HeroAnimator {
   footTurn(side: Hand, out: THREE.Quaternion): THREE.Quaternion | null {
     const leg = this.legs[side === 'left' ? 0 : 1];
     return leg ? leg.foot.getWorldQuaternion(out) : null;
+  }
+
+  /** How high an ankle is over the ground with the foot flat on it. */
+  get ankleHeight(): number {
+    return this.footRestY;
+  }
+
+  /** How a foot is turned, in the world, flat on the ground under someone facing `yaw`, toes a little out. */
+  flatFoot(side: Hand, yaw: number, out: THREE.Quaternion): THREE.Quaternion {
+    return out.setFromAxisAngle(UP, yaw + (side === 'left' ? 0.14 : -0.14)).multiply(this.flatFeet[side === 'left' ? 0 : 1] ?? _identityQ);
   }
 
   /** Where an ankle is now, in the world. */

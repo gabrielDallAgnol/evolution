@@ -289,9 +289,73 @@ What was tried and did not work: easing the animator's speed faster (30 a second
 body, which gave pops of 11 cm at a run's start; forgetting the holds when a strike takes the feet, which crossed his ankles
 (they are eased away under it instead).
 
-What is left: turning right about from standing still has one bad slide (20.5 cm). The body goes round in 0.22 s and one
-foot at a time cannot follow; the foot in hand is dragged past its 54°. Slowing the turn would mend it and would
-cost the quick answer to the key.
+What was left then, turning right about from standing still (20.5 cm), is mended below.
+
+## Into a roll, into a strike, turning about, and a stagger (22 December 2026)
+
+```bash
+npm run play -- "?fair&blind" run=scripts/runs/feet-acts.js size=160x100
+```
+
+plays a roll and a strike from 16 moments of the walk and the run, five turns from standing, and a stagger from each side
+(`&only=turn&pics=turn`, `&only=struck&pics=struck` with `size=300x300`: a sheet of stills of each).
+
+| | before | now |
+|---|---|---|
+| Turning on the spot, `check=moves`, worst slide | 20.1 cm | 2.3 cm |
+| Right about from standing: the most a toe slides in one go; both feet in all | 15.5; 22.1 | 8.7; 10.0 |
+| A quarter turn right, the same | 7.8; 14.9 | 4.9; 9.4 |
+| Run into a roll: a foot's kink, mean and worst of 16 | 14.1, 24.4 | 11.4, 15.8 |
+| Walk into a roll | 13.4, 20.1 | 11.4, 16.2 |
+| Run into a strike | 10.3, 14.3 | 6.9, 10.8 |
+| Walk into a strike | 3.6, 6.7 | 3.4, 7.5 |
+| Coming out of a roll to a run, worst of 8 (`gait-suite.js`) | 15.3 | 11.2 |
+| A stagger: each foot slides (four sides) | 91 to 115 cm | 1 to 8 |
+| The same: a foot's worst kink | 17 to 19 | 3 to 4 |
+
+How quickly he faces the new way is unchanged (0.33 s right about, 0.18 a quarter), and so is when a roll, a strike and
+every kept press begin.
+
+- **Turning, a foot goes round on its ball.** One foot is lifted round, as before, and the other could only be turned
+  54° under him: past that it was turned about its ankle, and the toes swept over the ground. Now the ball stays where it
+  is and the heel goes round it, 3 cm up, until the first foot is down and this one steps in its turn.
+- **A step in progress is not a lost hold.** The place a foot stood before its step was still being asked whether it was too
+  far off (0.7 m), and a foot half way through a step went the rest of it, 24 cm, in one frame. It was seen in 1 of 6
+  about turns at a walk, once the ball of the foot moved that place.
+- **A join carries the speed a part has, also away from where it is going** (`inertialBlend.ts`). It used to be
+  stopped dead: a foot in full swing as a roll began lost 24 cm of a frame's step at once. It goes on, slows and comes
+  back, 17° at the most. The legs are given 0.13 s into a roll, where the body has 0.1.
+- **A roll gathers its speed over 0.06 s** from the speed he had, and goes as far as it did (`rollSpeed`, game.ts): from a
+  walk every part of him jumped 9 cm in its first frame. About 7 of the foot's 11 cm into a roll from a walk is still that.
+- **Struck on the move, a foot stayed in the air.** The feet are held where they are through a strike at nothing, and from a
+  run that was 10 to 20 cm off the ground, for the whole of the strike. A foot in the air is now set down in 0.13 s, flat,
+  one ahead and one behind where he is stopping (`hero/strikePlant.ts`). No number had shown it: it was found by listing the
+  height of each ankle. After the strike his own hold takes the feet and steps them home, in place of a slide.
+- **Struck, his feet hold the ground.** The hold was off in a stagger: the recording throws one foot back 36 cm in two
+  frames, on the ground. It is a step now, as is the way home.
+- **A held foot is put back after the join** (`footPins`): what is left of a join is laid over the turns of the
+  bones, and moved a foot that stood still by up to 15 cm.
+
+Tried, and wrong: bending the leg back onto its place from the joined pose. The joined leg passes through straight, the
+knee went backward and came round 17 cm in one frame as he struck from standing (`strike-exit.js` showed it, `joins.js` too);
+mirroring the bend sent the knee sideways. The leg is now taken as it was before the join, swung to its place (`Limb.place`).
+Pinning a foot that is still on its way down gave a kink of 17 cm into a strike from a run (10 without).
+
+Swinging the leg to its place once, it missed by up to 2 cm, his hips being scaled, and the feet crept through a punch
+(`check=moves` 5.2 cm, `strike-feet.js` 9 and 13): it is done up to three times, and they slide 3.9 there and 5.2 and 1.8.
+
+Alike at 30, 60 and 120 frames a second, but for one turn of four that is no better than it was: back and left at 30
+(14.9 cm in one go, 16.6 before) and a quarter right at 120 (13.9, 11.6 before).
+
+What is left:
+
+- A foot still kinks 11 cm into a roll, 16 at the worst; about 10 is the recording's own. In the roll's first tenth of a
+  second his lowest skin is 7.4 cm in the ground for a frame or two (3 there before, and 6 later on, as before).
+- Leaving a strike begun on the run, at the one moment `joins.js` plays, a knee kinks 11 cm where it was 4. Over the
+  eight moments of `gait-suite.js` the same way out is better than it was (worst 7.3, was 7.7).
+- An axe strike aimed at 0.9 m: the left foot steps forward, and in some runs passes 3 cm over the ground at its fastest and
+  not 5. `strike-feet.js` counts what is under 4.5, and then reads 31 cm of sliding for 19.6: it is the same step.
+- A blow that throws him down still slides his feet some 50 cm.
 
 ## What it does not do yet
 

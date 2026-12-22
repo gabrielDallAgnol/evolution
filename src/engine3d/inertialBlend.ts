@@ -34,13 +34,22 @@ interface Curve {
 }
 const still = (): Curve => ({ x0: 0, v0: 0, a0: 0, A: 0, B: 0, C: 0, t1: 0 });
 
-function setCurve(c: Curve, x0: number, v0: number, seconds: number): void {
-  // Going away from where it is wanted: its speed is not carried (it would go further off before coming back).
-  if (v0 > 0) v0 = 0;
+/**
+ * How far past its place at the join a part may be carried by the speed it had, before it comes back (radians). The hips
+ * are not carried so: it changed no kink, and going down as he lay, they took him 4 cm into the ground as he got up.
+ */
+const CARRY = 0.3;
+/** A curve begun with nothing to make up at one unit a second goes this far off at its furthest, for each second it lasts. */
+const CARRY_SHARE = 0.196;
+
+function setCurve(c: Curve, x0: number, v0: number, seconds: number, carry: number): void {
+  // Going away from where it is wanted, it goes on for a moment, slows and comes back, no further off than `carry`.
+  // (Stopped dead there, a foot in mid-swing changed its step by 24 cm from one frame to the next as a roll began.)
+  if (v0 > 0) v0 = Math.min(v0, carry / (CARRY_SHARE * Math.max(seconds, 1e-3)));
   let t1 = seconds;
   // And coming in fast, it arrives sooner, so that it does not go past.
   if (v0 < 0) t1 = Math.min(t1, (-5 * x0) / v0);
-  if (x0 < 1e-6 || t1 < 1e-4) {
+  if ((x0 < 1e-6 && v0 <= 0) || t1 < 1e-4) {
     c.t1 = 0;
     return;
   }
@@ -78,6 +87,8 @@ export class InertialBlend {
   private t = 0;
   private longest = 0;
   private wanted = 0;
+  /** The least each bone is to take over the next join, in seconds; 0 for as long as the rest. */
+  private own: Float32Array;
 
   constructor(private bones: THREE.Bone[], private hips: THREE.Bone | null) {
     this.shown = new Float32Array(bones.length * 4);
@@ -85,6 +96,17 @@ export class InertialBlend {
     this.axes = new Float32Array(bones.length * 3);
     this.first = new Float32Array(bones.length * 4);
     this.curves = bones.map(still);
+    this.own = new Float32Array(bones.length);
+  }
+
+  /** On a frame of a join: these bones are given longer for it than the rest (an arm in the middle of a stroke, as he rolls out of it). */
+  linger(bones: ReadonlySet<THREE.Object3D>, seconds: number): void {
+    for (let i = 0; i < this.bones.length; i++) if (bones.has(this.bones[i])) this.own[i] = Math.max(this.own[i], seconds);
+  }
+
+  /** The bones were moved again after `apply`: this is what is shown, and what a join goes on from. */
+  note(): void {
+    for (let i = 0; i < this.bones.length; i++) this.bones[i].quaternion.toArray(this.shown, i * 4);
   }
 
   /**
@@ -102,6 +124,7 @@ export class InertialBlend {
     this.longest = 0;
     this.wanted = 0;
     this.pending = 0;
+    this.own.fill(0);
   }
 
   /** True while a join is still being come out of. */
@@ -135,6 +158,7 @@ export class InertialBlend {
     } else if (this.pending > 0) {
       this.join(this.pending);
       this.pending = 0;
+      this.own.fill(0);
     }
     this.wanted = 0;
     if (this.t < this.longest) {
@@ -190,7 +214,7 @@ export class InertialBlend {
       let earlier = 2 * Math.atan2(_q.x * _axis.x + _q.y * _axis.y + _q.z * _axis.z, _q.w);
       if (earlier > Math.PI) earlier -= 2 * Math.PI;
       else if (earlier < -Math.PI) earlier += 2 * Math.PI;
-      setCurve(c, x0, (x0 - earlier) / dt, seconds);
+      setCurve(c, x0, (x0 - earlier) / dt, Math.max(seconds, this.own[i]), CARRY);
       this.longest = Math.max(this.longest, c.t1);
     });
     if (this.hips) {
@@ -201,7 +225,7 @@ export class InertialBlend {
         this.hipsWay.copy(_v).divideScalar(x0);
         // (The new animation's hips a frame before its first: first - (now - first).)
         const earlier = _v.copy(this.hipsBefore).sub(this.hipsFirst).add(this.hips.position).sub(this.hipsFirst).dot(this.hipsWay);
-        setCurve(this.hipsCurve, x0, (x0 - earlier) / dt, seconds);
+        setCurve(this.hipsCurve, x0, (x0 - earlier) / dt, seconds, 0);
         this.longest = Math.max(this.longest, this.hipsCurve.t1);
       }
     }

@@ -455,10 +455,28 @@ is not there under `npm run play`; they take three.js from `scripts/runs/three.j
 
 ## Rolling out of an aimed stroke (22 December 2026)
 
-A roll takes his legs back in 0.1 s, and the axe was given back as fast: its edge jumped 72 to 137 cm in one frame
-(`strike-exit.js`, `&who=axe`, "slime roll out"). The arm and the axe now have 0.24 s of their own (`armWeight` in
-`chop.ts`) while the feet keep 0.1. **This is not mended**: one run read 51 cm at worst and was taken for it; the same build reads 32 to
-109 cm from one run to the next, by the moment and the stroke's own chance. Measure it over many moments.
+```bash
+npm run play -- "?fair&blind" run=scripts/runs/stroke-roll-out.js size=160x100
+```
+
+rolls out of the stroke at 14 moments, twice, ahead, back and to each side: the worst jolt of the edge, the hands and the
+feet, beside the worst in the stroke before it.
+
+| Leaving by a roll, 26 or 27 cases | before | now |
+|---|---|---|
+| The edge, mean and worst (cm) | 58, 157 | 28, 32 |
+| The right hand | 30, 84 | 10, 13 |
+| The right foot | 14, 17 | 8, 10 |
+| In the stroke itself, the edge | 25, 41 | the same |
+
+The cause: the axe was given back *by weight*. While the weight went down (0.24 s, after 0.1 s had been worse), the edge was
+still held, exactly, to a place in the world worked out for a man standing up and facing where he now faced; he was already
+turning and going over. The arm that could still meet that place changed from one side of its reach to the other from
+one frame to the next, and the edge swung round with every turn of his. The worst were late in the stroke (0.72 and on)
+and rolls back or to a side. Now the stroke is dropped whole in the frame the roll begins, and the arm goes on from the pose
+and the speed it had, by the join, over 0.24 s (`Chop.end`, `HeroAnimator.letArmsGo`). For that the join had to know
+the pose as it was shown, the exact reach made after it included (`InertialBlend.note`), and to carry a speed that goes
+away from the new pose. The same serves when he is struck in the middle of a stroke, and when he walks off from one.
 
 His bare fists at a rabbit: the full lean had his back level and his fist in the grass. For a point lower than a slime's
 crown he leans 0.22 in place of 0.5, and the fist goes no lower than 42 cm.

@@ -127,6 +127,9 @@ const HELD: Record<BodyPart, [number, number]> = {
   lean: [24, 0.48],
 };
 
+/** Rolling out of a stroke, the arms and the axe take this long to come to the roll's own, in seconds. */
+const ARMS_GO_ON = 0.24;
+
 const rad = THREE.MathUtils.degToRad;
 const lerp = THREE.MathUtils.lerp;
 const ramp = (t: number, a: number, b: number) => THREE.MathUtils.clamp((t - a) / (b - a), 0, 1);
@@ -420,8 +423,13 @@ export class Chop {
   /** Let go: the arm goes back to whatever else it was doing. */
   end(quick = false): void {
     this.swinging = false;
-    // (`quick`: he is walking off. The arm and above all the feet are given back in a tenth of a second.)
-    if (quick) this.quick = true;
+    // (`quick`: he rolls, is struck or walks off.) The stroke is dropped whole in that frame, and the arms go on from the pose and
+    // the speed they had by the join, in their own time. Given back by weight, the edge was held to a place in the air
+    // before a man already rolling: his arm swung round its elbow to keep up, and the edge went 157 cm in a frame.
+    if (quick && !this.quick && this.started) {
+      this.quick = true;
+      if (this.animator.letArmsGo(ARMS_GO_ON)) this.weight = this.armWeight = 0;
+    }
   }
 
   private setFrame(yaw: number): void {
