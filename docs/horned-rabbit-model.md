@@ -43,12 +43,21 @@ There are no recorded clips. An act says how the body is held; the legs work the
 | `hop`, `run` | A gentle hop at 1.5 m/s, and a run at 4.3, a little slower than the hero's |
 | `notice` | A start, then one hind foot stamped |
 | `happy` | A leap with a twist in the air |
-| `hurt`, `sleep`, `wake` | Flinches with its ears flat; a loaf with its ears back; a long stretch |
+| `hurt`, `sleep`, `wake` | Knocked off its feet, with its ears flat; a loaf with its ears back; a long stretch |
 | `charge` | Horn down, paws the ground, two low bounds. **Not used in play**: for when fighting is built |
 
 In the woods it sees the hero within 8.5 m, lets a walking one come to about 3 m, and bolts at 6 m from a running one, until it is 12 m off. It cannot be killed or eaten yet.
 
 See it alone at http://localhost:5173/?creature=horned_rabbit.
+
+## Struck (22 December 2026)
+
+Its head dived 17 cm and came back within 5 frames: the blow shoved the body on while the paws stayed where they stood,
+and the trunk tipped down to keep them in reach. Now the blow lifts all four paws, 5 cm for 0.2 s by the same gravity as a
+bound, and the shove ends as they come down (left on, the head dived on landing instead). The most the tip of an ear moves
+in a frame, measured with `scripts/runs/animals-struck.js`: 11.3 cm before, 1.6 now; struck in a leap 12.6 and 3.9 (it falls from where it was,
+where it used to be on the ground at once). Struck in a bound it carries on along its arc, and still dips
+as it lands: 9.3 cm before, 5.2 now that the paws may tip the trunk 0.25 radians at most.
 
 ## What was learned
 

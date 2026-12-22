@@ -42,6 +42,10 @@ const SECONDS: Record<RabbitAct, number> = { idle: Infinity, graze: 3.2, alert: 
 const JUMPS: Partial<Record<RabbitAct, { up: number; down: number }>> = { notice: { up: 0.03, down: 0.22 }, happy: { up: 0.17, down: 0.68 } };
 
 const GRAVITY = 9.8;
+/** Struck, it is knocked off its feet at this speed upward: 5 cm, and down again in 0.2 s. */
+const KNOCK = 0.98;
+/** The most the front paws may tip the trunk down to stay where they are, in radians. */
+const TIP = 0.25;
 /** The speed of a hop, the top speed of a run, and the most one push can add: metres a second. */
 const SPEED = { hop: 1.5, run: 4.3, push: 2.4 };
 /** Seconds: gathering before a bound from standing, and the push that follows. */
@@ -186,6 +190,8 @@ export class Rabbit {
   private landed = 9;
   private landing = 0;
   private jumping = false;
+  /** Knocked into the air by a blow: from this height, and until this moment of the act. */
+  private knocked: { from: number; down: number } | null = null;
   private leaning = 0;
   /** The way it is going: set by the push, and not to be changed in the air. */
   private course = 0;
@@ -266,6 +272,7 @@ export class Rabbit {
     this.lapped = 0;
     this.thumped = false;
     this.bounds = 0;
+    this.knocked = null;
     if (act === 'hop') this.spring(SPEED.hop * reach);
     if (act === 'run') this.spring(SPEED.run * reach);
   }
@@ -427,8 +434,14 @@ export class Rabbit {
   struck(x: number, z: number, strength = 1): void {
     this.play('hurt');
     this.push.set(x, z).multiplyScalar(3 * strength);
+    // In a bound it carries on along its arc. On its feet it is knocked off them, all four at once: with the paws left
+    // where they stood and the body shoved off them, the head dived 17 cm to stay in their reach, and came back.
     if (this.bound) this.bound.to *= 0.3;
-    else this.pace = 0;
+    else {
+      this.pace = 0;
+      const from = this.air / this.scale;
+      this.knocked = { from, down: (KNOCK + Math.sqrt(KNOCK * KNOCK + 2 * GRAVITY * from)) / GRAVITY };
+    }
   }
 
   nudge(x: number, z: number): void {
@@ -573,14 +586,16 @@ export class Rabbit {
     // ----- A jump on the spot -----
     const jump = JUMPS[this.act];
     const jumped = this.jumping;
-    this.jumping = !!jump && t >= jump.up && t < jump.down;
+    this.jumping = this.knocked ? t < this.knocked.down : !!jump && t >= jump.up && t < jump.down;
     if (jump && this.act === 'happy' && t < jump.up) {
       const go = over(t, jump.up - 0.06, jump.up);
       p.rise += -0.035 * over(t, 0, 0.1) * (1 - go) + 0.02 * go;
       p.heel = 0.6 * go;
       quick = 34;
     }
-    if (jump && this.jumping) {
+    if (this.knocked && this.jumping) {
+      this.air = (this.knocked.from + KNOCK * t - (GRAVITY * t * t) / 2) * this.scale;
+    } else if (jump && this.jumping) {
       const span = jump.down - jump.up;
       const u = (t - jump.up) / span;
       this.air = ((GRAVITY * span * span) / 2) * u * (1 - u) * this.scale;
@@ -615,10 +630,13 @@ export class Rabbit {
     if (!this.bound && this.pace < 0.01) this.course = this.yaw;
     const [sin, cos] = [Math.sin(this.course), Math.cos(this.course)];
     // (All of the shove there is in this moment, so it goes as far at any frame rate.)
-    const spent = (1 - Math.exp(-6 * dt)) / (6 * dt);
+    // Knocked off its feet it goes only while it is in the air: its paws come down and hold, and shoved on over them
+    // its head would dive after all.
+    const shoved = this.knocked ? clamp(this.knocked.down - (t - dt), 0, dt) : dt;
+    const spent = (1 - Math.exp(-6 * shoved)) / (6 * dt);
     this.body.vx = sin * this.pace * this.scale + this.push.x * spent;
     this.body.vz = cos * this.pace * this.scale + this.push.y * spent;
-    this.push.multiplyScalar(Math.exp(-6 * dt));
+    this.push.multiplyScalar(shoved < dt ? 0 : Math.exp(-6 * dt));
     if (Math.hypot(this.body.vx, this.body.vz) > 0.01) {
       const [x, z] = [this.body.x, this.body.z];
       moveBody(this.body, level, dt);
@@ -709,7 +727,7 @@ export class Rabbit {
           most = Math.max(most, (at.y - PAW(s).y - Math.sqrt(Math.max(0, long * long - away * away))) * (1 - clamp(p.carried * 8, 0, 1)));
         }
         if (most < 0.0003) break;
-        sink += most / 0.22; // (the shoulders are this far ahead of the hips)
+        sink = Math.min(TIP, sink + most / 0.22); // (the shoulders are this far ahead of the hips)
         bend('hips', p.pitch + sink, 0, p.roll);
         bend('chest', p.chest);
       }

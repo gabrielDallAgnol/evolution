@@ -19,7 +19,7 @@ export interface Subject extends Critter {
 }
 
 /** What the movement check asks (src/game/labs/creatureCheck.ts). */
-export type CheckName = 'gravity' | 'air' | 'start' | 'slide' | 'ground' | 'rate' | 'aside' | 'unpushed' | 'strays';
+export type CheckName = 'gravity' | 'air' | 'start' | 'slide' | 'ground' | 'pop' | 'rate' | 'aside' | 'unpushed' | 'strays';
 
 export interface Kind {
   make: () => Promise<Subject | null>;

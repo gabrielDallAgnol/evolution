@@ -8,7 +8,7 @@ what a blow does to him is in `game.ts` (`takeBlow`, `tendHurt`).
 
 | Kind | He comes near | He strikes it |
 |---|---|---|
-| Boar | Looks up, then **SNORT!** with its angry face. If he backs off it lets him go. If he stays (2.4 s) or comes within 4.2 m, it **charges for real**. Within 1.75 m it swings its tusks (`gore`). A trunk between them: it trots round it. | **GRRR!**, angry for 22 s: trots after him from up to 24 m, and charges again every 3 to 4.5 s. Then it gives up and walks home. |
+| Boar | Looks up, then **SNORT!** with its angry face. If he backs off it lets him go. If he stays (2.4 s) or comes within 4.2 m, it **charges for real**. Within 1.6 m it swings its tusks (`gore`), with a step into him; from there to 2.2 m, too near to run, it walks up to him first. A trunk between them: it trots round it. | **GRRR!**, angry for 22 s: trots after him from up to 24 m, and charges again every 3 to 4.5 s. Then it gives up and walks home. |
 | Slime | Curious; follows a little way off (as before) | **GRRR!**, angry for 12 s: hops after him and lunges from 1.9 m, every 2.2 to 3 s |
 | Horned rabbit | Runs (as before) | Afraid for 30 s: bolts from more than twice as far and runs nearly twice as far. **Never fights** (the owner's wish); its `charge` is kept unused |
 | Bird, fish | Fly or swim off, unchanged | Unchanged |
@@ -32,6 +32,27 @@ below about 65. With 8 s free of blows it comes back at 5 a second.
 - On the ground, in a faint, for 1 s after he gets up, or with a screen of his own open (the reader), no blow lands.
 - The words are the impact words ([impact-words.md](impact-words.md)). The kind `anger` (GRRR!, HMPH!, SNORT!; ムカッ in
   katakana) was added for an animal getting mad: hot red, small, trembling.
+
+## What the blow does to the animal (22 December 2026)
+
+Measured with `boar-meets.js`, `slime-lunge.js` and `animals-struck.js` ([creature-checks.md](creature-checks.md#what-a-blow-does-to-it)).
+
+| | Before | Now |
+|---|---|---|
+| Boar, after its charge has hit him | Ran on 1.2 to 1.35 m through him (5 to 10 frames inside him), then swung its tusks at him on the ground, 0.7 s after | Digs in (`runInto`: keeps 0.3 of its speed, brakes at 16 m/s² and not 9, head thrown back): runs on 0.06 m, never inside him, snout 0.36 m or more off |
+| Then | | Stands over him and snorts for 3.3 s (`gloat`), then walks up. He is up after 2.6 s and safe until 3.6; its next blow can land at about 4.4 s |
+| A charge that misses | Runs on past, 2.2 m or more | The same, 3.4 m in the run |
+| Tusks, snout to his hips at the blow, begun from 1.2, 1.4, 1.5 and 1.6 m | 0.39, 0.58, 0.66, 0.73 m: thrown by something that never came near | 0.34, 0.26, 0.29, 0.39 m, never inside him |
+| Slime, half a second after a lunge that hit | Sat 0.53 to 0.71 m from him | Flattens on him and bounces off: 1.2 m |
+
+- The tusks are judged by the snout **as drawn** (within 0.5 m of him, `TOUCH`), and no longer by the distance between
+  the two middles, so a hit is always one he saw, and stepping back out of the swing works.
+- A boar pushed back by its own charge was tried and left out: it looked light.
+- With the charge stopped short, the man gets up 1.6 to 2.2 m from it, which was a gap where it neither charged nor
+  swung: it stood there for good. That is why it now walks up.
+- A slime cannot hit him any more before it has left the ground.
+- The game steps a struck animal twice before the hit freeze, so everything that should be in that picture has to begin
+  in `struck`, and at once: in two updates the slime's furthest point has moved 15 cm, the rabbit's 13, the boar's 10.
 
 ## How it is joined up
 
@@ -58,7 +79,7 @@ words and his health. The first run of 19 December 2026:
 | He backs off | snort, root | none | SNORT! |
 | Struck, walked away | hurt, charge, gore | 2.5 s −40, 6.6 s −20 | GRRR!, BOOM, WHAM |
 | Rolled through | hurt, charge, charge | none | HMPH! |
-| Slime | hurt, lunge ×3 | 1.9, 4.5, 6.7 s, −12 each | GRRR!, SMACK, THWACK, WHAM |
+| Slime (since 22 December it is thrown off him, and may hop back first: 2.8, 5.4, 8.0 s) | hurt, lunge ×3 | 1.9, 4.5, 6.7 s, −12 each | GRRR!, SMACK, THWACK, WHAM |
 | Rabbit | hurt, run | none | none; 10 to 20 m off after 6 s |
 | Faint (4 health) | hurt, gore | −9 | KRA-KOOM!!; in the cave, 100 health |
 
@@ -69,5 +90,5 @@ which was relentless; it is now 2.2 to 3 s.
 ## What is guessed
 
 All the numbers (harm, the 100, the reaches, the anger times) are first guesses, set to feel right in a test and not yet
-played by the owner. The boar's charge throws from its snout 0.45 m ahead of its middle; nothing yet measures whether the
-picture of it meets him at that moment. The hero has no block in play (no shield for now), so rolling is his only defence.
+played by the owner. The boar's charge throws from its snout 0.45 m ahead of its middle; `boar-meets.js` measures how
+far the snout is from him at that moment (0.4 to 0.5 m). The hero has no block in play (no shield for now), so rolling is his only defence.

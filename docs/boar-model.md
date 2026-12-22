@@ -38,10 +38,40 @@ It is heavy: it gathers speed at 2.6 to 8.5 m/s² and brakes at 9, and turns at 
 | `walk`, `trot` | 1 and 2.4 m/s |
 | `snort` | A toss of the head and a hoof scraped along the ground: the warning |
 | `charge` | Head down, a gallop at 5 m/s, faster than the hero runs |
-| `gore` | The tusks, down and up to one side. **Not used in play** |
-| `hurt`, `sleep`, `wake` | Flinches; lies down; gets up and shakes. **No boar sleeps in play yet**, and lying down its hind legs stretch out behind, which wants another look |
+| `gore` | The tusks, down and up to one side, with a step into it (2.2 m/s from 0.2 to 0.42 s, less when he is near) |
+| `hurt`, `sleep`, `wake` | Flinches the way it was hit; lies down; gets up and shakes. **No boar sleeps in play yet**, and lying down its hind legs stretch out behind, which wants another look |
 
-In the woods it looks up at the hero from 12 m and warns from 7.5 m. One who stays 2.4 seconds, or comes within 4.2 m, is charged. **There is no harm in the game yet, so the charge is a bluff**, as real boars make: it pulls up about 2 m short. Left alone, it goes back to digging.
+In the woods it looks up at the hero from 12 m and warns from 7.5 m. One who stays 2.4 seconds, or comes within 4.2 m, is charged. Its charge and its tusks hurt him since 19 December 2026: see [animal-combat.md](animal-combat.md). Left alone, it goes back to digging.
+
+## The trunk that snapped up at every step (22 December 2026)
+
+The trunk is let down to where the hooves on the ground can reach. That was done with no easing, and a hoof left well
+behind asked for more each frame, until it lifted and the whole boar jumped back up at once. Every hoof was where it
+should be, so nothing in the check showed it. Now `npm run check:creatures` measures it (`pop`, most 4 cm):
+
+| Most the trunk moves in a frame, cm | walk | trot | charge | turning about | walk, swerving | trot, swerving | charge, swerving |
+|---|---|---|---|---|---|---|---|
+| Before | 8.8 | 10.1 | 10.3 | 17.9 | 16.7 | 12.2 | 8.8 |
+| Now | 1.4 | 1.5 | 2.4 | 2.1 | 1.3 | 1.9 | 2.1 |
+
+A hoof slides 0.5 cm at most and is 0.9 cm off the ground at most (limits 1.5). What did it, each measured alone:
+
+- The last length of a leg rolls further over its toe before the hoof lifts (`lean` in `walker.ts`), so it is out of reach later.
+- The let-down is eased, 60 a second down and 10 up (`SINK` in `boar.ts`). 100 down left 4.5 to 5.2 cm in a charge, and
+  with only these two, 60 down took the hooves 2 cm off the ground in a swerving charge.
+- What was left came as it pulled up from a charge. A hoof coming down is counted before it lands, and the body settles
+  onto it (`short`); a hoof more than 0.26 m behind lets go, and above 3.2 m/s all four may be in the air (`step`).
+- Letting go early showed an old fault: a hoof lifted with its turn to land all but come was down again 50 cm on in one
+  frame. A swing's length is now set as it begins, and is 0.1 s at least (`takes`).
+- The step into a swing of the tusks begins as a trot. Begun as a walk it left a front hoof 47 cm behind, and the body
+  went down 19 cm to it, 5.7 in one frame; now 2.2 and 0.9.
+
+## Struck (22 December 2026)
+
+It gave one flinch, 27 cm of the snout to its left, whichever side it was hit from, and slowest to its furthest (frame
+13). It now goes the way of the blow, by frame 6: from in front the snout goes 30 cm, up; from behind 36 cm, down; from either
+side 32 cm, to the far side, with the withers leaning the same way. The first try at half these values from in front gave
+only 17 cm.
 
 ## Its face
 

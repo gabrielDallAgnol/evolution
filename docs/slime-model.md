@@ -23,9 +23,19 @@ Nothing is a recorded clip. An act says how tall the body wants to be and how it
 | `happy` | Bobs from side to side with a grin |
 | `hurt` | Squashed and pushed back, eyes screwed up |
 | `sleep`, `wake` | Slumps and breathes slowly; stretches tall when woken |
-| `lunge` | Draws back, trembles, leaps with an angry face. **Not used in play**: it is for when fighting is built |
+| `lunge` | Draws back, trembles, leaps with an angry face; flattens on what it hits, and bounces off |
 
 In the woods (`createSlimes`): they wander near home, notice the hero within 5.5 m, follow at 1.4 to 2.6 m, are pleased with one who stands by quietly, shy from one who runs at them, and hop away for 7 seconds when struck. The third is asleep until footsteps wake it. They do no harm and cannot be killed yet. They are left out of `?verify`, `?lab` and `?look`.
+
+## Struck (22 December 2026)
+
+Measured with `scripts/runs/animals-struck.js`.
+
+- **It springs back.** Its height went 0.68, crept up to 0.94, sagged to 0.88 and reached 1 after 0.7 s, as if it leaked: the act
+  held it low just when the spring would have thrown it up. Now 0.68, 1.26 at 0.3 s, and still by 0.5 s.
+- **Struck in the air it flies.** It used to come straight down at a steady 4 cm a frame from the top of its hop, with its landing
+  squash and sound while still in the air. Now the blow knocks it up at 1.4 m/s and it falls at 9.8 (`fall` in `slime.ts`):
+  from 17 cm up to 25, down after 22 frames, 0.9 m away in place of 0.46, one landing. A leap cut short by anything else falls too.
 
 ## Checking it: the creature lab
 

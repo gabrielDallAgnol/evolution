@@ -49,6 +49,8 @@ export interface Leg {
   z: number;
   /** In the air: how far through, and where it left from, from its resting place in the model's space. */
   swing: number;
+  /** Seconds this whole swing takes. */
+  takes: number;
   from: THREE.Vector3;
   /** Where it is now from its resting place, across, up and ahead. */
   off: THREE.Vector3;
@@ -60,6 +62,9 @@ const X = new THREE.Vector3(1, 0, 0);
 const Y = new THREE.Vector3(0, 1, 0);
 const Z = new THREE.Vector3(0, 0, 1);
 const { clamp, smoothstep, lerp } = THREE.MathUtils;
+/** A hoof lets go when it is this far behind its resting place, and faster than this all four may be off the ground at once. */
+const LEFT = 0.26;
+const GALLOP = 3.2;
 const q = new THREE.Quaternion();
 const v = new THREE.Vector3();
 
@@ -87,7 +92,7 @@ export class Walker {
       const rest = (front ? hooves.front : hooves.hind).clone();
       if (s === 'r') rest.x = -rest.x;
       const [upper, lower, last] = (front ? ['arm', 'fore', 'hoof'] : ['thigh', 'shin', 'foot']).map((n) => this.joint(`${n}_${s}`));
-      return { name, front, upper, lower, last, rest, phase: 0, down: true, x: 0, z: 0, swing: 0, from: new THREE.Vector3(), off: new THREE.Vector3(), held: null };
+      return { name, front, upper, lower, last, rest, phase: 0, down: true, x: 0, z: 0, swing: 0, takes: 0.12, from: new THREE.Vector3(), off: new THREE.Vector3(), held: null };
     });
   }
 
@@ -138,21 +143,24 @@ export class Walker {
         leg.off.copy(leg.held);
         leg.from.copy(leg.held);
         leg.swing = 0.4;
+        leg.takes = 0.12;
         return;
       }
       if (leg.down) {
-        // Its turn; or it has been left as far behind as a leg can reach.
+        // Its turn; or it has been left as far behind as a leg can reach. (Pulling up from a charge, one was held down
+        // behind, the last on the ground, and the trunk went down 5 cm in a frame to it. In a gallop all four may be up.)
         const far = Math.hypot(leg.off.x, leg.off.z);
         const others = this.legs.filter((other) => other !== leg && !other.down).length;
-        const due = going ? (its >= gait.duty && its < gait.duty + 0.5 * (1 - gait.duty) && far > 0.02) || (far > 0.33 && others < 3) : far > 0.02 && others === 0;
+        const due = going ? (its >= gait.duty && its < gait.duty + 0.5 * (1 - gait.duty) && far > 0.02) || ((far > 0.33 || leg.off.z < -LEFT) && others < (pace > GALLOP ? 4 : 3)) : far > 0.02 && others === 0;
         if (!due) return;
         leg.down = false;
         leg.swing = 0;
+        // In time for its turn on the ground. (Let go with that turn all but come, it was down again 50 cm on in one frame.)
+        leg.takes = !going ? 0.24 : its >= gait.duty ? Math.max(0.1, (1 - its) * gait.cycle) : 0.12;
         leg.from.copy(leg.off);
       }
-      // Through the air: up and over to where it will come down, in time for its turn on the ground.
-      const left = going && its >= gait.duty ? (1 - its) * gait.cycle : 0.12;
-      leg.swing = Math.min(1, leg.swing + (going ? ((1 - leg.swing) * dt) / Math.max(left, dt) : dt / 0.24));
+      // Through the air: up and over to where it will come down.
+      leg.swing = Math.min(1, leg.swing + dt / leg.takes);
       const u = leg.swing;
       const k = smoothstep(u, 0, 1);
       leg.off.set(lerp(leg.from.x, across, k), lerp(leg.from.y, 0, k) + gait.lift * Math.sin(Math.PI * Math.pow(u, 0.8)), lerp(leg.from.z, ahead, k));
@@ -181,11 +189,14 @@ export class Walker {
     }
   }
 
-  /** How far the body stands too high for the hooves that are down, in metres (0 when they all reach). */
+  /**
+   * How far the body stands too high for the hooves that are down, in metres (0 when they all reach). One on its way
+   * down counts too, from where it is now, so that the body settles onto it and not all at once when it lands.
+   */
   short(): number {
     let most = 0;
     for (const leg of this.legs) {
-      if (!leg.down) continue;
+      if (!leg.down && leg.swing < 0.6) continue; // (before that it is so high that it asks for nothing)
       const { upper, lower, last } = leg;
       v.copy(upper.at).sub(upper.parent!.at).applyQuaternion(upper.parent!.now).add(upper.parent!.where);
       const long = upper.at.distanceTo(lower.at) + lower.at.distanceTo(last.at) - 0.002;
@@ -198,7 +209,8 @@ export class Walker {
 
   /** How the last length of a leg leans, top forward above 0: over the hoof as the body passes, and folded as it swings. */
   private lean(leg: Leg): number {
-    const over = clamp(-leg.off.z * 1.7, -0.55, 0.75);
+    // (Well over the toe before it lifts: held to 0.75, a hoof left behind was out of reach, and pulled the body down 9 cm.)
+    const over = clamp(-leg.off.z * 2.6, -0.55, 1.1);
     if (leg.down) return over;
     const fold = Math.sin(Math.PI * Math.min(1, leg.swing * 1.1)) * (leg.front ? 1.15 : 0.6);
     return over * (1 - Math.sin(Math.PI * leg.swing) * 0.6) + fold;

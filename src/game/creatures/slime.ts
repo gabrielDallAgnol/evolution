@@ -57,6 +57,11 @@ const LEAPS: Partial<Record<SlimeAct, { up: number; down: number; height: number
 /** The spring the body is on: how stiff it is, and how soon a wobble dies. */
 const STIFF = 260;
 const DAMP = 11;
+/** The way its shove dies away, a second: along the ground, and in the air, where little holds it. */
+const DRAG = { ground: 5, air: 1.5 };
+/** Struck in the air it is knocked up at this speed, and falls as anything does. */
+const KNOCK = 1.4;
+const GRAVITY = 9.8;
 const HEIGHT = { least: 0.42, most: 1.5 };
 const SIZE = { radius: 0.27, height: 0.42 };
 const BLUE = 0x3fa9f8;
@@ -113,6 +118,8 @@ export class Slime {
   private nextBlink = 1 + Math.random() * 3;
   private blink = 0;
   private airborne = false;
+  /** Its leap cut short in the air: its own speed upward, with gravity on it. Null when nothing has. */
+  private fall: number | null = null;
   private reach = 1;
   private push = new THREE.Vector2();
 
@@ -167,6 +174,10 @@ export class Slime {
   placeAt(x: number, z: number, yaw = 0): void {
     Object.assign(this.body, { x, z, y: 0, vx: 0, vz: 0 });
     this.yaw = this.heading = yaw;
+    this.air = 0;
+    this.airborne = false;
+    this.fall = null;
+    this.push.set(0, 0);
     this.pose();
   }
 
@@ -179,16 +190,30 @@ export class Slime {
     this.act = act;
     this.time = this.lapped = 0;
     this.reach = reach;
+    if (LEAPS[act]) this.fall = null;
+    else if (this.airborne) {
+      // Its leap is over in the air: from here it falls, and it has not landed yet.
+      this.airborne = false;
+      this.fall ??= 0;
+    }
   }
 
   /** Struck from this direction (a unit vector the way the blow goes). */
   struck(x: number, z: number, strength = 1): void {
     this.play('hurt');
+    if (this.fall !== null || this.air > 0.03) this.fall = KNOCK * strength;
     this.push.set(x, z).multiplyScalar(2.6 * strength);
     this.tall.speed -= 7 * strength;
     const [sin, cos] = [Math.sin(this.yaw), Math.cos(this.yaw)];
     this.ahead.speed += (x * sin + z * cos) * 7 * strength;
     this.aside.speed += (x * cos - z * sin) * 7 * strength;
+  }
+
+  /** Its lunge has met him: it goes no further, flattens on him and is thrown back. */
+  bounce(): void {
+    this.reach = 0;
+    this.push.set(-Math.sin(this.yaw), -Math.cos(this.yaw)).multiplyScalar(1.6);
+    this.tall.speed -= 6;
   }
 
   /** Shoved aside by something walking into it. */
@@ -236,7 +261,9 @@ export class Slime {
       if (t < leap!.up) aside = 0.05 * Math.sin(t * 60) * over(t, 0.25, 0.5);
     } else if (this.act === 'hurt') {
       look = 'hurt';
-      tall -= 0.14 * (1 - over(t, 0.3, 0.8));
+      // Flat, and then a little taller than it is, so that the spring throws it up past its own height. (Held low
+      // for the whole of it, it filled slowly like something with a leak.)
+      tall += t < 0.1 ? -0.14 : 0.1 * (1 - over(t, 0.3, 0.6));
     } else if (this.act === 'sleep') {
       look = 'asleep';
       tall = lerp(1, 0.8, over(t, 0, 1.2)) + 0.035 * Math.sin(this.clock * 1.25);
@@ -291,19 +318,28 @@ export class Slime {
       this.tall.speed -= 4.5 + 4 * weight;
       this.events.land?.(this, weight);
     }
-    // (Cut short in the air, by a blow: it drops.)
-    if (!this.airborne) this.air = Math.max(0, this.air - 2.4 * dt);
+    if (this.fall !== null) {
+      // Cut short in the air, by a blow: on up a little, and down.
+      this.air = Math.max(0, this.air + this.fall * dt - (GRAVITY / 2) * dt * dt);
+      this.fall -= GRAVITY * dt;
+      if (this.air <= 0) {
+        this.fall = null;
+        this.tall.speed -= 6;
+        this.events.land?.(this, 0.7);
+      }
+    } else if (!this.airborne) this.air = Math.max(0, this.air - 2.4 * dt);
 
     // ----- Over the ground -----
     const [sin, cos] = [Math.sin(this.yaw), Math.cos(this.yaw)];
-    const spent = (1 - Math.exp(-5 * dt)) / (5 * dt);
+    const drag = this.fall !== null ? DRAG.air : DRAG.ground;
+    const spent = (1 - Math.exp(-drag * dt)) / (drag * dt);
     this.body.vx = sin * along + this.push.x * spent;
     this.body.vz = cos * along + this.push.y * spent;
-    this.push.multiplyScalar(Math.exp(-5 * dt));
+    this.push.multiplyScalar(Math.exp(-drag * dt));
     if (Math.hypot(this.body.vx, this.body.vz) > 0.01) moveBody(this.body, level, dt);
     // It turns on the ground, and only a little in the air.
     if (this.act !== 'sleep') {
-      const turn = turnTo(this.yaw, this.heading) * (1 - Math.exp(-(this.airborne ? 1.5 : 7) * dt));
+      const turn = turnTo(this.yaw, this.heading) * (1 - Math.exp(-(this.airborne || this.fall !== null ? 1.5 : 7) * dt));
       this.yaw += turn;
       aside -= clamp(turn / Math.max(dt, 1e-4), -4, 4) * 0.025;
     }
@@ -493,10 +529,13 @@ export function createSlimes(level: Level, middle: { x: number; z: number }, eve
     m.temper.tick(dt, distance);
 
     // In the air in a lunge: what it lands on is hit, once.
-    if (slime.act === 'lunge' && !m.dealt && slime.time > LEAPS.lunge!.up * 0.7 && distance < slime.body.radius + hero.radius + 0.15) {
+    if (slime.act === 'lunge' && !m.dealt && slime.time > LEAPS.lunge!.up && distance < slime.body.radius + hero.radius + 0.15) {
       m.dealt = true;
       const far = distance || 1;
-      if (hitHero({ from: 'slime', x: hero.x, y: hero.y + 0.9, z: hero.z, dx: dx / far, dz: dz / far, harm: HARM, throws: false }) === 'hit') m.temper.landed();
+      if (hitHero({ from: 'slime', x: hero.x, y: hero.y + 0.9, z: hero.z, dx: dx / far, dz: dz / far, harm: HARM, throws: false }) === 'hit') {
+        m.temper.landed();
+        slime.bounce();
+      }
     }
     if (m.temper.angry && slime.act !== 'sleep') {
       m.aware = true;
