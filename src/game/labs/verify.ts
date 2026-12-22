@@ -740,10 +740,17 @@ export async function runVerification(game: VerifyTarget, onProgress: (text: str
     let seenTool = 0;
     let lastTool: THREE.Object3D | null = null;
     const smooth = !/combo|roll|hit|knocked|swinging|chopping|punching|striking/i.test(name);
+    const allBones: THREE.Object3D[] = [];
+    root.traverse((o) => { if ((o as THREE.Bone).isBone) allBones.push(o); });
     const wrists = hands.map(() => ({ last: new THREE.Vector3(), step: new THREE.Vector3(), seen: 0 }));
     for (let frame = 0; frame < maxFrames; frame++) {
       each?.(frame);
       game.step(1 / 60, frame === 0);
+      // (What is no number is deeper than nothing and jumps no distance: a body with no legs passed every measure.)
+      if (!row.missed.length) {
+        const lost = allBones.find((b) => !Number.isFinite(b.quaternion.x + b.position.x + b.scale.x));
+        if (lost) row.missed.push(`${lost.name} has no place at ${(frame / 60).toFixed(2)} s: part of him is not drawn`);
+      }
       const tool = measured && steady ? heldTool() : null;
       if (tool && tool !== lastTool) seenTool = 0; // a different thing in the hand: start again
       lastTool = tool;

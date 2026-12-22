@@ -1432,7 +1432,9 @@ export class HeroAnimator {
       // old skeleton covers more ground on longer legs (bodySkeleton.ts).
       const stride = (name: string, fallback: number) => GAIT_SPEED[name] ?? (CLIP_SPEED[name] ? CLIP_SPEED[name] * skeletonFit.legs : fallback);
       const natural = THREE.MathUtils.lerp(stride(this.set.walk, this.set.walkSpeed), stride(this.set.run, this.set.runSpeed), runT);
-      const faster = THREE.MathUtils.clamp(gaitSpeed / natural, 0.45, 2);
+      // (Struck down, he has standing for his walk and his run, which cover no ground: standing still, that was nothing over
+      // nothing, and what is no number went into both legs by way of the feet, and they were gone from the picture.)
+      const faster = natural > 1e-3 ? THREE.MathUtils.clamp(gaitSpeed / natural, 0.45, 2) : 1;
       this.reachOut = Math.max(0.8, Math.pow(faster, THREE.MathUtils.lerp(STRIDE_SHARE.walk, STRIDE_SHARE.run, runT)));
       this.stride = (this.stride + (dt * faster) / this.reachOut / cycle) % 1;
     }

@@ -26,3 +26,14 @@ Look at the film as stills before sending it:
 ```bash
 ffmpeg -i scratch/films/stop.mp4 -vf "fps=1.5,scale=300:-1,tile=6x3" -frames:v 1 scratch/films/stop.jpg
 ```
+
+## What the first films found (22 December 2026)
+
+The second film made, a throw and the rise from it, showed him standing up **with no legs**. Every check had passed it.
+Struck down, he has standing for his walk and run, which cover no ground; standing perfectly still, how much faster than
+the clip he goes was nothing over nothing. That is no number, and it went from the length of the stride into the feet's
+holds and from there into both legs, for good. After any walk his speed is only nearly nothing, so the checks, which all
+move him first, never met it. A measure cannot see it either: no number is not deeper than 2 cm, nor further than 6.
+
+`?verify` now fails a scene in which any bone has no place, and `scripts/runs/whole-body.js` begins every act from
+perfect stillness.
