@@ -457,7 +457,8 @@ is not there under `npm run play`; they take three.js from `scripts/runs/three.j
 
 A roll takes his legs back in 0.1 s, and the axe was given back as fast: its edge jumped 72 to 137 cm in one frame
 (`strike-exit.js`, `&who=axe`, "slime roll out"). The arm and the axe now have 0.24 s of their own (`armWeight` in
-`chop.ts`) while the feet keep 0.1: 51 cm at worst, against 24 to 35 in a stroke played whole.
+`chop.ts`) while the feet keep 0.1. **This is not mended**: one run read 51 cm at worst and was taken for it; the same build reads 32 to
+109 cm from one run to the next, by the moment and the stroke's own chance. Measure it over many moments.
 
 His bare fists at a rabbit: the full lean had his back level and his fist in the grass. For a point lower than a slime's
 crown he leans 0.22 in place of 0.5, and the fist goes no lower than 42 cm.

@@ -575,7 +575,9 @@ check found the axe hand jumping. Any turn did it, one of a thousandth of a degr
 the bones under them are skewed in the world, and reading a bone's turn there and putting it back moved the upper arm
 by up to 4.8°. The axe then went into his thigh and was pushed out in one frame. `bodyLife` now lays the turn on the
 bone's own rotation. Taking an apple with the axe in the other hand, from 24 moments, a hand's worst jolt: 4.2 cm with the
-first version, 2.2 now, 2.6 without any of this. The other layers still use `rotateBoneWorld` and carry the same error.
+first version, 2.2 now, 2.6 without any of this. `rotateBoneWorld` itself was put right the same way
+afterwards, for every layer: worst kink in `joins.js` 12.4 to 11.2 cm, a walk's slide 1.9 to 2.6 and its usual 1.3 to 0.9, the aimed strike
+as before (14 of 31).
 
 `check=verify`: 16 of 29, the same 16 as before; the numbers within them go up and down with the moment of the stride at which
 each begins (the same scenario after other ones gives another number, in the old version too). Better: the axe no longer

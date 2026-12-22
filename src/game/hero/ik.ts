@@ -7,7 +7,6 @@ import * as THREE from 'three';
  */
 
 const _parentQ = new THREE.Quaternion();
-const _boneQ = new THREE.Quaternion();
 const _a = new THREE.Vector3();
 const _b = new THREE.Vector3();
 const _c = new THREE.Vector3();
@@ -19,12 +18,17 @@ const _axis0 = new THREE.Vector3();
 const _axis1 = new THREE.Vector3();
 const _q = new THREE.Quaternion();
 
-/** Turn a bone by a rotation given in world space, about its own joint. */
+/**
+ * Turn a bone by a rotation given in world space, about its own joint.
+ *
+ * The turn is brought into the bone's own frame and laid on the rotation it has. (It was the bone's turn read in the
+ * world, turned, and put back. His hips and chest are scaled, so what hangs under them is skewed in the world, and a turn
+ * read there is not quite the one that was put in: a turn of nothing moved an upper arm by up to 4.8 degrees.)
+ */
 export function rotateBoneWorld(bone: THREE.Object3D, worldRotation: THREE.Quaternion): void {
   bone.parent!.getWorldQuaternion(_parentQ);
-  bone.getWorldQuaternion(_boneQ);
-  // local = parent^-1 * (delta * world)
-  bone.quaternion.copy(_parentQ.invert()).multiply(_q.copy(worldRotation).multiply(_boneQ));
+  // local = (parent^-1 * delta * parent) * local
+  bone.quaternion.premultiply(_q.copy(worldRotation).multiply(_parentQ)).premultiply(_parentQ.invert()).normalize();
   bone.updateWorldMatrix(false, true);
 }
 
