@@ -516,5 +516,6 @@ node scripts/motion/lower-hips.mjs "get up from his back" "0:2 4.3:2 4.42:-1 4.4
 
 A press made while he cannot do it (in a strike, a roll, a stagger, the freeze of a blow; a roll also while he lies on the
 ground) is kept until he can, and is then done once. The last press wins. Four presses of the attack in a roll are one strike.
-A second press of the roll within 0.12 s is the same tap. A strike pressed on the ground is not kept: he would get up swinging
-at nothing two seconds later. A tap to move during a strike takes back a strike that was asked for, as before.
+A second press of the roll within 0.28 s is the same tap (0.12 at first: a real double tap is 0.15 to 0.25 s, and gave two rolls). A strike pressed on the ground is not kept: he would get up swinging
+at nothing two seconds later; it takes back a roll asked for. A tool, a use and the shield are kept through a roll and a stagger too.
+What was asked for is forgotten when a screen opens. A tap to move during a strike takes back a strike that was asked for, as before.

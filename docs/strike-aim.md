@@ -452,3 +452,12 @@ blow from the side.
 
 `strike-size`, `strike-dash`, `strike-speed`, `strike-legs`, `strike-aim` and `strike-feet` asked for a file of Vite's that
 is not there under `npm run play`; they take three.js from `scripts/runs/three.js` now.
+
+## Rolling out of an aimed stroke (22 December 2026)
+
+A roll takes his legs back in 0.1 s, and the axe was given back as fast: its edge jumped 72 to 137 cm in one frame
+(`strike-exit.js`, `&who=axe`, "slime roll out"). The arm and the axe now have 0.24 s of their own (`armWeight` in
+`chop.ts`) while the feet keep 0.1: 51 cm at worst, against 24 to 35 in a stroke played whole.
+
+His bare fists at a rabbit: the full lean had his back level and his fist in the grass. For a point lower than a slime's
+crown he leans 0.22 in place of 0.5, and the fist goes no lower than 42 cm.

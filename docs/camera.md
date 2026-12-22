@@ -55,6 +55,9 @@ with those at 60 (within 2 px).
 - The lag behind him (rate 14): 0.08 m walking, 0.27 m running, 0.40 m in a roll; within 3 cm of that at 30 and 120 frames a second. No
   looking ahead: turning about already swings him from -53 to +64 px, and more would be more motion.
 - It does not follow the bob of his hips or the tuck of a roll, and does not move in a strike at nothing.
+- It looks lower at him lying only with the view from above (all of it from 0.1 rad down, none from 0.1 up), and never
+  lower than 0.95 m: near level, and wading, the lower look brought it onto the ground or the water, which pulled it in to
+  0.55 m. Now 5.2 m throughout with the view level and 0.18 from below, on land (`camera-feel.js`).
 - The ground is one of its walls, so looking up from low down at him lying, the camera comes nearer and stays 0.2 m
   over the grass.
 
