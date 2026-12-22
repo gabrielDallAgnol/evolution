@@ -31,7 +31,7 @@ const GUARD_WEIGHT = 0.9;
 /** Turning to face the animal: begins when it is this far round, ends within this (radians), at this speed (rad/s). */
 const TURN = { from: 0.35, to: 0.06, speed: 4 };
 /** Hurt: from this share of his health down to that one; how much lower (crouch), and how far bent (radians). */
-const HURT = { from: 0.55, to: 0.15, crouch: 0.05, lean: 0.075, pace: 1.5 };
+const HURT = { from: 0.55, to: 0.15, crouch: 0.07, lean: 0.17, pace: 1.5 };
 
 /** Moved toward `target` by a critically damped spring, solved: starts gently and reads alike at every frame rate. */
 class Ease {

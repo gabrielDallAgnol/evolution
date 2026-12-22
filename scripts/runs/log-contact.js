@@ -50,9 +50,14 @@ window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE', key: 'e' })); 
 window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyE', key: 'e' }));
 const out = { log: `${(HALF * 200).toFixed(0)} cm long, ${(R * 200).toFixed(0)} across`, beforeTaking: [], takenAt: null, jumpCm: 0, inLog: [] };
 let wasCarried = false, last = ends().c;
+// (And how far a hand jumps in one frame, from the press to well after he stands with it: 59 cm once, as the lift ended.)
+const hands = ['Left', 'Right'].map((s) => bone(`${s}Hand`)); let [h1, h2] = [null, null]; out.handJolt = 'none past 6 cm'; let most = 6;
 for (let f = 0; f < 60 * 7; f++) {
   go(1 / 60);
   const e = ends();
+  const h = hands.map((b) => b.getWorldPosition(V()));
+  if (h2) h.forEach((p, i) => { const j = p.clone().add(h2[i]).addScaledVector(h1[i], -2).length() * 50; if (j > most) { most = j; out.handJolt = `${j.toFixed(0)} cm at ${(f / 60).toFixed(2)} s`; } });
+  [h2, h1] = [h1, h];
   const carried = !!g.task && log.taken;
   const off = window.__PALMS_OFF__(obj) * 100;
   if (!wasCarried) out.beforeTaking.push(`${(f / 60).toFixed(2)} s: the further palm ${off.toFixed(1)} cm from its end face`);

@@ -54,23 +54,23 @@ const beside = (label, x = 0, z = -1.1) => { still(); const t = thing(label); g.
 const SCENES = {
   stop: { long: 3.6, cam: side(2.6, 0.7, 0.75), ready: open, keys: [[0.2, down('KeyW')], [0.9, down('ShiftLeft')], [2.1, up('KeyW')], [2.1, up('ShiftLeft')]] },
   feet: { long: 2.6, cam: side(1.35, 0.3, 0.25), ready: open, keys: [[0.2, down('KeyW')], [1.8, up('KeyW')]] },
-  turn: { long: 2.6, cam: side(2.6, 0.7, 0.75), ready: open, keys: [[0.4, down('KeyS')], [1.4, up('KeyS')]] },
+  turn: { long: 1.2, cam: side(1.6, 0.55, 0.42, 0.5), ready: open, keys: [[0.3, down('KeyS')], [0.5, up('KeyS')]] }, // (best with rate=60 slow=0.2)
   breath: { long: 4, cam: side(1.7, 1.4, 1.2, -0.6), ready: () => { open(); send('ShiftLeft', true); send('KeyW', true); skip(6); send('KeyW', false); send('ShiftLeft', false); skip(0.6); }, keys: [] },
   struck: { long: 2, cam: side(2.4, 1.1, 0.95), ready: open, keys: [[0.3, () => g.combat.hurt(1, false, Math.PI / 2)]] },
   thrown: { long: 4.2, cam: side(3.2, 1.1, 0.6), ready: open, keys: [[0.3, () => g.combat.hurt(1, true, Math.PI / 2)]] },
   roll: { long: 2.6, cam: play, ready: open, keys: [[0.2, down('KeyW')], ...tap('Space', 0.8), [2, up('KeyW')]] },
   strike: { long: 2.2, cam: side(2.5, 0.9, 0.6, Math.PI / 2), ready: () => { skip(3); slimeBefore(1.3); }, keys: [...tap('KeyJ', 0.1), ...tap('KeyJ', 0.7)] },
-  rollout: { long: 1.7, cam: side(2.7, 1.2, 0.8, Math.PI / 2), ready: async () => { await inHand(); slimeBefore(1.1); }, keys: [...tap('KeyJ', 0.1), ...tap('Space', 0.62)] },
-  tool: { long: 2.6, cam: side(2.3, 1.1, 0.95, Math.PI), ready: async () => { await axe(); open(); if (g.equipment.held) { send('KeyQ', true); skip(0.05); send('KeyQ', false); skip(3); } send('ShiftLeft', true); send('KeyW', true); skip(1); }, keys: tap('KeyQ', 0.2) },
+  rollout: { long: 1.7, cam: side(2.7, 1.2, 0.8, Math.PI / 2), ready: async () => { await inHand(); slimeBefore(1.1); }, keys: [...tap('KeyJ', 0.1), [0.58, down('KeyD')], ...tap('Space', 0.62), [0.8, up('KeyD')]] },
+  tool: { long: 1.8, cam: side(1.7, 1.1, 0.85), ready: async () => { await inHand(); open(); send('ShiftLeft', true); send('KeyW', true); skip(1.35); }, keys: tap('KeyQ', 0.2) },
   ready: { long: 3.4, cam: side(2.9, 1.2, 0.9, 0.5), ready: open, keys: [[0.5, () => boarNear(3.2, 0.9)]] },
   aside: { long: 1.9, cam: side(5.2, 2.6, 0.4, 0.3), ready: () => { open(); boarNear(3, 0); skip(1.5); }, keys: tap('Space', 0.3) },
-  hurt: { long: 5, cam: side(2.1, 1.3, 1.05, 0.5), ready: () => { open(); g.combat.health = 15; skip(3); g.combat.health = 15; }, keys: [] },
+  hurt: { long: 4, cam: side(1.9, 1.15, 0.95, -Math.PI / 2 - 0.35), ready: open, keys: [[0.6, () => (g.combat.health = 12)]] },
   // (with=trials)
   pick: { long: 3, cam: side(2.2, 1, 0.55, -Math.PI / 2), ready: () => beside('mushroom'), keys: tap('KeyE', 0.2) },
   log: { long: 5, cam: side(2.6, 1.1, 0.6, -Math.PI / 2 + 0.5), ready: () => beside('log', 0.25, -1.4), keys: tap('KeyE', 0.2) },
-  // What he does left alone, asked for at once (with=fair&restless).
+  // What he does left alone, asked for at once (with='trials&restless', quoted).
   idle: {
-    long: 6, cam: side(2.4, 1.3, 0.95, 0.7), ready: open, keys: [[0.3, () => ask()]],
+    long: 5, cam: side(2.3, 1.2, 0.95, Math.PI + 0.5), ready: open, keys: [[0.3, () => ask()]],
   },
   blink: { long: 4, cam: face, ready: open, keys: [[2.4, () => g.combat.hurt(1, false, 0)]] },
 };

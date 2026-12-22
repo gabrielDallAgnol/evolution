@@ -64,6 +64,11 @@ const INERTIAL = JOINS === 'inertial';
 const INERTIA_SECONDS = 1;
 /** Into a roll the legs take longer than the rest (0.1 s): in mid-stride a thigh may be 60 degrees from where the roll has it. */
 const LEGS_INTO_ROLL = 0.13;
+/**
+ * Struck in the middle of a stride, his legs come round to the stagger over this long, the rest of him in 0.06 s: with
+ * him, they swapped over in three frames, a foot going 45 cm in one. (0.3 and 0.42 s were no better: docs/hero-moves.md.)
+ */
+const LEGS_INTO_HIT = 0.2;
 /** Lying still for this long (s), his arms have come to rest against him and stay as they are. */
 const LAIN_STILL = 0.25;
 /** A weight that goes evenly from 0 to 1, as the share of the pose it stands for. */
@@ -1170,6 +1175,9 @@ export class HeroAnimator {
       (this.strikeAsMade && f.state === 'attack' && !f.swinging);
     this.plainGait = plain;
     const baked = this.asBaked || !!f.down;
+    // (How far a baked move's hand is moved is no place to reach for. In the frame a lift ended it was taken for one, both
+    // arms went for the middle of the world, and the join carried an arm over his head for 0.1 s from there.)
+    if (!baked) for (let k = f.reaches.length - 1; k >= 0; k--) if (f.reaches[k].shift) f.reaches.splice(k, 1);
     if (INERTIAL) {
       this.inertia ??= new InertialBlend(this.boneList, this.hips ?? null);
       // (A baked move's layers go off and come on at once.)
@@ -1515,6 +1523,7 @@ export class HeroAnimator {
         if (w !== target) {
           this.inertia?.begin((target ? FADE_IN[name] : FADE_OUT[name]) * INERTIA_SECONDS);
           if (target && name === 'roll') this.inertia?.linger(this.legBones, LEGS_INTO_ROLL);
+          if (target && /^hit/.test(name)) this.inertia?.linger(this.legBones, LEGS_INTO_HIT);
         }
         w = target;
       } else w = THREE.MathUtils.clamp(w + (Math.sign(target - w) * dt) / (target ? FADE_IN[name] : FADE_OUT[name]), 0, 1);
@@ -1533,7 +1542,10 @@ export class HeroAnimator {
 
     // Thrown down in the middle of a move (lifting a log, a stretch, a seat), the fall has the whole body: mixed half and
     // half with the move he was in, he fell to 50 cm off the ground and lay there. (The fall's own join covers the change.)
-    if (f.down) this.performance = null;
+    // (So has a roll, a strike or a blow. A roll begun as he let go of a log was mixed half and half with the crouch of
+    // letting go, and as the roll passed upside down the mixture of the two went over the other way: all of him turned
+    // about in one frame, the feet by 1.3 m. Found by random play: docs/hero-moves.md.)
+    if (f.down || (current && !UPPER_ONLY_STATES.has(current))) this.performance = null;
     const p = this.performance;
     if (p) {
       const clip = this.clips.get(p.name)!;
