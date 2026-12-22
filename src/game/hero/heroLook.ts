@@ -13,6 +13,7 @@
  */
 import * as THREE from 'three';
 import { fetchAsset, loadTexture } from '../assets';
+import { eyelids, LID, lidShader } from './eyelids';
 
 export interface HeroLook {
   outfit: string;
@@ -149,17 +150,20 @@ const SKIN_FLAT = 0.6;
 
 const luminance = (c: THREE.Color) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
 
-const RECOLOUR = /* glsl */ `
+/** The skin and the irises recoloured, with the eyelids (eyelids.ts) laid over the paint first, so they are skin like the rest. */
+const recolour = (lid: ReturnType<typeof lidShader>) => /* glsl */ `
   #include <map_fragment>
   #ifdef USE_MAP
   {
     vec2 lookMask = texture2D(uLookMask, vMapUv).rg * uLookOn;
+    ${lid.paint}
     float light = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
     // Skin: the drawn colour scaled to the chosen (keeps blush and lips), leaning toward the chosen colour at the drawn
     // lightness (one hue all over, so the drawn neck's shading does not go red on darker skin) by uSkinFlat.
     vec3 skin = mix(diffuseColor.rgb * uSkinTint, uSkinColour * light / uSkinLight, uSkinFlat);
     diffuseColor.rgb = mix(diffuseColor.rgb, skin, lookMask.r);
     diffuseColor.rgb = mix(diffuseColor.rgb, uIris * clamp(light / uIrisLight, 0.0, 3.0), lookMask.g);
+    ${lid.lash}
   }
   #endif`;
 
@@ -181,7 +185,11 @@ function recolourable(material: THREE.MeshToonMaterial): BodyUniforms {
   const inner = material.onBeforeCompile;
   material.onBeforeCompile = (shader, renderer) => {
     inner.call(material, shader, renderer);
-    Object.assign(shader.uniforms, u);
+    Object.assign(shader.uniforms, u, { uLid: LID });
+    const lid = lidShader(OUTFIT_BODY);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>\n${lid.vertexPars}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n${lid.vertex}`);
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
@@ -193,12 +201,13 @@ function recolourable(material: THREE.MeshToonMaterial): BodyUniforms {
         uniform float uSkinLight;
         uniform float uSkinFlat;
         uniform vec3 uIris;
-        uniform float uIrisLight;`
+        uniform float uIrisLight;
+        ${lid.pars}`
       )
-      .replace('#include <map_fragment>', RECOLOUR);
+      .replace('#include <map_fragment>', recolour(lid));
   };
   const key = material.customProgramCacheKey.bind(material);
-  material.customProgramCacheKey = () => `${key()}|look`;
+  material.customProgramCacheKey = () => `${key()}|look|lids`;
   return u;
 }
 
@@ -311,6 +320,7 @@ export function forgetWearers(): void {
   hairs.clear();
 }
 
-// For scripts and the console, in play and every lab: `await __APPEARANCE__.show({ ...look, eyes: 'green' })`.
+// For scripts and the console, in play and every lab: `await __APPEARANCE__.show({ ...look, eyes: 'green' })`;
+// `__APPEARANCE__.eyelids.pin(0.5)` holds his eyelids there (0 open, 1 shut), `pin(null)` lets them go.
 if (typeof window !== 'undefined')
-  (window as unknown as Record<string, unknown>).__APPEARANCE__ = { show: showLook, current: currentLook, palette: loadPalette };
+  (window as unknown as Record<string, unknown>).__APPEARANCE__ = { show: showLook, current: currentLook, palette: loadPalette, eyelids };

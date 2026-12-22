@@ -272,8 +272,13 @@ log nowhere in him (0 cm). In the game: every case of the quick sweep taken, the
 ## His face: a proposal
 
 His face is painted into the body's one texture (`hero_clean_multiview_painted`), on a mesh with no face bones and no
-shape keys. Nothing can move it: no blink, no smile, no mouth that opens to eat. Faking it (painting lids over the
-texture at run time) would look like a trick close up, which is where a face is seen.
+shape keys. Nothing can move it: no smile, no mouth that opens to eat.
+
+(Amended 22 December 2026. This said that painting lids over the texture at run time would look like a trick close up.
+That was a guess, and it was tried: for a blink, a wince and eyes shut lying down it reads as a lid at 0.42 m, from the
+front and from three-quarters, in every skin tone, once the lid takes the skin painted under the eye and the lower lid
+meets it. So he blinks now: [face.md](face.md#the-eyelids-22-december-2026). It holds only because the lids pass through
+half shut in two frames; a held half-lid, the brows and the mouth still need what follows.)
 
 What the slime and the rabbit already do is the way: **eyes and mouth as a mesh of their own on the head, with
 shape keys** (the slime's `slime_face` has `blink wide happy hurt angry open grin frown small look_side look_up`).
