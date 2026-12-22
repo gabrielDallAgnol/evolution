@@ -481,6 +481,15 @@ export function startGame(options: { awake?: boolean } = {}): void {
    */
   const DASH_RANGE = 2.6;
   const DASH_SPEED = 9;
+  /**
+   * With bare hands he goes to it inside the blow: a lunge while the fist is drawn back, no dash before it. His fists
+   * reach what is 0.95 m before him, and at an animal a little further he struck the air over it (64 cm short from 1.2 m).
+   * (A dash first, as with the axe, was tried: some frames of a run between standing and the blow, and the hand 30 cm in one.)
+   */
+  const LUNGE_RANGE = 1.9;
+  /** How far before the point he strikes he stands (m), and how fast he goes there at most (m/s). */
+  const LUNGE_STAND = 0.5;
+  const LUNGE_SPEED = 8;
   let strikeDash: { to: THREE.Vector2; face: THREE.Vector2; left: number } | null = null;
   let dashed = false;
   /** The place in the combo of the strike a dash is for. */
@@ -3550,7 +3559,7 @@ export function startGame(options: { awake?: boolean } = {}): void {
         // What a swing that is not at wood is aimed at: a target a check gave, or the animal in front of him (the side
         // of it that faces him, a little from above). He steps into a swing only toward such a thing (below).
         if (!chopSwing) {
-          const found: StrikeTarget | null = strikeTargetGiven ?? animalTarget(chopping ? 1.15 : 0.95, facing);
+          const found: StrikeTarget | null = strikeTargetGiven ?? animalTarget(chopping ? 1.15 : (equipment?.held ?? null) || triedStrikes[controller.comboStep % 3] ? 0.95 : LUNGE_RANGE, facing);
           if (found) swing.at = found.point;
           if (found && !(equipment?.held ?? null) && !triedStrikes[controller.comboStep % 3]) punchAt = found.point;
           // With the axe the strike itself is made for it (strikeAim.ts, chop.ts `beginAimed`).
@@ -3675,6 +3684,13 @@ export function startGame(options: { awake?: boolean } = {}): void {
       const [dx, dz] = [chopStand.x - body.x, chopStand.y - body.z];
       const pace = controller.time < STRIKE ? Math.min(9, 1.6 / Math.max(Math.hypot(dx, dz), 0.01)) : 0;
       ease(dx * pace, dz * pace, 22);
+    } else if (state === 'attack' && punchAt && !using) {
+      // To where his fist reaches it, while it is drawn back; there before the blow, and no step after.
+      const [dx, dz] = [punchAt.x - body.x, punchAt.z - body.z];
+      const far = Math.hypot(dx, dz);
+      const more = controller.time < SWING_CONTACT ? Math.max(0, far - LUNGE_STAND) : 0;
+      const speed = Math.min(LUNGE_SPEED, more * 20) / Math.max(far, 0.01);
+      ease(dx * speed, dz * speed, 40);
     } else if (state === 'attack') {
       if (controller.time > 0.24 && controller.time < 0.52 && !using && !triedStrike) {
         // A step into the swing, but not past what it is aimed at.

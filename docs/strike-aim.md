@@ -462,3 +462,16 @@ A roll takes his legs back in 0.1 s, and the axe was given back as fast: its edg
 
 His bare fists at a rabbit: the full lean had his back level and his fist in the grass. For a point lower than a slime's
 crown he leans 0.22 in place of 0.5, and the fist goes no lower than 42 cm.
+
+## Bare fists: a lunge inside the blow (22 December 2026)
+
+A film of two punches at a slime a little over a metre away showed him striking the air above it from where he stood. With
+the axe he dashes to where the stroke is made from; with bare hands he had only his 0.95 m reach, and from 1.2 m the fist
+ended 64 cm short, in a game where one's own eye says that is near enough.
+
+- **A dash first, as with the axe**, reached it (5 cm from 1.0 to 1.5 m) but put a few frames of a run between standing
+  and the blow: the hand moved 30 cm in one frame in a chain of three, and the blow came 0.1 s after the press.
+- **What is in the game:** the blow begins at the press, and he goes there while the fist is drawn back (`LUNGE_RANGE`
+  1.9 m, `LUNGE_STAND`, `LUNGE_SPEED` in `game.ts`). From 0.8 to 1.8 m the hand is at the animal at the blow (from
+  1.3 m: hand 1.37 m out, the slime's side at 1.30), he is there one or two frames before it, and the worst jump in the
+  chain is 12.5 cm. At nothing he still stays where he stands.

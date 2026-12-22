@@ -32,6 +32,8 @@ const slimeBefore = (gap) => {
   g.teleport(s.body.x, g.body.y, s.body.z - s.body.radius - gap);
   g.setCamera(Math.PI, 0.2, 4);
   send('KeyW', true); skip(0.05); send('KeyW', false); skip(0.5);
+  // (It has hopped about meanwhile.)
+  Object.assign(s.body, { x: g.body.x, z: g.body.z + s.body.radius + gap, vx: 0, vz: 0 });
 };
 // Each: how long (s), the camera, what to do first, and keys at their moments.
 const SCENES = {
@@ -42,7 +44,7 @@ const SCENES = {
   struck: { long: 2, cam: side(2.4, 1.1, 0.95), ready: open, keys: [[0.3, () => g.combat.hurt(1, false, Math.PI / 2)]] },
   thrown: { long: 4.2, cam: side(3.2, 1.1, 0.6), ready: open, keys: [[0.3, () => g.combat.hurt(1, true, Math.PI / 2)]] },
   roll: { long: 2.6, cam: play, ready: open, keys: [[0.2, down('KeyW')], ...tap('Space', 0.8), [2, up('KeyW')]] },
-  strike: { long: 2.2, cam: play, ready: () => { skip(3); slimeBefore(0.7); }, keys: [...tap('KeyJ', 0.2), ...tap('KeyJ', 0.8)] },
+  strike: { long: 2.2, cam: side(2.5, 0.9, 0.6, Math.PI / 2), ready: () => { skip(3); slimeBefore(1.3); }, keys: [...tap('KeyJ', 0.1), ...tap('KeyJ', 0.7)] },
   blink: { long: 4, cam: face, ready: open, keys: [[2.4, () => g.combat.hurt(1, false, 0)]] },
 };
 const s = SCENES[name];
