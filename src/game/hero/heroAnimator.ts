@@ -64,6 +64,8 @@ const INERTIAL = JOINS === 'inertial';
 const INERTIA_SECONDS = 1;
 /** Into a roll the legs take longer than the rest (0.1 s): in mid-stride a thigh may be 60 degrees from where the roll has it. */
 const LEGS_INTO_ROLL = 0.13;
+/** Lying still for this long (s), his arms have come to rest against him and stay as they are. */
+const LAIN_STILL = 0.25;
 /** A weight that goes evenly from 0 to 1, as the share of the pose it stands for. */
 const share = JOINS === 'eased' ? (w: number) => w * w * (3 - 2 * w) : (w: number) => w;
 /**
@@ -1184,6 +1186,7 @@ export class HeroAnimator {
     // (Struck and still on his feet, they hold the ground and step: a stagger slid each of them 90 to 115 cm over it.)
     const reeling = f.state === 'hit' && f.fall <= 0.05 && !f.down;
     this.placeFeet(f, thrown && !reeling ? 0 : 1);
+    this.wasReeling = reeling;
     if (baked || plain) {
       this.life.drop(f);
       // A baked move's hands moved by what the game asks (ReachSpec.shift), the arm bent for it, the hand turned as the
@@ -1237,7 +1240,14 @@ export class HeroAnimator {
         const share = f.down.clip === 'knockdown' ? 1 : 1 - THREE.MathUtils.smoothstep(f.down.time01, 0.3, 0.7);
         if (share > 0) {
           for (const [hand, { limb }] of this.hands) [limb.root, limb.mid, limb.end].forEach((bone, i) => this.armAsMade[hand][i].copy(bone.quaternion));
-          if (this.keepClearOfBody) this.keepClear(f.dt, true);
+          // (Lying still, what holds his arms off him stays as it is: with a forearm and its hand both against his hip, each
+          // was put right in turn, and the arm trembled by 2 to 4 mm a frame until he rose.)
+          this.lainFor = f.down.clip === 'knockdown' && f.down.time01 >= 0.999 ? this.lainFor + f.dt : 0;
+          const settled = this.lainFor > LAIN_STILL + f.dt;
+          for (const [hand, { limb }] of this.hands) if (settled) [limb.root, limb.mid, limb.end].forEach((bone, i) => bone.quaternion.copy(this.armLain[hand][i]));
+          if (settled) this.glb.root.updateMatrixWorld(true);
+          else if (this.keepClearOfBody) this.keepClear(f.dt, true);
+          for (const [hand, { limb }] of this.hands) [limb.root, limb.mid, limb.end].forEach((bone, i) => this.armLain[hand][i].copy(bone.quaternion));
           this.handsOffGround(f);
           for (const [hand, { limb }] of this.hands) [limb.root, limb.mid, limb.end].forEach((bone, i) => bone.quaternion.slerpQuaternions(this.armAsMade[hand][i], _q.copy(bone.quaternion), share));
         }
@@ -1351,6 +1361,7 @@ export class HeroAnimator {
     }
   }
 
+  private wasReeling = false;
   private readonly legBones = new Set<THREE.Object3D>();
   private armBones: Set<THREE.Object3D> | null = null;
   /**
@@ -1377,11 +1388,15 @@ export class HeroAnimator {
   private wasDown = false;
   /** Each arm's joints as the recording has them, while he is knocked down (see `update`). */
   private readonly armAsMade: Record<Hand, THREE.Quaternion[]> = { left: [0, 1, 2].map(() => new THREE.Quaternion()), right: [0, 1, 2].map(() => new THREE.Quaternion()) };
+  private readonly armLain: Record<Hand, THREE.Quaternion[]> = { left: [0, 1, 2].map(() => new THREE.Quaternion()), right: [0, 1, 2].map(() => new THREE.Quaternion()) };
+  /** How long he has lain still (s). */
+  private lainFor = 0;
   /** What `life` is told each frame. */
   private breathe = { dt: 0, yaw: 0, velocity: new THREE.Vector3(), exertion: 0, hurt: 0, steady: true, swinging: false, loaded: { left: false, right: false } };
   /** What is left of the last join, laid over the finished pose (JOINS). The last thing in a frame. */
   private join(dt: number): void {
     if (!this.inertia) return;
+    if (this.inertia.busy && this.footPins.some((pin) => !pin.on && pin.out !== Infinity)) this.inertia.begin(0.13);
     // (Its bones' places in the world are read after this, by what hangs on him and by the checks.)
     this.legs.forEach(({ foot, limb }, i) => {
       const pin = this.footPins[i];
@@ -1898,9 +1913,17 @@ export class HeroAnimator {
       heading = Math.atan2(_a.x - _b.x, _a.z - _b.z);
       sole = Math.hypot(_a.x - _b.x, _a.z - _b.z);
     }
+    if (reeling && !this.wasReeling && lock.step >= 0) this.letGo(lock, 0);
     let lift = 0;
     let spun = 0;
     if (lock.step >= 0) {
+      if (this.wasReeling && !reeling) {
+        lock.from.copy(lock.off);
+        lock.from.x -= byX;
+        lock.from.z -= byZ;
+        lock.twistFrom = lock.twist;
+        lock.step = 0;
+      }
       lock.step += f.dt / FOOT_STEP_SECONDS;
       const s = Math.min(1, lock.step);
       const left = 1 - THREE.MathUtils.smoothstep(s, 0, 1);
@@ -1925,7 +1948,8 @@ export class HeroAnimator {
       // It goes round on its ball then, heel off the ground, as a foot does: turned about the ankle, the toes swept 16 cm
       // over the ground.)
       const asked = Math.atan2(Math.sin(lock.heading - heading), Math.cos(lock.heading - heading));
-      lock.twist = THREE.MathUtils.clamp(asked, -FOOT_TWIST_MOST, FOOT_TWIST_MOST);
+      const over = asked - THREE.MathUtils.clamp(asked, -FOOT_TWIST_MOST, FOOT_TWIST_MOST);
+      lock.twist = asked - THREE.MathUtils.clamp(over, -20 * dt, 20 * dt);
       if (asked !== lock.twist) {
         const round = heading + lock.twist;
         lock.pos.x += sole * (Math.sin(lock.heading) - Math.sin(round));

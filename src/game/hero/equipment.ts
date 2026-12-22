@@ -1090,6 +1090,24 @@ export class Equipment {
     inHand.updateMatrixWorld(true);
   }
 
+  /** How a held tool lies in the hand now, into `out`; false when it is not there to be seen. */
+  lieInHand(id: string | null, out: THREE.Quaternion): boolean {
+    const tool = id ? this.tools.get(id) : null;
+    const inHand = tool && (tool.held ?? this.hero.weaponMeshes.sword);
+    if (!inHand || !inHand.visible || !inHand.parent) return false;
+    out.copy(inHand.quaternion);
+    return true;
+  }
+
+  /** Between how it lay (`from`) and how it is held for use, `share` of the way there. */
+  settleInHand(id: string | null, from: THREE.Quaternion, share: number): void {
+    const tool = id ? this.tools.get(id) : null;
+    const inHand = tool && (tool.held ?? this.hero.weaponMeshes.sword);
+    if (!inHand) return;
+    inHand.quaternion.copy(from).slerp(this.homeOf(inHand), share);
+    inHand.updateMatrixWorld(true);
+  }
+
   /** World-space tip & base of the held tool, for swing trails on every weapon/tool. */
   toolTipAndBase(id: string | null, tipOut: THREE.Vector3, baseOut: THREE.Vector3): boolean {
     if (!id) return false;

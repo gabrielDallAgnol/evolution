@@ -298,7 +298,7 @@ export class BodyProbe {
     }
     for (let limb = 1; limb <= 4; limb++) {
       const list = outer[limb];
-      const stride = Math.max(1, Math.floor(list.length / 24));
+      const stride = Math.max(1, Math.floor(list.length / 120));
       for (let i = 0; i < list.length; i += stride) this.limbSamples[limb].push(list[i]);
     }
     const triangles = this.index.length / 3;

@@ -31,7 +31,7 @@ const HELP = `npm run play -- ["?switches"] step step ...
   size=1280x720       the size of the picture (before the first step)
   ?...&blind          (in the switches) draw nothing but the shots: many times faster where there is no graphics chip
   sounds=all          measure the game's sounds (or sounds=water,hit), and save them in scratch/sounds/ with a picture
-  check=verify|moves  the hero's checks; verify:word,word for only some. With "twice", compares two runs. "?armed" adds sword and shield, "?rawweights" the body's weights as built`;
+  check=verify|moves  the hero's checks; verify:word,word for only some. With "twice", compares two runs. "?armed" adds sword and shield, "?rawweights" the weights as they are in the body's file`;
 
 const words = process.argv.slice(2);
 if (!words.length || words.includes('--help')) {

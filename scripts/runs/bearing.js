@@ -5,6 +5,7 @@
 // fists and with the axe; then the same with no boar; badly hurt; then out of an act of his own.
 //  - kink: the most a part's change of movement in one frame stands out from the frames round it (cm), as joins.js;
 //  - answer: frames from the press to the strike or roll begun, or to going 0.3 m/s;
+//  - changing tool, struck, E (add `&trials`): the kink of what begins with no change of state, or by a blow;
 //  - hands: how deep the hands are in the body's shapes standing ready (cm, 0: clear).
 const { PLACEHOLDER_TOOLS } = await import('/src/game/hero/equipment.ts');
 const q = new URLSearchParams(location.search);
@@ -115,6 +116,37 @@ for (const armed of [false, true]) {
   for (const [n, v] of [['made ready', on], ['let go', off]]) out[`${who}, ${n}`] = `kink ${mid(v.map((x) => x[0])).toFixed(1)} usual, ${Math.max(...v.map((x) => x[0])).toFixed(1)} most`;
   out[`${who}, hands in the body`] = `${Math.max(0, ...deep).toFixed(1)} cm`;
 }
+// ----- what begins with no change of state, a blow, and a roll with no way pressed -----
+for (const [who, armed] of [['fists', false], ['axe', true]]) for (const angry of [true, false]) {
+  const [tool, hurt] = [[], []];
+  for (let i = 0; i < 4; i++) {
+    stand(false); axe(armed); stand(angry); go(1.2 + i * 0.23);
+    rows = []; for (let j = 0; j < 5; j++) frame();
+    down('KeyQ'); frame(); up('KeyQ'); for (let j = 0; j < 100; j++) frame();
+    tool.push(kink(5));
+    stand(false); axe(armed); stand(angry); go(1.2 + i * 0.23);
+    rows = []; for (let j = 0; j < 5; j++) frame();
+    g.combat.hurt(5, false, g.heroYaw); for (let j = 0; j < 40; j++) if (g.controller.hitstopTimer > 0) go(1 / 60); else frame();
+    hurt.push(kink(5)); g.combat.health = 100;
+  }
+  for (const [n, v] of [['changing tool', tool], ['struck', hurt]]) { const w = v.reduce((a, b) => (b[0] > a[0] ? b : a)); out[`${who}, ${angry ? 'boar' : 'alone'}, ${n}`] = `kink ${mid(v.map((x) => x[0])).toFixed(1)} usual, ${w[0].toFixed(1)} most (${w[1]})`; }
+}
+{
+  stand(false); axe(false);
+  const far = [];
+  for (const round of [0, 0.8, 1.6, 2.4, 3.1]) { stand(true, round); go(1.6); down('Space'); go(1 / 60); up('Space'); go(0.9); far.push(Math.hypot(boar.body.x - g.body.x, boar.body.z - g.body.z).toFixed(1)); }
+  out['a roll with no way pressed, the boar 4 m off'] = `ends ${far.join(', ')} m from it`;
+  // Something used while ready (only where there is something: `?trials`).
+  const used = {};
+  for (const u of g.level.usables.filter((u) => ['mushroom', 'apple', 'jar', 'log'].some((n) => u.label?.includes(n))).slice(0, 5)) {
+    stand(false); g.teleport(u.x - 1.0, 0, u.z); go(0.5);
+    boar.placeAt(u.x + 4, u.z, -Math.PI / 2); boar.mood = 'angry'; go(1.6);
+    rows = []; for (let j = 0; j < 5; j++) frame();
+    down('KeyE'); frame(); up('KeyE'); const did = g.task?.usable?.label ?? 'nothing'; for (let j = 0; j < 20; j++) frame();
+    const [k, p] = kink(5); used[u.label] = `${did}: ${k.toFixed(1)} (${p})`; go(5); if (g.carried) { down('KeyE'); go(1 / 60); up('KeyE'); go(5); }
+  }
+  if (Object.keys(used).length) out['E pressed while ready'] = used;
+}
 // ----- acts of his own -----
 stand(false); axe(false);
 if (g.ownAct !== undefined && q.has('restless')) {
@@ -134,6 +166,10 @@ if (g.ownAct !== undefined && q.has('restless')) {
       for (let i = 0; i < 8; i++) { stand(false); go(1); ask = act; go(1 / 60); if (!g.ownAct) throw new Error('the act did not begin'); go(0.3 + i * 0.35); all.push(leave(way, 40)); if (g.ownAct) throw new Error('the act went on'); go(0.8); }
       out[`${act}, ${way}`] = say(all);
     }
+  // A move asked for by a try-key in the middle of one plays, and he is not held with nothing playing.
+  stand(false); go(1); ask = 'stretch'; go(1 / 60); go(1); down('KeyU'); go(1 / 60); up('KeyU'); go(0.2);
+  out['a try-key in the middle of one'] = g.animator.performance?.name ?? 'NOTHING PLAYS';
+  go(9);
   Restless.prototype.update = tell;
 }
 return out;

@@ -1,6 +1,6 @@
 // His feet through what is sudden: a roll and a strike begun at 16 moments of the walk and the run; turning about from
 // standing (a quarter, three eighths, half round, each way) and walking off; and a stagger from each side.
-//   npm run play -- "?fair&blind" run=scripts/runs/feet-acts.js size=160x100   (&only=turn, roll, strike, struck; &fps=30; &only=turn&pics=turn or &only=struck&pics=struck with size=300x300: a sheet of each)
+//   npm run play -- "?fair&blind" run=scripts/runs/feet-acts.js size=160x100   (&only=turn, roll, strike, struck, out; &fps=30; &only=turn&pics=turn or &only=struck&pics=struck with size=300x300: a sheet of each)
 //  - into: the kink, the change of a foot's step from one frame to the next (cm), in the first 6 frames: mean and worst of
 //    the 16, over the ground, and beside it the same of the hips (what the body's own change of speed gives every part);
 //  - slide: how far the ball of each foot goes along the ground while it is down (cm), and the most in one go;
@@ -91,6 +91,25 @@ if (!only || only === 'struck') for (const [name, from] of [['ahead', 0], ['his 
   let most = 0; for (let i = 2; i < rows.length; i++) for (const n of ['LeftFoot', 'RightFoot']) most = Math.max(most, rows[i][n].clone().addScaledVector(rows[i - 1][n], -2).add(rows[i - 2][n]).length() * 100);
   out[`struck from ${name}`] = `feet slid ${f1(s[0][0])} and ${f1(s[1][0])}, the most in one go ${f1(Math.max(s[0][1], s[1][1]))}; lifted ${steps} times; worst kink of a foot ${f1(most)}; carried ${Math.round(Math.hypot(c.pos.x - at.x, c.pos.z - at.z) * 100)}`;
   if (frames.length) out[`struck from ${name}`] = [out[`struck from ${name}`], ...frames];
+}
+// Coming out of what is sudden, which is where a foot held to the ground is let go of: the worst jolt of a foot in one frame,
+// from the press to a second after. A strike pressed with a way; struck on the move, then off some way; struck just after a strike.
+if (!only || only === 'out') {
+  const jolt = (rows, from = 2) => { let w = 0; for (let i = Math.max(2, from); i < rows.length - 1; i++) for (const n of ['LeftFoot', 'RightFoot']) { const d = (k) => rows[k][n].clone().sub(rows[k - 1][n]); w = Math.max(w, d(i).sub(d(i - 1).add(d(i + 1)).multiplyScalar(0.5)).length() * 100); } return w; };
+  const film = (rows, s) => { for (let i = 0; i < s * FPS; i++) { fr(); const r = snap(); if (!r.frozen) rows.push(r); } };
+  for (const [name, way] of [['left', 'KeyA'], ['right', 'KeyD'], ['about', 'KeyS']]) {
+    const all = [];
+    for (let n = 0; n < 4; n++) { reset(); wait(n * 0.2); const rows = [snap()]; keys(`${way}+KeyJ`); film(rows, 0.03); keys(way); film(rows, 0.07); keys(''); film(rows, 1.8); all.push(jolt(rows)); }
+    out[`strike pressed with ${name}`] = `foot, in and out: ${stat(all)}`;
+  }
+  for (const [pace, k] of [['standing', ''], ['walk', 'KeyW'], ['run', 'KeyW+ShiftLeft']]) for (const then of ['', 'KeyW', 'KeyS']) {
+    const all = [];
+    for (let n = 0; n < 8; n++) { reset(); keys(k); wait(0.6 + n * 0.075); g.combat.hurt(1, false, n * 1.57); wait(0.15); keys(then); const rows = [snap()]; film(rows, 1); all.push(jolt(rows)); }
+    out[`${pace}, struck, then ${then || 'nothing'}`] = `foot, from 0.15 s in: ${stat(all)}`;
+  }
+  const all = [];
+  for (let n = 0; n < 8; n++) { reset(); keys('KeyJ'); wait(0.05); keys(''); for (let i = 0; i < FPS * 1.5 && c.state === 'attack'; i++) fr(); wait(0.05 + n * 0.04); const rows = [snap(), (fr(), snap())]; g.combat.hurt(1, false, n * 1.1); film(rows, 0.4); all.push(jolt(rows)); }
+  out['struck just after a strike'] = `foot: ${stat(all)}`;
 }
 keys('');
 return out;

@@ -1191,12 +1191,20 @@ export function startGame(options: { awake?: boolean } = {}): void {
   };
 
   /** Cleanly finish an in-progress tool switch if interrupted by a dodge or hit. */
+  /** A tool caught half turned over as its change was broken off, on its way to how it is held (seconds left). */
+  const TOOL_COMES = 0.18;
+  const toolComes = { id: null as string | null, from: new THREE.Quaternion(), left: 0 };
   const abortToolSwitch = () => {
     if (!toolSwitch || !equipment) return;
-    const id = toolSwitch.phase === 'stow' ? toolSwitch.from : toolSwitch.to;
-    // Interrupted (a roll, a hit): the tool being put away stays in hand; the one being taken is in hand.
+    // Interrupted (a roll, a hit): the tool being put away stays in hand, or where it hangs if the hand has let go of it
+    // (it was back in his hand from his hip in that frame); the one being taken is in hand.
+    const id = toolSwitch.phase === 'draw' ? toolSwitch.to : equipment.held === toolSwitch.from ? toolSwitch.from : null;
     const target = id;
-    equipment.turnInHand(id, null);
+    // (It comes round to how it is held over a moment: put there at once, a roll in the middle of a change turned the axe by
+    // up to 141° in one frame.)
+    toolComes.left = equipment.held === id && equipment.lieInHand(id, toolComes.from) ? TOOL_COMES : 0;
+    toolComes.id = id;
+    if (toolComes.left <= 0) equipment.turnInHand(id, null);
     equipment.release();
     holdTool(target);
     // A shield on its way round goes straight to where it belongs with what is now in hand.
@@ -1568,7 +1576,9 @@ export function startGame(options: { awake?: boolean } = {}): void {
     if (ownAct) {
       if (animator.performing === null) ownAct = false;
       else if (!free) {
-        animator.giveUp(GIVE_UP);
+        // (Not a move asked for in this very frame by a try-key, which is what is playing by now: that was given up in its
+        // place, and he stood locked for the whole of its length.)
+        if (!trying) animator.giveUp(GIVE_UP);
         ownAct = false;
       }
       return;
@@ -1980,6 +1990,12 @@ export function startGame(options: { awake?: boolean } = {}): void {
   /** A thing just put down, on the last of its way to where it will lie. */
   let settling: { object: THREE.Object3D; to: THREE.Vector3; turn: THREE.Quaternion } | null = null;
   /** The two hands under the ends of a thing held in both arms. */
+  /** What both hands are on, which of its ends the left is at (1 or -1, between while they change), and the frame that was. */
+  const handsOn = { object: null as THREE.Object3D | null, end: 1, at: -9 };
+  const HANDS_CHANGE = 7; // (2 from end to end)
+  const _axis2 = new THREE.Vector3();
+  let stepped = 0;
+  let stepDt = 0;
   const holdTargets = { left: new THREE.Vector3(), right: new THREE.Vector3() };
   const holdPalms = { left: new THREE.Vector3(), right: new THREE.Vector3() };
   const holdWithBothHands = (object: THREE.Object3D, weight: number, follow: boolean | number = true, rising = false, wide = 0, back = 0, home = 0) => {
@@ -1990,6 +2006,17 @@ export function startGame(options: { awake?: boolean } = {}): void {
     const axis = _axis.set(1, 0, 0).transformDirection(object.matrixWorld);
     // (One being stood on end keeps the same hand uppermost.)
     if (rising ? axis.y < -0.2 : axis.x * Math.cos(heroYaw) - axis.z * Math.sin(heroYaw) < 0) axis.negate();
+    // A door or a ladder taken from its far side comes half round in his arms, and in the middle of that its other end
+    // is on his left: the hands change ends over a moment, passing at its middle, one nearer him than the other. (They
+    // changed in one frame, 42 cm each.)
+    const end = _axis2.set(1, 0, 0).transformDirection(object.matrixWorld).dot(axis) > 0 ? 1 : -1;
+    if (handsOn.object !== object || stepped - handsOn.at > 1) handsOn.end = end;
+    else if (stepped !== handsOn.at) handsOn.end += THREE.MathUtils.clamp(end - handsOn.end, -HANDS_CHANGE * stepDt, HANDS_CHANGE * stepDt);
+    handsOn.object = object;
+    handsOn.at = stepped;
+    /** 1 with each hand at its own end, -1 with each at the other's, 0 as they pass. */
+    const ended = Math.sin((Math.PI / 2) * handsOn.end) * end;
+    const passing = 1 - Math.abs(ended);
     // Up in the arms it lies on the palms, hands under it and forearms forward. On the ground there
     // is no getting under it: the hands take it by its ends, a little beyond its middle line (nearer, the
     // forearm came down over the toes), and roll under as it comes up.
@@ -2001,13 +2028,13 @@ export function startGame(options: { awake?: boolean } = {}): void {
     const high = THREE.MathUtils.smoothstep(centre.y - body.y, 1.42, 1.62);
     for (const hand of ['left', 'right'] as const) {
       const out = hand === 'left' ? 1 : -1;
-      const target = holdTargets[hand].copy(centre).addScaledVector(axis, apart * out).addScaledVector(near, THREE.MathUtils.lerp(-0.02, 0.075, up) + 0.035 * high);
+      const target = holdTargets[hand].copy(centre).addScaledVector(axis, apart * out * ended).addScaledVector(near, THREE.MathUtils.lerp(-0.02, 0.075, up) + 0.035 * high + 0.05 * out * passing);
       target.y += THREE.MathUtils.lerp(-0.02, -0.135, up);
       // (On the way to it, out wide of where it will be: round the knees, not through them.)
       if (wide) target.addScaledVector(axis, wide * out);
       // (Letting go: `back` toward him, and `home`, the share of the way to where the hand hangs.)
       if (back) target.addScaledVector(near, back);
-      const palm = holdPalms[hand].copy(near).multiplyScalar(-0.12).addScaledVector(axis, -THREE.MathUtils.lerp(0.75, 0.22, up) * out);
+      const palm = holdPalms[hand].copy(near).multiplyScalar(-0.12).addScaledVector(axis, -THREE.MathUtils.lerp(0.75, 0.22, up) * out * ended);
       palm.y += THREE.MathUtils.lerp(0.7, 1, up);
       palm.normalize();
       // A log carried as the baked lift leaves it (bakedMoves.ts) is held by its ends: a palm flat on each end face,
@@ -2626,7 +2653,7 @@ export function startGame(options: { awake?: boolean } = {}): void {
     }
     move.set(0, 0);
     if (t.phase === 'turn') {
-      if (t.site && Math.hypot(t.stand.x - body.x, t.stand.y - body.z) > 0.3) {
+      if ((t.site || t.action === 'lift') && Math.hypot(t.stand.x - body.x, t.stand.y - body.z) > 0.3) {
         task = null; // could not get to it
         return false;
       }
@@ -3602,7 +3629,20 @@ export function startGame(options: { awake?: boolean } = {}): void {
       if (toolSwitch) abortToolSwitch();
       // Roll where the stick points, or the way the hero faces.
       if (moving) rollDir.copy(move).normalize();
-      else rollDir.copy(facing);
+      else {
+        rollDir.copy(facing);
+        // Facing an angry animal, which he does by himself, it is out of its way, to the side he is already a little to:
+        // straight ahead was straight into it.
+        const from = attention.threat?.body;
+        if (from) {
+          const [dx, dz] = [from.x - body.x, from.z - body.z];
+          const d = Math.hypot(dx, dz);
+          if (d > 0.01 && (dx * facing.x + dz * facing.y) / d > 0.5) {
+            const side = from.vx * dz - from.vz * dx >= 0 ? 1 : -1;
+            rollDir.set((-dz / d) * side, (dx / d) * side);
+          }
+        }
+      }
       rollFrom = THREE.MathUtils.clamp(body.vx * rollDir.x + body.vz * rollDir.y, 0, ROLL_TOP);
       facing.copy(rollDir);
       controller.setState('dodge', true, 0.05);
@@ -3859,7 +3899,7 @@ export function startGame(options: { awake?: boolean } = {}): void {
     }
 
     // Standing ready, he turns to have the angry animal before him. (A way pushed says otherwise at once.)
-    if (attention.threat && !moving && controller.state === 'idle' && !using && !toolSwitch && !trying) {
+    if (attention.threat && !moving && controller.state === 'idle' && !using && !toolSwitch && !trying && !ownAct && !carried && !carriedSlime && !house.builds.aiming) {
       const { x, z } = attention.threat.body;
       const at = Math.atan2(facing.x, facing.y);
       const off = Math.atan2(x - body.x, z - body.z) - at;
@@ -4010,7 +4050,7 @@ export function startGame(options: { awake?: boolean } = {}): void {
     }
   };
 
-  const _bears = { dt: 0, free: true, armed: false, speed: 0, threat: null as { x: number; z: number } | null, health: 1 };
+  const _bears = { dt: 0, free: true, cut: false, armed: false, speed: 0, threat: null as { x: number; z: number } | null, health: 1 };
   /** How far under the trees the hero is, 0..1, and the light put back into them there so they stay easy to see. */
   let shade = 0;
   let shadeWanted = 0;
@@ -4145,6 +4185,7 @@ export function startGame(options: { awake?: boolean } = {}): void {
       const free = (controller.state === 'idle' || controller.state === 'walk' || controller.state === 'run') && !task && !seatState && !trying && !ownAct && !toolSwitch && !carried && !carriedSlime && !chop?.active && downTime < 0 && depthAt(body.x, body.z) < 0.3;
       _bears.dt = dt;
       _bears.free = free;
+      _bears.cut = controller.state === 'attack' || controller.state === 'dodge' || downTime >= 0;
       _bears.armed = held !== null;
       _bears.speed = speed;
       _bears.threat = attention.threat ? attention.threat.body : null;
@@ -4256,6 +4297,11 @@ export function startGame(options: { awake?: boolean } = {}): void {
       slimes?.hold?.(waitingSlime, null);
       waitingSlime = null;
     }
+    if (toolComes.left > 0) {
+      toolComes.left = toolSwitch || equipment?.held !== toolComes.id ? 0 : Math.max(0, toolComes.left - dt);
+      if (toolSwitch || !equipment || equipment.held !== toolComes.id) equipment?.turnInHand(toolComes.id, null);
+      else equipment.settleInHand(toolComes.id, toolComes.from, THREE.MathUtils.smoothstep(1 - toolComes.left / TOOL_COMES, 0, 1));
+    }
     if (toolSwitch && equipment?.held && toolTurn.planned > 0) {
       const hand = animator.handBone('right');
       if (hand) equipment.turnInHand(equipment.held, toolTurn.tool(animator.torsoToWorldQuaternion(switchRest.identity(), switchHung), hand.getWorldQuaternion(switchHold), switchAim));
@@ -4298,6 +4344,8 @@ export function startGame(options: { awake?: boolean } = {}): void {
 
   const step = (dt: number, render = true) => {
     const frame = input.poll();
+    stepped++;
+    stepDt = dt;
 
     if (frame.mutePressed) {
       const muted = audio.toggleMute();

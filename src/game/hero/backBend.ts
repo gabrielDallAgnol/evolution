@@ -9,8 +9,8 @@ import { rotateBoneWorld } from './ik';
  * back's lowest joint and little else: 59 degrees in one place, and his belly folded flat along a line. A person tips the pelvis first and rounds the back. Here what is past DEEP in
  * that joint is given, HIPS of it to the pelvis, turning over the thighs, and the rest to the two joints above.
  *
- * His thighs, legs and feet stay where they were, and his chest and head as they were turned; the shoulders end within
- * some 2 cm of where they were. A bend under DEEP (standing, walking, running, a strike) is not touched. It has no memory
+ * His thighs, legs and feet stay where they were, and his chest and head as they were turned; the head and chest end
+ * 5 to 6 cm from where they were, picking a thing off the ground. A bend under DEEP (standing, walking, running, a strike) is not touched. It has no memory
  * and no time in it: the same pose in gives the same pose out, at any number of frames a second.
  */
 /** The most the lowest joint bends before it is shared, in radians. */

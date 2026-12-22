@@ -25,7 +25,7 @@ const inv = new THREE.Matrix4(), v = new THREE.Vector3(), qa = new THREE.Quatern
 const measure = (until, most, depth = true) => {
   const w = hands.map(() => ({ last: null, step: null }));
   let dir = null, turn = null, tool = null;
-  const r = { hand: 0, turn: 0, in: 0 };
+  const r = { hand: 0, raw: 0, turn: 0, in: 0 };
   for (let i = 0; i < most * fps; i++) {
     step();
     root.updateMatrixWorld(true);
@@ -33,7 +33,7 @@ const measure = (until, most, depth = true) => {
     hands.forEach((h, k) => {
       const p = h.getWorldPosition(new THREE.Vector3()).applyMatrix4(inv), s = w[k].last && p.clone().sub(w[k].last);
       // (A jump of speed: per frame at 60. At other rates the frame's own share of a smooth push is taken out by the rate twice.)
-      if (s && w[k].step) { const j = s.distanceTo(w[k].step) * 100 * (fps / 60) ** (fps > 60 ? 1 : 2); if (j > r.hand) Object.assign(r, { hand: j, who: k ? 'right' : 'left', at: i / fps }); }
+      if (s && w[k].step) { const raw = s.distanceTo(w[k].step) * 100, j = raw * (fps / 60) ** (fps > 60 ? 1 : 2); r.raw = Math.max(r.raw, raw); if (j > r.hand) Object.assign(r, { hand: j, who: k ? 'right' : 'left', at: i / fps }); }
       w[k].last = p; w[k].step = s;
     });
     const t = held();
@@ -58,6 +58,7 @@ const sum = (rows) => {
     const s = rows.map((r) => r[k]).sort((a, b) => a - b), w = rows.reduce((a, b) => (b[k] > a[k] ? b : a));
     out[k] = `mid ${s[s.length >> 1].toFixed(1)}  90% ${s[Math.floor(s.length * 0.9)].toFixed(1)}  worst ${s.at(-1).toFixed(1)}` + (k === 'hand' ? ` ${w.who} at ${f(w.at)}` : k === 'turn' ? ` at ${f(w.turnAt)}` : ` ${w.inWhat ?? ''} at ${f(w.inAt)}`);
   }
+  if (fps < 60) out.raw = `${Math.max(...rows.map((r) => r.raw)).toFixed(1)} cm as drawn, not scaled to 60`;
   return out;
 };
 const base = { x: g.level.spawn.x + 28, z: -1.5 };
@@ -84,6 +85,20 @@ for (const how of ['stand', 'walk', 'run']) for (const to of ['axe', null]) {
     for (const f of ['hand', 'turn']) if (after[f] > rows.at(-1)[f]) Object.assign(rows.at(-1), { [f]: after[f], ...(f === 'hand' ? { who: after.who + ' after', at: after.at } : { turnAt: after.turnAt }) });
   }
   report[`${to ? 'draw' : 'stow'}, ${how}`] = sum(rows);
+}
+// Broken off by a roll, so many frames after Q: how far the axe turns, relative to him, in the worst frame of the 16 from there.
+if (!only || only === 'broken') for (const to of [null, 'axe']) {
+  const row = [];
+  for (const wait of [4, 8, 12, 16, 20, 24, 28, 34]) {
+    await want(to ? null : 'axe'); ready(null);
+    tap('KeyQ'); skip(wait / 60);
+    const had = !!g.toolSwitch; let last = null, worst = 0, was = null;
+    const lie = () => { root.updateMatrixWorld(true); const t = held(); if (!t) return null; return t.quaternion.clone(); };
+    was = lie(); key('Space', true);
+    for (let i = 0; i < 16; i++) { step(); if (i === 0) key('Space', false); const now = lie(); if (was && now) worst = Math.max(worst, was.angleTo(now) * 57.3); was = now; }
+    skip(2); row.push(`${wait}${had ? '' : ' (over)'}: ${worst.toFixed(0)}`);
+  }
+  report[`${to ? 'draw' : 'stow'}, broken off by a roll (degrees in the hand, a frame)`] = row.join('  ');
 }
 if (!only || only === 'off') for (const id of [null, 'axe']) for (const how of ['walk', 'run']) {
   const rows = [];

@@ -20,7 +20,7 @@ const ON = typeof location === 'undefined' || new URLSearchParams(location.searc
 /** How much of the recorded stance he takes, 0..1: legs, and all above the waist. */
 export const READY = { legs: 0.42, axe: 0.6, bare: 0.3 };
 /** How fast he makes ready and lets it go again (per second, a critically damped spring), and how long he stays so after the animal is calm or gone (s). */
-const PACE = { on: 8, off: 3, moving: 9 };
+const PACE = { on: 8, off: 3, moving: 9, own: 10, taken: 18 };
 const STAYS = 1.2;
 /** Where bare hands are held: left (x), up, ahead, in the torso's space, in metres; which way palm and fingers go; and how firmly. */
 const GUARD = {
@@ -46,12 +46,17 @@ class Ease {
     if (Math.abs(this.x - target) < 5e-4 && Math.abs(this.v) < 5e-3) this.x = target, this.v = 0;
     return this.x;
   }
+  stop(): void {
+    this.x = this.v = 0;
+  }
 }
 
 export interface BearingFrame {
   dt: number;
   /** He stands or goes on foot with nothing else in hand to do: the only time he bears himself at all. */
   free: boolean;
+  /** A strike or a roll has him, or he is thrown down: all of it is off in this frame, and the join of that move carries him on. */
+  cut: boolean;
   /** Something is in his right hand. */
   armed: boolean;
   speed: number;
@@ -78,6 +83,8 @@ export class Bearing {
   private alert = new Ease();
   private standing = new Ease();
   private weak = new Ease();
+  /** How far he is his own to bear, 0..1. */
+  private own = new Ease();
   private stays = 0;
   private turning = false;
   private guard: ReachSpec[] = (['left', 'right'] as const).map((hand) => ({ hand, target: GUARD[hand].at, palm: GUARD[hand].palm, fingers: GUARD[hand].fingers, space: 'torso', weight: 0, resting: true, follow: false }));
@@ -90,14 +97,18 @@ export class Bearing {
     const wanted = this.stays > 0 ? 1 : 0;
     this.alert.to(wanted, wanted ? PACE.on : PACE.off, f.dt);
     this.hurt = this.weak.to(1 - THREE.MathUtils.smoothstep(f.health, HURT.to, HURT.from), HURT.pace, f.dt);
-    if (!f.free) return;
+    // (Eased as well: a tool changed or a thing used while his fists were up begins with no change of state, so no join is
+    // made, and the hands went 45 cm in that frame. A blow that staggers him lets the fists down over the same moment.)
+    if (f.cut) this.own.stop();
+    const own = this.own.to(f.free ? 1 : 0, f.free ? PACE.own : PACE.taken, f.dt);
+    if (own === 0) return;
     const standing = this.standing.to(f.speed < 0.25 ? 1 : 0, PACE.moving, f.dt);
-    this.crouch = HURT.crouch * this.hurt * standing;
-    this.lean = HURT.lean * this.hurt * standing;
+    this.crouch = HURT.crouch * this.hurt * standing * own;
+    this.lean = HURT.lean * this.hurt * standing * own;
     // (The recorded stance goes with his standing by the animator's own mixture of standing and walking.)
-    this.lower = READY.legs * this.alert.x;
-    this.upper = (f.armed ? READY.axe : READY.bare) * this.alert.x;
-    const hands = f.armed ? 0 : GUARD_WEIGHT * this.alert.x * standing;
+    this.lower = READY.legs * this.alert.x * own;
+    this.upper = (f.armed ? READY.axe : READY.bare) * this.alert.x * own;
+    const hands = f.armed ? 0 : GUARD_WEIGHT * this.alert.x * standing * own;
     if (hands < 0.004) return;
     this.handsUp = hands > 0.4;
     for (const g of this.guard) {

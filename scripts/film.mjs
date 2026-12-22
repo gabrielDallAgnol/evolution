@@ -15,7 +15,7 @@ import path from 'node:path';
 const words = process.argv.slice(2);
 const opt = Object.fromEntries(words.filter((w) => w.includes('=')).map((w) => [w.slice(0, w.indexOf('=')), w.slice(w.indexOf('=') + 1)]));
 const scenes = words.filter((w) => !w.includes('='));
-if (!scenes.length) { console.log('npm run film -- <scene> ... [before=<commit or folder>] [size=640x420] [slow=0.35] [rate=30]'); process.exit(1); }
+if (!scenes.length) { console.log('npm run film -- <scene> ... [before=<commit or folder>] [size=640x420] [slow=0.35] [rate=30] [with=trials]'); process.exit(1); }
 const here = process.cwd();
 const [w, h] = (opt.size ?? '640x420').split('x').map(Number);
 const slow = Number(opt.slow ?? 0.35);
@@ -37,7 +37,7 @@ if (opt.before) {
 }
 /** The scene drawn in one version of the game: its pictures, in that version's scratch/shots. */
 const shoot = (tree, as, scene, port) => new Promise((done, fail) => {
-  const child = spawn('node', [path.join(here, 'scripts/play.mjs'), `?fair&blind&packed=0&quality=${opt.quality ?? 'low'}&post=0&fps=0&rate=${RATE}&film=${scene}&as=${as}`, `run=${path.join(here, 'scripts/runs/film.js')}`, `size=${w}x${h}`], { cwd: tree, env: { ...process.env, PLAY_PORT: String(port) }, stdio: ['ignore', 'ignore', 'pipe'] });
+  const child = spawn('node', [path.join(here, 'scripts/play.mjs'), `?${opt.with ?? 'fair'}&blind&packed=0&quality=${opt.quality ?? 'low'}&post=0&fps=0&rate=${RATE}&film=${scene}&as=${as}`, `run=${path.join(here, 'scripts/runs/film.js')}`, `size=${w}x${h}`], { cwd: tree, env: { ...process.env, PLAY_PORT: String(port) }, stdio: ['ignore', 'ignore', 'pipe'] });
   let said = '';
   child.stderr.on('data', (d) => (said += d));
   child.on('exit', (code) => (code ? fail(new Error(`${as} ${scene}: ${said}`)) : done(path.join(tree, 'scratch/shots', `film_${as}_${scene}_%04d.jpg`))));

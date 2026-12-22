@@ -19,9 +19,9 @@ import * as THREE from 'three';
 
 const DEG = Math.PI / 180;
 /** Breaths a second at rest, and how many more when winded. */
-const RATE = { rest: 0.27, winded: 0.4 };
+const RATE = { rest: 0.27, winded: 0.55 };
 /** How much deeper than at rest when winded. */
-const DEEPER = 1.7;
+const DEEPER = 3.2;
 /** Badly hurt: this much deeper again than at rest, and slower by this share. */
 const HURT = { deeper: 1.1, slower: 0.25 };
 /** The most a body's speed is taken to change, in m/s²: a roll or being put somewhere else is not a push. */

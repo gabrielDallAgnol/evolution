@@ -6,7 +6,7 @@ const { SkinStrain } = await import('/src/game/labs/skinStrain.ts');
 const key = (code, down) => window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code, key: code }));
 const tap = (code) => { key(code, true); go(1 / 60); key(code, false); };
 const meter = new SkinStrain(SkinStrain.bodyOf(g.heroModel));
-const report = { mesh: `${meter.mesh.name}, ${meter.triangles} triangles, ${meter.mesh.geometry.userData.weightsTidied ? 'tidied' : 'raw'} weights` };
+const report = { mesh: `${meter.mesh.name}, ${meter.triangles} triangles, ${meter.mesh.geometry.userData.weightsFitted ? 'fitted' : meter.mesh.geometry.userData.weightsTidied ? 'tidied' : 'raw'} weights` };
 const base = {};
 function run(name, frames, every = 6) {
   const peak = {};
