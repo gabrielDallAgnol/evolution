@@ -12,6 +12,7 @@ Each scene comes out as `scratch/films/<scene>.mp4`: the real game with the same
 out to film only the present.
 
 - `before=` is a commit, laid out once under `scratch/film-trees/`, or a folder with the game in it.
+- `with=trials` starts it with other switches than `fair`: `pick` and `log` need `with=trials`, `idle` needs `'with=trials&restless'` (quoted).
 - `slow=0.35`, `rate=30` (60 for something over in a few frames, twice as long to draw), `size=640x420`, `quality=low`.
 - Scenes are in `scripts/runs/film.js`: how long, the camera, what is done first, and keys at their moments. Add one
   for a new move: a line. `side(...)` follows him from the side, low and near for feet; `play` is the game's own camera,
@@ -34,6 +35,13 @@ Struck down, he has standing for his walk and run, which cover no ground; standi
 the clip he goes was nothing over nothing. That is no number, and it went from the length of the stride into the feet's
 holds and from there into both legs, for good. After any walk his speed is only nearly nothing, so the checks, which all
 move him first, never met it. A measure cannot see it either: no number is not deeper than 2 cm, nor further than 6.
+
+A later one, of a log lifted, showed **an arm flung over his head** for a tenth of a second as the lift ended, which the log's
+own checks passed: they watched the palms until he had it, not after. In that one frame, how far a hand is to be moved was read as
+a place in the world, and both arms went for the middle of the map. `log-contact.js` now watches the hands to the end (`handJolt`).
+
+And two showed nothing: he was filmed from the front, or the change was too small to see. **If the film does not show it, a
+player will not see it either**: make it larger, or do not count it.
 
 `?verify` now fails a scene in which any bone has no place, and `scripts/runs/whole-body.js` begins every act from
 perfect stillness.

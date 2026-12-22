@@ -10,6 +10,8 @@ const still = () => { for (const h of [g.boars, g.rabbits, g.slimes]) if (h) h.u
 const down = (code) => () => send(code, true);
 const up = (code) => () => send(code, false);
 const tap = (code, at) => [[at, down(code)], [at + 0.08, up(code)]];
+/** With an animal within 5 m he keeps still. */
+const alone = () => { for (const h of [g.boars, g.rabbits, g.slimes]) for (const o of h?.list ?? []) o.object.visible = false; };
 const open = () => { still(); g.teleport(g.level.spawn.x + 6, 0, -1.5); g.setCamera(-Math.PI / 2, 0.2); skip(1); };
 /** From his side, following him: far (m), how high the camera and what it looks at, and the way round (0: from +z). */
 const side = (far, high, at, round = 0) => () => {
@@ -64,13 +66,13 @@ const SCENES = {
   tool: { long: 1.8, cam: side(1.7, 1.1, 0.85), ready: async () => { await inHand(); open(); send('ShiftLeft', true); send('KeyW', true); skip(1.35); }, keys: tap('KeyQ', 0.2) },
   ready: { long: 3.4, cam: side(2.9, 1.2, 0.9, 0.5), ready: open, keys: [[0.5, () => boarNear(3.2, 0.9)]] },
   aside: { long: 1.9, cam: side(5.2, 2.6, 0.4, 0.3), ready: () => { open(); boarNear(3, 0); skip(1.5); }, keys: tap('Space', 0.3) },
-  hurt: { long: 4, cam: side(1.9, 1.15, 0.95, -Math.PI / 2 - 0.35), ready: open, keys: [[0.6, () => (g.combat.health = 12)]] },
+  hurt: { long: 4, cam: side(1.9, 1.15, 0.95, -Math.PI / 4), ready: open, keys: [[0.6, () => (g.combat.health = 12)]] },
   // (with=trials)
   pick: { long: 3, cam: side(2.2, 1, 0.55, -Math.PI / 2), ready: () => beside('mushroom'), keys: tap('KeyE', 0.2) },
   log: { long: 5, cam: side(2.6, 1.1, 0.6, -Math.PI / 2 + 0.5), ready: () => beside('log', 0.25, -1.4), keys: tap('KeyE', 0.2) },
   // What he does left alone, asked for at once (with='trials&restless', quoted).
   idle: {
-    long: 5, cam: side(2.3, 1.2, 0.95, Math.PI + 0.5), ready: open, keys: [[0.3, () => ask()]],
+    long: 5, cam: side(2.3, 1.2, 0.95, Math.PI + 0.6), ready: () => { open(); alone(); skip(0.5); }, keys: [[0.3, () => ask()]],
   },
   blink: { long: 4, cam: face, ready: open, keys: [[2.4, () => g.combat.hurt(1, false, 0)]] },
 };

@@ -524,7 +524,24 @@ node scripts/motion/lower-hips.mjs "get up from his back" "0:2 4.3:2 4.42:-1 4.4
   recording of getting up by one side, without the tuck, would settle it. **Later the same day his skin's weights were fitted to
   these poses and the row's crushed skin is under the limit, the recording untouched** ([character-checks.md](character-checks.md#the-weights-fitted-to-his-own-poses-22-december-2026)).
   The row is still wrong for one frame: thrown from the end of a stagger, a forearm is 4 cm in his thigh as the fall begins. Over 12
-  falls begun at different moments: 3.1 cm in every one, getting up, before; 1.5 or less in ten and 4 in two now.
+  falls begun at different moments, sampled with one point of the limb in 24: 3.1 cm in every one, getting up, before; 1.5 or
+  less in ten and 4 in two now. **That sampling missed the worst**: with five times the points a forearm passes 6 to 7 cm
+  through a thigh for a frame or two as he gets up. `?verify` samples 120 points a limb now, so its rows are not to be set
+  beside those from before this change.
+- **A roll, a strike or a blow in the middle of a move** (lifting, setting down, a stretch) used to be mixed half and half with
+  it. A roll begun as he let go of a log turned all of him about in one frame as it passed upside down: the feet by 70 cm.
+  The move ends at once now, as it did for a knock-down; the join covers it. Random play found it (below).
+- **His legs come into a stagger over 0.2 s** (`LEGS_INTO_HIT`), the rest of him in 0.06. Struck at a run they swapped over in
+  three frames, a foot going 45 cm in one. Over one seed of random play: 23 jolts of a foot past 12 cm, the worst 24, before;
+  11 and 15 at 0.2 s; 10 and 16 at both 0.3 and 0.42.
+
+### Random play
+
+`npm run play -- "?trials&blind" run=scripts/runs/random-play.js size=160x100` (`&seed=2`, `&n=60`, `&fps=30`, `&only=log`): keys, blows
+and things used at random moments in random order, about 4.5 minutes, and every single-frame jolt of a hand, a foot or the
+head past its limit, with the last presses before it. The planned checks play what their writer thought of. This found, on its first
+two seeds, the roll above, which none of them had. What it still shows is feet, 12 to 15 cm, early in a blow and at the end
+of a roll. Run two or three seeds after any change to the animator, the joins or what interrupts what.
 
 ### One press, one act
 
@@ -596,8 +613,8 @@ and how far ahead of his hips the hands are each tenth of a second after a run s
 
 | | before | now |
 |---|---|---|
-| shoulder joint, rested; winded 0.7 | about 0 | 1.2; 2.6 |
-| head, rested; winded 0.7 | about 0 | 1.7; 3.7 |
+| shoulder joint, rested; winded 0.7 | about 0 | 1.2; 3.8 |
+| head, rested; winded 0.7 | about 0 | 1.7; 5.4 |
 | right hand after the stop | 29 28 20 3 -1 -2 -2 -2 | 35 43 40 22 5 -5 -9 -7 -4 -1 1 |
 
 A speed gone in one frame (a run into a wall) reaches the springs over the next few, at 25 m/s²: cut to one frame's worth, his arms
@@ -653,7 +670,7 @@ own file, each off by one constant (`?bearing=0` turns off the first two, to com
   and 60% above it with the axe (all of that recording is a deep lunge, and he stands upright). Bare hands take 30%
   of it above the waist, and both fists come up by two resting reaches in the torso's space. He turns to face the animal,
   4 radians a second, stepping round. On in 0.4 s (83%), off in about 1.5 after a wait of 1.2. **Hurt**: from 55% of his health down
-  to 15%, up to 0.05 of crouch and 4° of bend, and the breath deeper by 1.1 and slower by a quarter (`bodyLife.ts`).
+  to 15%, up to 0.07 of crouch and 10° of bend (at 0.05 and 4° a film showed nothing at all), and the breath deeper by 1.1 and slower by a quarter (`bodyLife.ts`).
 - **With nothing to do** (`src/game/hero/restless.ts`): after 20 to 35 s with nothing pressed, "stretch" or "look at his hand", by turns,
   then every 35 to 70 s. Not with anything in his hands, in water, hurt, with an animal within 5 m, in a book or the reader,
   in the checks, or in scripted play unless `&restless` asks. Any press ends it in that frame (`HeroAnimator.giveUp`), the body
@@ -688,6 +705,8 @@ Worth knowing:
   `bearing.ts` leaves him as he stood.
 - His hands were first held open, high and close together, with fingers up: a man warding off a bee. Closed, further apart and
   at the chest they read as a guard. No number showed it; the pictures did.
+- **A roll with no way held, near an angry animal, goes to its side** (it went through the boar and ended 0.1 to 0.2 m from it; 5.7 now).
+- **The tool changed with the fists up** jumped a hand 45 cm: the guard's own spring let go at once. 6 cm now.
 - An animal once looked at was watched by a clock of 1/60 s a frame: twice as long at 30 frames a second. It goes by time now.
 - **A hand to his side when hurt** was left out: he can be walking off again at any moment, and it would want a pose made for it.
 - **Blocking** is not in play. `canBlock` is only true in the `combat` stance, that is with the sword, which he does not have, and
