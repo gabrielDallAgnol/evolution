@@ -15,16 +15,35 @@ It plays every creature through every act on open ground with the game's own cod
 | `start` | Its hardest start or stop. A body that is at full speed at once looks dragged | 45 m/s² |
 | `slide` | Furthest a foot slides while it holds the ground | 1.5 cm |
 | `ground` | Furthest a foot that is down is from the ground, or any foot is under it | 1.5 cm |
+| `pop` | Furthest its trunk goes up or down in one frame at 60 a second, with the ground under it | 4 cm |
 | `rate` | Difference in distance gone at 30, 60 and 144 frames a second | 8 % |
 | `aside` | Swimming or flying: furthest it goes from the way it faces | 15° |
 | `unpushed` | In water or air: speed or height gained while the tail or the wings do nothing | 1 W/kg |
 | `strays` | In water: furthest a bone is above the surface or under the bed, when it is not leaping | 1 cm |
+
+`pop` was added on 22 December 2026 for the boar, whose hooves passed everything while its trunk fell and snapped back 9 to 18 cm at every step ([boar-model.md](boar-model.md#the-trunk-that-snapped-up-at-every-step-22-december-2026)). It looks at the first bone (the hips), or at the whole of a creature with no bones; a leap or a flight is not counted. The limit was set on the boar, now 2.4 at most, and the rabbit, 1.9. It does not see a head that dives on a still trunk: run `animals-struck.js` for that.
 
 The last three are for the fish and the bird, and were set on those two alone.
 
 `!` is wrong. `~` is past the limit and allowed, with the reason printed. The limits were set on two creatures: if a new one fails, look at it in the creature lab before deciding whether the creature or the limit is wrong.
 
 **It does not see** how a pose looks, whether the skin pinches, whether feet or body pass through each other, or anything in the woods. Use the creature lab for those: http://localhost:5173/?creature=horned_rabbit.
+
+## What a blow does to it
+
+The check strikes each creature but does not say how the blow looks. Three runs do, all at 60 frames a second:
+
+```bash
+npm run play -- "?fair&blind" run=scripts/runs/animals-struck.js size=160x100
+npm run play -- "?fair&blind" run=scripts/runs/boar-meets.js size=160x100
+npm run play -- "?fair&blind" run=scripts/runs/slime-lunge.js size=160x100
+```
+
+- `animals-struck.js`: each alone. How much of the flinch is in the two updates the game gives a struck animal before the hit freeze (`held`: the picture everything stops on), and then the slime's height and flight, the rabbit's ear and the boar's snout frame by frame.
+- `boar-meets.js`: the boar's charge and tusks on a man who stands, and a charge he steps out of.
+- `slime-lunge.js`: a lunge that lands on him.
+
+Run them after any change to `struck`, to `hurt`, or to what an animal does as its blow lands. The numbers they gave are in the page of each animal.
 
 ## Adding a creature
 

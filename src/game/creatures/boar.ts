@@ -40,7 +40,8 @@ const SECONDS: Record<BoarAct, number> = { idle: Infinity, root: 4, look: 2.8, w
 /** Metres a second, and how hard it can gather speed and stop. */
 const SPEED = { walk: 1, trot: 2.4, charge: 5 };
 const PUSH = { walk: 2.6, trot: 5, charge: 8.5 };
-const BRAKE = 9;
+/** Stopping from a charge; and with a man in front of it, whom it has met or is about to hook. */
+const BRAKE = { charge: 9, met: 16 };
 /** How fast it comes round, in radians a second: standing, and at full charge. */
 const TURN = { still: 1.7, charge: 1.1 };
 /** A charge: lowering its head and scraping first, and then for this long unless it is stopped. */
@@ -51,6 +52,13 @@ const GAITS = {
   trot: { cycle: 0.46, duty: 0.46, order: [0, 0.5, 0.5, 0], lift: 0.09 },
   charge: { cycle: 0.35, duty: 0.3, order: [0, 0.46, 0.13, 0.59], lift: 0.12 },
 } satisfies Record<string, Gait>;
+
+/** The swing of the tusks: a step into him between these moments of it, this fast and gathered this hard. */
+const LUNGE = { from: 0.2, to: 0.42, speed: 2.2, push: 20 };
+/** How long its head is thrown back by the man it has run into, in seconds. */
+const RECOIL = 0.35;
+/** How fast the trunk goes down to where the hooves can reach, and comes up again when they lift, a second. */
+const SINK = { down: 60, up: 10, most: 0.2 };
 
 /** Where the hooves stand, as built: the ends of the last bones in build_boar.py, at the model's size. */
 const UNIT = 0.92 / 1.36;
@@ -140,6 +148,14 @@ export class Boar {
   private snorted = 0;
   private skidded = false;
   private push = new THREE.Vector2();
+  /** How far the trunk is let down now, for the hooves that are down to reach. */
+  private sunk = 0;
+  private readonly hang = new THREE.Vector3();
+  /** The blow it is flinching from: how much of it came at its face, and how much carries it to its left. */
+  private blow = { front: 0, side: 0 };
+  /** This charge has met him; and seconds left of its head thrown back by it. */
+  private met = false;
+  private recoil = 0;
 
   private constructor(source: THREE.Group, readonly scale: number, private readonly events: BoarEvents) {
     const root = clone(source);
@@ -190,10 +206,10 @@ export class Boar {
   placeAt(x: number, z: number, yaw = 0): void {
     Object.assign(this.body, { x, z, y: 0, vx: 0, vz: 0 });
     this.yaw = this.heading = yaw;
-    this.pace = this.turning = 0;
+    this.pace = this.turning = this.recoil = 0;
     this.push.set(0, 0);
     this.walker.stand(this.body, yaw, this.scale);
-    this.bones();
+    this.bones(Infinity); // (at once: there is nothing to ease from)
     this.place();
   }
 
@@ -205,13 +221,23 @@ export class Boar {
     this.act = act;
     this.time = 0;
     this.snorted = this.lapped = 0;
-    this.halt = this.skidded = false;
+    this.halt = this.skidded = this.met = false;
   }
 
   struck(x: number, z: number, strength = 1): void {
     this.play('hurt');
     this.push.set(x, z).multiplyScalar(1.1 * strength); // (there is a lot of it to move)
     this.pace *= 0.3;
+    const [sin, cos] = [Math.sin(this.yaw), Math.cos(this.yaw)];
+    this.blow.front = -(x * sin + z * cos) * strength;
+    this.blow.side = (x * cos - z * sin) * strength;
+  }
+
+  /** Its charge has met him: most of its way goes into him, and it digs in. It is heavy, so nothing throws it back. */
+  runInto(): void {
+    this.pace *= 0.3;
+    this.halt = this.met = true;
+    this.recoil = RECOIL;
   }
 
   nudge(): void {}
@@ -357,15 +383,28 @@ export class Boar {
       p.ears = 0.9;
       p.tail = 1.3;
       p.bristle = 1;
+      // A step into it: from where it stood, the tusks came up 0.6 m short of the man they threw.
+      // (By how much of this moment it is pushing, so that it goes as far at any frame rate.)
+      const pushing = this.halt ? 0 : clamp((Math.min(t, LUNGE.to) - Math.max(t - dt, LUNGE.from)) / dt, 0, 1);
+      if (pushing > 0) {
+        want = LUNGE.speed;
+        push = LUNGE.push * pushing;
+      }
     } else if (this.act === 'hurt') {
       face = 'hurt';
-      quick = 26;
+      // Quick at first, so that some of it is in the frames the blow is held in.
+      quick = t < 0.1 ? 50 : 26;
       const hit = 1 - over(t, 0.2, 0.7);
-      p.neck = -0.3 * hit;
-      p.head = -0.2 * hit;
-      p.headYaw = 0.35 * hit;
+      // The way it was hit: its head thrown up from in front and down from behind, or knocked round to the far side.
+      const k = Math.min(1, t / 0.03) * Math.max(0, 1 - Math.max(0, t - 0.1) / 0.45) ** 2;
+      const { front, side: aside } = this.blow;
+      p.pitch = -0.11 * k * front;
+      p.neck = -0.32 * k * front;
+      p.head = -0.18 * k * front;
+      p.headYaw = 0.5 * k * aside;
+      p.chestYaw = 0.2 * k * aside;
       p.rise -= 0.04 * hit;
-      p.roll = 0.05 * Math.sin(t * 26) * Math.exp(-5 * t);
+      p.roll = 0.05 * Math.sin(t * 26) * Math.exp(-5 * t) - 0.16 * k * aside;
       p.ears = 0.9 * hit;
       p.tail = -0.35 * hit;
       p.bristle = 0.6 * hit;
@@ -391,8 +430,19 @@ export class Boar {
       p.pitch = -0.1 * during(t, 0, 0.25, 0.4, 0.8);
     }
 
+    if (this.recoil > 0) {
+      // Its head stopped by what it ran into, and the rest of it coming up behind. (It may have come to a stand by now.)
+      const back = Math.sin(Math.PI * Math.sqrt(1 - this.recoil / RECOIL));
+      p.pitch -= 0.12 * back;
+      p.neck -= 0.3 * back;
+      p.rise -= 0.03 * back;
+      quick = 30;
+      this.recoil = Math.max(0, this.recoil - dt);
+    }
+
     // ----- Speed: gathered and lost, never had at once -----
-    this.pace = this.pace < want ? Math.min(want, this.pace + push * dt) : Math.max(want, this.pace - (this.act === 'charge' ? BRAKE : 4.5) * dt);
+    const brake = this.act === 'gore' || this.met ? BRAKE.met : this.act === 'charge' ? BRAKE.charge : 4.5;
+    this.pace = this.pace < want ? Math.min(want, this.pace + push * dt) : Math.max(want, this.pace - brake * dt);
     const fast = clamp(this.pace / SPEED.charge, 0, 1);
     const still = this.act === 'sleep' || this.act === 'wake' || scraping > 0 || this.act === 'gore' || this.act === 'hurt';
     const most = still ? 0 : lerp(TURN.still, TURN.charge, fast);
@@ -403,7 +453,9 @@ export class Boar {
     this.travel(dt, level);
 
     // ----- The legs -----
-    const gait = this.pace > 3.2 ? GAITS.charge : this.pace > 1.55 ? GAITS.trot : GAITS.walk;
+    // (The step into a swing of the tusks is one stride of a trot, two feet at a time, from the first: begun as a walk, a
+    // front hoof was left half a metre behind, and the body went down 19 cm to it.)
+    const gait = this.pace > 3.2 ? GAITS.charge : this.pace > 1.55 || this.act === 'gore' ? GAITS.trot : GAITS.walk;
     if (gait !== this.gait) this.gait = gait;
     const scraper = this.walker.legs[3];
     if (scraping > 0) {
@@ -436,7 +488,7 @@ export class Boar {
     const k = 1 - Math.exp(-quick * dt);
     for (const key of Object.keys(p) as Array<keyof Pose>) this.pose[key] += (p[key] - this.pose[key]) * k;
     this.springs(dt);
-    this.bones();
+    this.bones(dt);
     this.express(dt, this.forcedFace ?? face);
     this.place();
   }
@@ -500,25 +552,30 @@ export class Boar {
     morph[names.sway] = this.hair.side.at;
   }
 
-  private bones(): void {
+  /** The hips and the chest as posed, let down this far. */
+  private trunk(drop: number): void {
     const { walker: w, pose: p } = this;
-    const offset = new THREE.Vector3();
-    const trunk = (drop: number) => {
-      offset.set(0, p.rise - drop, 0);
-      w.bend('hips', p.pitch, 0, p.roll, offset);
-      w.bend('chest', p.chest, p.chestYaw);
-    };
-    trunk(0);
+    w.bend('hips', p.pitch, 0, p.roll, this.hang.set(0, p.rise - drop, 0));
+    w.bend('chest', p.chest, p.chestYaw);
+  }
+
+  private bones(dt: number): void {
+    const { walker: w, pose: p } = this;
+    this.trunk(0);
     // The hooves that are down hold the body to where they can reach.
+    let drop = 0;
     if (p.lying < 0.02) {
-      let drop = 0;
       for (let i = 0; i < 3; i++) {
         const more = w.short();
         if (more < 0.0004) break;
-        drop += more;
-        trunk(drop);
+        drop = Math.min(SINK.most, drop + more);
+        this.trunk(drop);
       }
     }
+    // Down quickly, or a hoof would leave the ground, and up again slowly. With neither, the whole trunk jumped 9 to
+    // 10 cm in one frame at every step, as the hoof that held it down lifted (docs/boar-model.md).
+    this.sunk += (drop - this.sunk) * (1 - Math.exp(-(drop > this.sunk ? SINK.down : SINK.up) * dt));
+    this.trunk(this.sunk);
     w.bend('neck', p.neck, p.headYaw * 0.4, p.headRoll * 0.3);
     w.bend('head', p.head, p.headYaw * 0.6, p.headRoll * 0.7);
     // (The end of it comes after the rest.)
@@ -603,8 +660,16 @@ const PATIENCE = 2.4;
 const ROAM = 6;
 /** What its blows take of the hero's health (he has 100): a charge throws him down, the tusks stagger him. */
 const HARM = { charge: 40, gore: 20 };
-/** It reaches him with the tusks from this far (from its middle to his), and turns them on him from this near. */
-const TUSKS = 1.75;
+/** It turns its tusks on him from this near (from its middle to his): a step in the swing takes them the rest of the way. */
+const TUSKS = 1.6;
+/** It steps no nearer than this, so as not to stand in him. */
+const ROOM = 1.25;
+/** They have met him when the snout, as drawn, is within this of the middle of him. */
+const TOUCH = 0.5;
+/** Nearer than this there is no room to run at him. */
+const RUN_UP = 2.2;
+/** Seconds it stands over a man it has thrown, and lets him get up, before it goes for him again. */
+const GLOATS = 3.3;
 /** When in the gore the tusks come up through where he is. */
 const HOOK = 0.4;
 /** An angry boar comes after him from this far, and gives up past it. */
@@ -625,6 +690,8 @@ interface Mind {
   temper: Temper;
   /** This charge or this swing of the tusks has met him already (or missed him): one blow each. */
   dealt: boolean;
+  /** Seconds left of standing over the man it threw. */
+  gloat: number;
   /** Seconds left of going round something that stands between it and him. */
   round: number;
 }
@@ -662,7 +729,7 @@ export function createBoars(level: Level, middle: { x: number; z: number }, even
       if (home.asleep) boar.play('sleep');
       level.group.add(boar.object);
       list.push(boar);
-      minds.push({ boar, home: new THREE.Vector2(at.x, at.z), wait: 1.5, aware: false, put: 0, warned: false, spent: 0, goal: null, needs: wants ? new Needs(wants, { reach: 0.7 * home.scale, stoops: 0.49 * home.scale, radius: 0.4, low: 0.15, high: 0.75 }) : null, temper: new Temper(TEMPERS.boar), dealt: false, round: 0 });
+      minds.push({ boar, home: new THREE.Vector2(at.x, at.z), wait: 1.5, aware: false, put: 0, warned: false, spent: 0, goal: null, needs: wants ? new Needs(wants, { reach: 0.7 * home.scale, stoops: 0.49 * home.scale, radius: 0.4, low: 0.15, high: 0.75 }) : null, temper: new Temper(TEMPERS.boar), dealt: false, gloat: 0, round: 0 });
     }
   })();
 
@@ -678,6 +745,7 @@ export function createBoars(level: Level, middle: { x: number; z: number }, even
     const toward = Math.atan2(dx, dz);
     m.wait -= dt;
     m.spent = Math.max(0, m.spent - dt);
+    m.gloat = Math.max(0, m.gloat - dt);
     m.needs?.tick(dt, b.body);
     if (b.act === 'sleep') {
       if (distance < 5) b.play('wake');
@@ -695,8 +763,10 @@ export function createBoars(level: Level, middle: { x: number; z: number }, even
           m.dealt = true;
           const landed = blow(b, hero, HARM.charge, true);
           if (landed === 'hit') {
-            b.halt = true;
+            b.runInto();
             m.temper.landed();
+            m.gloat = GLOATS;
+            m.wait = 0.4;
           }
         }
         if (off > 1.4 && distance > 1.2) b.halt = true; // (gone past him)
@@ -704,9 +774,12 @@ export function createBoars(level: Level, middle: { x: number; z: number }, even
       return;
     }
     if (b.act === 'gore') {
+      if (distance < ROOM) b.halt = true; // (near enough)
       if (!m.dealt && b.time >= HOOK) {
         m.dealt = true;
-        if (distance < TUSKS && Math.abs(turnTo(b.yaw, toward)) < 0.9 && blow(b, hero, HARM.gore, false) === 'hit') m.temper.landed();
+        // Judged by the snout as it is drawn, so that a blow is always one he saw.
+        const snout = b.mouth();
+        if (Math.hypot(snout.x - hero.x, snout.z - hero.z) < TOUCH && blow(b, hero, HARM.gore, false) === 'hit') m.temper.landed();
       }
       return;
     }
@@ -750,8 +823,11 @@ export function createBoars(level: Level, middle: { x: number; z: number }, even
       m.needs?.cancel();
       m.goal = null;
       b.heading = toward;
-      if (b.act === 'walk' || b.act === 'trot' || b.act === 'root') b.play('idle');
       const facing = Math.abs(turnTo(b.yaw, toward)) < 0.35;
+      const ready = m.gloat <= 0 && m.spent <= (angry ? 3 : 4);
+      // Too near to run at and too far for the tusks, which is where the man it threw gets up: it walks up to him.
+      const closing = m.warned && ready && facing && distance >= TUSKS && distance <= RUN_UP && (angry || m.put > PATIENCE);
+      if ((b.act === 'walk' && !closing) || b.act === 'trot' || b.act === 'root') b.play('idle');
       if (!m.warned) {
         if (facing) {
           m.warned = true;
@@ -762,17 +838,27 @@ export function createBoars(level: Level, middle: { x: number; z: number }, even
         return;
       }
       m.put += dt;
-      if (facing && !b.busy && distance < TUSKS && m.spent <= (angry ? 3 : 4)) {
+      if (m.gloat > 0) {
+        // He is down: it stands and snorts over him, and does not go for a man on the ground.
+        if (facing && !b.busy && m.wait <= 0) {
+          b.play('snort');
+          m.wait = 3.4;
+        }
+        return;
+      }
+      if (facing && !b.busy && distance < TUSKS && ready) {
         // Too close to run at: the tusks.
         b.play('gore');
         m.dealt = false;
         m.spent = Math.max(m.spent, angry ? 4.5 : 5.5);
-      } else if (facing && m.spent <= 0 && (m.put > PATIENCE || distance < CLOSE || angry) && distance > 2.2 && !b.busy && clear(b, toward, distance - 1.2)) {
+      } else if (closing) {
+        if (!b.busy) b.play('walk');
+      } else if (facing && m.spent <= 0 && (m.put > PATIENCE || distance < CLOSE || angry) && distance > RUN_UP && !b.busy && clear(b, toward, distance - 1.2)) {
         b.play('charge');
         m.dealt = false;
         m.spent = angry ? 3 + Math.random() * 1.5 : 5 + Math.random() * 3;
         m.put = 0;
-      } else if (facing && m.spent <= 0 && (m.put > PATIENCE || angry) && distance > 2.2 && !b.busy) {
+      } else if (facing && m.spent <= 0 && (m.put > PATIENCE || angry) && distance > RUN_UP && !b.busy) {
         // Something stands between them: it goes round it, to whichever side is open.
         const side = [0.9, -0.9, 1.4, -1.4].find((turn) => clear(b, toward + turn, 2.2));
         if (side !== undefined) {
@@ -866,6 +952,7 @@ export function createBoars(level: Level, middle: { x: number; z: number }, even
       m.aware = m.warned = true;
       m.put = PATIENCE; // it has been warned enough
       m.spent = Math.min(m.spent, 1.2);
+      m.gloat = 0;
       m.goal = null;
       if (m.temper.provoke()) showAnger(aboveOf(b));
     },
