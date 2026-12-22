@@ -7,7 +7,7 @@
 //   npm run play -- "?fair&aim=0" run=scripts/runs/strike-aim.js size=420x420      (as recorded, aimed at nothing)
 //   &kneel: he may go down onto a knee for it (work); without it he keeps a fighting stance, as against an animal
 //   &ahead=0.8 (metres from where he stands at the start), &only=h090 (cases whose names begin so), &strikes=1,2,3
-const THREE = await import('/node_modules/.vite/deps/three.js');
+const THREE = await import('/scripts/runs/three.js');
 const q = new URLSearchParams(location.search);
 const ahead = +(q.get('ahead') ?? 0.85), only = q.get('only'), aimOff = q.get('aim') === '0';
 const strikes = (q.get('strikes') ?? '1,2,3').split(',').map(Number);

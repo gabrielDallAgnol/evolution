@@ -23,12 +23,17 @@ below about 65. With 8 s free of blows it comes back at 5 a second.
 
 | Blow | Takes | Does | Word |
 |---|---|---|---|
-| Boar's charge | 40 | Throws him to the ground (fall, lie, get up) and carries him about a metre | `heavy`: THUD, BOOM, WHUMP |
-| Boar's tusks | 20 | A stagger, and a short shove | `strike`: WHAM, SMACK, THWACK |
+| Boar's charge | 40 | Throws him to the ground, turned toward the blow and over backward (fall, lie, get up: 2.5 s), and carries him about 1.5 m | `heavy`: THUD, BOOM, WHUMP |
+| Boar's tusks | 20 | A stagger, for the side it came from, and a short shove | `strike`: WHAM, SMACK, THWACK |
 | Slime's lunge | 12 | A stagger, and a short shove | `strike` |
 | Any blow that takes the last of it | | Thrown down, then a **faint**: the dark comes over him (1.6 s), he is moved to the cave where he first woke (`WAKE`), mended, and the dark lifts | `crit`: KRA-KOOM!! |
 
-- **Rolling** (Space) through a blow makes it miss: **WHOOSH** (a `block` word) if it would have met him.
+- **Rolling** (Space) through a blow makes it miss: **WHOOSH** (a `block` word) if it would have met him. It misses for the
+  first 0.52 s of the roll, though the roll is shown for 0.64.
+- **A press made while he reels, rolls or lies there is kept** and done as soon as he can ([hero-moves.md](hero-moves.md#one-press-one-act)).
+- **What he strikes reacts in the freeze**: an animal is moved on twice in the frame of the blow and then held squashed
+  with him (a slime is 10 cm into its give; it used to stand untouched through the whole freeze). The freeze is 0.05,
+  0.05 and 0.09 s for the three strikes of a combo, with sparks at the point struck and an impact word.
 - On the ground, in a faint, for 1 s after he gets up, or with a screen of his own open (the reader), no blow lands.
 - The words are the impact words ([impact-words.md](impact-words.md)). The kind `anger` (GRRR!, HMPH!, SNORT!; ムカッ in
   katakana) was added for an animal getting mad: hot red, small, trembling.
@@ -59,7 +64,8 @@ Measured with `boar-meets.js`, `slime-lunge.js` and `animals-struck.js` ([creatu
 - A creature calls `hitHero(blow)` and gets back `'hit'`, `'dodged'` or `'no'`; it calls `showAnger(at, word)` when it gets
   angry. The game sets who takes the blows with `setVictim`. With no victim (the creature lab, `?verify` and the other
   checks, which are `alone`), blows go nowhere, so those are unchanged.
-- `__GAME__.combat` in scripts: `health` (read and set), `fainted`, `down`, and `hurt(harm, throws)` to try a blow.
+- `__GAME__.combat` in scripts: `health` (read and set), `fainted`, `down`, and `hurt(harm, throws, from)` to try a blow (`from`: the side of him it comes
+  from in radians, 0 ahead, a quarter turn his left).
 - **Feeding, later:** `Temper.trust` is there and unused. Feeding will raise it, and trust should take anger away and
   keep a kind from warning. Nothing else should need to change.
 

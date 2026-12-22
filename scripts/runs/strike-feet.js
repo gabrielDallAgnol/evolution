@@ -2,7 +2,7 @@
 // lowest), in cm, for a strike at nothing with fists and with the axe, and for an aimed strike at three heights. A
 // foot that steps is lifted and does not count; a foot that slides does. Also how far his body was moved.
 //   npm run play -- "?fair" run=scripts/runs/strike-feet.js
-const THREE = await import('/node_modules/.vite/deps/three.js');
+const THREE = await import('/scripts/runs/three.js');
 const { PLACEHOLDER_TOOLS } = await import('/src/game/hero/equipment.ts');
 const tap = (code) => { window.dispatchEvent(new KeyboardEvent('keydown', { code })); go(1 / 60); window.dispatchEvent(new KeyboardEvent('keyup', { code })); };
 const bone = (n) => { let f = null; g.heroModel.traverse((o) => { if (!f && o.isBone && o.name.replace(/^mixamorig:?/, '') === n) f = o; }); return f; };

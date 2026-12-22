@@ -27,8 +27,10 @@ export const ANIM_CLIPS_3D: Record<AnimState, AnimClipInfo3D> = {
   attack: { state: 'attack', label: '3-Hit Combo', duration: 0.46, loop: false },
   block: { state: 'block', label: 'Shield Block', duration: 1.6, loop: true },
   jump: { state: 'jump', label: 'Jump / Flip', duration: 0.80, loop: false },
-  dodge: { state: 'dodge', label: '360° Roll', duration: 0.52, loop: false },
-  hit: { state: 'hit', label: 'Hit Stagger', duration: 0.42, loop: false },
+  // (The game lets him out of these two early, where his feet are under him: game.ts OUT. At 0.52 and 0.42 s, each over
+  // whole, a roll and a stagger of a second and more were played two and a half times too fast: docs/hero-moves.md.)
+  dodge: { state: 'dodge', label: '360° Roll', duration: 0.64, loop: false },
+  hit: { state: 'hit', label: 'Hit Stagger', duration: 0.72, loop: false },
 };
 
 interface Vec3Rot {

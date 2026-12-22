@@ -1,10 +1,10 @@
 import './game.css';
 import * as THREE from 'three';
 import { HairCheck, hairCheckFor } from './labs/hairCheck';
-import { BAKED_USES, bakedClip, bakedHold, GAME_MOVES, loadBakedMove, logContact, TRY_KEYS, useSpot, type BakedMove, type UseSpot } from './hero/bakedMoves';
+import { BAKED_USES, bakedClip, bakedHold, cutMove, GAME_MOVES, MOVE_CUTS, loadBakedMove, logContact, TRY_KEYS, useSpot, type BakedMove, type UseSpot } from './hero/bakedMoves';
 import { blendForHeight, chooseSeat, SEAT_HEIGHTS, sitMoveName, standMoveName, standSpot, type SeatedMove } from './hero/sitting';
 import { Slime } from './creatures/slime';
-import { HeroController3D } from '../engine3d/animator3d';
+import { ANIM_CLIPS_3D, HeroController3D } from '../engine3d/animator3d';
 import { Particles3D, SlashRibbon3D } from '../engine3d/fx3d';
 import { GearMount } from '../engine3d/gearMount';
 import { createGlbLoader, loadAndToonifyGlb, setFillLight, setGlbRimLight, type ImportedGlbCharacter } from '../engine3d/glbLoader';
@@ -86,7 +86,24 @@ const BRAKE = { walk: 13, run: 21 };
 const TURN_ABOUT = 34;
 /** Fastest the body swings round, in radians a second. */
 const TURN_SPEED = 13;
-const ROLL_SPEED = 6.4;
+/**
+ * How fast a roll carries him: off fast, slower as he goes over, and slowing to a stop past 0.8 of it (OUT), where he is
+ * only when nothing is asked of him. It was 6.4 m/s from its first frame to its last, and he skidded 1.02 m after it (now
+ * 0.36). Slowed more he skidded less, and his feet slid back under him: the recording's own feet want 5 to 6 m/s as
+ * they come down (docs/hero-moves.md).
+ */
+const rollSpeed = (time01: number) => 6.6 - 1.6 * THREE.MathUtils.smoothstep(time01, 0.3, 0.8) - 1.5 * THREE.MathUtils.smoothstep(time01, 0.78, 1);
+/** Blows miss him for this long from the start of a roll, however long the roll is shown for. */
+const ROLL_DODGES = 0.52;
+/** When in the roll his shoulders come down on the ground, 0..1. */
+const ROLL_LANDS = 0.42;
+/**
+ * How early he may leave a roll or a stagger for something the player asks for, 0..1 of it: once his feet are under him.
+ * They are shown for longer than they hold him (animator3d.ts durations): a roll lets go after 0.52 s, as it always did,
+ * and a stagger after 0.32 s for a roll and 0.40 s for anything else. (Out of a roll on the run, tried at 0.94 and at its
+ * end: up on his feet by then, they were dragged 104 cm in the quarter second after; at 0.8, 50 cm.)
+ */
+const OUT = { roll: 0.8, hit: { roll: 0.45, act: 0.55 } };
 /** Window (seconds) to remember an action press made just before the current action ends. */
 const INPUT_BUFFER_SECONDS = 0.15;
 
@@ -442,14 +459,17 @@ export function startGame(options: { awake?: boolean } = {}): void {
   const animalTarget = (reach: number, toward: THREE.Vector2): StrikeTarget | null => {
     for (const { herd, hit } of herds) {
       const one = herd.find(body.x, body.z, toward, reach);
-      if (!one) continue;
-      const [dx, dz] = [body.x - one.body.x, body.z - one.body.z];
-      const far = Math.hypot(dx, dz) || 1;
-      const r = one.body.radius;
-      const normal = new THREE.Vector3((dx / far) * 0.82, 0.57, (dz / far) * 0.82);
-      return { point: new THREE.Vector3(one.body.x, one.object.position.y + r * hit.up, one.body.z).addScaledVector(normal, r * hit.out), normal };
+      if (one) return strikePoint(one, hit);
     }
     return null;
+  };
+  /** Where on an animal a blow of his lands (the side of it that faces him, a little from above), and the way out of it there. */
+  const strikePoint = (one: Critter, hit: { up: number; out: number }): StrikeTarget => {
+    const [dx, dz] = [body.x - one.body.x, body.z - one.body.z];
+    const far = Math.hypot(dx, dz) || 1;
+    const r = one.body.radius;
+    const normal = new THREE.Vector3((dx / far) * 0.82, 0.57, (dz / far) * 0.82);
+    return { point: new THREE.Vector3(one.body.x, one.object.position.y + r * hit.up, one.body.z).addScaledVector(normal, r * hit.out), normal };
   };
   /**
    * A dash to where a strike at an animal is made from (the owner, 20 December 2026: "a perfect hit position for every
@@ -485,8 +505,16 @@ export function startGame(options: { awake?: boolean } = {}): void {
   };
   /** The swing now is a stroke made for a target (chop.ts `beginAimed`), and a press made during it waits for it. */
   let aimedSwing = false;
-  let comboAsked = false;
-  let rollAsked = false;
+  /** Struck at with his bare hands: the point on the animal his fist goes to (null: nothing there, or a thing in his hand). */
+  let punchAt: THREE.Vector3 | null = null;
+  const _fist = new THREE.Vector3();
+  /**
+   * What the player last asked for while he could not do it yet: another strike, or a roll. One press asks for one act,
+   * the last press wins, and it is kept until he can (through a strike, a roll, a stagger, the freeze of a blow, and, a
+   * roll only, lying on the ground), then spent. Only a press in the last 0.15 s used to count anywhere but in a strike,
+   * and none at all in a freeze: hit, a player hammering Space got nothing (docs/hero-moves.md, "One press, one act").
+   */
+  let asked: 'attack' | 'roll' | null = null;
   /** When in the strike now on the next thing may begin (0..1): another strike, a roll, a walk asked for during it. */
   let swingFreeNow = 0.45;
   /** A way to move was asked for last frame, and one was newly asked for during the strike now on. */
@@ -919,6 +947,8 @@ export function startGame(options: { awake?: boolean } = {}): void {
               return;
             }
             if (triedGait.has(game)) return;
+            // (The blow from the right is over in a second; the rest of it is standing up slowly.)
+            if (game === 'hit_right') move = cutMove(move, { from: 0, to: 1 }).move;
             made.addClip(bakedClip(move, game, has));
             if (/^attack\d$/.test(game)) strikeAim?.setMove(game, move);
             // (A move baked on this body has its speed measured on these legs: not to be stretched for longer ones.)
@@ -948,6 +978,13 @@ export function startGame(options: { awake?: boolean } = {}): void {
               made.addClip(bakedClip(move, `try:${one}`, has));
               made.addClip(bakedHold(move, `try:${one}:held`, has));
               tryMoves.set(one, move);
+              // (Two of them hold his fall and his getting up when he is knocked down: cut from here, not fetched again.)
+              for (const [clip, cut] of Object.entries(MOVE_CUTS))
+                if (cut.move === one) {
+                  const part = cutMove(move, cut);
+                  made.addClip(bakedClip(part.move, clip, has));
+                  downPaths[clip as keyof typeof downPaths] = part.path;
+                }
               // (The slime and the rabbit are loaded now: made at the first key, they were not there for its first seconds.)
               makeTryThings();
             });
@@ -1093,7 +1130,14 @@ export function startGame(options: { awake?: boolean } = {}): void {
   const toolInHand = () => equipment?.held ?? 'empty';
   /** Knocked down: seconds since the blow, or -1 when on their feet. */
   let downTime = -1;
-  const DOWN = { fall: 0.4, lie: 1.5, rise: 0.7 };
+  /** Tipped over about his heels (the recordings are not there), and by the two recordings (bakedMoves.ts MOVE_CUTS). */
+  const TIPPED = { fall: 0.4, lie: 1.5, rise: 0.7 };
+  const RECORDED = { fall: 0.85, lie: 0.55, rise: 1.08 };
+  let DOWN = TIPPED;
+  /** Where the fall and the rise take his hips over the ground, by frame, once they are loaded. */
+  const downPaths: { knockdown?: Array<[number, number]>; get_up?: Array<[number, number]> } = {};
+  /** Which reaction plays for the blow he is staggering from, chosen as it lands. */
+  let hitClip: 'hit' | 'hit_left' | 'hit_right' = 'hit';
 
   // Input buffers (seconds remaining) so presses right before an action ends feel crisp and responsive.
   let bufAttack = 0;
@@ -1101,6 +1145,8 @@ export function startGame(options: { awake?: boolean } = {}): void {
   let bufUse = 0;
   let bufTool = 0;
   let wasBlocking = false;
+  /** Whether his shoulders have come down in the roll now on. */
+  let rollLanded = false;
   /** Seconds until the next skid may be heard. */
   let skid = 0;
   const triggerShake = (amount: number) => view.shake(amount);
@@ -2707,7 +2753,7 @@ export function startGame(options: { awake?: boolean } = {}): void {
     }
     const broke = wood.strike(hit, tool, facing);
     audio.impact(tool ?? 'fist');
-    controller.hitstopTimer = Math.max(controller.hitstopTimer, tool === 'axe' ? 0.075 : tool ? 0.04 : 0.025);
+    freeze(tool === 'axe' ? 0.075 : tool ? 0.04 : 0.025);
     triggerShake(broke ? 0.12 : tool ? 0.07 : 0.035);
   };
 
@@ -2725,8 +2771,89 @@ export function startGame(options: { awake?: boolean } = {}): void {
   /** (A door is not: its crossbars go toward the hero.) */
   const wayFor = (usable: Usable, from: THREE.Quaternion, turn: THREE.Quaternion) => (usable.material === 'door' || usable.material === 'ladder' ? turn : nearerWay(from, turn));
 
-  const knockDown = () => {
+  /** This frame is one of a freeze: he is held as he was last drawn. */
+  let frozenFrame = false;
+  /**
+   * The freeze of a blow, his own or one he takes. It begins once the pose it is to hold has been drawn, `after` seconds
+   * from now (0: the next frame), and not in the frame of the blow: that frame's pose was then never drawn, and the
+   * freeze held the one before it. Striking, the edge stood 18 to 33 cm short of what it had just hit; struck, he stood
+   * calm for 0.1 s under the word and the sound of it. `taken`: called off if he is no longer reeling from it.
+   */
+  const freezing = { seconds: 0, after: 0, taken: false };
+  const freeze = (seconds: number, after = 0, taken = false) => {
+    freezing.seconds = Math.max(freezing.seconds, seconds);
+    freezing.after = after;
+    freezing.taken = taken;
+  };
+  const tendFreeze = (dt: number) => {
+    if (freezing.seconds <= 0 || controller.hitstopTimer > 0) return;
+    freezing.after -= dt;
+    if (freezing.taken && controller.state !== 'hit' && downTime < 0) freezing.seconds = 0;
+    else if (freezing.after <= 1e-4) {
+      controller.hitstopTimer = freezing.seconds;
+      freezing.seconds = 0;
+    }
+  };
+
+  /** How far round he turns as he falls, toward the blow (radians), and how much of it is done; and whether his back has met the ground. */
+  const falling = { turn: 0, turned: 0, landed: false };
+  /** Which recording he is falling or getting up by and how far through it (the animator's `down`), when there are any. */
+  const downPose: { clip: 'knockdown' | 'get_up'; time01: number } = { clip: 'knockdown', time01: 0 };
+  /** A place along where a recording takes his hips, `time01` of the way through. */
+  const alongPath = (path: Array<[number, number]>, time01: number, out: THREE.Vector2) => {
+    const k = THREE.MathUtils.clamp(time01, 0, 1) * (path.length - 1);
+    const i = Math.min(path.length - 2, Math.floor(k));
+    return out.set(THREE.MathUtils.lerp(path[i][0], path[i + 1][0], k - i), THREE.MathUtils.lerp(path[i][1], path[i + 1][1], k - i));
+  };
+  const _pathNow = new THREE.Vector2();
+  const _pathWas = new THREE.Vector2();
+  /** Knocked down: the time goes by, and his body goes where the recording's hips go (through `moveBody`, so a wall stops him). */
+  const tendDown = (dt: number) => {
+    downTime += dt;
+    const up = DOWN.fall + DOWN.lie;
+    if (!falling.landed && downTime > DOWN.fall * (DOWN === RECORDED ? 0.75 : 0.9)) {
+      falling.landed = true;
+      audio.liftOrDrop(false);
+      if (depthAt(body.x, body.z) < 0.05) particles.spawnDust(body.x, body.y, body.z, 7, 1.3);
+    }
+    if (DOWN === RECORDED) {
+      const clip = downTime < up ? 'knockdown' : 'get_up';
+      const time01 = Math.min(1, clip === 'knockdown' ? downTime / DOWN.fall : (downTime - up) / DOWN.rise);
+      const was = clip === downPose.clip ? downPose.time01 : 0;
+      const path = downPaths[clip]!;
+      alongPath(path, time01, _pathNow).sub(alongPath(path, was, _pathWas));
+      downPose.clip = clip;
+      downPose.time01 = time01;
+      const turned = falling.turn * THREE.MathUtils.smoothstep(downTime, 0, 0.3);
+      heroYaw += turned - falling.turned;
+      falling.turned = turned;
+      facing.set(Math.sin(heroYaw), Math.cos(heroYaw));
+      if (dt > 0 && _pathNow.lengthSq() > 1e-10) {
+        const { vx, vz } = body;
+        body.vx = (_pathNow.x * facing.y + _pathNow.y * facing.x) / dt;
+        body.vz = (_pathNow.y * facing.y - _pathNow.x * facing.x) / dt;
+        moveBody(body, level, dt);
+        body.vx = vx;
+        body.vz = vz;
+      }
+    }
+    // Up again; and a roll asked for on the ground begins as he comes to his feet.
+    if (downTime > up + DOWN.rise * (asked === 'roll' ? 0.75 : 1)) {
+      downTime = -1;
+      sinceUp = 0;
+    }
+  };
+  /** Off his feet. `blow`: the way it goes, for a blow that has one: he turns to it as he falls, a quarter turn at most, and goes down backward. */
+  const knockDown = (blow?: { dx: number; dz: number }) => {
+    DOWN = animator?.has('knockdown') && downPaths.knockdown && downPaths.get_up ? RECORDED : TIPPED;
     downTime = 0;
+    asked = null;
+    downPose.clip = 'knockdown';
+    downPose.time01 = 0;
+    const off = blow ? Math.atan2(-blow.dx, -blow.dz) - heroYaw : 0;
+    falling.turn = THREE.MathUtils.clamp(Math.atan2(Math.sin(off), Math.cos(off)), -Math.PI / 2, Math.PI / 2);
+    falling.turned = 0;
+    falling.landed = false;
     task = null;
     abortToolSwitch();
     controller.setState('hit', true, 0.05);
@@ -2759,10 +2886,16 @@ export function startGame(options: { awake?: boolean } = {}): void {
   Object.assign(redEdge.style, { position: 'fixed', inset: '0', pointerEvents: 'none', zIndex: '4', opacity: '0', background: 'radial-gradient(ellipse at center, rgba(120,0,0,0) 55%, rgba(150,0,0,0.85) 100%)' });
   document.body.append(redEdge, veil);
   const impact = () => features.get('impactWords')?.api as ImpactWordsApi | undefined;
+  /**
+   * Struck, he reels for this long (seconds) before the freeze of it, and the recorded reaction begins this far in (0..1):
+   * it is the blow's own pose that is held.
+   */
+  const REEL = 0.05;
+  const REEL_FROM = 0.05;
   const takeBlow = (blow: Blow): Landed => {
     if (screen !== 'playing' || faint >= 0 || downTime >= 0 || sinceUp < UP_GRACE || holding()) return 'no';
     const at = { x: body.x, y: body.y + 1.4, z: body.z };
-    if (controller.state === 'dodge') {
+    if (controller.state === 'dodge' && controller.time * ANIM_CLIPS_3D.dodge.duration < ROLL_DODGES) {
       impact()?.show('WHOOSH', at, 'block');
       return 'dodged';
     }
@@ -2771,25 +2904,32 @@ export function startGame(options: { awake?: boolean } = {}): void {
     hurtFlash = 1;
     if (health <= 0) {
       impact()?.show(null, at, 'crit');
-      knockDown();
-      shove.set(blow.dx, blow.dz).multiplyScalar(4.5);
-      controller.hitstopTimer = Math.max(controller.hitstopTimer, 0.14);
+      knockDown(blow);
+      // (The recorded fall carries him 1.2 m by itself.)
+      shove.set(blow.dx, blow.dz).multiplyScalar(DOWN === RECORDED ? 1.6 : 4.5);
+      freeze(0.14, REEL, true);
       triggerShake(0.24);
       faint = 0;
     } else if (blow.throws) {
       impact()?.show(null, at, 'heavy');
-      knockDown();
-      shove.set(blow.dx, blow.dz).multiplyScalar(3.6);
-      controller.hitstopTimer = Math.max(controller.hitstopTimer, 0.1);
+      knockDown(blow);
+      shove.set(blow.dx, blow.dz).multiplyScalar(DOWN === RECORDED ? 1 : 3.6);
+      freeze(0.1, REEL, true);
     } else {
       impact()?.show(null, at, 'strike');
       task = null;
       abortToolSwitch();
+      // The reaction for the side it came from, held to its end however he turns meanwhile; from ahead or behind, the
+      // one that folds him over.
+      const ahead = -(blow.dx * Math.sin(heroYaw) + blow.dz * Math.cos(heroYaw));
+      const left = -(blow.dx * Math.cos(heroYaw) - blow.dz * Math.sin(heroYaw));
+      hitClip = Math.abs(left) <= Math.abs(ahead) ? 'hit' : left > 0 ? 'hit_left' : 'hit_right';
       controller.setState('hit', true, 0.05);
+      controller.time = REEL_FROM;
       audio.hit();
       triggerShake(0.1);
       shove.set(blow.dx, blow.dz).multiplyScalar(1.8);
-      controller.hitstopTimer = Math.max(controller.hitstopTimer, 0.06);
+      freeze(0.06, REEL, true);
     }
     return 'hit';
   };
@@ -2823,9 +2963,33 @@ export function startGame(options: { awake?: boolean } = {}): void {
     }
   };
 
+  /** Seconds into a roll, or into lying on the ground, before a press of the roll counts as asking for another: a double tap is one roll. */
+  const DOUBLE_TAP = 0.12;
+  /** Note what the player asks for while he cannot do it (see `asked`), in a freeze as at any other time. */
+  const notePresses = (frame: InputFrame) => {
+    const frozen = controller.hitstopTimer > 0;
+    const state = controller.state;
+    const busy = frozen || state === 'attack' || state === 'dodge' || state === 'hit';
+    if (faint >= 0) return;
+    // (No strike is kept from the ground: he would get up swinging at nothing, two seconds after the press.)
+    if (frame.attackPressed && busy && downTime < 0) {
+      asked = 'attack';
+      bufRoll = 0;
+    }
+    if (frame.rollPressed && (downTime >= 0 ? downTime > DOUBLE_TAP : busy && !(state === 'dodge' && controller.time * ANIM_CLIPS_3D.dodge.duration < DOUBLE_TAP))) {
+      asked = 'roll';
+      bufAttack = 0;
+    }
+    if (frozen && frame.usePressed) bufUse = INPUT_BUFFER_SECONDS;
+    if (frozen && frame.toolPressed) bufTool = INPUT_BUFFER_SECONDS;
+  };
+
   const updateHero = (dt: number, frame: InputFrame) => {
+    tendFreeze(dt);
+    notePresses(frame);
     // Hitstop freezes the hero for a few frames on a heavy hit; the world waits with it.
-    if (controller.hitstopTimer > 0) {
+    frozenFrame = controller.hitstopTimer > 0;
+    if (frozenFrame) {
       controller.update(dt, true);
       return;
     }
@@ -2850,24 +3014,20 @@ export function startGame(options: { awake?: boolean } = {}): void {
     // press made while it is still going is kept until then: let go after a moment, as presses are, every second press
     // of a player striking in rhythm was lost, and a strike began only every 0.9 s.)
     const swingFree = triedStrike ? triedStrike.free : aimedSwing && controller.state === 'attack' ? 0.54 : chopping ? FREE : 0.45;
+    bufRoll = frame.rollPressed ? INPUT_BUFFER_SECONDS : Math.max(0, bufRoll - dt);
     // One press during a strike asks for one more strike, and no more: the asking is spent when that strike begins.
     // (It was not: asked for once, another strike followed every strike for as long as he went on striking, with no
     // press at all.) A roll asked for, or a way to move newly asked for, takes the asking back: the strike now on
-    // ends where the next could have begun, and he rolls or walks from there.
-    if (frame.attackPressed && controller.state === 'attack') {
-      comboAsked = true;
-      rollAsked = false;
+    // ends where the next could have begun, and he rolls or walks from there. (`asked`: the same through a roll, a
+    // stagger and the ground. Free again without having done it, it counts as pressed now, for as long as any press.)
+    if (asked) {
+      const free = controller.state !== 'attack' && controller.state !== 'dodge' && controller.state !== 'hit' && downTime < 0;
+      const kept = free ? INPUT_BUFFER_SECONDS : dt;
+      bufAttack = asked === 'attack' ? Math.max(bufAttack, kept) : 0;
+      bufRoll = asked === 'roll' ? Math.max(bufRoll, kept) : 0;
+      if (free) asked = null;
     }
-    if (frame.rollPressed && controller.state === 'attack') {
-      rollAsked = true;
-      comboAsked = false;
-      bufAttack = 0;
-    }
-    if (controller.state !== 'attack') comboAsked = rollAsked = false;
-    if (comboAsked) bufAttack = Math.max(bufAttack, dt);
     if (frame.attackHeld && (controller.state !== 'attack' || controller.time > (triedStrike ? Math.max(0.8, swingFree) : chopping ? FREE : 0.8))) bufAttack = Math.max(bufAttack, dt);
-    bufRoll = frame.rollPressed ? INPUT_BUFFER_SECONDS : Math.max(0, bufRoll - dt);
-    if (rollAsked) bufRoll = Math.max(bufRoll, dt);
     swingFreeNow = swingFree;
     bufUse = frame.usePressed ? INPUT_BUFFER_SECONDS : Math.max(0, bufUse - dt);
     bufTool = frame.toolPressed ? INPUT_BUFFER_SECONDS : Math.max(0, bufTool - dt);
@@ -2875,15 +3035,10 @@ export function startGame(options: { awake?: boolean } = {}): void {
     // ----- Knocked down: fall, lie, get up. Nothing else happens meanwhile -----
     tendHurt(dt);
     if (frame.debugKnockPressed && downTime < 0) knockDown();
-    if (downTime >= 0) {
-      downTime += dt;
-      if (downTime > DOWN.fall + DOWN.lie + DOWN.rise) {
-        downTime = -1;
-        sinceUp = 0;
-      }
-    }
+    if (downTime >= 0) tendDown(dt);
     sinceUp += dt;
     if (frame.debugHitPressed && downTime < 0) {
+      hitClip = 'hit';
       task = null;
       abortToolSwitch();
       controller.setState('hit', true, 0.05);
@@ -2917,7 +3072,7 @@ export function startGame(options: { awake?: boolean } = {}): void {
     if (before !== 'attack') moveTapped = false;
     else if (wantsToMove && !moveWanted) {
       moveTapped = true;
-      comboAsked = false;
+      if (asked === 'attack') asked = null;
       bufAttack = 0;
     }
     moveWanted = wantsToMove;
@@ -2930,7 +3085,10 @@ export function startGame(options: { awake?: boolean } = {}): void {
       strikePlant.weight = 0;
       moveTapped = false;
     }
-    const locked = (before === 'attack' && !steppingOut) || before === 'dodge' || before === 'hit' || !!trying;
+    // Out of a roll or a stagger on foot, with a way held, once his feet are under him (OUT).
+    const walkingOff = wantsToMove && bufAttack <= 0 && bufRoll <= 0 && ((before === 'dodge' && controller.time > OUT.roll) || (before === 'hit' && controller.time > OUT.hit.act));
+    if (walkingOff) controller.setState('walk', true, 0.12);
+    const locked = (before === 'attack' && !steppingOut) || ((before === 'dodge' || before === 'hit') && !walkingOff) || !!trying;
 
     // Buffered tool switch fires as soon as hero is free.
     if (bufTool > 0 && equipment && !toolSwitch && !task && !carried && downTime < 0 && !locked) {
@@ -3302,11 +3460,15 @@ export function startGame(options: { awake?: boolean } = {}): void {
 
     // ----- Actions (with input buffering & late-attack roll-cancel) -----
     const armed = !toolSwitch && !carried; // bare hands hit too
-    const canRollCancel = before === 'attack' && controller.time > Math.min(0.5, swingFreeNow) && !using; // once the blow has landed
+    // When he may roll, and strike, out of what he is doing: once the blow has landed, once his feet are under him (OUT).
+    const canRoll = before === 'attack' ? controller.time > Math.min(0.5, swingFreeNow) && !using : before === 'hit' ? controller.time > OUT.hit.roll : before === 'dodge' ? controller.time > OUT.roll : true;
+    const canStrike = armed && (before === 'attack' ? steppingOut || controller.time > swingFree : before === 'hit' ? controller.time > OUT.hit.act : before === 'dodge' ? controller.time > OUT.roll : true);
     if (using || !rules.canMove) {
       // nothing else starts mid-use or on the floor
-    } else if (bufRoll > 0 && rules.canRoll && before !== 'dodge' && before !== 'hit' && (before !== 'attack' || canRollCancel)) {
-      bufRoll = 0;
+    } else if (bufRoll > 0 && rules.canRoll && canRoll) {
+      bufRoll = bufAttack = 0;
+      asked = null;
+      rollLanded = false;
       if (toolSwitch) abortToolSwitch();
       // Roll where the stick points, or the way the hero faces.
       if (moving) rollDir.copy(move).normalize();
@@ -3317,14 +3479,15 @@ export function startGame(options: { awake?: boolean } = {}): void {
       particles.spawnDust(body.x, body.y, body.z, 5, 0.9);
     } else if (strikeDash) {
       // (On his way to where the strike is made from: it begins when he is there, below.)
-    } else if (bufAttack > 0 && armed && before !== 'dodge' && before !== 'hit' && (before !== 'attack' || steppingOut || controller.time > swingFree) && beginDash(moving ? _dashWay.copy(move).normalize() : facing, before === 'attack' ? (controller.comboStep + 1) % (triedStrikes[0] && triedStrikes[1] && !triedStrikes[2] ? 2 : 3) : 0)) {
+    } else if (bufAttack > 0 && canStrike && beginDash(moving ? _dashWay.copy(move).normalize() : facing, before === 'attack' ? (controller.comboStep + 1) % (triedStrikes[0] && triedStrikes[1] && !triedStrikes[2] ? 2 : 3) : 0)) {
       // (A dash has begun; the press is kept for when he arrives. Begun from a strike, as the next of a combo after an
       // animal knocked away, the strike gives way to it and the combo goes on from where it was. Left in the strike,
       // the dash was called off every frame and begun again, and no second strike ever came.)
-      if (before === 'attack') controller.setState('walk', true, 0.08);
-    } else if (bufAttack > 0 && armed && before !== 'dodge' && before !== 'hit' && (before !== 'attack' || steppingOut || controller.time > swingFree)) {
+      if (before === 'attack' || before === 'dodge' || before === 'hit') controller.setState('walk', true, 0.08);
+      asked = null; // (kept from here on in `bufAttack`)
+    } else if (bufAttack > 0 && canStrike) {
       bufAttack = 0;
-      comboAsked = false;
+      asked = null;
       dashed = false;
       const comboAt = dashCombo;
       dashCombo = null;
@@ -3354,6 +3517,7 @@ export function startGame(options: { awake?: boolean } = {}): void {
         chopSwing = chopping && !!chop && !!aim;
         let aimedStroke = false;
         aimedSwing = false;
+        punchAt = null;
         // A recorded strike with the axe is bent onto what it is aimed at (strikeAim.ts): a target a check gave, or
         // the animal in front of him, on the side of it that faces him and a little from above.
         // What a swing that is not at wood is aimed at: a target a check gave, or the animal in front of him (the side
@@ -3361,6 +3525,7 @@ export function startGame(options: { awake?: boolean } = {}): void {
         if (!chopSwing) {
           const found: StrikeTarget | null = strikeTargetGiven ?? animalTarget(chopping ? 1.15 : 0.95, facing);
           if (found) swing.at = found.point;
+          if (found && !(equipment?.held ?? null) && !triedStrikes[controller.comboStep % 3]) punchAt = found.point;
           // With the axe the strike itself is made for it (strikeAim.ts, chop.ts `beginAimed`).
           if (chopping && AIM_STRIKES) swing.aim = found;
           // Generated for its target: the chop's own stroke, its plane, arm and body worked out from the point.
@@ -3368,7 +3533,6 @@ export function startGame(options: { awake?: boolean } = {}): void {
             chopSwing = true;
             chopStand.copy(chop.beginAimed(swing.aim.point, swing.aim.normal, controller.pos, Math.atan2(facing.x, facing.y), controller.comboStep, swing.aim.kneel === true));
             aimedSwing = true;
-            comboAsked = false;
             swing.aim = null;
             aimedStroke = true;
           }
@@ -3393,21 +3557,46 @@ export function startGame(options: { awake?: boolean } = {}): void {
       const dip = chopping || triedStrike ? 0 : THREE.MathUtils.smoothstep(controller.time, 0.05, 0.36) * (1 - THREE.MathUtils.smoothstep(controller.time, 0.55, 0.95)) * swing.low;
       crouch = Math.max(crouch, 0.5 * dip);
       leanForward = Math.max(leanForward, 0.2 * dip);
+      if (punchAt) {
+        // His fist goes to the animal. The recorded blows are at a man's chest: at a slime they went by 40 cm to 1 m
+        // away and 80 cm over it. He goes down for it no further than he does with the axe (0.34, and 0.42 for the
+        // third: a strong stance, docs/strike-aim.md), leans, and the arm makes up what it can.
+        const t = controller.time;
+        const back = 1 - THREE.MathUtils.smoothstep(t, 0.5, 0.95);
+        const go = THREE.MathUtils.smoothstep(t, 0.04, 0.38) * back;
+        // (The body first, and the fist gathering speed all the way to the blow: brought there by an even ease it was at
+        // the animal four frames early and stood still when it struck.)
+        const fist = THREE.MathUtils.clamp((t - 0.08) / (SWING_CONTACT - 0.08), 0, 1) ** 1.8 * back;
+        const low = THREE.MathUtils.clamp((1.15 - (punchAt.y - body.y)) / 0.5, 0, 1);
+        crouch = Math.max(crouch, (controller.comboStep === 2 ? 0.42 : 0.32) * low * go);
+        // (The third is recorded leaning into it: the same lean on top bent his back level.)
+        leanForward = Math.max(leanForward, (controller.comboStep === 2 ? 0.2 : 0.5) * low * go);
+        // (The wrist stops a fist's length short of it.)
+        _fist.copy(punchAt).addScaledVector(_dir.set(facing.x, 0, facing.y), -0.08);
+        if (fist > 0.001) reaches.push({ hand: controller.comboStep === 1 ? 'left' : 'right', target: _fist, weight: fist });
+      }
       if (!swing.landed && controller.time >= (triedStrikes[controller.comboStep % 3] && !chopSwing ? triedStrikes[controller.comboStep % 3]!.contact : SWING_CONTACT)) {
         swing.landed = true;
         const tool = equipment?.held ?? null;
-        let soft: { herd: Herd; cry: () => void; one: Critter } | null = null;
-        for (const { herd, cry } of herds) {
+        let soft: { herd: Herd; cry: () => void; one: Critter; at: THREE.Vector3 } | null = null;
+        for (const { herd, cry, hit } of herds) {
           const one = herd.find(body.x, body.z, facing, tool ? 1.15 : 0.95);
-          if (one) soft = { herd, cry, one };
+          if (one) soft = { herd, cry, one, at: strikePoint(one, hit).point };
         }
         const hit = soft ? null : wood.find(body.x, body.z, facing, tool);
         if (hit) landBlow(hit);
         if (soft) {
           soft.herd.strike(soft.one, facing, tool ? 1.25 : 0.9);
           soft.cry();
-          controller.hitstopTimer = Math.max(controller.hitstopTimer, 0.05);
-          triggerShake(0.05);
+          // It gives under the blow before everything stops, and is held squashed: moved on once here and once by its
+          // herd in this same frame. (It stood untouched through the whole freeze and only then gave.)
+          soft.one.update(1 / 60, level);
+          // The last of three is the heavy one, and is felt as such.
+          const heavy = controller.comboStep === 2;
+          freeze(heavy ? 0.09 : 0.05);
+          triggerShake(heavy ? 0.08 : 0.05);
+          particles.spawnSparks(soft.at, heavy ? 10 : 6);
+          impact()?.show(null, soft.at, heavy ? 'heavy' : 'strike');
         }
       }
     }
@@ -3440,8 +3629,14 @@ export function startGame(options: { awake?: boolean } = {}): void {
         body.vz = (dz / far) * speed;
       }
     } else if (state === 'dodge') {
-      body.vx = rollDir.x * ROLL_SPEED;
-      body.vz = rollDir.y * ROLL_SPEED;
+      const speed = rollSpeed(controller.time);
+      body.vx = rollDir.x * speed;
+      body.vz = rollDir.y * speed;
+      if (!rollLanded && controller.time >= ROLL_LANDS) {
+        rollLanded = true;
+        audio.liftOrDrop(false);
+        if (depthAt(body.x, body.z) < 0.05) particles.spawnDust(body.x, body.y, body.z, 4, 1);
+      }
     } else if (state === 'attack' && chopSwing && !using) {
       // To where the feet belong while the axe goes up, and no step after that.
       const [dx, dz] = [chopStand.x - body.x, chopStand.y - body.z];
@@ -3672,6 +3867,20 @@ export function startGame(options: { awake?: boolean } = {}): void {
     shade += (shadeWanted - shade) * (1 - Math.exp(-3 * dt));
   };
 
+  /**
+   * The recorded strikes with the axe, 1 and 3, at nothing: how far through its clip a strike is shown, for how far
+   * through it he is. Slower up to the top and quicker down from it, the blow (SWING_CONTACT) and the end where they
+   * were: as recorded the edge went 11 to 13 m/s drawing back and 6 at the blow. (The second is quickest before its
+   * blow as it is, and is left alone.)
+   */
+  const strikeShown = (t: number) => {
+    if (t < SWING_CONTACT) {
+      const u = t / SWING_CONTACT;
+      return SWING_CONTACT * (0.75 * u + 0.25 * u ** 4);
+    }
+    return 1 - (1 - SWING_CONTACT) * (1 - (t - SWING_CONTACT) / (1 - SWING_CONTACT)) ** 1.5;
+  };
+
   const syncGlb = (dt: number) => {
     lightHero(dt);
     // Contact shadow stays planted directly under the hero's feet.
@@ -3680,7 +3889,9 @@ export function startGame(options: { awake?: boolean } = {}): void {
     contactShadow.scale.set(fallScale, fallScale, 1);
 
     if (!animator || !equipment || !glb) return;
-    if (controller.hitstopTimer > 0) return;
+    // (Nor on the frame a freeze runs out in: what this adds to his posture, `updateHero` takes off again, and it has
+    // not been through. Drawn, he bent twice as far for that one frame, the head 18 cm down and ahead and back.)
+    if (controller.hitstopTimer > 0 || frozenFrame) return;
 
     const speed = Math.hypot(body.vx, body.vz);
 
@@ -3740,6 +3951,10 @@ export function startGame(options: { awake?: boolean } = {}): void {
       crouch += breath * (0.06 + 0.03 * heave);
     }
     // Swinging the axe takes over the arms, the chest, the hips and the feet.
+    // (Let go of in the same frame as the strike ends: its clock is back at nought by now, and the stroke still held
+    // was posed at its first moment for that frame, the edge 90 cm and a foot 60 cm away and back. And at once when he
+    // rolls or is struck: given back over half a second, it kept a leg stretched out behind him in the roll.)
+    if (controller.state !== 'attack') chop?.end(controller.state === 'dodge' || controller.state === 'hit' || downTime >= 0);
     const stroke = chop?.update(dt, controller.time, controller.pos, heroYaw) ?? null;
     if (stroke) {
       reaches.push(...stroke.reaches);
@@ -3771,11 +3986,11 @@ export function startGame(options: { awake?: boolean } = {}): void {
     animator.keepClearOfBody = !NO_CLEAR;
     animator.update({
       dt,
-      state: stroke && controller.state === 'attack' ? 'idle' : controller.state,
+      state: downTime >= 0 && DOWN === RECORDED ? 'hit' : stroke && controller.state === 'attack' ? 'idle' : controller.state,
       // (Or a recorded strike bent onto a target: the forearm rolls for the axe's turn, as in the chop.)
       swinging: stroke !== null || aimBending,
       comboStep: controller.comboStep,
-      time01: controller.time,
+      time01: controller.state === 'attack' && controller.comboStep !== 1 && !chopSwing && !swing?.aim && equipment.held === 'axe' && !triedStrikes[controller.comboStep % 3] ? strikeShown(controller.time) : controller.time,
       position: controller.pos,
       yaw: heroYaw,
       velocity: controller.vel,
@@ -3792,6 +4007,8 @@ export function startGame(options: { awake?: boolean } = {}): void {
       trunk: stroke?.trunk,
       twist,
       fall,
+      hitClip,
+      down: downTime >= 0 && DOWN === RECORDED ? downPose : null,
       holdStyle,
       onFootstep: onHeroFootstep,
     });
@@ -4087,7 +4304,11 @@ export function startGame(options: { awake?: boolean } = {}): void {
       get down() {
         return downTime >= 0;
       },
-      hurt: (harm: number, throws = false) => takeBlow({ from: 'script', x: body.x, y: body.y + 1, z: body.z, dx: -facing.x, dz: -facing.y, harm, throws }),
+      /** `from`: which side of him it comes from, in radians: 0 ahead, a quarter turn to his left, half a turn behind. */
+      hurt: (harm: number, throws = false, from = 0) => {
+        const [ahead, left] = [Math.cos(from), Math.sin(from)];
+        return takeBlow({ from: 'script', x: body.x, y: body.y + 1, z: body.z, dx: -(facing.x * ahead + facing.y * left), dz: -(facing.y * ahead - facing.x * left), harm, throws });
+      },
     },
     forest,
     get chop() {

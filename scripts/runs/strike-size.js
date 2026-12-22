@@ -2,7 +2,7 @@
 // How big each recorded axe attack is: the hand's path, the wind-up, the hips' drop and travel, the chest's turn.
 for (let i = 0; i < 100 && !window.__POSE__; i++) await new Promise((r) => setTimeout(r, 100));
 const P = window.__POSE__;
-const THREE = await import('/node_modules/.vite/deps/three.js');
+const THREE = await import('/scripts/runs/three.js');
 const { createGlbLoader } = await import('/src/engine3d/glbLoader.ts');
 const anims = (await createGlbLoader().parseAsync(await (await fetch('/evolution-3d/mixamo/hero_base/axe_pack.glb')).arrayBuffer(), '')).animations;
 const rig = P.rig;

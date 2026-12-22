@@ -455,7 +455,66 @@ What was learned on the way:
 - **Easing the mixture is nearly as good and is three lines** (4.82 against 7.05). What inertia adds is that the new
   move is never diluted (a strike's end, 1.2 against 3.7) and that jumps which are not a mixture are taken up too.
 
-What is left: the roll (about 10 cm, in and out) and a blow taken (6 and 11 cm) still kink, at 0.1 and 0.06 s; some of
-that is meant (a blow is sudden). The run is not the same twice at one place: starting to run from standing, the state
+What was left then: the roll (about 10 cm, in and out) and a blow taken (6 and 11 cm), at 0.1 and 0.06 s; the next
+section is what was done about them. The run is not the same twice at one place: starting to run from standing, the state
 goes walk, run, walk, run in some runs and a hand moves 10 cm in a frame, by any way of joining. Nobody has looked at
 the new joins in play yet: an agent cannot see motion, and the owner should try `?joins=crossfade` beside it.
+
+## Struck, thrown and rolling (22 December 2026)
+
+Everything here is measured by `scripts/runs/hurt-felt.js` (presses, sides, jolts, a faint) and `hurt-ground.js` (how
+high the lowest of his skin is through a roll, a fall and getting up). An agent cannot see motion: the fall and the
+rise were looked at as 15 stills from the side.
+
+| | Before | Now |
+|---|---|---|
+| Join out of a stagger, worst kink | 12.6 to 13 cm | 1.4 cm |
+| Skid after a roll from standing | 1.02 m | 0.36 m |
+| Skin through a roll: deepest under, highest over the ground | 10 cm, 13 cm | 6 cm, 3 cm |
+| Skin at the deepest in a fall | 21 cm under the ground | 4 cm |
+| A press in the first quarter second of a stagger, or in the middle of a roll | lost | kept |
+
+- **Into an action and out of it are two lengths** (`FADE_IN`, `FADE_OUT`, heroAnimator.ts). A blow takes him in 0.06 s; he
+  used to stand up from it in 0.06 s too.
+- **They are shown for longer than they hold him.** The stagger was 0.42 s for a recording of a second, the roll 0.52 for one
+  of 1.33. They are 0.72 and 0.64 now, and let him go early for whatever he asks (`OUT`, game.ts): the roll at 0.52 s, the
+  stagger at 0.32 (a roll) or 0.40 (a strike, walking off). Running out of a roll later than that was tried: his feet were
+  down by then and were dragged 104 cm in the next quarter second, against 50.
+- **The roll's speed** goes from 6.6 m/s to 5 and, if nothing is asked, slows to a stop. Slowed more (to 4, then 1.2) he
+  skidded less and his feet slid back under him: the recording's own feet want 5 to 6 m/s as they come down.
+- **He hung in the air.** From the shoulders to the knees the roll was 8 to 13 cm off the ground, the fall up to 10, the rise up to 8.
+  `scripts/motion/lower-hips.mjs` lets a move down by a curve, which is kept in its file (`lowered`), so it can be run again
+  or taken off:
+
+```bash
+node scripts/motion/lower-hips.mjs "combat roll" "0.04:0 0.11:-2 0.21:1 0.33:-3.5 0.42:-3.5 0.49:4.5 0.54:10 0.60:11 0.70:10 0.80:9 0.86:6.5 0.93:-1 1.00:-1 1.13:1 1.20:5 1.26:7 1.34:6"
+node scripts/motion/lower-hips.mjs "knocked out onto his back" "1.6:0 1.9:6 2.05:5.5 2.25:0.5 2.43:6 2.7:2 5:2"
+node scripts/motion/lower-hips.mjs "get up from his back" "0:2 4.3:2 4.42:-1 4.49:-2.5 4.63:-3.5 4.75:-1.5 5:-1 5.07:2 5.15:7.5 5.25:7 5.4:4.5 5.58:1.3 5.7:0"
+```
+
+  Bake one of these again and its curve must be read and laid on again.
+- **A hand went 10 cm into the ground in the roll**, pushed there by what keeps his arms out of his body. Leaving that out in a roll
+  cured the hand and put a wrist 10 degrees past its range and a forearm 3 cm in the thigh; it is kept, and the hand is then
+  lifted off the ground (`handsOffGround`).
+- **A blow has a side.** From his left or right the two recorded reactions play (the head goes 50 cm to his left, or 17 to his right);
+  from ahead and behind, the one that folds him over. It is chosen as the blow lands. The freeze begins 0.05 s after
+  the blow, so that what is held is him struck and not him standing.
+- **Knocked down, he falls and gets up by two recordings**, cut from `knocked out onto his back` (1.1 to 2.7 s) and
+  `get up from his back` (4.3 to 5.9 s) by `MOVE_CUTS` in bakedMoves.ts: 0.85 s falling, 0.55 lying, 1.08 getting up. They are
+  those loaded already for a move by key. Where the hips go over the ground is taken out of the moves and given to
+  his body, so a wall stops him and he gets up where he fell. He turns to the blow as he falls, a quarter turn at most. Until
+  the files are there he is tipped over about his heels as before.
+- **What the animation check says of it:** the row "Knocked down and getting up" was right before and is wrong now. Curled up
+  to rise, knees to his chest, 640 to 700 of his skin's triangles are crushed (limit 550; the roll's tuck was 669 and is wrong in the same way). (A
+  forearm also went 6.5 cm through a thigh as he began to get up, mostly in the join; his arms are kept clear over the
+  join now, and none does.) It did not see the old fall go 21 cm into the
+  ground: it looks for limbs in things, not for the ground. Tried: sharing the back's bend, which is all in its lowest joint, among
+  three: the end of the rise fell from 600 to 470, the tuck stayed at 740, and he hung in the air again; not kept. A
+  recording of getting up by one side, without the tuck, would settle it.
+
+### One press, one act
+
+A press made while he cannot do it (in a strike, a roll, a stagger, the freeze of a blow; a roll also while he lies on the
+ground) is kept until he can, and is then done once. The last press wins. Four presses of the attack in a roll are one strike.
+A second press of the roll within 0.12 s is the same tap. A strike pressed on the ground is not kept: he would get up swinging
+at nothing two seconds later. A tap to move during a strike takes back a strike that was asked for, as before.

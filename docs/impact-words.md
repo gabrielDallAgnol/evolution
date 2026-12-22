@@ -96,7 +96,8 @@ is not installed here; under the OFL a cut-down copy may keep its name, since no
 
 ## Still to do
 
-- Combat calls it (episodes-one-and-two.md, step 7), and the test key goes.
+- (Combat calls it for blows he takes and, since 22 December 2026, for the animals he strikes: `strike`, and `heavy` for the
+  third of a combo.) The test key goes.
 - The stomach growl calls `show(null, hero's middle, 'growl')` when he is hungry.
 - A settings line for katakana.
 - The Gemini sheet of hand-lettered words (episodes-one-and-two.md) to tune the outline widths and slant against.

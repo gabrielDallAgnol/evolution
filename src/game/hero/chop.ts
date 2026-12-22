@@ -522,8 +522,8 @@ export class Chop {
         // Each sets off a little after the one below it, and each is fastest as it arrives.
         const go = (start: number, power: number) => ramp(t, start, CONTACT) ** power;
         this.between(back, bite, {
-          hips: Math.sin((ramp(t, STRIKE - 0.03, CONTACT - 0.04) * Math.PI) / 2),
-          chest: THREE.MathUtils.smoothstep(t, STRIKE - 0.02, CONTACT - 0.01),
+          hips: Math.sin((ramp(t, STRIKE, CONTACT - 0.04) * Math.PI) / 2),
+          chest: THREE.MathUtils.smoothstep(t, STRIKE, CONTACT - 0.01),
           arm: go(STRIKE, pace.arm),
           axe: go(STRIKE + 0.03, pace.axe),
         });
