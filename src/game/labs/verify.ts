@@ -592,9 +592,10 @@ const pretty = (label: string) => {
 /**
  * Play the hero through every scenario and measure each. With `only` (words separated by
  * commas), just the scenarios whose names contain one of them are measured; the rest are still
- * played, since each leaves the hero as the next expects.
+ * played, since each leaves the hero as the next expects. `onFrame` is told of every frame measured, for a run that
+ * wants to measure something else of the same play (scripts/runs/skin-poses.js).
  */
-export async function runVerification(game: VerifyTarget, onProgress: (text: string) => void, only = ''): Promise<VerifyRow[]> {
+export async function runVerification(game: VerifyTarget, onProgress: (text: string) => void, only = '', onFrame?: (scenario: string, frame: number) => void): Promise<VerifyRow[]> {
   const wanted = only
     .toLowerCase()
     .split(',')
@@ -786,6 +787,7 @@ export async function runVerification(game: VerifyTarget, onProgress: (text: str
           w.seen++;
         });
       }
+      if (measured) onFrame?.(name, frame);
       if (measured && frame % 4 === 0) sample(row, frame / 60);
       if (measured && skin && frame % 12 === 0) {
         const crushed = skin.sample().crushed;

@@ -521,7 +521,10 @@ node scripts/motion/lower-hips.mjs "get up from his back" "0:2 4.3:2 4.42:-1 4.4
   join now, and none does.) It did not see the old fall go 21 cm into the
   ground: it looks for limbs in things, not for the ground. Tried: sharing the back's bend, which is all in its lowest joint, among
   three: the end of the rise fell from 600 to 470, the tuck stayed at 740, and he hung in the air again; not kept. A
-  recording of getting up by one side, without the tuck, would settle it.
+  recording of getting up by one side, without the tuck, would settle it. **Later the same day his skin's weights were fitted to
+  these poses and the row's crushed skin is under the limit, the recording untouched** ([character-checks.md](character-checks.md#the-weights-fitted-to-his-own-poses-22-december-2026)).
+  The row is still wrong for one frame: thrown from the end of a stagger, a forearm is 4 cm in his thigh as the fall begins. Over 12
+  falls begun at different moments: 3.1 cm in every one, getting up, before; 1.5 or less in ten and 4 in two now.
 
 ### One press, one act
 

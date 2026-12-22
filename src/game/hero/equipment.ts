@@ -302,7 +302,7 @@ interface StowedToolEntry {
   slot: StowSlot | null;
 }
 
-/** `?rawweights`: the body's skin weights as Blender made them, to compare with the tidied ones. */
+/** `?rawweights`: the body's skin weights as they are in its file. (The hero's hold fitted ones: scripts/skin/fit.mjs.) */
 const RAW_WEIGHTS = new URLSearchParams(location.search).has('rawweights');
 // (BASE_BODY, `?body=`, is in bodySkeleton.ts: a body of other proportions moves the skeleton's joints as the hero loads.)
 

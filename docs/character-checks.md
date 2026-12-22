@@ -242,13 +242,96 @@ against 628 and 803. `?verify` now fails a scenario over 550 (`SKIN_CRUSHED_LIMI
 The posture asked the most of the skin that any posture could: a full squat with the back bent too. How the body
 goes down to a thing now depends on its weight: see [interactions.md](interactions.md).
 
-### Still to do
+### Still to do (as it was on 15 December)
 
 - The tidying belongs in the build (`build_tier.py`), with the count in the body report, so a body is checked
   before it ever reaches the game. It runs at load for now because that could be measured on the game's own poses
   at once.
 - The front of the hip and the back of the knee still crush in a deep squat, as skin does. Corrective shapes, or
   helper bones with weights made for them (not moved over from the old ones, as was tried), are the next step.
+
+## The weights fitted to his own poses (22 December 2026)
+
+Seven rows of the animation check failed on crushed skin. The weights of hero_base were still Blender's, tidied. Every
+pose the check and 23 baked moves put him in was kept as matrices (`scripts/runs/skin-poses.js`), so that weights can be
+tried on some 2,500 poses in half a minute outside the browser.
+
+**Where it was crushed.** Of the 300 triangles crushed when he only stands, 240 are the armpits and shoulders: his body
+was made with the arms straight out. On top of that come the hips, the inside of the knees, and, in three moves, one
+line across the belly: the back's lowest joint had 59 degrees of bend picking something up and 62 getting up, the two
+joints above it 8 and nothing.
+
+**The weights are fitted now** (`scripts/skin/fit.mjs`): the skin in some 110 of those poses is asked to stay as near as it can to the
+skin at rest, each patch turned but not stretched, and only how much each place follows each bone may change (four bones,
+as before). Standing, walking and running are held to what they were; head, hands and soles are left alone. The result
+is written into `set_hero_base.glb` in place of Blender's weights, so it costs nothing to load, and `tidySkinWeights`
+leaves a body so marked alone.
+
+```bash
+node scripts/skin/fit.mjs off
+npm run play -- "?trials&blind" run=scripts/runs/skin-poses.js size=160x100
+npm run play -- "?stage&body" run=scripts/runs/skin-poses.js size=160x100
+node scripts/skin/fit.mjs
+node scripts/skin/crumple.mjs fitted
+node scripts/skin/fit.mjs write
+```
+
+| Most crushed at once, in the animation check (limit 550) | Before | Now |
+|---|---|---|
+| Three-hit combo | 624 | under 550 |
+| Roll | 565 | under 550 |
+| Knocked down and getting up | 689 | under 550 |
+| Swinging the axe; chopping a tree | 558; 563 | under 550 |
+| Picking up from the ground | 863 | **595** |
+| Picking up from waist height | 695 | **565** |
+
+The check looks at every twelfth frame. At every third, the worst moment (same poses, only the weights changed):
+
+| | Before | Now | | Before | Now |
+|---|---|---|---|---|---|
+| Roll | 880 | **844** | sit on the stool | 609 | 455 |
+| getting up | 727 | 475 | sit on a seat of 30 cm | 630 | 516 |
+| standing | 307 | 212 | crouch | 616 | 472 |
+| walk | 396 | 326 | kneel and work | 453 | 325 |
+| drinking | 322 | 297 | eating | 433 | 381 |
+| dodge roll | 838 | **774** | sit on his heels | 480 | 498 |
+| pull a plant | 899 | **753** | lifting a log | 489 | 544 |
+
+So the roll is still past the limit for a moment the check does not look at, and plain squats (sitting on his heels,
+lifting a log) crush a little more than they did, while their stretched skin fell by a sixth to a third. What shows in the
+pictures (`scripts/runs/skin-look.js`): the rope belt stays one level line round him where it was torn into a zigzag,
+and the knee keeps its paint where it was wrung into a spiral.
+
+**His shape standing, walking and running is the same**: pictures of the game from three sides differ by 0.4 to 1.8 of 255,
+against 0.01 to 1.05 for two runs of the same build, all of it hairlines at his edge (`scripts/runs/skin-same.js`). The
+movement check gives the same number in every row, breath and joins too; the floor check gives the same highest and lowest.
+
+**A deep fold is shared** (`src/game/hero/backBend.ts`): past 25 degrees in the back's lowest joint, over half of the rest goes to the
+pelvis, turning over the thighs, and the rest to the two joints above. Legs, chest and head stay as they were turned. It
+is laid on before the arms reach, so the hands still arrive. Picking up from the ground: 874 before, 752 with the weights
+alone, 597 with both.
+
+**What was tried and left out**
+
+- **Going after the count.** A last stage that moved weights to open whatever was crushed brought every pose under 550 (the roll to
+  458). It had done it by crumpling: more sharp creases than before in most poses, and light specks on the back of his
+  shoulder as he stands. `scripts/skin/crumple.mjs` counts the creases (an edge that bends 60 degrees more than at rest):
+  at the worst moment, on average over 44 moves, 215 before, 263 so (more in 40 of the 44), and 152 as it is now (more in none). Made to count only skin
+  facing the right way, the same stage gained nothing. **The count of crushed triangles can be bought: read it beside the creases.**
+- **A bone more at each joint, turned half as far**, with weights fitted for it: a tenth fewer crushed again. Left out:
+  nine more bones for every place that lists his skeleton.
+- **The soles fitted too**: his feet slid 5.3 cm running for 4.2, with the bones the same. They are held out of it.
+- **The lean shared at once, not after the reach**: the reach then bent the lowest joint again by as much, and 890 became 924.
+- **The hard poses counted three times**: picking up no better (615), lifting a log worse (580).
+- **The shared bend in getting up**: 473 for 487, not worth an arm pulled straight from the hand he leans on.
+
+**What is left.** Picking up from the ground is a full squat with the knees folded 98 to 126 degrees: the crush left is at knees, ankles
+and groin and no bend of the back helps it. Lower it by asking less squat of him for a light thing (`planPosture`), or
+by a recording of picking up.
+
+**Found on the way: his legs went.** Knocked down, his walk is a stand, which covers no ground; once his speed was exactly nothing the
+stride became 0 / 0, that went into the hold of his feet, and both legs were gone from the picture (NaN) as he got up. It
+needs him to have stood still for some seconds first. Mended in `playClips`.
 
 ## Not covered yet
 

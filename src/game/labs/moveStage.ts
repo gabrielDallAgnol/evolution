@@ -627,6 +627,17 @@ export async function startMoveStage(): Promise<void> {
       sun.position.copy(at).add(SUN_OFFSET);
       renderer.render(scene, camera);
     },
+    /** The stage as it stands, seen from anywhere: for pictures of what a script has posed itself (scripts/runs/skin-look.js). */
+    view: (from: [number, number, number], to: [number, number, number], fov = 34) => {
+      for (const thing of [axe, berry, log]) thing.visible = false;
+      for (const c of [slime, rabbit]) if (c) c.object.visible = false;
+      for (const old of bushes) old.removeFromParent();
+      camera.position.set(...from);
+      camera.fov = fov;
+      camera.updateProjectionMatrix();
+      camera.lookAt(...to);
+      renderer.render(scene, camera);
+    },
     /** Show a scene at one moment, from its start (the animals and the ground going by are run up to it). */
     at: async (name: string, t: number) => {
       travelled = 0;

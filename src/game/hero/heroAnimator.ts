@@ -4,6 +4,7 @@ import { BUILD_TRIED, applyBuild } from './bodySkeleton';
 import { skeletonFit } from './bodySkeleton';
 import type { AnimState } from '../../engine/types';
 import { clipNameForState, type ImportedGlbCharacter } from '../../engine3d/glbLoader';
+import { BackBend } from './backBend';
 import { ARM, BodyCollider, PART, discOf, samplePoints, shown, type Contact, type Disc } from './bodyCollider';
 import { BodyLife } from './bodyLife';
 import { InertialBlend } from '../../engine3d/inertialBlend';
@@ -765,6 +766,8 @@ export class HeroAnimator {
         const chain = [`${side}Shoulder`, `${side}Arm`, `${side}ForeArm`, `${side}Hand`].map(bone).filter((b): b is THREE.Bone => b !== null);
         this.armHang.set(side === 'Left' ? 'left' : 'right', chain.map((b) => ({ bone: b, hang: b.quaternion.clone() })));
       }
+      const [hips, spine, spine1, spine2, left, right] = ['Hips', 'Spine', 'Spine1', 'Spine2', 'LeftUpLeg', 'RightUpLeg'].map(bone);
+      if (hips && spine && spine1 && spine2 && left && right) this.backBend = new BackBend(hips, spine, spine1, spine2, [left, right]);
     });
   }
 
@@ -1265,6 +1268,8 @@ export class HeroAnimator {
         if (f.reaches.filter((r) => !r.resting).length < 2) break;
       }
     }
+    // (Before the arms are placed: they make up for what the shoulders move.)
+    this.backBend?.apply();
     for (const reach of f.reaches) this.reachWith(reach, f);
     // A swing is over in a few frames: a correction eased in at the usual pace arrives after
     // the tool has already been through the head, so in a swing it comes in fast. (Not in a
@@ -1309,6 +1314,8 @@ export class HeroAnimator {
     return true;
   }
 
+  /** A deep fold at the waist shared with the hips and the back (backBend.ts). */
+  private backBend: BackBend | null = null;
   private wasBaked = false;
   /** The height of the ground under each foot, as it is followed (GROUND_FALLS). */
   private readonly footGround = [NaN, NaN];

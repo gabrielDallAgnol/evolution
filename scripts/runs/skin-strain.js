@@ -1,5 +1,5 @@
 // npm run play -- run=scripts/runs/skin-strain.js           How much the hero's skin is crushed or stretched while eating and drinking.
-// npm run play -- "?fair&rawweights" run=scripts/runs/skin-strain.js  The same with the weights as Blender made them, to compare.
+// (To compare with the weights as Blender made them: node scripts/skin/fit.mjs off, then "?fair&rawweights"; write to put the fitted back.)
 // Every sixth frame the body is skinned on the CPU as it is drawn and each triangle compared with the bind pose
 // (src/game/labs/skinStrain.ts). Counts are per bone, over what standing still already has. See docs/character-checks.md.
 const { SkinStrain } = await import('/src/game/labs/skinStrain.ts');

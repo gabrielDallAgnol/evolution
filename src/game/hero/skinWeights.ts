@@ -16,6 +16,10 @@
  * Together they took the distorted triangles in the crouching poses from 4,419 to 3,431, and standing from 422
  * to 282. Smoothing (wider bands), dual-quaternion skinning and half-joint helper bones were all measured as
  * well, and all made it no better or worse: the numbers are in the doc.
+ *
+ * **The hero's body (hero_base) is not tidied here any more**: its file holds weights fitted to his own poses, beginning
+ * from the tidied ones (scripts/skin/fit.mjs), and says so (`weightsFitted`). This is for a body newly built, which has not
+ * been fitted yet.
  */
 import * as THREE from 'three';
 
@@ -33,7 +37,7 @@ const short = (b: THREE.Bone) => b.name.replace(/^mixamorig:?/, '');
  */
 export function tidySkinWeights(mesh: THREE.SkinnedMesh): boolean {
   const geo = mesh.geometry;
-  if (geo.userData.weightsTidied) return false;
+  if (geo.userData.weightsTidied || geo.userData.weightsFitted) return false;
   const si = geo.attributes.skinIndex as THREE.BufferAttribute | undefined;
   const sw = geo.attributes.skinWeight as THREE.BufferAttribute | undefined;
   const pos = geo.attributes.position;
