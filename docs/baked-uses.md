@@ -25,7 +25,7 @@ a hand that misses. So for every baked use:
 
 1. Make and bake the move in the pose lab (docs/making-hero-moves.md), with the thing as a prop.
 2. Add one line to `BAKED_USES` in `src/game/hero/bakedMoves.ts`: the action, the move's clip, the prop's name (the
-   thing's label in the game), and how he faces it (`square` for a long thing across his front, `face` otherwise).
+   thing's label in the game; every whole log is `log`, whatever its label: `propOf` in game.ts), and how he faces it (`square` for a long thing across his front, `face` otherwise).
 3. Give the thing its touch check in `onContact`. The simple one that fits any thing is `offWhereMade`: is the thing
    where the move has it, from his feet, at the moment of touch (within 5 cm)? He is on his spot, so his hands are on
    it as they were made. (Do not measure the palm from the hand's bones and compare it with the lab's palm: the lab's
@@ -96,3 +96,31 @@ The owner could not pick logs up on the phone and saw the slime carried at his h
 - **Still to do:** remake the slime pick-up with a deeper crouch (its hands should reach the ground), and give the
   bake a check that a held thing is between the hands.
 
+
+## Every log, both hands on its ends, and things that could not be lifted at all (22 December 2026)
+
+- **Refused in about a third of tries** (15 of 21, 18 of 22): the palms 5.2 to 6.4 cm from the ends, limit 4. Most of it
+  was the arm falling short in `ik.ts` (fixed the same day by another change); after that every try was taken, the
+  palms at 2.8 to 3.8 cm, which is on the edge: a log 62 cm long, 5 shorter than the test one, was refused at 5.2 every
+  time. Now each hand is moved by its own amount onto its own end (`hero/logHands.ts`, in the lift and in the set-down),
+  not both by the log's middle.
+- **And two causes under that**, which `log-sweep.js` showed once it ran all its cases (66 of 97 taken, 31 left):
+  (1) a hand given back its turn after the arm was bent came back up to 4 degrees off, by which way he faced (the arm's bones
+  are scaled unevenly), and the palm with it, 0.8 cm: 4.2 against a limit of 4. Each palm is now sent to its *place*,
+  worked out as he is posed and gone over three times (`ReachSpec.palmTo`). (2) While he put it right (`beginSettle`) the
+  hands were let go back to where the move has them, and he was judged from there: a log put right once was further off
+  than before (5.5 cm), and left. Now **97 of 97** (the other 11 presses were nearer the notice), the palms 3.6 cm at most by a measure
+  that has skin on the end at 3.4, and not one needed putting right, moved up to 12 cm or him turned 20 degrees.
+  `use-check.js` with the animals held still: every log taken (20 of 20, 23 of 23, and 22 of 22).
+- **Pine, birch and dry logs did not use the baked lift.** The table knew a log by the label "log"; the woods' are "pine
+  log" and so on. They were lifted by the old computed squat. Known by what they are now (`isLog`).
+- **The door, the ladder and the branches could never be taken up.** With no baked use of their own they were given the
+  log's lift all the same, judged by a log's ends, and refused for ever: the house could not be finished. A thing plays
+  a baked move only when the move was made for it.
+- **A thing with no shape held him in the lift for ever** (an empty group, in the animation check): `beginSettle` waited for a
+  distance that was not a number. It is refused.
+- `npm run play -- "?trials&blind" run=scripts/runs/log-hands.js`: the gap between the skin of each hand and its end
+  face, for the test log and one of each tree, taken, standing, walking and set down: from 2.2 cm in the wood to 0.8 off it.
+- `scripts/runs/use-check.js` takes `&still` (the animals hold still, so that a boar's charge is not counted as a refusal) and
+  `&species=pine|birch|dead`. `log-sweep.js` holds them still always: struck as he put the log down, he kept it, and
+  101 of its 108 cases were then passed over as "elsewhere" with nothing said.

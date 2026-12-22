@@ -534,6 +534,38 @@ A second press of the roll within 0.28 s is the same tap (0.12 at first: a real 
 at nothing two seconds later; it takes back a roll asked for. A tool, a use and the shield are kept through a roll and a stagger too.
 What was asked for is forgotten when a screen opens. A tap to move during a strike takes back a strike that was asked for, as before.
 
+## Changing tools (22 December 2026)
+
+`npm run play -- "?fair&blind" run=scripts/runs/tool-switch.js` (`&n=`, `&only=run`, `&fps=30`) draws the axe and puts it away standing,
+walking and running, from many moments of the stride, and prints the middle, the ninetieth part and the worst of: a
+wrist's change of movement in one frame (limit 6 cm), the tool's change of turning (15°) and how deep the tool is in him.
+
+| Worst of 12 to 16 moments, before / after | wrist, cm | tool, degrees | tool in him, cm |
+|---|---|---|---|
+| Draw, standing | 6.1 / 2.2 | 21 / 7 | 1.6 / 2.1 |
+| Put away, standing | 3.5 / 1.8 | 11 / 2 | 1.6 / 2.0 |
+| Draw, walking | 7.5 / 3.6 | 20 / 7 | 5.3 / 3.8 |
+| Put away, walking | 6.1 / 2.5 | 15 / 5 | 4.6 / 4.5 |
+| Draw, running | 6.3 / 4.6 | 15 / 11 | 6.5 / 3.8 |
+| Put away, running | 5.3 / 4.8 | 89 / 6 | 9.2 / 2.3 |
+
+- **The tool turns, not the hand** (`hero/toolTurn.ts`). The axe hangs head down and is held head up. The wrist used to turn as
+  far as it could toward that and the fingers made up the rest from where the hand had been a frame before, so every
+  start and stop of the wrist showed in the blade. Now the tool's own turn is planned, from how the resting arm would
+  hold it to how it hangs, all one way round, and set after the arm is posed. The hand only brings its fist in line with
+  the handle.
+- **Which way round is settled once**, as the hand sets off and again as it comes away, by which way the blade passes clear
+  of him. Followed through the stride, the shorter way round changed in the middle (112° in a frame); taken always the
+  shorter way, the blade swung through his back for some moments (10 cm).
+- **The hand closes in on the hip over the last two fifths**, not the last fifth (7 cm in a frame), and passes 4 cm wide of the
+  thigh, not 10, which held the elbow out like a wing.
+- **A wrist turns to a grip at a pace** (`WRIST_PACE`): how much of its turn it gives back for the last centimetres could go from all
+  to nothing between two frames (30° and back, and 8 cm of hand by it).
+- It takes as long as it did. Running, at 30 frames a second the worst are 1.8 cm and 7°; at 120, 5.5 cm and 16° (once, drawing).
+- **The left hand's 9 cm "as he starts to run with empty hands"** was not the start of a run (3.7 cm): the check had run him into
+  something standing by the track. From 4.2 m/s to nothing between two frames, his swinging arm went with it. What his gait is
+  shown now falls by 32 m/s² at most (`velocityToShow` in game.ts), faster than he ever stops by himself: 2.4 cm.
+
 ## Breath and weight (22 December 2026)
 
 Standing, his chest turned by a degree and his shoulders by 0.1: carved. Letting go of the key, body, head and hands all

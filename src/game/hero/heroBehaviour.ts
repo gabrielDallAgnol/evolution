@@ -144,13 +144,14 @@ export const ACTIONS: Record<ActionId, ActionDef> = {
   // A fruit off a bush and up to the mouth, chewed and swallowed.
   eat: { standOff: 0.24, seconds: 3.2, contact: 0.2, clip: ['eat'] },
   // Down at the water's edge: two handfuls, scooped up and drunk.
-  drink: { standOff: 0.36, seconds: 4.8, contact: 0.2, clip: ['drink'] },
+  drink: { standOff: 0.36, seconds: 5.2, contact: 0.2, clip: ['drink'] },
   // Both hands under something heavy and up into the arms.
   lift: { standOff: 0.3, seconds: 1.5, contact: 0.5, clip: ['lift'] },
   // Set down what is being carried, just in front.
   drop: { standOff: 0, seconds: 1.6, contact: 0.5, clip: ['put_down'] },
   // Raise what is being carried and push it into its place in a wall.
-  place: { standOff: 0.45, seconds: 2, contact: 0.7, clip: [] },
+  // (0.45 put the shin of his last step 6 cm in the wall.)
+  place: { standOff: 0.53, seconds: 2, contact: 0.7, clip: [] },
   // Up the ladder with a load on the shoulder, lay it on the roof, and down again (see CLIMB in game.ts).
   climb: { standOff: 0, seconds: 5.8, contact: 0.66, clip: [] },
   // Hew and knock together what lies on the bench.

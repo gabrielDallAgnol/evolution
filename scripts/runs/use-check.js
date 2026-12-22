@@ -3,7 +3,18 @@
 // 3 m off, any side, the thing turned any way, walking or running; he is let go of and E pressed at once, on the way;
 // every frame 16 to 50 ms, as in a real browser. It says how many were taken, and for each that was not, why (the
 // game's own words). `&seed=7` another set; `&tries=40` more or fewer.
+// `&still`: the animals are kept from moving, so that a boar's charge is not counted as a use refused. `&species=pine`
+// (birch, dead, oak): the log is that tree's, as the woods give it, and not the test log.
 const q = new URLSearchParams(location.search);
+if (q.has('still')) for (const h of [g.boars, g.rabbits, g.slimes]) if (h) h.update = () => {};
+if (q.has('species')) {
+  const [{ loadStaticGlb }, { makeLog }] = await Promise.all([import('/src/game/assets.ts'), import('/src/game/home/woodcutting.ts')]);
+  const log = g.level.usables.find((u) => u.label === 'log'), model = makeLog(await loadStaticGlb(`land/log_${q.get('species')}.glb`));
+  model.position.copy(log.object.position);
+  log.object.removeFromParent();
+  g.level.group.add(model);
+  Object.assign(log, { object: model, label: `${q.get('species')} log`, species: q.get('species') });
+}
 let seed = Number(q.get('seed') ?? 1);
 const rand = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
 const tries = Number(q.get('tries') ?? 24);
@@ -39,7 +50,7 @@ for (const use of g.bakedUses) {
     for (let i = 0; i < 200 && Math.hypot(at().x - home.x, at().z - home.z) > pressAt; i++) frame();
     key('KeyW', false); key('ShiftLeft', false);
     key('KeyE', true); frame(); key('KeyE', false);
-    const what = g.task?.usable?.label;
+    const what = g.task?.usable && (g.task.baked ? use.prop : g.task.usable.label);
     const w0 = warns.length;
     for (let i = 0; i < 600; i++) { frame(); if (!g.task && i > 3) break; }
     const said = `${run ? 'ran' : 'walked'} from ${far.toFixed(1)} m, E at ${pressAt.toFixed(1)} m`;

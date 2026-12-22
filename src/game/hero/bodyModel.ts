@@ -84,30 +84,31 @@ export function measureSegments(root: THREE.Object3D): BodySegments {
 
 /**
  * What each amount of squat and bend gives the hero, measured on him standing still (scripts/stress/posture-map.js,
- * 15 December 2026): rows are the squat (`crouch` 0, 0.2 .. 1), columns the bend of the back (`lean` 0, 0.3 .. 1.2
- * radians), as the animator takes them.
+ * 22 December 2026, on hero_base): rows are the squat (`crouch` 0, 0.2 .. 1), columns the bend of the back (`lean`
+ * 0, 0.3 .. 1.2 radians), as the animator takes them. Measure it again for a body of other proportions: until then
+ * these were the numbers of the hero before this one, 3.5 heads tall, whose shoulders were 15 cm lower and whose
+ * knees went 13 cm less far ahead, and every stand was planned for his legs.
  *
- * What it says: the squat alone brings the shoulders straight down, to 0.61 m with the trunk upright, for about 330
- * skin triangles crushed at any depth (the limit is 550) and nothing inside the body. Bending tips the trunk 14° for
- * each 0.3 and carries the shoulders forward. At a full squat he is down on his knees (the knees 0.01 m up).
+ * What it says: the squat alone brings the shoulders straight down, to 0.75 m with the trunk upright, and the knees
+ * 0.44 m ahead of the feet. Bending tips the trunk about 13° for each 0.3 and carries the shoulders forward.
  */
 export const POSTURE_MAP = {
   crouch: [0, 0.2, 0.4, 0.6, 0.8, 1],
   lean: [0, 0.3, 0.6, 0.9, 1.2],
   /** Height of the shoulders above the feet, and how far ahead of the feet they are, in metres. */
   shoulderUp: [
-    [1.14, 1.12, 1.06, 1.0, 0.92],
-    [1.04, 1.02, 0.96, 0.88, 0.8],
-    [0.93, 0.92, 0.87, 0.78, 0.68],
-    [0.82, 0.81, 0.77, 0.69, 0.58],
-    [0.71, 0.7, 0.66, 0.59, 0.49],
-    [0.61, 0.59, 0.54, 0.48, 0.4],
+    [1.29, 1.28, 1.24, 1.19, 1.12],
+    [1.18, 1.18, 1.14, 1.08, 1.0],
+    [1.07, 1.07, 1.04, 0.98, 0.89],
+    [0.96, 0.96, 0.94, 0.88, 0.79],
+    [0.86, 0.85, 0.82, 0.77, 0.7],
+    [0.75, 0.75, 0.71, 0.66, 0.59],
   ],
-  shoulderAhead: [0, 0.11, 0.2, 0.28, 0.33],
+  shoulderAhead: [-0.02, 0.08, 0.18, 0.26, 0.32],
   /** How far ahead of the feet the knee joints are, by squat; the knee itself reaches 6 cm further. */
-  kneeAhead: [0.02, 0.15, 0.21, 0.24, 0.26, 0.23],
+  kneeAhead: [0.09, 0.23, 0.29, 0.33, 0.36, 0.38],
   /** How far the trunk is tipped from upright, by bend, in degrees. */
-  trunkDeg: [1, 15, 30, 44, 58],
+  trunkDeg: [4, 10, 24, 38, 51],
 } as const;
 
 const between = (list: readonly number[], x: number): [number, number] => {
@@ -134,4 +135,4 @@ export function kneesAhead(crouch: number): number {
 }
 
 /** Shoulder to wrist, a little short of straight: as far as a hand goes comfortably. */
-export const ARM_REACH = 0.36;
+export const ARM_REACH = 0.47;

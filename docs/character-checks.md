@@ -333,6 +333,17 @@ by a recording of picking up.
 stride became 0 / 0, that went into the hold of his feet, and both legs were gone from the picture (NaN) as he got up. It
 needs him to have stood still for some seconds first. Mended in `playClips`.
 
+## Scenarios that never ran (22 December 2026)
+
+The animation check passed over the building of the house without a word, and said "did not begin" for drinking and eating, which both
+work in play. One cause: the log it makes when none is left had no shape, so the baked lift waited for ever for a hand to come to
+its ends, and everything after began with him in that lift. The game now refuses a thing with no ends; the check's log has a
+shape; a thing it cannot take up, a scenario that does not begin and one that does not end are each said, with what stood in the
+way (`inTheWay`). It has 35 scenarios now and had 29, so its count of what is wrong is not to be set beside older ones.
+
+The limit of 550 crushed triangles was set on the hero before this one, who had 110 standing. This one has 280 to 300 standing
+still. Seven of the scenarios fail by it alone; the limit has not been changed.
+
 ## Not covered yet
 
 - **A wrist turned a long way.** All of a hand's turn about the arm is taken up at the wrist,

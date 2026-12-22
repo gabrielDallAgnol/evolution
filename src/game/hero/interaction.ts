@@ -120,9 +120,10 @@ export interface ReachPlan {
  * the legs, 2.8 to 4.6 cm against 2.3 to 3.8, and tipped him 9° more at knee height.)
  *
  * `wristUp` is how high the wrist must go, over the feet. `depth` is how far the thing reaches toward him from
- * its middle. `ahead`, given, is where he will stand anyway.
+ * its middle. `ahead`, given, is where he stands if his knees have room there; `before` is how far what it lies on
+ * (a stump, a shelf's post) comes toward him from the same middle: he stands back from that by his knees.
  */
-export function planReach(wristUp: number, depth: number, work: number, opts: { wristBeyond?: number; aside?: number; ahead?: number; kneesFree?: boolean } = {}): ReachPlan {
+export function planReach(wristUp: number, depth: number, work: number, opts: { wristBeyond?: number; aside?: number; ahead?: number; kneesFree?: boolean; before?: number } = {}): ReachPlan {
   const e = THREE.MathUtils.clamp(work, 0, 1);
   const squatCost = 1 - 0.5 * e;
   const bendCost = 0.8 + 0.3 * e;
@@ -132,7 +133,7 @@ export function planReach(wristUp: number, depth: number, work: number, opts: { 
   let bestCost = Infinity;
   for (let crouch = 0; crouch <= 1.0001; crouch += 0.05) {
     // As near as the knees and the toes allow.
-    const ahead = opts.ahead ?? Math.max(0.12, kneesAhead(crouch)) + depth + 0.04;
+    const ahead = Math.max(opts.ahead ?? Math.max(0.12, kneesAhead(crouch)) + depth + 0.04, opts.before === undefined ? 0 : opts.before + kneesAhead(crouch) + 0.03);
     // Standing where he is told to, a squat whose knees would be in the thing is not one he can make (planned
     // without this, his shin was 23 cm in the stump he was picking something off). `kneesFree`: the thing is beside
     // his foot, not before his knees.
@@ -375,12 +376,12 @@ export const EAT: InteractionDef = {
     // and the body come down to meet it (game.ts: the head looks down at the hand). Placing the point between
     // finger and thumb at the lips instead was tried: the fingers cannot be turned up that far at the wrist,
     // so the wrist was sent inside the head and ended 44 cm from where it was sent.
-    { at: 0.47, anchor: 'mouth', offset: [0.065, -0.12, 0.065], palm: [-0.2, 0.6, -0.75], fingers: [-0.3, 0.75, -0.6], pose: 'pinch', weight: 1 },
-    { at: 0.55, anchor: 'mouth', offset: [0.055, -0.12, 0.065], palm: [-0.2, 0.6, -0.75], fingers: [-0.3, 0.75, -0.6], pose: 'pinch', weight: 1 },
+    { at: 0.47, anchor: 'mouth', offset: [0.11, -0.12, 0.075], palm: [-0.2, 0.6, -0.75], fingers: [-0.3, 0.75, -0.6], pose: 'pinch', weight: 1 },
+    { at: 0.55, anchor: 'mouth', offset: [0.1, -0.12, 0.075], palm: [-0.2, 0.6, -0.75], fingers: [-0.3, 0.75, -0.6], pose: 'pinch', weight: 1 },
     // Down again while he chews, unhurried, to where it hangs, the hand letting go of its turn as it goes.
     // (Swung out and forward on the way, the forearm was held level across the body; given a turn at rest,
     // the wrist hung bent.)
-    { at: 0.95, anchor: 'rest', palm: [-0.2, 0.6, -0.75], fingers: [-0.3, 0.75, -0.6], turn: 0, pose: 'relaxed', weight: 1, bow: 0.1 },
+    { at: 0.95, anchor: 'rest', palm: [-0.2, 0.6, -0.75], fingers: [-0.3, 0.75, -0.6], turn: 0, pose: 'relaxed', weight: 1, bow: 0.25 },
   ],
   // Leaning in with the reach, at the same pace as the hand; at the mouth a little forward still, to meet the hand.
   posture: [
@@ -404,46 +405,51 @@ export const EAT: InteractionDef = {
  */
 export const DRINK: InteractionDef = (() => {
   const scoop = (start: number): HandKey[] => [
-    // Over the water, cupped, palm up.
+    // Over the water, cupped, palm up. (From the mouth down again takes half a second: in a third, the hand left it
+    // with a jolt of 9 cm.)
     { at: start, anchor: 'thing', offset: [-0.06, 0.05, 0], palm: [0, 1, 0], pose: 'cradle', weight: 1 },
     // In, and along a little as it fills.
-    { at: start + 0.06, anchor: 'thing', offset: [-0.04, 0, 0], palm: [0, 1, 0], pose: 'cradle', weight: 1 },
-    { at: start + 0.13, anchor: 'thing', offset: [0, 0.01, 0], palm: [0, 1, 0], pose: 'cradle', weight: 1 },
-    // Up under the chin, tipped toward the lips.
-    { at: start + 0.25, anchor: 'mouth', offset: [0.11, -0.12, 0.02], palm: [-0.35, 1, 0], pose: 'cradle', weight: 1 },
-    { at: start + 0.33, anchor: 'mouth', offset: [0.1, -0.1, 0.02], palm: [-0.6, 1, 0], pose: 'cradle', weight: 1 },
+    { at: start + 0.05, anchor: 'thing', offset: [-0.04, 0, 0], palm: [0, 1, 0], pose: 'cradle', weight: 1 },
+    { at: start + 0.11, anchor: 'thing', offset: [0, 0.01, 0], palm: [0, 1, 0], pose: 'cradle', weight: 1 },
+    // Up under the chin, tipped toward the lips. (In toward him on the way: bowed out ahead, it went past his reach, his
+    // back went after it, and both came back with a jolt.)
+    { at: start + 0.25, anchor: 'mouth', offset: [0.11, -0.12, 0.02], palm: [-0.35, 1, 0], pose: 'cradle', weight: 1, bow: -0.15 },
+    { at: start + 0.3, anchor: 'mouth', offset: [0.1, -0.1, 0.02], palm: [-0.6, 1, 0], pose: 'cradle', weight: 1 },
   ];
   return {
-    seconds: 4.8,
+    seconds: 5.2,
     contact: 0.2,
     bow: 0.18,
     hand: [
       { at: 0, anchor: 'rest', pose: 'relaxed', weight: 0 },
-      ...scoop(0.1),
-      ...scoop(0.5),
-      { at: 0.97, anchor: 'rest', pose: 'relaxed', weight: 0 },
+      // Out ahead over the knee before it is up: left at his side, the thigh came up through the forearm, 6 cm.
+      { at: 0.07, anchor: 'thing', offset: [-0.12, 0.66, 0.34], palm: [0, -0.2, -1], pose: 'relaxed', weight: 1, turn: 0.4 },
+      ...scoop(0.15),
+      ...scoop(0.55),
+      { at: 0.98, anchor: 'rest', pose: 'relaxed', weight: 0, bow: 0.35 },
     ],
-    // Down, the back straightening a little each time the hand comes up; up again at the end.
+    // Down, the back straightening a little each time the hand comes up; up again at the end. (The hand leads:
+    // with the back up first, the arm was drawn out straight after the water and let go of it with a jolt of 8 cm.)
     posture: [
-      { at: 0, down: 0 },
-      { at: 0.12, down: 1 },
+      // (The hand sets off first: gone down with at once, the thigh was in the forearm before it was away.)
+      { at: 0.035, down: 0 },
+      { at: 0.19, down: 1 },
       { at: 0.3, down: 1 },
-      { at: 0.38, down: 0.9, bend: 0.45 },
+      { at: 0.41, down: 0.9, bend: 0.45 },
       { at: 0.45, down: 0.9, bend: 0.45 },
       { at: 0.55, down: 1 },
       { at: 0.7, down: 1 },
-      { at: 0.78, down: 0.9, bend: 0.45 },
-      { at: 0.85, down: 0.9, bend: 0.45 },
-      { at: 0.9, down: 1 },
+      { at: 0.8, down: 0.9, bend: 0.45 },
+      { at: 0.84, down: 0.9, bend: 0.45 },
       { at: 1, down: 0 },
     ],
     events: [
-      { at: 0.17, name: 'dip' },
-      { at: 0.24, name: 'lift' },
-      { at: 0.4, name: 'gulp' },
-      { at: 0.57, name: 'dip' },
-      { at: 0.64, name: 'lift' },
-      { at: 0.8, name: 'gulp' },
+      { at: 0.2, name: 'dip' },
+      { at: 0.27, name: 'lift' },
+      { at: 0.42, name: 'gulp' },
+      { at: 0.59, name: 'dip' },
+      { at: 0.66, name: 'lift' },
+      { at: 0.81, name: 'gulp' },
     ],
   };
 })();

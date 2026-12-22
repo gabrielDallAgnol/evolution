@@ -89,6 +89,8 @@ const WRIST_TWIST = 1.5;
 const FOREARM_ROLL = 1.15;
 /** How far the wrist may turn in one frame to carry a held thing clear of the body, in radians. */
 const WRIST_DEFLECT = 0.7;
+/** The fastest a wrist turns to or from a grip on something, in radians a second. */
+const WRIST_PACE = 11;
 /**
  * Where along the arm it is tested against the body: on the upper arm (how far down it from
  * the shoulder), on the forearm (how far down it from the elbow), and on the hand (the wrist,
@@ -268,6 +270,12 @@ export interface ReachSpec {
    * little higher, lower or to one side. Its turn is kept as the move has it.
    */
   shift?: THREE.Vector3;
+  /**
+   * With `shift`: where the middle of the palm is to be, in the world. The shift is then worked out here, from where the
+   * palm is in this frame with everything else done to him, and written into `shift` (no longer than `most`), and the hand
+   * goes `share` of it.
+   */
+  palmTo?: { at: THREE.Vector3; most: number; share: number };
   /**
    * Taken during a baked move as well (`asBaked`): the wrist drawn from where the move has it toward `target` by
    * `weight`, its turn kept as the move has it. For a hand that must arrive on a thing the move did not quite reach.
@@ -499,6 +507,8 @@ interface Glide {
   v: number;
 }
 const glide = (): Glide => ({ x: 0, v: 0 });
+const isMiddleKnuckle = (o: THREE.Object3D) => /Middle1$/.test(o.name);
+
 /**
  * Move it on by `dt` toward `target`: a critically damped spring, solved and not stepped. It starts from the speed it
  * has, where `smooth` is at its fastest on the first frame: the head went from still to 90° a second in one frame for a
@@ -605,6 +615,11 @@ export class HeroAnimator {
   /** How far each hand is into a reach that ends with the hand on something, 0..1, this frame. */
   private touching = { left: 0, right: 0 };
   private clipHandAt = { left: new THREE.Vector3(), right: new THREE.Vector3() };
+  /** How each wrist was turned the last time it held to a grip, and in which update. */
+  private wristWas = { left: { turn: new THREE.Quaternion(), frame: -9 }, right: { turn: new THREE.Quaternion(), frame: -9 } };
+  /** Where a palm was before a baked move's hand is sent to its place (ReachSpec.palmTo). */
+  private readonly palmWas = new THREE.Vector3();
+  private clipHandWay = { left: new THREE.Quaternion(), right: new THREE.Quaternion() };
   /** How the clips have each hand turned on its forearm, before anything reaches. */
   private clipHandTurn = { left: new THREE.Quaternion(), right: new THREE.Quaternion() };
   /** The point of each hand that a reach is landing on something this frame (in the hand bone's own space), if any. */
@@ -1105,6 +1120,11 @@ export class HeroAnimator {
     return out.copy(this.clipHandAt[hand]);
   }
 
+  /** How the clips alone have a hand turned, in the torso's own space, as of the last update. */
+  clipHandFacing(hand: Hand, out: THREE.Quaternion): THREE.Quaternion {
+    return out.copy(this.clipHandWay[hand]);
+  }
+
   /** The hand bone, for putting something in it. */
   handBone(hand: Hand): THREE.Bone | null {
     return (this.hands.get(hand)?.limb.end as THREE.Bone) ?? null;
@@ -1158,6 +1178,24 @@ export class HeroAnimator {
         if (!rig) continue;
         const end = rig.limb.end;
         end.getWorldQuaternion(_q2);
+        if (reach.shift && reach.palmTo) {
+          // (Three times: this body's arm bones are a little longer than they are wide, so a hand given back its turn
+          // under a bent arm comes back up to 4 degrees off it, and the palm swings by as much as 0.8 cm.)
+          const knuckle = end.children.find(isMiddleKnuckle) ?? end;
+          reach.shift.set(0, 0, 0);
+          _q3.copy(_q2);
+          for (let pass = 0; pass < 3; pass++) {
+            end.getWorldPosition(_v);
+            const middle = _v2.copy(_v).lerp(knuckle.getWorldPosition(_v3), 0.6);
+            if (pass === 0) this.palmWas.copy(middle);
+            // Where it was, and the share of the way from there to its place.
+            const to = _v3.subVectors(reach.palmTo.at, this.palmWas).clampLength(0, reach.palmTo.most);
+            if (pass === 0) reach.shift.copy(to);
+            rig.limb.reach(_v.add(to.multiplyScalar(reach.palmTo.share).add(this.palmWas).sub(middle)), 1);
+            setBoneWorldQuaternion(end, _q3);
+          }
+          continue;
+        }
         rig.limb.reach(reach.shift ? end.getWorldPosition(_v).add(reach.shift) : reach.target, reach.weight);
         setBoneWorldQuaternion(end, _q2);
       }
@@ -1247,6 +1285,7 @@ export class HeroAnimator {
     for (const [hand, rig] of this.hands) {
       this.worldToTorso(rig.limb.end.getWorldPosition(_v), this.clipHandAt[hand]);
       this.clipHandTurn[hand].copy(rig.limb.end.quaternion);
+      this.worldToTorsoQuaternion(rig.limb.end.getWorldQuaternion(_q), this.clipHandWay[hand]);
     }
     this.touching.left = this.touching.right = 0;
     this.firm.left.weight = this.firm.right.weight = 0;
@@ -2059,6 +2098,17 @@ export class HeroAnimator {
         // short it still is, the more of its turn the wrist gives back. (A smooth measure, the
         // same number of times every frame, so the answer does not change from frame to frame.)
         swing *= 1 - 0.5 * THREE.MathUtils.smoothstep(land(), 0.004, 0.04);
+      }
+      // (How much of its turn a wrist gives back for the last centimetres can change from all to nothing between two
+      // frames with the arm swinging at a run: the hand went round 30 degrees and back, and moved 8 cm by it.)
+      if (reach.at) {
+        const was = this.wristWas[reach.hand];
+        if (was.frame === this.frame - 1) {
+          hand.quaternion.copy(was.turn.rotateTowards(hand.quaternion, WRIST_PACE * f.dt));
+          hand.updateWorldMatrix(false, true);
+          land();
+        } else was.turn.copy(hand.quaternion);
+        was.frame = this.frame;
       }
     }
     if (!reach.palm || fromPalm) return;

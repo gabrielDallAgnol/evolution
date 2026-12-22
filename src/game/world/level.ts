@@ -287,13 +287,14 @@ export function buildLevel({ trials = false } = {}): Level {
     // On the ground.
     item(hx + 3, 0.1, 2.6, 'mushroom', 0);
     // On a stump, at waist height.
-    const testStump = blockBox(hx + 4.85, hx + 5.15, 0, 0.65, 2.85, 3.15, 0x6b5a4a);
+    // (As wide as the oak stump drawn in its place, game.ts: given 15 cm, he stood with his shins in it.)
+    const testStump = blockBox(hx + 4.6, hx + 5.4, 0, 0.65, 2.6, 3.4, 0x6b5a4a);
     testStump.mesh.name = 'Test_Stump';
-    item(hx + 5, 0.74, 3, 'apple', 0.15);
+    item(hx + 5, 0.74, 3, 'apple', 0.4);
     // On a shelf, overhead.
     blockBox(hx + 6.9, hx + 7.1, 0, 1.4, 2.9, 3.1, PALETTE.house);
     box(hx + 6.7, hx + 7.3, 1.36, 1.4, 2.75, 3.25, PALETTE.house);
-    item(hx + 7, 1.49, 3, 'jar', 0.1);
+    item(hx + 7, 1.49, 3, 'jar', 0.25);
     // A notice board to look at closely.
     blockBox(hx + 8.9, hx + 9.1, 0, 1.1, 2.9, 3.1, PALETTE.house);
     box(hx + 8.55, hx + 9.45, 1.1, 1.65, 2.94, 3.06, 0xb8a888);
@@ -484,6 +485,29 @@ export function blocked(level: Level, x: number, z: number, y: number, body: Bod
     if (y + body.height > b.y0 && y + 0.05 < b.y1) return true;
   }
   return false;
+}
+
+/**
+ * How far what a thing at (x, z) lies on comes toward a hero standing on the side (-ax, -az) of it, at the height of his
+ * shins and knees: what his legs must stand clear of when he takes it. 0 if it lies on nothing that stops him. (Only
+ * what is under the thing itself: a wall behind him is no reason to stand further back.)
+ */
+export function solidBefore(level: Level, x: number, z: number, ax: number, az: number, y: number): number {
+  const HALF = 0.16; // (his legs are a hip's width apart)
+  const solid = (along: number) => {
+    for (const b of level.blockers) {
+      if (b.y0 > y + 0.6 || b.y1 < y + 0.12) continue;
+      for (let side = -HALF; side <= HALF; side += HALF) {
+        const px = x - ax * along + az * side;
+        const pz = z - az * along - ax * side;
+        if (b.round !== undefined ? Math.hypot(px - (b.x0 + b.x1) / 2, pz - (b.z0 + b.z1) / 2) < b.round : px > b.x0 && px < b.x1 && pz > b.z0 && pz < b.z1) return true;
+      }
+    }
+    return false;
+  };
+  let along = 0;
+  while (along < 1 && solid(along)) along += 0.02;
+  return along;
 }
 
 /**

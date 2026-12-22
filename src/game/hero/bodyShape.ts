@@ -63,12 +63,14 @@ export function clearOfBody(
   out: THREE.Vector3,
   margin = 1.55,
   /** More room round the head, in metres: for a hand with a tool in it, whose head reaches past the hand. */
-  headRoom = 0
+  headRoom = 0,
+  /** Over how much of the way, at each end, the path closes in from that margin. */
+  closing = 0.18
 ): THREE.Vector3 {
   out.lerpVectors(from, to, s);
-  // Full strength through the middle, easing to nothing over the first and last fifth, so the
+  // Full strength through the middle, easing to nothing over the first and last fifth (`closing`), so the
   // hand leaves the body's side early and only closes in on the grip at the very end.
-  const edge = Math.min(s, 1 - s) / 0.18;
+  const edge = Math.min(s, 1 - s) / closing;
   const bend = edge >= 1 ? 1 : edge <= 0 ? 0 : edge * edge * (3 - 2 * edge);
   // The column of the torso fades in over a hand's breadth at its top and bottom, not all at once.
   const within = Math.min(1, Math.max(0, Math.min(out.y - TORSO.bottom, TORSO.top - out.y) / 0.1));

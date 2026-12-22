@@ -7,7 +7,6 @@ import { attachInkOutline, createToonMaterial } from '../../engine3d/toonMateria
 import { loadBodyGlb, loadWearableGlb } from '../assets';
 import { ARM, PART, discOf, samplePoints, type BodyCollider, type Contact } from './bodyCollider';
 import type { GearSetDef } from './gearSets';
-import { turnToward } from './ik';
 import { tidySkinWeights } from './skinWeights';
 import { faceKitFor, fitFace, type HeroFace } from './heroFace';
 import { HeroHair, hairPlace, scalpFor } from './heroHair';
@@ -319,8 +318,6 @@ export class Equipment {
   private hanging = new Map<THREE.Object3D, Hanging>();
   /** How each in-hand copy sits in the hand for use. */
   private heldHome = new Map<THREE.Object3D, THREE.Quaternion>();
-  /** The axis the handle is turning about in the hand during the slide in progress (zero: none). */
-  private slideAxis = new THREE.Vector3();
   private defaultSwordChildren: THREE.Object3D[];
   private defaultShieldChildren: THREE.Object3D[];
   private customSwordNode: THREE.Object3D | null = null;
@@ -1051,49 +1048,46 @@ export class Equipment {
   }
 
   /**
-   * What it takes for the in-hand copy of a tool to lie exactly on its other copy, wherever
-   * that is (hanging in its place, or held in the other hand): the point in the world where
-   * the tool's grip is, how the hand bone must be turned (in the world), and which point of
-   * the hand (in the hand bone's own space) is the one that holds the grip.
+   * What a hand needs to know to put a tool where its other copy hangs, or to take it from there: that
+   * place in the world (`point`), the point of the hand that must arrive at it (`at`, in the hand's own
+   * space), how the tool lies there (`hung`, in the world) and how it lies on the hand when held for
+   * use (`grip`). False if there is no such tool.
    */
-  handAim(id: string, hand: THREE.Object3D, point: THREE.Vector3, quaternion: THREE.Quaternion, at: THREE.Vector3): boolean {
+  handAim(id: string, hand: THREE.Object3D, point: THREE.Vector3, at: THREE.Vector3, hung: THREE.Quaternion, grip: THREE.Quaternion): boolean {
     const tool = this.tools.get(id);
     if (!tool) return false;
     const inHand = tool.held ?? this.hero.weaponMeshes.sword;
-    inHand.updateWorldMatrix(true, false);
+    if (!inHand.parent) return false;
     hand.updateWorldMatrix(true, false);
-    const other = this.restingPlace(tool.stowed, _place);
-    // hand' = other copy * (in-hand copy)^-1 * hand
-    _mat.copy(inHand.matrixWorld).invert().premultiply(other).multiply(hand.matrixWorld);
-    _mat.decompose(_P, quaternion, _scale);
-    point.setFromMatrixPosition(other);
+    inHand.updateWorldMatrix(true, false);
+    this.restingPlace(tool.stowed, _place).decompose(point, hung, _scale);
+    // (The place at rest, but the way it is tipped off the thigh just now, or the blade is in the leg as it changes hands.)
+    const item = this.hanging.get(tool.stowed);
+    if (item && tool.stowed.parent === item.bone) item.bone.getWorldQuaternion(hung).multiply(item.turned).multiply(item.quaternion);
+    inHand.parent.getWorldQuaternion(grip).multiply(this.homeOf(inHand)).premultiply(hand.getWorldQuaternion(_Q).invert());
     hand.worldToLocal(at.setFromMatrixPosition(inHand.matrixWorld));
     return true;
   }
 
+  /** How a held thing is turned in its socket when it is held for use. */
+  private homeOf(inHand: THREE.Object3D): THREE.Quaternion {
+    let home = this.heldHome.get(inHand);
+    if (!home) this.heldHome.set(inHand, (home = inHand.quaternion.clone()));
+    return home;
+  }
+
   /**
-   * Turn a tool in the hand toward the way its other copy lies, by `amount` (0: as it is held
-   * for use; 1: lying exactly as it hangs). A handle turns in the fingers as it is slid into
-   * its place or drawn out of it; the wrist alone cannot take it all the way.
+   * Turn a tool in the hand so that it lies as `world` says, about the place where it is held; with none, as it
+   * is held for use. A handle turns in the fingers as it is put away or drawn: the wrist alone cannot do it.
    */
-  slide(id: string | null, amount: number): void {
+  turnInHand(id: string | null, world: THREE.Quaternion | null): void {
     const tool = id ? this.tools.get(id) : null;
     if (!tool) return;
     const inHand = tool.held ?? this.hero.weaponMeshes.sword;
-    let home = this.heldHome.get(inHand);
-    if (!home) this.heldHome.set(inHand, (home = inHand.quaternion.clone()));
-    inHand.quaternion.copy(home);
-    if (amount <= 0.001 || !inHand.parent) {
-      this.slideAxis.set(0, 0, 0);
-      return;
-    }
-    inHand.parent.updateWorldMatrix(true, false);
-    inHand.parent.getWorldQuaternion(_parentQ);
-    this.restingPlace(tool.stowed, _place).decompose(_P, _Q, _scale);
-    // The handle turns the same way round all through one slide. Left to take the shorter way
-    // each frame, it flips to the other way round whenever the two come out about equal, and
-    // the tool jumps half a turn.
-    turnToward(home, _parentQ.invert().multiply(_Q), Math.min(1, amount), this.slideAxis, inHand.quaternion);
+    const home = this.homeOf(inHand);
+    if (!world || !inHand.parent) inHand.quaternion.copy(home);
+    else inHand.quaternion.copy(inHand.parent.getWorldQuaternion(_parentQ).invert().multiply(world));
+    inHand.updateMatrixWorld(true);
   }
 
   /** World-space tip & base of the held tool, for swing trails on every weapon/tool. */

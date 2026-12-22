@@ -552,7 +552,8 @@ export function createHouse(level: Level, options: HouseOptions): House {
       const low = slot.at.y < 0.7;
       const y = slot.at.y;
       // Further back for one that goes by the face; closer in for one above the shoulder, which takes the arms' whole length.
-      const close = low ? (material === 'branch' ? 0.55 : 0.45) : ACTIONS.place.standOff + 0.07 * THREE.MathUtils.smoothstep(y, 1, 1.3) * (1 - THREE.MathUtils.smoothstep(y, 1.42, 1.62));
+      // (Low, by as much as his knees need in a squat before a log's round and the wall it lies on: at 0.45 his shins went 6 cm in.)
+      const close = low ? (material === 'branch' ? 0.55 : 0.53) : ACTIONS.place.standOff + 0.07 * THREE.MathUtils.smoothstep(y, 1, 1.3) * (1 - THREE.MathUtils.smoothstep(y, 1.42, 1.62));
       const climb = def.id === 'roof';
       const stand = climb ? new THREE.Vector2(LADDER.x, LADDER.z + 0.27) : new THREE.Vector2(slot.at.x, slot.at.z).addScaledVector(toward, -(low ? close : close + 0.26));
       const way = Math.hypot(stand.x - x, stand.y - z);

@@ -3,6 +3,8 @@
 // For each case the log is turned, the hero is put somewhere round it facing some way, E is pressed, and the game's
 // own code does the rest. At the moment the lift reaches its contact it notes how far the further palm is from its end
 // face, how far he stands from the spot the move was made for, and how far he is turned from square to the log.
+// The animals hold still: this asks about him and the log.
+for (const herd of [g.boars, g.rabbits, g.slimes]) if (herd) herd.update = () => {};
 const log = g.level.usables.find((u) => u.label === 'log');
 const obj = log.object;
 const home = { x: log.x, z: log.z, ry: obj.rotation.y };
@@ -45,7 +47,18 @@ for (const c of chosen) {
   const a = (c.from * Math.PI) / 180;
   g.teleport(home.x + Math.sin(a) * c.far, 0, home.z + Math.cos(a) * c.far);
   go(0.4);
-  if (g.carried) { rows.push({ ...c, result: 'already carrying' }); continue; }
+  if (g.carried) {
+    // (Struck by an animal as he put it down, he kept it, and the 101 cases after that one were passed over as "elsewhere".)
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE', key: 'e' })); go(1 / 60);
+    window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyE', key: 'e' }));
+    for (let f = 0; f < 360 && (g.task || g.carried); f++) go(1 / 60);
+    if (g.carried) { rows.push({ ...c, result: 'already carrying' }); continue; }
+    Object.assign(log, { x: home.x, z: home.z, taken: false });
+    obj.position.set(home.x, obj.position.y, home.z);
+    obj.rotation.y = home.ry + (c.turn * Math.PI) / 180;
+    g.teleport(home.x + Math.sin(a) * c.far, 0, home.z + Math.cos(a) * c.far);
+    go(0.4);
+  }
   const w0 = warns.length;
   window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE', key: 'e' })); go(1 / 60);
   window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyE', key: 'e' }));

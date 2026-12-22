@@ -126,6 +126,31 @@ put back on its target. Picking up uses it. Axe 7 of 7 taken at 0.0 cm (was 0 of
 Measured with `scripts/runs/take-check.js` (`&thing=apple`) and `scripts/runs/reach-trace.js` (the hand against its
 target every frame, and what the correction found in the way).
 
+## His own legs in the plan, and hands that let go (22 December 2026)
+
+- **The plan was for another man.** `POSTURE_MAP` and `ARM_REACH` (bodyModel.ts), which say where the shoulders and knees are at
+  each squat and bend, were measured on the hero before this one: shoulders 15 cm lower, arms 11 cm shorter, knees 13 cm
+  less far ahead. Measured again (`scripts/stress/posture-map.js`). Measure them for every new body.
+- **Room for the knees.** `solidBefore` (level.ts) says how far what a thing lies on comes toward him at the height of his
+  shins, and `planReach` (`before`) has him stand that much further back, with the squat that leaves him: his shin was
+  38 cm in the stump, 3 cm in the shelf. The test stump is also as wide now to stand before as it is drawn (it was 30 cm
+  across under a stump of 80), and the jar's shelf counts by its board and not its post. Stood back, his forearm went 17 cm
+  through the rim on its way in a line from his side: the hand now goes up first and then over (`over`). Both are at 1 cm.
+- **Laying a log in the wall**: he stops 53 cm from it, not 45 (his last step put a shin 6 cm in). The hands now come out from
+  under it and go in a line to where they hang. Let go of by weight alone, each arm swung down in front of him nearly
+  straight, 8 cm into the log just laid (now under 4).
+- **Drinking.** The hand goes out over the knee before the knee comes up (the forearm was 6 cm in the thigh); the way from
+  the mouth to the water takes half a second and not a third; the hand leads and the back follows on the way up; and the
+  back does not go after a hand that is on its way to the mouth. Tried and worse: the hand bowed out ahead on its way up
+  (it goes past his reach, the back goes after it, both come back with a jolt). The hand's worst jump is 5 cm, from 8.1. With the axe in
+  the right hand it is 5.7, and the left forearm is still 3.3 cm in the thigh for some frames as he goes down (was 6.7). The use is 0.4 s longer (5.2 s).
+- **Eating.** The hand stops 4 cm further from the face: it was 4.2 cm in it. Measured with the head of the hero before.
+- **Still there**: working at the bench, never seen by the check before, has a forearm 9 cm in the log on it as he comes up and
+  a hand that jumps 7 cm as he hews; walking into a tree puts a shin 15 cm in the flare of its roots; a full squat with the back bent crushes 820 to 860 skin triangles (limit 550), and standing this body has
+  280 where the limit was set on one with 110; putting one on the workbench swings a shin 3 to 6 cm through its leg as he steps in;
+  laying a log on the fire puts a shin 6 cm in the hearth's stones, since
+  no stand reaches the fire over knees 44 cm ahead (he should drop it from the knee, or kneel: a move to make).
+
 ## Not done yet
 
 - **The three-hit combo** crushes 603 skin triangles, over the check's limit of 550: the first thing the new

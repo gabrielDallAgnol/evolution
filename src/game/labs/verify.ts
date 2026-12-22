@@ -63,6 +63,7 @@ export interface VerifyTarget {
   readonly forest?: { fruitBushes: Array<{ x: number; z: number }> };
   readonly toolSwitch: unknown;
   readonly carried: unknown;
+  readonly stance?: string;
   /** The whole scene, to test the hero's limbs against what is solid in it. */
   readonly scene?: THREE.Scene;
   /** Every time a hand went to take or leave something: what, how far off it was, and whether that was near enough. */
@@ -413,7 +414,7 @@ export class BodyProbe {
 }
 
 /** Points on the rigid things riding on the hero: tools in hand and stowed, the shield. */
-class GearProbe {
+export class GearProbe {
   private samples = new WeakMap<THREE.BufferGeometry, Float32Array>();
   private v = new THREE.Vector3();
 
@@ -719,6 +720,12 @@ export async function runVerification(game: VerifyTarget, onProgress: (text: str
     return true;
   };
 
+  /** What stood in the way of a use that never began: what he was at, had in his arms, stood as, and where. */
+  const inTheWay = () => {
+    const doing = game.task as { action?: string; phase?: string } | null;
+    const arms = game.carried as { label?: string } | null;
+    return [doing ? `he was at: ${doing.action} ${doing.phase}` : '', arms ? `in his arms: ${arms.label}` : '', game.toolSwitch ? 'changing tools' : '', game.stance ? `stance ${game.stance}` : '', `at ${game.body.x.toFixed(1)}, ${game.body.z.toFixed(1)}`].filter(Boolean).join('; ');
+  };
   /** Run a scenario: step the game, sampling every fourth frame, until `done` or `maxFrames`. */
   const wants = (name: string) => wanted.length === 0 || wanted.some((w) => name.toLowerCase().includes(w));
   const scenario = async (name: string, maxFrames: number, done?: () => boolean, each?: (frame: number) => void, keep = false) => {
@@ -743,6 +750,7 @@ export async function runVerification(game: VerifyTarget, onProgress: (text: str
     const smooth = !/combo|roll|hit|knocked|swinging|chopping|punching|striking/i.test(name);
     const allBones: THREE.Object3D[] = [];
     root.traverse((o) => { if ((o as THREE.Bone).isBone) allBones.push(o); });
+    let lasted = 0;
     const wrists = hands.map(() => ({ last: new THREE.Vector3(), step: new THREE.Vector3(), seen: 0 }));
     for (let frame = 0; frame < maxFrames; frame++) {
       each?.(frame);
@@ -793,11 +801,18 @@ export async function runVerification(game: VerifyTarget, onProgress: (text: str
         const crushed = skin.sample().crushed;
         if (crushed > row.skinCrushed) [row.skinCrushed, row.skinAt] = [crushed, frame / 60];
       }
-      if (done?.() && frame > 2) break;
+      if (done?.() && frame > 2) {
+        lasted = frame;
+        break;
+      }
     }
     const took = game.takes.slice(takesBefore);
     row.takes = took.length;
     row.missed = took.filter((t) => !t.ok).map((t) => `${t.what} (${t.cm.toFixed(0)} cm off)`);
+    // A use that does not end is a fault, and every scenario after it would begin in it.
+    // And one that is over in the fourth frame never began.
+    if (lasted === 3 && !row.missed.length) row.missed.push(`did not begin (${inTheWay()})`);
+    if (done && !done()) row.missed.push(`not over after ${(maxFrames / 60).toFixed(1)} s (${inTheWay()})`);
     if (measured) rows.push(row);
   };
 
@@ -957,7 +972,10 @@ export async function runVerification(game: VerifyTarget, onProgress: (text: str
       let thing = game.level.usables.find((u) => u.kind === 'carry' && !u.taken && (u.material ?? 'log') === slot.material);
       if (!thing) {
         const { x, z } = { x: game.level.spawn.x + 5, z: 3 };
-        const object = new THREE.Group();
+        // (A thing with a shape: an empty group stood here, and the baked lift, which judges the palms against the ends of
+        // the log as it is, waited for ever for a hand to come on it. Every scenario after it began in that lift: the
+        // house was never built, and he "did not begin" to drink or eat. 22 December 2026.)
+        const object = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.62, 12).rotateZ(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x7a5a3a }));
         object.position.set(x, 0.11, z);
         game.level.group.add(object);
         thing = { kind: 'carry', label: slot.material, material: slot.material, species: 'oak', x, z, radius: 0, height: 0.11, object };
@@ -966,8 +984,14 @@ export async function runVerification(game: VerifyTarget, onProgress: (text: str
       game.teleport(thing.x - 0.1, 0, thing.z + 1);
       skip(20);
       tap('KeyE');
-      for (let f = 0; f < 500 && (f < 30 || game.task); f++) skip(1);
-      if (!game.carried) return;
+      // (A tool in his hand is put away first, and the lift begins some frames after.)
+      for (let f = 0, idle = 0; f < 700 && idle < 30; f++, idle = game.task || game.toolSwitch ? 0 : idle + 1) skip(1);
+      if (!game.carried) {
+        // (Said, not passed over: nine scenarios were once left out without a word.)
+        await scenario(name, 1);
+        rows.find((r) => r.scenario === name)?.missed.push(`could not take up the ${thing.label} to bring it (${inTheWay()})`);
+        return;
+      }
       game.teleport(slot.at.x + from[0], 0, slot.at.z + from[1]);
       skip(30);
       await scenario(name, 500, () => !game.task, (f) => {
@@ -1007,12 +1031,14 @@ export async function runVerification(game: VerifyTarget, onProgress: (text: str
     key('KeyW', false);
     skip(20);
     let began = false;
+    let why = '';
     await scenario(name, 400, () => !game.task, (f) => {
       if (f === 0) tap('KeyE');
       if (f === 3) began = (game.task as { action?: string } | null)?.action === 'drink';
+      if (f === 3) why = inTheWay();
     });
     // (A drink that never began has nothing wrong in it: say so.)
-    if (!began) rows.find((r) => r.scenario === name)?.missed.push('did not begin to drink');
+    if (!began) rows.find((r) => r.scenario === name)?.missed.push(`did not begin to drink (${why})`);
     skip(20);
   };
   await drinkAt('Drinking from the pool', null);
@@ -1061,11 +1087,13 @@ export async function runVerification(game: VerifyTarget, onProgress: (text: str
       key('KeyW', false);
       skip(25);
       let began = false;
+      let why = '';
       await scenario('Eating from a bush', 400, () => !game.task, (f) => {
         if (f === 0) tap('KeyE');
         if (f === 3) began = (game.task as { action?: string } | null)?.action === 'eat';
+        if (f === 3) why = inTheWay();
       });
-      if (!began) rows.find((r) => r.scenario === 'Eating from a bush')?.missed.push('did not begin to eat');
+      if (!began) rows.find((r) => r.scenario === 'Eating from a bush')?.missed.push(`did not begin to eat (${why})`);
     }
   }
 
