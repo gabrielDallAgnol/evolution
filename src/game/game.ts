@@ -14,6 +14,7 @@ import { HeroAudio, type SurfaceKind } from './sound/audio';
 import { named } from './sound/hear';
 import { clearOfBody, softFloor } from './hero/bodyShape';
 import { Equipment, PLACEHOLDER_TOOLS } from './hero/equipment';
+import { eyelids } from './hero/eyelids';
 import { GEAR_SETS, type GearTierId } from './hero/gearSets';
 import { Input, type InputFrame } from './input';
 import { addTouchControls, wantsTouchControls } from './touchControls';
@@ -3718,6 +3719,7 @@ export function startGame(options: { awake?: boolean } = {}): void {
     else if (task?.action === 'drink' && task.phase === 'act') lookTarget.copy(task.point).lerp(_ahead.set(body.x + facing.x * 3, body.y + 0.9, body.z + facing.y * 3), drinkUp);
     else if (task) lookTarget.copy(task.point);
     else lookAround(dt, speed);
+    eyelids.update(dt, Math.atan2(lookTarget.x - body.x, lookTarget.z - body.z), controller.state === 'hit' ? controller.time : -1, downTime >= 0 && downTime < DOWN.fall + DOWN.lie);
     // 0 upright .. 1 flat, through the fall, the lie and the get-up.
     const fall =
       downTime < 0

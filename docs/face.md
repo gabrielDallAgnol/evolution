@@ -1,8 +1,60 @@
 # The hero's face
 
-The body's face is painted on from the front drawing and never moves. Over it the game lays drawn
-faces that change as he lives: he blinks, glances, strains, pants, winces, chews and smiles.
-Started 16 December 2026.
+The body's face is painted on from the front drawing. On the hero's body (hero_base) **only the
+eyelids move**: see the next part. The drawn faces described after it were made for the first hero
+(hero_clean, removed 18 December 2026): no sheet has been drawn for hero_base, so `equipment.face`
+is null in play and nothing feeds `HeroFace.update`. They are kept for the day a sheet is drawn.
+
+## The eyelids (22 December 2026)
+
+`src/game/hero/eyelids.ts`. He blinks, screws his eyes shut at a blow, and keeps them shut while he
+is knocked down. No new art and no face bones: the lids are drawn in the body's own shader
+(`heroLook.ts` puts them in, before the skin is recoloured), at the place of the eyes in the bind
+pose, so they move with the head exactly.
+
+| When | What | Seconds |
+|---|---|---|
+| every 2 to 6 s, and one in six or so twice | a blink | shuts in 0.06, stays 0.04, opens in 0.12 |
+| he looks somewhere else by more than 0.35 rad (a glance, an animal, a thing to use), 1.8 s or more after the last | a blink on the way | the same |
+| a blow | a wince, 0.9 shut | shuts in 0.04, stays 0.30, opens in 0.18 |
+| falling and lying knocked down, or in a faint | shut | opens over 0.35 as he begins to get up |
+
+- **The skin of a lid is the skin painted just under that eye**, read from the outfit's own picture
+  and folded up over it, then recoloured with the rest. So it has the tone, the paint, the light and
+  the dirt of what is round it. (First tried: the palette's skin colour, flat. It stood out clean on
+  the worn face.) A little rosier than the cheek, and darker up in the socket: with only the cheek's
+  colour the lid was a yellow disc.
+- **Shut, the lower lid comes up to meet the lash line** over the last third of the way. With the
+  upper lid alone a sliver of white stayed under the lashes, at the corners most.
+- The painted upper lash line is covered as the lid leaves it, and its shadow stays as the crease.
+- **There is no tired, sleepy or resting half-lid, on purpose.** Passing through half shut for two
+  frames reads as a lid; held there it is where a painted lid shows most.
+- Chance is a stream of its own, not `Math.random`, so the checks draw the same numbers as before.
+- Open, the shader skips it all. The sums each frame are a few lines, and allocate nothing.
+- The creation screen (`?create`) draws the lids right in every skin tone, but he does not blink
+  there: nothing calls `eyelids.update` on that page yet.
+
+Looking at it: `npm run play -- "?fair&blind" run=scripts/runs/eyelids.js size=960x720` (open, half
+and shut, from the front, three-quarters and at play's distance, in two skin tones, on one sheet;
+`&skins=`, `&fit=`, `&lids=`, `&single`; `&shots=0` for the numbers only). From the console,
+`__APPEARANCE__.eyelids.pin(0.5)` holds them, `pin(null)` lets them go.
+
+Measured: standing for 60 s he blinks 17 to 27 times (the glances bring some), each 0.20 s and fully
+shut, at 60 frames a second and at 30. A blow shuts his eyes for 0.5 s, a knock-down for 2.2 s. Of 18
+looks elsewhere in 60 s, 15 to 18 had a blink within a tenth of a second (the rest came too soon after
+the last). The cost: 0.1 microseconds a frame on the processor; the body filling the picture,
+drawn with no graphics chip, took 61 to 68 ms with the lids and 62 to 70 without, so nothing that shows
+over the noise. Not timed on a real graphics chip.
+
+**Another body** needs its eyes measured: `npm run play -- "?fair&blind" run=scripts/runs/eye-places.js size=160x100`
+lays its painted face flat with a millimetre grid (`scratch/shots/eye_places.jpg`) and prints the rule
+from a place on the face to its paint. Put them in `EYES` in `eyelids.ts`. On hero_base the rule
+misses by at most 1.2 and 3.9 pixels of 2048.
+
+# The drawn faces (made for the first hero)
+
+Over the painted face the game lays drawn faces that change as he lives: he blinks, glances,
+strains, pants, winces, chews and smiles. Started 16 December 2026.
 
 ## How it is made
 
@@ -43,7 +95,7 @@ Started 16 December 2026.
    - A change fades over 0.08 s (a blink over 0.03 s).
    - Light, rim, wetness and the ink outline are the body material's own and are untouched.
 
-## What he shows, and when (`HeroFace.update`, driven from `game.ts`)
+## What he shows, and when (`HeroFace.update`; nothing calls it now)
 
 | He is | Eyes / mouth |
 |---|---|
