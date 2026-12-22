@@ -13,6 +13,7 @@
     "assets": "node scripts/assets.mjs",
     "check:creatures": "node scripts/check_creatures.mjs",
     "play": "node scripts/play.mjs",
+    "film": "node scripts/film.mjs",
     "load-time": "node scripts/load-time.mjs",
     "stress": "node scripts/stress.mjs",
     "stress:strike": "node scripts/play.mjs \"?fair\" run=scripts/runs/strike-aim.js size=420x420",
