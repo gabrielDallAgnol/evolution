@@ -171,6 +171,8 @@ export class Chop {
     return { arm: this.stroke.bite.arm, reach: this.stroke.bite.reach, crouch: +this.stroke.bite.crouch.toFixed(2), shiftCm: +(this.shift.length() * 100).toFixed(1), shift: [this.shift.dot(this.right), this.shift.y, this.shift.dot(this.fwd)].map((v) => Math.round(v * 100)) } as never;
   }
   private weight = 0;
+  /** The same for the arm and the axe, given back more slowly than the feet when he is off at once (`quick`). */
+  private armWeight = 0;
   private time = 0;
   private swinging = false;
   private started = false;
@@ -198,7 +200,7 @@ export class Chop {
 
   /** The arm is still busy with it, if only letting go. */
   get active(): boolean {
-    return this.swinging || this.weight > 0.01;
+    return this.swinging || this.weight > 0.01 || this.armWeight > 0.01;
   }
 
   /**
@@ -485,8 +487,10 @@ export class Chop {
     // "Speed through the strike"). The chop at wood keeps its own.
     const pace = this.aimed ? PACE.aimed : PACE.chop;
     this.weight = THREE.MathUtils.clamp(this.weight + (this.swinging && time < pace.letGo ? dt / pace.takeUp : -dt / (this.quick ? 0.1 : pace.fade)), 0, 1);
+    // (Rolling out of a stroke, the legs must have their own way at once; the axe given back as fast jumped 72 to 137 cm.)
+    this.armWeight = this.quick && !this.swinging ? Math.max(0, this.armWeight - dt / 0.24) : this.weight;
     if (this.swinging) this.time = time;
-    else if (this.weight <= 0) {
+    else if (this.weight <= 0 && this.armWeight <= 0) {
       this.started = false;
       this.animator.setRider('right', this.equipment.heldObject());
       return null;
@@ -567,7 +571,7 @@ export class Chop {
     this.hipShift.copy(this.fwd).multiplyScalar(body.hips);
 
     return {
-      reaches: this.hands(w, position),
+      reaches: this.hands(THREE.MathUtils.smoothstep(this.armWeight, 0, 1), position),
       feet: this.feet,
       hipShift: this.hipShift,
       twist: body.twist * w,

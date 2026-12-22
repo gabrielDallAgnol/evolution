@@ -1,7 +1,7 @@
 // npm run play -- "?book&paper=0.5" run=scripts/runs/book-thick.js size=1280x800
 // How thick the block of leaves looks at a thickness of paper: from low down and close on the corner, at rest, and with a
 // page held half way over (to see that the leaves do not stand apart at the spine). scratch/shots/book_thick_<mm>_*.jpg.
-const THREE = await import('/node_modules/.vite/deps/three.js');
+const THREE = await import('/scripts/runs/three.js');
 const mm = new URLSearchParams(location.search).get('paper') ?? '0.5';
 go(2);
 g.goTo(3);

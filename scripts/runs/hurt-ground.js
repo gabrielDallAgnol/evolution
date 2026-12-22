@@ -43,5 +43,15 @@ key('Space');
 await watch(0.8, ['roll'], 'roll');
 key('KeyN');
 await watch(3, ['knockdown', 'get_up'], 'down');
+// Thrown while he is doing a move of its own (a key's, as a log's lift is): how high he lies a second and a half later.
+for (const [name, at] of [['KeyY', 0.6], ['KeyI', 1]]) {
+  key(name);
+  go(at);
+  const doing = !!g.animator.performance;
+  key('KeyN');
+  go(1.5);
+  out[`thrown during a move by key, ${name}`] = { doing, lowest: low(), stillDoing: !!g.animator.performance };
+  go(3);
+}
 if (q.has('pics')) await sheet('ground_down_', 5, 0.8);
 return out;

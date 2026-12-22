@@ -1,7 +1,7 @@
 // npm run play -- "?book" run=scripts/runs/book-boards.js size=1280x800
 // The hard covers (bookBoards.ts): the book shut from low down and close on its spine, the cover opened by its corner
 // (every six frames), and the book open at the stool from low down. scratch/shots/book_boards_*.jpg and book_cover_sheet.jpg.
-const THREE = await import('/node_modules/.vite/deps/three.js');
+const THREE = await import('/scripts/runs/three.js');
 go(3);
 g.goTo(0);
 go(1.5);

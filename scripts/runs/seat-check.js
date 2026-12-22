@@ -6,7 +6,7 @@
 for (let i = 0; i < 100 && !window.__POSE__; i++) await new Promise((r) => setTimeout(r, 100));
 const P = window.__POSE__;
 const rig = P.rig;
-const THREE = await import('/node_modules/.vite/deps/three.js');
+const THREE = await import('/scripts/runs/three.js');
 const S = await import('/src/game/hero/sitting.ts');
 const load = async (name) => (await fetch(`/assets/hero/moves/hero_base/${name.replace(/ /g, '_')}.json`)).json();
 const sits = await Promise.all(S.SEAT_HEIGHTS.map(async (h) => ({ height: h, move: await load(S.sitMoveName(h)) })));

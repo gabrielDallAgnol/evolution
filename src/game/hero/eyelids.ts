@@ -112,7 +112,7 @@ const COME_TO = 0.35;
 /** A blink every 2 to 6 s, and now and then a second one straight after it. */
 const EVERY = { least: 2, most: 6, twice: 0.18, again: 0.3 };
 /** Looking somewhere else than he did by more than this (radians), he blinks on the way; but not again and again. */
-const LOOK = { turn: 0.35, settle: 1.2, atLeast: 1.8 };
+const LOOK = { turn: 0.35, atLeast: 1.8, most: 3.5 };
 
 const smooth = (x: number) => {
   const t = x < 0 ? 0 : x > 1 ? 1 : x;
@@ -132,7 +132,9 @@ export class Eyelids {
   private next = 1.5;
   private sinceBlink = 9;
   private second = false;
-  /** The way he looked a moment ago, following slowly. */
+  /** This long after a blink before a look may bring one: drawn afresh each time, or a run of looks beats time. */
+  private gap = LOOK.atLeast;
+  /** The way he looked a frame ago. */
   private look: number | null = null;
   private lastHit = -1;
   private lying = 0;
@@ -166,18 +168,24 @@ export class Eyelids {
 
     if (this.look === null) this.look = lookYaw;
     const off = Math.atan2(Math.sin(lookYaw - this.look), Math.cos(lookYaw - this.look));
+    // A look that jumps, in one frame, and then or not at all. (Told from a slow follow of his look, any steady turn of
+    // the view had him blink every 1.8 s like a clock, and a look soon after a blink got its own a second late.)
     const turned = Math.abs(off) > LOOK.turn;
-    this.look += off * (1 - Math.exp(-dt / LOOK.settle));
+    this.look = lookYaw;
 
-    if (this.next <= 0 || (turned && this.sinceBlink > LOOK.atLeast)) {
-      if (turned) this.look = lookYaw;
+    if (this.next <= 0 || (turned && this.sinceBlink > this.gap)) {
+      this.gap = LOOK.atLeast + this.chance() * (LOOK.most - LOOK.atLeast);
       this.blink = 0;
       this.sinceBlink = 0;
       this.second = !this.second && this.chance() < EVERY.twice; // (never three in a row)
       this.next = this.second ? EVERY.again : EVERY.least + this.chance() * (EVERY.most - EVERY.least);
     }
 
-    if (hitTime >= 0 && (this.lastHit < 0 || hitTime < this.lastHit)) this.wince = 0;
+    if (hitTime >= 0 && (this.lastHit < 0 || hitTime < this.lastHit)) {
+      // (A second blow goes on from where the lids are: begun again from open, his eyes flashed open for a frame.)
+      const shut = shutAt(this.wince, WINCE);
+      this.wince = shut <= 0 ? 0 : WINCE.shut * (0.5 - Math.sin(Math.asin(1 - 2 * Math.min(1, shut)) / 3));
+    }
     this.lastHit = hitTime;
     this.lying = down ? Math.min(1, this.lying + dt / WINCE.shut) : Math.max(0, this.lying - dt / COME_TO);
 

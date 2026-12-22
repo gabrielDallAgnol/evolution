@@ -6,7 +6,7 @@ for (let i = 0; i < 100 && !window.__POSE__; i++) await new Promise((r) => setTi
 const P = window.__POSE__;
 const rig = P.rig;
 const q = new URLSearchParams(location.search);
-const THREE = await import('/node_modules/.vite/deps/three.js');
+const THREE = await import('/scripts/runs/three.js');
 const dir = 'public/assets/hero/moves/hero_base';
 const out = [];
 for (const name of q.get('moves').split(',')) {

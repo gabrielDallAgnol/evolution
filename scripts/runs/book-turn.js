@@ -2,7 +2,7 @@
 // The book lab (?book): the open book from each fixed view, and a page taken by its bottom outer corner and dragged over,
 // filmed every few frames into one sheet. Shots in scratch/shots/: book_reading, book_low, book_corner, book_top,
 // and book_turn_sheet.jpg. See docs/house-building.md, "The book in 3D".
-const THREE = await import('/node_modules/.vite/deps/three.js');
+const THREE = await import('/scripts/runs/three.js');
 // Let every page load and settle.
 go(2);
 g.goTo(3);

@@ -9,7 +9,7 @@ const P = window.__POSE__;
 const q = new URLSearchParams(location.search);
 const list = await (await fetch('/scripts/runs/library-moves.json', { cache: 'no-store' })).json();
 const only = q.has('only') ? q.get('only').split(',') : null;
-const THREE = await import('/node_modules/.vite/deps/three.js');
+const THREE = await import('/scripts/runs/three.js');
 const { createGlbLoader } = await import('/src/engine3d/glbLoader.ts');
 const files = new Map();
 const clipOf = async (file, name) => {

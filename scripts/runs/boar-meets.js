@@ -6,6 +6,7 @@
 //   missed   he steps out of its way at the last moment: how far it runs on past. It should not pull up short.
 //   gore     he is put 1.2, 1.4, 1.5, 1.6 and 2 m from it as the swing begins: whether it hits, and how far the snout
 //            is from his hips at that moment. A hit should be one he saw.
+//   off      the same with him to one side of its nose, 0.2 to 0.45 rad, standing still: it should turn and hit.
 go(3);
 const V = g.camera.position.constructor;
 const b = g.body;
@@ -94,4 +95,17 @@ for (const far of [1.2, 1.4, 1.5, 1.6, 2]) {
   });
   out[`gore from ${far}`] = set ? { hit: blowAt !== null, harm, snoutToHips, nearest, inside } : 'it did not swing';
 }
+// (He stands to one side of its nose as it begins, and stays there.)
+const off = [];
+for (const far of [1, 1.3, 1.6]) for (const side of [-0.45, -0.2, 0.2, 0.45]) {
+  let set = false;
+  const { blowAt } = run(1.4, 2.2, () => {
+    if (boar.act !== 'gore' || set) return;
+    set = true;
+    b.x = boar.body.x + Math.sin(boar.yaw + side) * far;
+    b.z = boar.body.z + Math.cos(boar.yaw + side) * far;
+  });
+  off.push({ far, side, hit: set ? blowAt !== null : 'it did not swing' });
+}
+out.off = { hits: `${off.filter((o) => o.hit === true).length} of ${off.length}`, others: off.filter((o) => o.hit !== true) };
 return out;

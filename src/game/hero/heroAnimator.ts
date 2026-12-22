@@ -1252,6 +1252,9 @@ export class HeroAnimator {
       else fullBody += w;
     }
 
+    // Thrown down in the middle of a move (lifting a log, a stretch, a seat), the fall has the whole body: mixed half and
+    // half with the move he was in, he fell to 50 cm off the ground and lay there. (The fall's own join covers the change.)
+    if (f.down) this.performance = null;
     const p = this.performance;
     if (p) {
       const clip = this.clips.get(p.name)!;

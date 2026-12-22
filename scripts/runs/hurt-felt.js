@@ -44,6 +44,18 @@ out['struck, then strike'] = [0.03, 0.1, 0.25, 0.4].map((t) => kept(struck, t, '
 out['roll, then roll (0.05 is a double tap)'] = [0.05, 0.2, 0.4].map((t) => kept(roll, t, 'Space', 'dodge'));
 out['roll, then strike'] = [0.05, 0.2, 0.4].map((t) => kept(roll, t, 'KeyJ', 'attack'));
 out['roll, then strike pressed four times'] = kept(roll, [0.1, 0.2, 0.3, 0.4], 'KeyJ', 'attack');
+// A tool, a use and the shield must not wait for the end of a stagger or a roll: when he is out of it, seconds from the start.
+const outOf = (begin, at, code) => {
+  begin();
+  const state = c.state;
+  let t = 1 / FPS;
+  while (t < at) { fr(); t += 1 / FPS; }
+  send(code, true); fr(); send(code, false);
+  for (; t < 3 && c.state === state; t += 1 / FPS) fr();
+  back();
+  return `${at} -> out at ${t.toFixed(2)}`;
+};
+for (const [name, begin] of [['struck', struck], ['roll', roll]]) out[`${name}, then a tool; and nothing`] = [outOf(begin, 0.35, 'KeyQ'), outOf(begin, 0.35, 'F24')];
 out['thrown, then roll'] = [0.05, 0.6, 1.5, 2.2].map((t) => kept(thrown, t, 'Space', 'dodge'));
 out['thrown, then strike'] = [0.6, 2.2].map((t) => kept(thrown, t, 'KeyJ', 'attack'));
 

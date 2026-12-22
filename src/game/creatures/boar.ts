@@ -444,7 +444,7 @@ export class Boar {
     const brake = this.act === 'gore' || this.met ? BRAKE.met : this.act === 'charge' ? BRAKE.charge : 4.5;
     this.pace = this.pace < want ? Math.min(want, this.pace + push * dt) : Math.max(want, this.pace - brake * dt);
     const fast = clamp(this.pace / SPEED.charge, 0, 1);
-    const still = this.act === 'sleep' || this.act === 'wake' || scraping > 0 || this.act === 'gore' || this.act === 'hurt';
+    const still = this.act === 'sleep' || this.act === 'wake' || scraping > 0 || (this.act === 'gore' && this.time > 0.3) || this.act === 'hurt';
     const most = still ? 0 : lerp(TURN.still, TURN.charge, fast);
     const turn = clamp(turnTo(this.yaw, this.heading) * 5, -most, most);
     this.turning += clamp(turn - this.turning, -9 * dt, 9 * dt);
@@ -574,7 +574,8 @@ export class Boar {
     }
     // Down quickly, or a hoof would leave the ground, and up again slowly. With neither, the whole trunk jumped 9 to
     // 10 cm in one frame at every step, as the hoof that held it down lifted (docs/boar-model.md).
-    this.sunk += (drop - this.sunk) * (1 - Math.exp(-(drop > this.sunk ? SINK.down : SINK.up) * dt));
+    // (No faster than 2 m/s: struck in the middle of a charge, the trunk dropped 5 cm in a frame.)
+    this.sunk += clamp((drop - this.sunk) * (1 - Math.exp(-(drop > this.sunk ? SINK.down : SINK.up) * dt)), -2 * dt, 2 * dt);
     this.trunk(this.sunk);
     w.bend('neck', p.neck, p.headYaw * 0.4, p.headRoll * 0.3);
     w.bend('head', p.head, p.headYaw * 0.6, p.headRoll * 0.7);
@@ -775,6 +776,9 @@ export function createBoars(level: Level, middle: { x: number; z: number }, even
     }
     if (b.act === 'gore') {
       if (distance < ROOM) b.halt = true; // (near enough)
+      // It keeps turning onto him while it draws its head back, and not once the swing has begun: a man standing still a
+      // little to one side of its nose was missed at most distances.
+      if (b.time < 0.3) b.heading = toward;
       if (!m.dealt && b.time >= HOOK) {
         m.dealt = true;
         // Judged by the snout as it is drawn, so that a blow is always one he saw.
@@ -826,7 +830,7 @@ export function createBoars(level: Level, middle: { x: number; z: number }, even
       const facing = Math.abs(turnTo(b.yaw, toward)) < 0.35;
       const ready = m.gloat <= 0 && m.spent <= (angry ? 3 : 4);
       // Too near to run at and too far for the tusks, which is where the man it threw gets up: it walks up to him.
-      const closing = m.warned && ready && facing && distance >= TUSKS && distance <= RUN_UP && (angry || m.put > PATIENCE);
+      const closing = m.warned && ready && facing && distance >= TUSKS && distance <= RUN_UP && (angry || m.put > PATIENCE) && clear(b, toward, distance - 0.6);
       if ((b.act === 'walk' && !closing) || b.act === 'trot' || b.act === 'root') b.play('idle');
       if (!m.warned) {
         if (facing) {
@@ -858,7 +862,7 @@ export function createBoars(level: Level, middle: { x: number; z: number }, even
         m.dealt = false;
         m.spent = angry ? 3 + Math.random() * 1.5 : 5 + Math.random() * 3;
         m.put = 0;
-      } else if (facing && m.spent <= 0 && (m.put > PATIENCE || angry) && distance > RUN_UP && !b.busy) {
+      } else if (facing && m.spent <= 0 && (m.put > PATIENCE || angry) && distance >= TUSKS && !b.busy && !clear(b, toward, distance - 0.6)) {
         // Something stands between them: it goes round it, to whichever side is open.
         const side = [0.9, -0.9, 1.4, -1.4].find((turn) => clear(b, toward + turn, 2.2));
         if (side !== undefined) {

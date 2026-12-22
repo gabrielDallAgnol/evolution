@@ -153,7 +153,11 @@ export class FollowCamera {
     // The focus follows the drawn hero closely; a little lag takes the edge off stairs and rolls.
     const k = snap ? 1 : 1 - Math.exp(-14 * dt);
     focus.x += (body.x - focus.x) * k;
-    focus.y += (hero.drawY + this.height - hero.crouch * 0.28 - this.low * DOWN_LOOK - focus.y) * k;
+    // (Not with the view near level or from below, nor in the water: looking lower would bring it down onto the ground
+    // or the water, which pulls it in to him: from 5.2 m to 0.55 in the pool.)
+    const stands = hero.drawY + this.height - hero.crouch * 0.28;
+    const lower = Math.max(Math.min(stands, 0.95), stands - this.low * DOWN_LOOK * THREE.MathUtils.smoothstep(this.pitch, -0.1, 0.1));
+    focus.y += (lower - focus.y) * k;
     focus.z += (body.z - focus.z) * k;
 
     // Multi-ray wall avoidance (center + 4 near-plane corners) so grazing walls never clips through.

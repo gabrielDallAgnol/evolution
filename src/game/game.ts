@@ -2855,6 +2855,10 @@ export function startGame(options: { awake?: boolean } = {}): void {
     falling.turned = 0;
     falling.landed = false;
     task = null;
+    // (Whatever he was in the middle of, a move by key or a seat, is over.)
+    trying = null;
+    heldBy.clear();
+    seatState = null;
     abortToolSwitch();
     controller.setState('hit', true, 0.05);
     audio.hit();
@@ -2964,18 +2968,23 @@ export function startGame(options: { awake?: boolean } = {}): void {
   };
 
   /** Seconds into a roll, or into lying on the ground, before a press of the roll counts as asking for another: a double tap is one roll. */
-  const DOUBLE_TAP = 0.12;
+  const DOUBLE_TAP = 0.28;
   /** Note what the player asks for while he cannot do it (see `asked`), in a freeze as at any other time. */
   const notePresses = (frame: InputFrame) => {
     const frozen = controller.hitstopTimer > 0;
     const state = controller.state;
     const busy = frozen || state === 'attack' || state === 'dodge' || state === 'hit';
     if (faint >= 0) return;
+    // (A screen is open over the game: what he asked for before it is forgotten, not done behind it.)
+    if (frame === noInput) {
+      asked = null;
+      return;
+    }
     // (No strike is kept from the ground: he would get up swinging at nothing, two seconds after the press.)
     if (frame.attackPressed && busy && downTime < 0) {
       asked = 'attack';
       bufRoll = 0;
-    }
+    } else if (frame.attackPressed && downTime >= 0) asked = null; // (but it takes back a roll asked for: the last press wins)
     if (frame.rollPressed && (downTime >= 0 ? downTime > DOUBLE_TAP : busy && !(state === 'dodge' && controller.time * ANIM_CLIPS_3D.dodge.duration < DOUBLE_TAP))) {
       asked = 'roll';
       bufAttack = 0;
@@ -3029,8 +3038,10 @@ export function startGame(options: { awake?: boolean } = {}): void {
     }
     if (frame.attackHeld && (controller.state !== 'attack' || controller.time > (triedStrike ? Math.max(0.8, swingFree) : chopping ? FREE : 0.8))) bufAttack = Math.max(bufAttack, dt);
     swingFreeNow = swingFree;
-    bufUse = frame.usePressed ? INPUT_BUFFER_SECONDS : Math.max(0, bufUse - dt);
-    bufTool = frame.toolPressed ? INPUT_BUFFER_SECONDS : Math.max(0, bufTool - dt);
+    // (Asked for in a roll or a stagger, kept until he is out of it, as a strike is.)
+    const wait = controller.state === 'dodge' || (controller.state === 'hit' && downTime < 0) ? 0 : dt;
+    bufUse = frame.usePressed ? INPUT_BUFFER_SECONDS : Math.max(0, bufUse - wait);
+    bufTool = frame.toolPressed ? INPUT_BUFFER_SECONDS : Math.max(0, bufTool - wait);
 
     // ----- Knocked down: fall, lie, get up. Nothing else happens meanwhile -----
     tendHurt(dt);
@@ -3088,7 +3099,11 @@ export function startGame(options: { awake?: boolean } = {}): void {
     // Out of a roll or a stagger on foot, with a way held, once his feet are under him (OUT).
     const walkingOff = wantsToMove && bufAttack <= 0 && bufRoll <= 0 && ((before === 'dodge' && controller.time > OUT.roll) || (before === 'hit' && controller.time > OUT.hit.act));
     if (walkingOff) controller.setState('walk', true, 0.12);
-    const locked = (before === 'attack' && !steppingOut) || ((before === 'dodge' || before === 'hit') && !walkingOff) || !!trying;
+    // And the same for a tool, a use or the shield asked for: the roll and the stagger are shown for longer than they
+    // hold him (0.64 and 0.72 s), and these waited for the whole of it, so that a press 0.35 s into a stagger was lost.
+    const busyOff = !walkingOff && bufAttack <= 0 && bufRoll <= 0 && (bufTool > 0 || bufUse > 0 || (frame.blockHeld && rules.canBlock)) && ((before === 'dodge' && controller.time > OUT.roll) || (before === 'hit' && controller.time > OUT.hit.act));
+    if (busyOff) controller.setState('idle', true, 0.12);
+    const locked = (before === 'attack' && !steppingOut) || ((before === 'dodge' || before === 'hit') && !walkingOff && !busyOff) || !!trying;
 
     // Buffered tool switch fires as soon as hero is free.
     if (bufTool > 0 && equipment && !toolSwitch && !task && !carried && downTime < 0 && !locked) {
@@ -3570,9 +3585,13 @@ export function startGame(options: { awake?: boolean } = {}): void {
         const low = THREE.MathUtils.clamp((1.15 - (punchAt.y - body.y)) / 0.5, 0, 1);
         crouch = Math.max(crouch, (controller.comboStep === 2 ? 0.42 : 0.32) * low * go);
         // (The third is recorded leaning into it: the same lean on top bent his back level.)
-        leanForward = Math.max(leanForward, (controller.comboStep === 2 ? 0.2 : 0.5) * low * go);
+        // (And for what is lower than a slime's crown, a rabbit, he does not bow to it: with the whole lean his back was
+        // level and his fist in the grass. The fist goes no lower than his knee.)
+        const bow = THREE.MathUtils.lerp(0.22, 0.5, THREE.MathUtils.smoothstep(punchAt.y - body.y, 0.34, 0.44));
+        leanForward = Math.max(leanForward, (controller.comboStep === 2 ? 0.2 : bow) * low * go);
         // (The wrist stops a fist's length short of it.)
         _fist.copy(punchAt).addScaledVector(_dir.set(facing.x, 0, facing.y), -0.08);
+        _fist.y = Math.max(_fist.y, body.y + 0.42);
         if (fist > 0.001) reaches.push({ hand: controller.comboStep === 1 ? 'left' : 'right', target: _fist, weight: fist });
       }
       if (!swing.landed && controller.time >= (triedStrikes[controller.comboStep % 3] && !chopSwing ? triedStrikes[controller.comboStep % 3]!.contact : SWING_CONTACT)) {
@@ -3590,7 +3609,9 @@ export function startGame(options: { awake?: boolean } = {}): void {
           soft.cry();
           // It gives under the blow before everything stops, and is held squashed: moved on once here and once by its
           // herd in this same frame. (It stood untouched through the whole freeze and only then gave.)
-          soft.one.update(1 / 60, level);
+          // (A thirtieth of a second in all, whatever the frame's length: at 120 frames a second two frames' worth moved a
+          // boar 3 cm, where it is 10 at 60.)
+          if (dt < 1 / 30) soft.one.update(1 / 30 - dt, level);
           // The last of three is the heavy one, and is felt as such.
           const heavy = controller.comboStep === 2;
           freeze(heavy ? 0.09 : 0.05);

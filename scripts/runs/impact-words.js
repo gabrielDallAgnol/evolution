@@ -25,7 +25,7 @@ const byKey = words.count;
 words.clear();
 go(0.5);
 // Put the word in front of the camera, 5 m ahead and a little down, so the films do not depend on the woods.
-const THREE = await import('/node_modules/.vite/deps/three.js');
+const THREE = await import('/scripts/runs/three.js');
 const ahead = () => {
   const d = new THREE.Vector3();
   g.camera.getWorldDirection(d);

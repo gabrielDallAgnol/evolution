@@ -26,7 +26,8 @@ const every = (a, s) => a.filter((_, i) => i % Math.round(s * fps) === 0).join('
 let hips; g.heroModel.traverse((o) => { if (o.isBone && /Hips$/.test(o.name)) hips ??= o; });
 const tall = () => px(new V(g.body.x, hero.drawY, g.body.z))[1] - px(new V(g.body.x, hero.drawY + 1.7, g.body.z))[1];
 const X = g.level.spawn.x + 6, Z = -1.5;
-const place = (yaw = 2.356) => { idle(); g.slimes.list.forEach((one, i) => one.placeAt(X + 12 + i * 3, Z + 9, 0)); g.teleport(X, 0, Z); g.setCamera(yaw, 0.22); key('KeyW', true); secs(0.05); key('KeyW', false); secs(1); };
+const spoiled = []; let label = '';
+const place = (yaw = 2.356) => { idle(); if (g.combat.health < 99) spoiled.push(`${label}health ${Math.round(g.combat.health)}`); g.combat.health = 100; for (const h of [g.boars, g.rabbits]) h?.list.forEach((one, i) => one.placeAt(X + 60 + i * 3, Z + 40, 0)); g.slimes.list.forEach((one, i) => one.placeAt(X + 12 + i * 3, Z + 9, 0)); g.teleport(X, 0, Z); g.setCamera(yaw, 0.22); key('KeyW', true); secs(0.05); key('KeyW', false); secs(1); };
 const out = {};
 const heights = (a) => `${a[0]} to ${Math.min(...a)} px (${f((Math.min(...a) / a[0] - 1) * 100, 0)}%)`;
 /** Pixels moved by a point over him and by one far beyond, from just before the shake starts, a value a frame. */
@@ -68,6 +69,12 @@ place(); secs(1); const pad = { connected: true, mapping: 'standard', buttons: [
 const turn = (x, z) => { pad.axes = [0, 0, x, z]; y = view.yaw; const p = view.pitch; view.pitch = 0.4; steps(1); const r = `${f((y - view.yaw) * 60 * 57.3)}${z ? `, up-down ${f((view.pitch - 0.4) * 60 * 57.3)}` : ''}`; view.pitch = p; return r; };
 out['stick to deg/s'] = [0.1, 0.17, 0.19, 0.21, 0.3, 0.6, 0.8, 1].map((v) => `${v}: ${turn(v, 0)}`).join(' | ') + ` | 0.6 and 0.15: ${turn(0.6, 0.15)} | a worn stick, 0.12 both ways: ${turn(0.12, 0.12)}`;
 pad.axes = [0, 0, 0, 0]; navigator.getGamepads = pads;
+// With the view near level, on land and wading: thrown down, the camera must not be pulled in to him.
+for (const [name, x, z, pitch] of [['land, view from below', X, Z, -0.18], ['land, view level', X, Z, 0]]) {
+  place(); g.teleport(x, 0, z); g.setCamera(2.356, pitch); secs(1); const d = []; tap('KeyN'); secs(3, () => d.push(g.camera.position.distanceTo(view.focus)));
+  out[`thrown, ${name}: camera's distance`] = `${f(d[0], 2)} at first, least ${f(Math.min(...d), 2)}`;
+}
 for (fps of [30, 120]) all(`${fps} a second: `);
 FollowCamera.prototype.update = real;
+if (spoiled.length) out['health lost between cases (blows asked for, or an animal)'] = spoiled.join('; ');
 return out;

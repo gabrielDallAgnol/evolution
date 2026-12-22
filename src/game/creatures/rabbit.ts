@@ -255,6 +255,9 @@ export class Rabbit {
     this.yaw = this.heading = yaw;
     this.pace = this.lift = this.air = this.lastHeight = 0;
     this.bound = null;
+    this.knocked = null;
+    this.jumping = false;
+    this.push.set(0, 0);
     this.landed = 9;
     for (const [name, paw] of Object.entries(this.legs)) Object.assign(paw, newPaw(), this.spot(restOf(name).z, restOf(name).x));
     this.settle(this.pose, 1);

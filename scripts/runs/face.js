@@ -8,7 +8,7 @@ face.blinking = false;
 const head = g.heroModel.getObjectByName('mixamorigHead');
 const names = ['painted', ...face.faces.filter((n) => n !== 'glance_slight')];
 const still = { dt: 1, speed: 0, effort: 0, hurt: false, breath: 0, chewing: false, drinking: false, combat: false, lookSide: 0, idle: false };
-const THREE = await import('/node_modules/.vite/deps/three.js').catch(() => null);
+const THREE = await import('/scripts/runs/three.js').catch(() => null);
 for (const [label, turn] of [['front', 0], ['side', 0.7]]) {
   for (const name of names) {
     face.enabled = name !== 'painted';

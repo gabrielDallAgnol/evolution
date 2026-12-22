@@ -13,6 +13,7 @@
  * `light('evening')`, `step(1/60)`; `manual = true` stops its own clock.
  */
 import * as THREE from 'three';
+import { eyelids } from './eyelids';
 import { attachInkOutline } from '../../engine3d/toonMaterial';
 import { loadBodyGlb } from '../assets';
 import { BASE_BODY } from './bodySkeleton';
@@ -364,6 +365,7 @@ export async function startCreation(): Promise<void> {
     pose(clock);
     hero.updateMatrixWorld(true);
     hair?.update(dt, null);
+    eyelids.update(dt, 0, -1, false);
     shine();
     const k = THREE.MathUtils.smoothstep(near, 0, 1);
     const at = THREE.MathUtils.lerp(WHOLE.at, FACE.at, k);

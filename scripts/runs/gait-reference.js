@@ -7,7 +7,7 @@ const { retargetBvh } = await import('/src/game/hero/clipRetarget.ts');
 const { createGlbLoader } = await import('/src/engine3d/glbLoader.ts');
 const { bakedClip, loadBakedMove } = await import('/src/game/hero/bakedMoves.ts');
 const { measureGait, meanOf, compare, gaitSvg } = await import('/src/game/hero/gaitReference.ts');
-const { clone } = await import('/node_modules/.vite/deps/three_examples_jsm_utils_SkeletonUtils__js.js').catch(() => import('three/examples/jsm/utils/SkeletonUtils.js'));
+const { clone } = await import('/scripts/runs/three.js');
 const q = new URLSearchParams(location.search);
 const RECORDINGS = {
   // Straight walks and runs at an even pace, of several people (cmu-mocap-index-text.txt).

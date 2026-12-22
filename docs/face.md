@@ -15,7 +15,7 @@ pose, so they move with the head exactly.
 | When | What | Seconds |
 |---|---|---|
 | every 2 to 6 s, and one in six or so twice | a blink | shuts in 0.06, stays 0.04, opens in 0.12 |
-| he looks somewhere else by more than 0.35 rad (a glance, an animal, a thing to use), 1.8 s or more after the last | a blink on the way | the same |
+| he looks somewhere else by more than 0.35 rad (a glance, an animal, a thing to use), 1.8 to 3.5 s (drawn afresh) or more after the last | a blink on the way, or none: never a late one | the same |
 | a blow | a wince, 0.9 shut | shuts in 0.04, stays 0.30, opens in 0.18 |
 | falling and lying knocked down, or in a faint | shut | opens over 0.35 as he begins to get up |
 
@@ -31,8 +31,7 @@ pose, so they move with the head exactly.
   frames reads as a lid; held there it is where a painted lid shows most.
 - Chance is a stream of its own, not `Math.random`, so the checks draw the same numbers as before.
 - Open, the shader skips it all. The sums each frame are a few lines, and allocate nothing.
-- The creation screen (`?create`) draws the lids right in every skin tone, but he does not blink
-  there: nothing calls `eyelids.update` on that page yet.
+- He blinks on the creation screen (`?create`) as well.
 
 Looking at it: `npm run play -- "?fair&blind" run=scripts/runs/eyelids.js size=960x720` (open, half
 and shut, from the front, three-quarters and at play's distance, in two skin tones, on one sheet;

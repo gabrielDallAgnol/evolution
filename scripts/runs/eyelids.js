@@ -78,6 +78,19 @@ for (const fps of [60, 30]) {
   delete eyes.update;
   out['looks elsewhere in 60 s'] = { looks, withABlink: met };
 }
+// The view turned steadily for 30 s: his blinks must not beat time (the gaps between them, seconds).
+{
+  const b = watch(30, 1 / 60, (t) => { const v = g.view?.(); if (v) v.yaw += 1.2 / 60; else g.setCamera?.(t * 1.2, 0.3); });
+  out['view turning, gaps'] = b.slice(1).map((s, i) => +(s.at - b[i].at).toFixed(2));
+}
+// A second blow while his eyes are shut from the first: they must not open between.
+{
+  const seen = [];
+  g.combat.hurt(1);
+  for (let i = 0; i < 40; i++) { if (i === 8) g.combat.hurt(1); g.step(1 / 60, false); seen.push(+shut().toFixed(2)); }
+  out['two blows, eyes shut frame by frame'] = seen.join(' ');
+  go(2);
+}
 // A blow and a knock-down, as the test keys give them.
 for (const [name, code] of [['a blow', 'KeyH'], ['knocked down', 'KeyN']]) { out[name] = watch(3.5, 1 / 60, (t) => { if (t === 0) key('keydown', code); else key('keyup', code); }); go(2); }
 

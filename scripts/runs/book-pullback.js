@@ -2,7 +2,7 @@
 // A page taken by its foot corner, dragged two thirds over, then pulled back to where it started, filmed every four frames
 // from the low view. With bookFlex.ts the curl should come round to lead toward the hand on the way back, as it does when
 // a page in the air is sent back with ←, instead of the turn running backwards. scratch/shots/book_back__sheet.jpg (book_back_noflex__sheet.jpg).
-const THREE = await import('/node_modules/.vite/deps/three.js');
+const THREE = await import('/scripts/runs/three.js');
 const off = new URLSearchParams(location.search).get('flex') === '0';
 const name = off ? 'book_back_noflex_' : 'book_back_';
 go(2);

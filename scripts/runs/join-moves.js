@@ -5,7 +5,7 @@
 //   npm run play -- "?pose&body=hero_base&from=knocked out onto his back&to=get up from his back&ease=0.8&save=1" run=scripts/runs/join-moves.js
 for (let i = 0; i < 100 && !window.__POSE__; i++) await new Promise((r) => setTimeout(r, 100));
 const q = new URLSearchParams(location.search);
-const THREE = await import('/node_modules/.vite/deps/three.js');
+const THREE = await import('/scripts/runs/three.js');
 const get = async (name) => (await fetch(`/assets/hero/moves/hero_base/${name.replace(/ /g, '_')}.json`, { cache: 'no-store' })).json();
 const a = await get(q.get('from'));
 const b = await get(q.get('to'));
