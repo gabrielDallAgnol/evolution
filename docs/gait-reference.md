@@ -183,7 +183,7 @@ What it cost: the walk's feet slide **6.7 cm a step** in `check=moves` (4.0 befo
 the planted foot. Tried to mend it, and each worse: the hips moved along within each step (by the ankle, 5.9 cm in the
 bake; by the ankle or toe on the ground, 8.1), and the stride retimed to the foot's speed (194 steps a minute, 11.8).
 **Foot locking** is the way: the planted foot pinned where it lands and the leg bent to reach it (the lab has the leg's
-solver). Not built yet.
+solver). (Built since: "The feet's hold on the ground", below.)
 
 Also kept: the run is no longer put on the ground (it has moments with both feet off it: put down, its hips bobbed 19%
 of his leg and its feet slid 20 cm). `check=verify`: 10 of 29, as before.
@@ -215,6 +215,76 @@ run's head 21 cm, thighs 63° behind to 76° ahead. The feet slide 3.0 cm a step
 standing leg now straight, as a person's) and 7.6 running (3.3). The stress rules are far past their caps (walk 395%,
 run 455%), by the owner's choice. `check=verify`: 12 of 29 (10 before): the run's longer stride meets the axe on his
 belt (5.2 cm), and the log lift's last hand jump is back (9.2 cm); the jump as he starts to run is gone.
+
+## The feet's hold on the ground (22 December 2026)
+
+What was seen: a foot snapped forward by a boot's length in one frame, at every start and turn and on ordinary walking
+steps; after a stop he stood split for a third of a second and then both feet slid home; toes brushed the ground; turning
+on the spot scraped. All of it was the hold on the planted foot (`placeFeet` in `heroAnimator.ts`), and the owner's walk
+and run were never at fault: with the hold off the jumps were gone, and the feet slid instead (7.1 cm a step).
+
+The cause: the hold was *a share of the way to a fixed place*. A foot took hold as soon as it was within 4 cm of standing
+height, though still swinging, so the clip ran away from it; past 28 cm it was let go and, still low, took hold again on
+the next frame at the clip's place, and the 20 to 26 cm still shown went in one frame.
+
+Now (`holdFoot`) what is kept is *how far the foot is shown from where the clips have it*. Holding, letting go and
+stepping all begin from the foot as it is seen, so none can move it at once.
+
+- A foot takes hold when the clips carry it no faster than he goes: when it has landed.
+- Let go, it returns to the clips at 14 a second (a twentieth of the way left after 0.2 s).
+- Left behind (14 cm standing, 24 moving), turned 40° under him, or still out by 3 cm when he has come to rest, it takes
+  a step of 0.16 s, one foot at a time.
+- Its direction is held too, to 54° at most.
+- The toes are kept 3.4 cm up as they swing past; the standing height is measured in the T-pose, for any body.
+- Every set-off begins at the same moment of the stride (`SET_OFF_STRIDE`), once for each set-off. The clock used to run
+  on while he stood. (Alternating the foot, or choosing it by the stance, brought his ankles together after a strike.)
+- Turning on the spot no longer mixes in some walk, which threw a foot 33 cm ahead: the held feet step round.
+- Going sideways fast (the dash to a strike), a held foot may not be left on the other foot's side. Without this rule
+  his ankles crossed by 2 cm in "at a slime, W tapped" in two runs of three.
+
+Worst slide in `npm run play -- check=moves`, in cm (and the usual one):
+
+| | before | now |
+|---|---|---|
+| walking | 25.3 (1.7) | 1.9 (1.3) |
+| running | 30.2 (1.5) | 4.3 (0.9) |
+| walk, run, walk | 25.3 (1.4) | 3.6 (1.2) |
+| running, about turn | 33.2 (1.6) | 4.5 (0.7) |
+| walking in a circle | 32.6 (3.5) | 3.7 (0.7) |
+| running in a circle | 5.0 (2.8) | 3.5 (0.9) |
+| turning on the spot | 32.1 (10.2) | 20.5 (0.5) |
+
+`npm run play -- "?fair&blind" run=scripts/runs/gait-suite.js size=160x100` tries each start, stop and turn from six
+moments of the stride. "Pop" is how far one frame's step stands out from its neighbours; "slide" is the toes along the
+ground, the mean of a case:
+
+| | pop, worst (cm) | slide (cm) |
+|---|---|---|
+| stand to walk | 24.1, now 1.8 | 22.7, now 5.8 |
+| stand to run | 26.0, now 1.4 | 22.2, now 4.9 |
+| walking | 20.9, now 1.8 | 12.3, now 3.9 |
+| walk to run | 24.0, now 1.7 | 24.2, now 3.1 |
+| stop from a walk | 14.7, now 2.1 | 24.0, now 5.9 |
+| stop from a run | 15.7, now 2.1 | 31.5, now 5.2 |
+| about turn, running | 22.3, now 1.4 | 38.2, now 3.9 |
+| about turn, walking | 21.2, now 2.6 | 48.7, now 5.3 |
+| back, from standing | 20.9, now 1.8 | 45.1, now 24.9 |
+
+A strike begun from a walk or run kinks a foot as before (5.3 and 12.2 cm; 4.3 and 11.4), but coming out of it 7.6 and
+7.7 where it was 17.5 and 17.6. A roll is unchanged at about 16 both ways: that is the roll's own join.
+`strike-feet.js`: at a slime the left foot slides 21 to 32 cm where it slid 64.
+
+`npm run play -- "?fair&blind" run=scripts/runs/ground-slopes.js size=160x100`: slopes of 0.14 to 0.16 up and down, the
+6 cm edge of the raised floor, and 30, 60 and 120 frames a second. Pops 14 to 28 cm before, 1.2 to 3.5 now, and 5.3
+walking onto the raised floor (21.3 before); at rest the feet are within 1.5 cm of their height on the ground.
+
+What was tried and did not work: easing the animator's speed faster (30 a second for 12) so that the legs catch up with the
+body, which gave pops of 11 cm at a run's start; forgetting the holds when a strike takes the feet, which crossed his ankles
+(they are eased away under it instead).
+
+What is left: turning right about from standing still has one bad slide (20.5 cm). The body goes round in 0.22 s and one
+foot at a time cannot follow; the foot in hand is dragged past its 54°. Slowing the turn would mend it and would
+cost the quick answer to the key.
 
 ## What it does not do yet
 

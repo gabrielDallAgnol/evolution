@@ -29,6 +29,8 @@ const only = new URLSearchParams(location.search).get('sweep');
 // "&frame=0.05": each frame that long, as on a slow machine (the game takes at most 0.05 s a frame). At 1/60 s the
 // lift was taken every time while the owner's browser, at slow frames, judged the hands 11 cm past the log.
 const frame = Number(new URLSearchParams(location.search).get('frame') ?? 1 / 60);
+// ("?blind": nothing drawn, for a machine with no graphics chip: the 20 quick cases in 11 s; drawn, one did not end in 5 minutes.)
+const draws = !new URLSearchParams(location.search).has('blind');
 // ("sweep=quick": the turns from four sides, near only, when the machine is busy.)
 const nudged = (c) => !!(c.along || c.across || c.twist);
 const chosen = cases.filter((c) => !only || (only === 'quick' ? !nudged(c) && c.from % 90 === 0 && c.far < 1 : (only === 'nudged') === nudged(c)));
@@ -80,7 +82,7 @@ for (const c of chosen) {
       atContact = { palmCm: +(lastOff * 100).toFixed(1), standCm: +(Math.hypot(p.x - t.stand.x, p.z - t.stand.y) * 100).toFixed(1), yawDeg: +deg(dy).toFixed(1) };
     }
     if (!t && f > 2) break;
-    g.step(frame);
+    g.step(frame, draws);
   }
   if (other) { rows.push({ ...c, result: `went to the ${other}, nearer` }); for (let f = 0; f < 600 && g.task; f++) go(1 / 60); continue; }
   row = { ...c, taken: !!g.carried, settled, palmAtTakeCm: takeCm, approachS: +approach.toFixed(2), turnS: +turnS.toFixed(2), ...(atContact ?? { contact: 'never' }), warn: warns.slice(w0).join(' | ') };

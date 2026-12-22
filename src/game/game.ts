@@ -27,6 +27,7 @@ import { startLab } from './labs/lab';
 import { allLoaded, fixChance, seedOf } from './repeatable';
 import { startLook } from './labs/look';
 import { HeroAnimator, setClipSpeed, type Hand, type HandPoseName, type HoldStyle, type ReachSpec } from './hero/heroAnimator';
+import { ownChance } from './hero/bodyLife';
 import { beat, reportMiss, setReportState } from './errorReport';
 import { refitSkeleton } from './hero/bodySkeleton';
 import { BODY_GAIT, GAIT_SPEED, loadBodyClips } from './hero/gaitClips';
@@ -2451,7 +2452,7 @@ export function startGame(options: { awake?: boolean } = {}): void {
   const switchAt = new THREE.Vector3();
 
   /** What is carried, in the hero's own frame: where, which way up, and how far its weight has sunk it. */
-  const load = { object: null as THREE.Object3D | null, at: new THREE.Vector3(), turn: new THREE.Quaternion(), sink: 0, speed: 0, settled: 0, chest: null as number | null };
+  const load = { object: null as THREE.Object3D | null, at: new THREE.Vector3(), turn: new THREE.Quaternion(), sink: 0, speed: 0, settled: 0, chest: null as number | null, aside: 0, middle: 0 };
   /** Held against the chest, forearms level and elbows at the sides. */
   const CARRIED_AT = new THREE.Vector3(0, 1.03, 0.31);
   let tryPosture: { crouch: number; lean: number } | null = null;
@@ -2683,7 +2684,9 @@ export function startGame(options: { awake?: boolean } = {}): void {
   let chops = 0;
   /** How hard the hero is breathing, 0..1: up with each swing, down with rest. */
   let breath = 0;
-  let breathing = 0;
+  /** How much of that shows as a heave of the whole body: only standing with nothing in hand to do. Eased, 0..1. */
+  let heaving = 0;
+  let breathState = '';
   /** The swing under way: whether it has landed, and how far down the hero goes with it (0..1). */
   let swing: { last: number; landed: boolean; low: number; at: THREE.Vector3 | null; aim?: StrikeTarget | null } | null = null;
   /** The swing now is the chop stroke at wood (chop.ts); otherwise, with the axe or without, a recorded strike. */
@@ -2995,6 +2998,7 @@ export function startGame(options: { awake?: boolean } = {}): void {
         // (Just taken up, or knocked down while raising it: from wherever it is.)
         load.object = object;
         load.sink = load.speed = 0;
+        load.aside = load.middle = 0;
         load.settled = 0;
         load.chest = null;
         level.group.attach(object);
@@ -3032,6 +3036,13 @@ export function startGame(options: { awake?: boolean } = {}): void {
       load.turn.slerp(wayFor(carried, load.turn, _identity), k);
       // The chest's rise and fall, which the load follows late, on a soft spring.
       const chest = (carryAnchor?.getWorldPosition(_load).y ?? 0) - drawY;
+      // And standing, its sway from foot to foot: the load goes most of the way with it, late. (Held still in the air,
+      // his hips slid 5 cm from side to side under it.) From where the chest usually is, so that it hangs no further to
+      // one side; not while it is lifted, set down or walked with.
+      const swayed = (_load.x - body.x) * Math.cos(heroYaw) - (_load.z - body.z) * Math.sin(heroYaw);
+      load.middle = load.chest === null ? swayed : load.middle + (swayed - load.middle) * (1 - Math.exp(-0.4 * dt));
+      const standing = lifting ? 0 : load.settled * (1 - THREE.MathUtils.smoothstep(Math.hypot(body.vx, body.vz), 0.2, 0.8));
+      load.aside += (THREE.MathUtils.clamp(0.8 * (swayed - load.middle), -0.03, 0.03) * standing - load.aside) * (1 - Math.exp(-5 * dt));
       const drop = load.chest === null ? 0 : chest - load.chest;
       load.chest = chest;
       load.speed += (-190 * load.sink - 17 * load.speed) * dt;
@@ -3039,6 +3050,7 @@ export function startGame(options: { awake?: boolean } = {}): void {
       const sway = Math.hypot(body.vx, body.vz) > 0.4 ? load.sink * 0.9 : 0;
       object.position.copy(load.at);
       object.position.y += load.sink;
+      object.position.x += load.aside;
       object.position.applyAxisAngle(_UP, heroYaw).add(_load.set(body.x, drawY, body.z));
       object.quaternion.setFromAxisAngle(_UP, heroYaw).multiply(_swayTurn.setFromAxisAngle(_AHEAD, sway)).multiply(load.turn);
       // A straight back, leaning a little away from the weight.
@@ -3386,7 +3398,7 @@ export function startGame(options: { awake?: boolean } = {}): void {
         audio.swing('axe', controller.comboStep);
         audio.effort(breath);
         breath = Math.min(1, breath + 0.14);
-      }
+      } else if (!chopping && swing.last < STRIKE && controller.time >= STRIKE) breath = Math.min(1, breath + 0.05);
       swing.last = controller.time;
       // Down to something lying on the ground, and back up after.
       const dip = chopping || triedStrike ? 0 : THREE.MathUtils.smoothstep(controller.time, 0.05, 0.36) * (1 - THREE.MathUtils.smoothstep(controller.time, 0.55, 0.95)) * swing.low;
@@ -3627,9 +3639,10 @@ export function startGame(options: { awake?: boolean } = {}): void {
    */
   let stood = 0;
   let glance = { until: 0, next: 4, yaw: 0, pitch: 0 };
+  const glanceChance = ownChance(20261222);
   const lookAround = (dt: number, speed: number) => {
     lookTarget.copy(view.focus).addScaledVector(view.dir, -9);
-    stood = speed < 0.2 && controller.state === 'idle' && !carried && !toolSwitch ? stood + dt : 0;
+    stood = speed < 0.2 && controller.state === 'idle' && !toolSwitch ? stood + dt : 0;
     if (stood === 0) glance = { until: 0, next: 4, yaw: 0, pitch: 0 };
     const near = speed < 2.5 && !carried ? nearestUsable() : null;
     const thing = near?.kind === 'water' ? null : near; // (it is not stared at all along the bank)
@@ -3640,10 +3653,11 @@ export function startGame(options: { awake?: boolean } = {}): void {
       // Something alive moving close by draws the eye, and holds it a moment after.
       lookTarget.copy(animal.object.position).y += 0.25 + animal.air;
     } else if (stood > glance.next) {
-      glance = { until: stood + 1.4 + Math.random() * 1.6, next: stood + 4.5 + Math.random() * 4, yaw: (Math.random() < 0.5 ? -1 : 1) * (0.5 + Math.random() * 0.8), pitch: Math.random() * 0.5 - 0.12 };
+      glance = { until: stood + 1.4 + glanceChance() * 1.6, next: stood + 4.5 + glanceChance() * 4, yaw: (glanceChance() < 0.5 ? -1 : 1) * (0.5 + glanceChance() * 0.8), pitch: glanceChance() * 0.5 - 0.12 };
     }
     if (!thing && stood > 0 && stood < glance.until) {
-      const yaw = heroYaw + glance.yaw;
+      // (Half as far round with something in his arms: the shoulders stay with the load.)
+      const yaw = heroYaw + glance.yaw * (carried ? 0.5 : 1);
       lookTarget.set(body.x + Math.sin(yaw) * 8, body.y + 1.4 + glance.pitch * 8, body.z + Math.cos(yaw) * 8);
     }
   };
@@ -3728,13 +3742,16 @@ export function startGame(options: { awake?: boolean } = {}): void {
             ? 1
             : Math.max(0, 1 - (downTime - DOWN.fall - DOWN.lie) / DOWN.rise);
 
-    // Work shows: standing still after it, the chest heaves, and calms again.
-    breath = Math.max(0, breath - dt / 9);
-    breathing += dt * (2.2 + 3.4 * breath);
-    if (breath > 0.02 && !chop?.active && !task && speed < 0.5) {
-      const heave = Math.sin(breathing);
-      leanForward += breath * (0.07 - 0.035 * heave);
-      crouch += breath * (0.06 + 0.03 * heave);
+    // Work and running show: he breathes hard, and standing still after it the chest heaves, and calms again in some 15 s.
+    // (Eased on and off: with a full breath, 6° of lean went in one frame as he began to walk.)
+    breath = speed > 3 ? 1 - (1 - breath) * Math.exp(-dt / 7) : breath * Math.exp(-dt / 6);
+    if (controller.state === 'dodge' && breathState !== 'dodge') breath = Math.min(1, breath + 0.1);
+    breathState = controller.state;
+    heaving += ((speed < 0.5 && !task && !chop?.active && !carried && controller.state === 'idle' ? 1 : 0) - heaving) * (1 - Math.exp(-4 * dt));
+    if (breath * heaving > 0.002) {
+      const heave = animator.life.breath;
+      leanForward += heaving * breath * (0.07 - 0.035 * heave);
+      crouch += heaving * breath * (0.06 + 0.03 * heave);
     }
     // Swinging the axe takes over the arms, the chest, the hips and the feet.
     const stroke = chop?.update(dt, controller.time, controller.pos, heroYaw) ?? null;
@@ -3789,6 +3806,7 @@ export function startGame(options: { awake?: boolean } = {}): void {
       trunk: stroke?.trunk,
       twist,
       fall,
+      exertion: breath,
       holdStyle,
       onFootstep: onHeroFootstep,
     });
