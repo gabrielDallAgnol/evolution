@@ -3727,6 +3727,7 @@ export function startGame(options: { awake?: boolean } = {}): void {
           : downTime < DOWN.fall + DOWN.lie
             ? 1
             : Math.max(0, 1 - (downTime - DOWN.fall - DOWN.lie) / DOWN.rise);
+    fallen = fall;
 
     // Work shows: standing still after it, the chest heaves, and calms again.
     breath = Math.max(0, breath - dt / 9);
@@ -3855,8 +3856,10 @@ export function startGame(options: { awake?: boolean } = {}): void {
   };
 
   // ----- Camera (hero/followCamera.ts) -----
+  /** `fall` as the hero was last posed, for the camera. */
+  let fallen = 0;
   const updateCamera = (dt: number, frame: InputFrame | null, snap = false) =>
-    view.update(dt, frame, { body, drawY, crouch, busy: !!task, shake: controller.cameraShake, state: controller.state, inspecting: task?.action === 'inspect' }, snap);
+    view.update(dt, frame, { body, drawY, crouch, fall: fallen, busy: !!task, shake: controller.cameraShake, frozen: controller.hitstopTimer > 0, state: controller.state, inspecting: task?.action === 'inspect' }, snap);
   updateCamera(0, null, true);
 
   // ----- Loop -----
@@ -4167,12 +4170,7 @@ export function startGame(options: { awake?: boolean } = {}): void {
     step,
     gearSets: GEAR_SETS.map((g) => ({ id: g.id, tier: g.tier, name: g.name })),
     setGearSet: selectGearSet,
-    setCamera: (yaw: number, pitch: number, distance = CAMERA_DISTANCE, height = CAMERA_FOCUS_HEIGHT) => {
-      view.yaw = yaw;
-      view.pitch = pitch;
-      view.reach = distance;
-      view.height = height;
-    },
+    setCamera: (yaw: number, pitch: number, distance = CAMERA_DISTANCE, height = CAMERA_FOCUS_HEIGHT) => view.place(yaw, pitch, distance, height),
     setScreen,
     get screen() {
       return screen;

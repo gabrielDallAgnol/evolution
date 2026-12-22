@@ -103,6 +103,9 @@ interface Held {
   tier4: boolean;
 }
 
+/** A stick pushed less than this is at rest (a worn one never comes quite back to the middle). */
+const LOOK_DEAD = 0.18;
+
 const emptyHeld = (): Held => ({
   left: false,
   right: false,
@@ -263,8 +266,14 @@ export class Input {
       }
       const rx = pad.axes[2] ?? 0;
       const ry = pad.axes[3] ?? 0;
-      if (Math.abs(rx) > 0.2) lookRateX = rx;
-      if (Math.abs(ry) > 0.2) lookRateY = ry;
+      // The view starts from nothing at the edge of the dead zone and turns slowly near it, for fine aiming. The push
+      // is judged as one, whichever way it goes: judged by axis, a shallow diagonal snapped to a straight line.
+      const push = Math.hypot(rx, ry);
+      if (push > LOOK_DEAD) {
+        const rate = Math.pow(Math.min(1, (push - LOOK_DEAD) / (1 - LOOK_DEAD)), 1.6) / push;
+        lookRateX = rx * rate;
+        lookRateY = ry * rate;
+      }
       now.left ||= b(14);
       now.right ||= b(15);
       now.use ||= b(3);

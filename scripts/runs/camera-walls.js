@@ -6,7 +6,8 @@
 const T = g.camera.position.constructor;
 const drawn = [];
 g.level.group.traverse((o) => { if (o.isMesh && (o.name === 'Cave_Shell' || o.name === 'Outcrop_Wall')) drawn.push(o); });
-const Ray = (await import('/node_modules/.vite/deps/three.js').catch(() => import('three'))).Raycaster;
+// (The page's own copy of three, wherever this port's server keeps it.)
+const Ray = (await import(performance.getEntriesByType('resource').find((r) => /deps\/three\.js/.test(r.name)).name)).Raycaster;
 const ray = new Ray();
 const here = { x: g.body.x, z: g.body.z };
 const places = [['where he wakes', here.x, here.z]];
