@@ -27,6 +27,8 @@ npm run play -- check=verify twice
 | `check=verify` | The animation check. `check=verify:roll,ladder` plays only those (and what they need, such as the log taken up first), in about half a minute instead of four; the others are left out, so a number may differ a little from the whole check, which is still the judge. `check=moves` is the hero's movement. With `"?clips"` as the first word, the check plays the recorded uses (docs/animation-pipeline.md) |
 | `twice` | Runs each check in two fresh browsers and says what was not the same |
 
+**Without a graphics chip** (a cloud container), put `&blind` in the switches: time goes by with nothing drawn but the shots, and no shaders are made ahead. `npm run play -- "?fair&blind" run=scripts/runs/joins.js size=160x100` then takes about 10 seconds where it did not finish before. The numbers are the same: only drawing is left out. Do not use it to time frames.
+
 Steps are done in the order given. It ends with an error when a check fails or the page reports one, errors included that nobody would see in the picture. A first word that begins with `?` is the game's own switches; left out, it is `?fair`.
 
 `PLAY_HANG=60` before the command: when the page has not answered for that many seconds it is stopped where it is and the functions it is in are printed, for a game that freezes (docs/error-reports.md). A `run=` file can keep a file with `saves[path] = text`, under `scratch/` or `public/assets/hero/clips/`.

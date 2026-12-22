@@ -29,6 +29,7 @@ const HELP = `npm run play -- ["?switches"] step step ...
   time=60             milliseconds a frame takes, the middle of nine goes of this many frames
   run=file.js         run a file in the page: g is the game, go(seconds), hold(keys, seconds), await shot(name)
   size=1280x720       the size of the picture (before the first step)
+  ?...&blind          (in the switches) draw nothing but the shots: many times faster where there is no graphics chip
   sounds=all          measure the game's sounds (or sounds=water,hit), and save them in scratch/sounds/ with a picture
   check=verify|moves  the hero's checks; verify:word,word for only some. With "twice", compares two runs. "?armed" adds sword and shield, "?rawweights" the body's weights as built`;
 
@@ -50,9 +51,10 @@ if (!CHROME) throw new Error('No Chrome found. Set CHROME to where it is.');
 /** A browser of its own, with nothing kept from before, on one page. */
 async function open(url) {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'spire-play-'));
-  const chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, `--window-size=${size.join(',')}`, '--hide-scrollbars', '--no-first-run', '--mute-audio', ...(process.platform === 'darwin' ? ['--use-angle=metal'] : ['--enable-unsafe-swiftshader']), 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+  const chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, `--window-size=${size.join(',')}`, '--hide-scrollbars', '--no-first-run', '--mute-audio', ...(process.platform === 'darwin' ? ['--use-angle=metal'] : ['--enable-unsafe-swiftshader', ...(process.getuid?.() === 0 ? ['--no-sandbox'] : [])]), 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
   const close = async () => {
-    const gone = new Promise((r) => chrome.once('exit', r));
+    // (Already gone, it says so no more: waiting for that held the command for ever.)
+    const gone = chrome.exitCode !== null || chrome.signalCode !== null ? null : new Promise((r) => chrome.once('exit', r));
     chrome.kill();
     await gone;
     try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch { /* Chrome helper may still be releasing the temp profile */ }
@@ -65,6 +67,7 @@ async function open(url) {
         const m = said.match(/ws:\/\/127\.0\.0\.1:(\d+)/);
         if (m) resolve(m[1]);
       });
+      chrome.once('exit', () => reject(new Error(`Chrome did not start: ${said}`)));
       setTimeout(() => reject(new Error(`Chrome did not start: ${said}`)), 20000).unref();
     });
     const page = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((t) => t.type === 'page');
@@ -131,7 +134,7 @@ async function open(url) {
 
 /** In the page: hands on the game. */
 const HANDS = `
-  const until = async (ok) => { const end = Date.now() + 60000; while (!ok()) { if (Date.now() > end) throw new Error('the game did not load'); await new Promise((r) => setTimeout(r, 100)); } };
+  const until = async (ok) => { const end = Date.now() + 180000; while (!ok()) { if (Date.now() > end) throw new Error('the game did not load'); await new Promise((r) => setTimeout(r, 100)); } };
   // (The book lab, ?book, and the rock lab, ?rock, are driven the same way: their __BOOK__ and __ROCK__ step, draw and show like the game.)
   await until(() => window.__BOOK__?.ready || window.__ROCK__?.ready || (window.__GAME__?.heroModel && window.__GAME__.equipment));
   if (window.__BOOK__ || window.__ROCK__) {
@@ -146,7 +149,9 @@ const HANDS = `
     g.setScreen('playing');
     document.getElementById('game-hud').style.display = 'none';
   }
-  window.go = (s) => { for (let i = 0; i < Math.round(s * 60); i++) g.step(1 / 60); };
+  // (\`?blind\`: time goes by without a picture being drawn, only \`shot\` draws. For measuring where there is no graphics chip.)
+  const draws = !new URLSearchParams(location.search).has('blind');
+  window.go = (s) => { for (let i = 0; i < Math.round(s * 60); i++) g.step(1 / 60, draws); };
   window.hold = (keys, s) => { const all = (type) => { for (const code of keys.split('+')) window.dispatchEvent(new KeyboardEvent(type, { code, key: code })); }; all('keydown'); go(s); all('keyup'); };
   window.shots = {};
   // A run= file keeps a file with saves[path] = text: only under scratch/, public/assets/hero/clips/ and moves/, and

@@ -4235,7 +4235,9 @@ export function startGame(options: { awake?: boolean } = {}): void {
     mark('files');
     if (loadingText) loadingText.textContent = 'Putting it in place';
     if (loadingFill) loadingFill.style.width = '94%';
-    try {
+    // (`?blind`, scripted play that draws nothing but its shots (scripts/play.mjs): no shaders made ahead.)
+    const blind = query.has('blind');
+    if (!blind) try {
       await renderer.compileAsync(scene, camera);
       // What appears only later in play: dust, chips, sparks, a notch (warmup.ts).
       await renderer.compileAsync(toWarm, camera, scene);
@@ -4246,7 +4248,7 @@ export function startGame(options: { awake?: boolean } = {}): void {
     // not take in. They were made when play began, a stall of 0.3 s on a Mac and of seconds in Safari on a phone
     // (docs/loading.md). So the view from behind the hero is drawn here, all four ways, under the loading screen.
     const titleYaw = view.yaw;
-    for (const turn of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+    for (const turn of blind ? [] : [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
       view.yaw = START_YAW + turn;
       updateCamera(0, null, true);
       water.reflect(renderer, scene, camera);
