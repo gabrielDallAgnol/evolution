@@ -24,6 +24,8 @@ const RATE = { rest: 0.27, winded: 0.4 };
 const DEEPER = 1.7;
 /** The most a body's speed is taken to change, in m/s²: a roll or being put somewhere else is not a push. */
 const HARDEST_PUSH = 25;
+/** A change of speed in one frame past this (m/s) is no movement of his at all. */
+const PUT_ELSEWHERE = 9;
 /** How fast it comes back once he stands, walks or runs again, and how fast it gives way to a swing worked out by reaches. Per second. */
 const COME_IN = 8;
 const GIVE_WAY = 18;
@@ -49,7 +51,8 @@ class Swing {
   step(dt: number): void {
     const { w, d, damping } = this;
     const e = Math.exp(-damping * w * dt);
-    const [c, s] = [Math.cos(d * dt), Math.sin(d * dt)];
+    const c = Math.cos(d * dt);
+    const s = Math.sin(d * dt);
     const k = (this.v + damping * w * this.x) / d;
     const x = e * (this.x * c + k * s);
     this.v = e * (this.v * c - (damping * w * k + d * this.x) * s);
@@ -91,6 +94,8 @@ export class BodyLife {
   private weight = 0;
   private phase = 0;
   private lastVelocity = new THREE.Vector3();
+  /** What is still to come of a change of speed too sharp for one frame (HARDEST_PUSH). */
+  private owed = new THREE.Vector3();
   private chest = new Swing(1.5, 0.45, 0.9);
   private head = new Swing(1.9, 0.4, 0.9);
   private arms = new Swing(1.25, 0.32, 1.6);
@@ -105,6 +110,7 @@ export class BodyLife {
     this.head.still();
     this.arms.still();
     this.side.still();
+    this.owed.set(0, 0, 0);
     this.lastVelocity.copy(f.velocity);
   }
 
@@ -127,23 +133,31 @@ export class BodyLife {
     _change.subVectors(f.velocity, this.lastVelocity);
     this.lastVelocity.copy(f.velocity);
     if (w > 0.8 && !f.swinging) {
-      _change.clampLength(0, HARDEST_PUSH * dt);
+      // A stop in one frame (a run into a wall) comes on over the next few, at the same pace whatever a frame's length:
+      // cut to one frame's worth, his arms swung 9° at 30 frames a second, 2° at 60 and 1.7 at 120.
+      if (_change.length() > PUT_ELSEWHERE) _change.set(0, 0, 0);
+      this.owed.add(_change);
+      _change.copy(this.owed).clampLength(0, HARDEST_PUSH * dt);
+      this.owed.sub(_change);
       const along = _change.dot(_ahead);
       this.chest.push(along);
       this.head.push(along);
       this.arms.push(along);
       this.side.push(_change.dot(_left));
-    }
+    } else this.owed.set(0, 0, 0);
     this.chest.step(dt);
     this.head.step(dt);
     this.arms.step(dt);
     this.side.step(dt);
 
     // A start leaves the chest behind and a stop throws it on; the head gives most of that back and nods by itself.
-    const [c, h, a] = [this.chest.x * w, this.head.x * w, this.arms.x * w];
+    const c = this.chest.x * w;
+    const h = this.head.x * w;
+    const a = this.arms.x * w;
     // (Walking and running breathe under the stride.)
     const deep = DEG * w * (1 + DEEPER * f.exertion) * (1 - 0.7 * Math.min(1, f.velocity.length() / 1.5));
-    const [b, l] = [breath * deep, late * deep];
+    const b = breath * deep;
+    const l = late * deep;
     this.turn('Spine1', 0.45 * c - 1.0 * b, 0);
     this.turn('Spine2', 0.55 * c - 1.4 * b, -0.6 * this.side.x * w);
     this.turn('LeftShoulder', 0, 2.2 * l);
@@ -154,11 +168,14 @@ export class BodyLife {
     // 3 cm out from the sides. As the body stops they swing on.
     const back = 2.4 * 0.8 * b - c;
     const out = 2.2 * 0.85 * l;
-    const [left, right] = [a * (f.loaded.left ? 0.5 : 1), 0.85 * a * (f.loaded.right ? 0.5 : 1)];
+    const left = a * (f.loaded.left ? 0.5 : 1);
+    const right = 0.85 * a * (f.loaded.right ? 0.5 : 1);
     this.turn('LeftArm', back - left, -out);
     this.turn('RightArm', back - right, out);
     this.turn('LeftForeArm', -0.5 * Math.max(0, left), 0);
     this.turn('RightForeArm', -0.5 * Math.max(0, right), 0);
+    // (Everything above the hips once, and not after each: `turn` reads only what is above the bone it turns.)
+    this.bones.get('Spine1')?.updateWorldMatrix(false, true);
   }
 
   /**
@@ -175,7 +192,6 @@ export class BodyLife {
     if (over !== 0) _q.premultiply(_q2.setFromAxisAngle(_ahead, over));
     bone.parent!.getWorldQuaternion(_parent).normalize();
     bone.quaternion.premultiply(_q.multiply(_parent)).premultiply(_parent.invert()).normalize();
-    bone.updateWorldMatrix(false, true);
   }
 }
 

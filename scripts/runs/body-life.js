@@ -40,10 +40,13 @@ exertion = 0;
 // ----- a stop from a run -----
 for (const [name, on, fps] of [['off', false, 60], ['on', true, 60], ['on, 30 fps', true, 30], ['on, 120 fps', true, 120]]) {
   life.on = on;
-  g.teleport(home.x, home.y, home.z);
+  // (On open ground: by the start he brushed something just before the stop, half his speed already gone.)
+  g.teleport(g.level.spawn.x + 6, 0, -1.5);
+  g.setCamera(-Math.PI / 2, 0.2);
   for (let i = 0; i < fps; i++) g.step(1 / fps, false);
   key('KeyW', true); key('ShiftLeft', true);
   for (let i = 0; i < fps * 1.5; i++) g.step(1 / fps, false);
+  const pace = Math.hypot(g.body.vx, g.body.vz);
   key('KeyW', false); key('ShiftLeft', false);
   const rows = [];
   for (let i = 1; i <= fps * 1.4; i++) {
@@ -52,9 +55,24 @@ for (const [name, on, fps] of [['off', false, 60], ['on', true, 60], ['on, 30 fp
     const hips = at('Hips').z;
     rows.push(['LeftHand', 'RightHand', 'Head'].map((n) => ((at(n).z - hips) * 100).toFixed(0)));
   }
-  out[`stop, ${name}`] = { 'left hand': rows.map((r) => r[0]).join(' '), 'right hand': rows.map((r) => r[1]).join(' '), head: rows.map((r) => r[2]).join(' ') };
+  out[`stop, ${name}`] = { 'from (m/s)': pace.toFixed(1), 'left hand': rows.map((r) => r[0]).join(' '), 'right hand': rows.map((r) => r[1]).join(' '), head: rows.map((r) => r[2]).join(' ') };
 }
 life.on = true;
+// ----- a run into a wall: his speed gone in one frame (the most the arms swing on, degrees; the same at every rate) -----
+{
+  const most = [];
+  const still = { yaw: 0, exertion: 0, steady: true, swinging: false, loaded: { left: false, right: false } };
+  const tell = life.update;
+  for (const fps of [30, 60, 120]) {
+    go(1.5);
+    for (let i = 0; i < fps * 1.5; i++) breathe({ ...still, dt: 1 / fps, velocity: new V(0, 0, 4.2) });
+    let far = 0;
+    for (let i = 0; i < fps; i++) { breathe({ ...still, dt: 1 / fps, velocity: new V(0, 0, 0) }); far = Math.max(far, Math.abs(life.arms.x) * 57.3); }
+    most.push(`${fps}: ${far.toFixed(1)}`);
+  }
+  life.update = tell;
+  out['speed gone in one frame, arms swing (degrees)'] = most.join(', ');
+}
 life.update = breathe;
 // ----- winded -----
 const seen = [];

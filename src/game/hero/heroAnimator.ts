@@ -126,6 +126,11 @@ const ELBOW_REST = 0.28;
 const FOOT_DOWN = 0.04;
 /** How far the clips may carry a held foot away before it takes a small step to catch up, in metres: standing or turning on the spot, and moving. */
 const FOOT_STRETCH = { still: 0.14, moving: 0.24 };
+/** How fast (m/s) the ground under a foot may seem to go down and up, at the edge of a step. */
+const GROUND_FALLS = 2.6;
+const GROUND_RISES = 4;
+/** A hold further than this (m) from where the clips have the foot is no hold: it is forgotten. */
+const FOOT_LOST = 0.7;
 /** How long that step takes, in seconds. */
 const FOOT_STEP_SECONDS = 0.16;
 /** How far the body may turn over a held foot before the foot steps round after it, in radians. */
@@ -1266,6 +1271,8 @@ export class HeroAnimator {
   }
 
   private wasBaked = false;
+  /** The height of the ground under each foot, as it is followed (GROUND_FALLS). */
+  private readonly footGround = [NaN, NaN];
   private wasDown = false;
   /** Each arm's joints as the recording has them, while he is knocked down (see `update`). */
   private readonly armAsMade: Record<Hand, THREE.Quaternion[]> = { left: [0, 1, 2].map(() => new THREE.Quaternion()), right: [0, 1, 2].map(() => new THREE.Quaternion()) };
@@ -1512,6 +1519,9 @@ export class HeroAnimator {
     // (A gait to be seen as made is not fitted to the ground at all: on a slope his feet are where the move has them.)
     if (this.plainGait) {
       this.footWeight = 0;
+      // (And their holds on the ground are let go: kept, one was taken up again when the move was over, and a foot was
+      // dragged 10 to 48 cm back to where it had stood before a strike.)
+      for (const lock of this.footLock) this.letGo(lock, 0);
       return;
     }
     this.footWeight = smooth(this.footWeight, wanted, 10, f.dt);
@@ -1558,13 +1568,22 @@ export class HeroAnimator {
       foot.getWorldPosition(t.position);
       const { x, z } = t.position;
       const ground = f.groundAt(x, z);
-      t.offset = ground === null ? 0 : THREE.MathUtils.clamp(ground - baseY, -0.32, 0.32);
+      // (Over the edge of a step the ground under a foot in the air is somewhere else at once, and the foot went with it,
+      // 19 cm in a frame at the mouth of the cave. It goes there in a few frames; no slope he runs on is as fast.)
+      const seen = this.footGround[i];
+      const found = ground ?? baseY;
+      this.footGround[i] = Math.abs(found - seen) > 0.6 || !Number.isFinite(seen) ? found : THREE.MathUtils.clamp(found, seen - GROUND_FALLS * f.dt, seen + GROUND_RISES * f.dt);
+      t.offset = ground === null ? 0 : THREE.MathUtils.clamp(this.footGround[i] - baseY, -0.32, 0.32);
       // Estimate local slope normal so the foot sole tilts flat onto ramps.
       t.sloped = false;
       if (ground === null) return;
-      const [gx0, gx1, gz0, gz1] = [f.groundAt(x - eps, z), f.groundAt(x + eps, z), f.groundAt(x, z - eps), f.groundAt(x, z + eps)];
+      const gx0 = f.groundAt(x - eps, z);
+      const gx1 = f.groundAt(x + eps, z);
+      const gz0 = f.groundAt(x, z - eps);
+      const gz1 = f.groundAt(x, z + eps);
       if (gx0 === null || gx1 === null || gz0 === null || gz1 === null) return;
-      const [sx, sz] = [(gx1 - gx0) / (2 * eps), (gz1 - gz0) / (2 * eps)];
+      const sx = (gx1 - gx0) / (2 * eps);
+      const sz = (gz1 - gz0) / (2 * eps);
       // Ignore sheer stair steps (only align on smooth ramps/slopes).
       if (Math.abs(sx) < 0.85 && Math.abs(sz) < 0.85 && (Math.abs(sx) > 0.03 || Math.abs(sz) > 0.03)) {
         t.normal.set(-sx, 1, -sz).normalize();
@@ -1665,6 +1684,8 @@ export class HeroAnimator {
     // How fast the clips are carrying the foot over the ground.
     const raw = Math.hypot(t.position.x - lock.raw.x, t.position.z - lock.raw.z) / dt;
     lock.raw.copy(t.position);
+    // (No hold is as long as a leg's stride: one that is was taken before he was moved some other way.)
+    if (lock.active && Math.hypot(lock.pos.x - t.position.x, lock.pos.z - t.position.z) > FOOT_LOST) this.letGo(lock, 0);
     if (!canLock) {
       this.letGo(lock, teleported ? 0 : Math.exp(-16 * f.dt));
       t.position.add(lock.off);

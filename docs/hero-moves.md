@@ -552,7 +552,11 @@ and how far ahead of his hips the hands are each tenth of a second after a run s
 |---|---|---|
 | shoulder joint, rested; winded 0.7 | about 0 | 1.2; 2.6 |
 | head, rested; winded 0.7 | about 0 | 1.7; 3.7 |
-| left hand after the stop | 17 3 -2 -2 -2 -2 -2 | 21 13 9 4 -1 -4 -4 -3 -2 -1 0 |
+| right hand after the stop | 29 28 20 3 -1 -2 -2 -2 | 35 43 40 22 5 -5 -9 -7 -4 -1 1 |
+
+A speed gone in one frame (a run into a wall) reaches the springs over the next few, at 25 m/s²: cut to one frame's worth, his arms
+swung 6.4° at 30 frames a second, 3.2 at 60, 1.6 at 120; now 30 at each. (The stop is measured on open ground: by the start he brushed
+something just before it, and half his speed was gone already.)
 
 `npm run play -- "?trials&blind" run=scripts/runs/log-sway.js size=160x100`, 12 s with the log: it moves 5 cm with a
 chest that moves 4.5, where it hung still (0.05) over hips that slid 5; palms 4.7 cm from its ends (4.9 without the

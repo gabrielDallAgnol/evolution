@@ -274,9 +274,16 @@ A strike begun from a walk or run kinks a foot as before (5.3 and 12.2 cm; 4.3 a
 7.7 where it was 17.5 and 17.6. A roll is unchanged at about 16 both ways: that is the roll's own join.
 `strike-feet.js`: at a slime the left foot slides 21 to 32 cm where it slid 64.
 
-`npm run play -- "?fair&blind" run=scripts/runs/ground-slopes.js size=160x100`: slopes of 0.14 to 0.16 up and down, the
-6 cm edge of the raised floor, and 30, 60 and 120 frames a second. Pops 14 to 28 cm before, 1.2 to 3.5 now, and 5.3
-walking onto the raised floor (21.3 before); at rest the feet are within 1.5 cm of their height on the ground.
+`npm run play -- "?fair&blind" run=scripts/runs/ground-slopes.js size=160x100`: slopes of 0.14 to 0.16 up and down, and 30, 60
+and 120 frames a second: pops 14 to 28 cm before, 1.2 to 4.7 now; at rest the feet are within 1.5 cm of their height on the
+ground. And over the lip of the cave's mouth, some 20 cm, where the ground under a foot in the air is somewhere else from one
+frame to the next: 10 to 17 cm, before and with the new hold; 1.1 to 2.6 since the ground each foot goes by moves at most 2.6 m/s
+down and 4 up (`GROUND_FALLS`). For a few frames a foot is then up to 13 cm in the edge (16 before). The first version of that case
+was measured inside the rock, where he stood against a wall: the script now says so if he never went over the edge.
+
+**A strike played as made** (`strikeAsMade`: another character's, tried; `?plain`) fits no foot to the ground, and at first left the
+holds as they were: when it was over a foot was dragged 10 to 48 cm back to where it had stood before. They are let go now
+("strike as made > stop" in `gait-suite.js`, 0.0 cm), and a hold over 0.7 m is forgotten wherever it comes from.
 
 What was tried and did not work: easing the animator's speed faster (30 a second for 12) so that the legs catch up with the
 body, which gave pops of 11 cm at a run's start; forgetting the holds when a strike takes the feet, which crossed his ankles

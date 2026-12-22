@@ -90,5 +90,20 @@ for (const [pace, k] of [['walk', 'KeyW'], ['run', RUN]]) for (const [move, butt
   const said = (v) => `mean ${(v.reduce((a, b) => a + b, 0) / v.length).toFixed(1)}, worst ${Math.max(...v).toFixed(1)}`;
   out[name] = `kink going in: ${said(into)}; coming out: ${said(outOf)}`;
 }
+// A strike played just as it was made (a tried character's, or `?plain`: the feet are not fitted to the ground), then a
+// stop: how far a foot is shown from where the clips have it afterwards. An old hold taken up again dragged it 10 to 48 cm.
+if (!only || 'strike as made'.includes(only)) {
+  const lock = g.animator.footLock;
+  let [far, wasPlain] = [0, 0];
+  for (const k of ['KeyW', RUN]) for (let i = 0; i < 4; i++) {
+    reset(); keys(k); wait(0.8 + i * 0.16);
+    g.animator.strikeAsMade = true;
+    keys('KeyJ'); wait(0.1); keys('');
+    for (let n = 0; n < 200 && g.controller.state === 'attack'; n++) { g.animator.strikeAsMade = true; g.step(1 / 60, false); if (g.animator.plainGait) wasPlain++; }
+    g.animator.strikeAsMade = false;
+    for (let n = 0; n < 12; n++) { g.step(1 / 60, false); for (const l of lock) far = Math.max(far, l.off.length() * 100); }
+  }
+  out['strike as made > stop'] = `a foot held at most ${far.toFixed(1)} cm from where the clips have it (${wasPlain} frames as made)`;
+}
 keys('');
 return out;
