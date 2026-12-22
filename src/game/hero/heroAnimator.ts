@@ -29,10 +29,15 @@ import { Limb, limitSwingTwist, rotateBoneWorld, setBoneWorldQuaternion, type Jo
 
 const UPPER_BODY = /(Spine|Neck|Head|Shoulder|Arm|Hand)/;
 const UPPER_ONLY_STATES = new Set(['block']);
-const STATE_CLIPS = ['attack1', 'attack2', 'attack3', 'roll', 'hit', 'block'];
+const STATE_CLIPS = ['attack1', 'attack2', 'attack3', 'roll', 'hit', 'hit_left', 'hit_right', 'knockdown', 'get_up', 'block'];
 // (The strikes 0.18: they are recorded, about a second each, and a combo goes from one's follow-through into the next one's
 // wind-up; at 0.07 the hands crossed a metre in two frames. bakedMoves.ts GAME_MOVES, scripts/runs/strike-film.js.)
-const FADE_SECONDS: Record<string, number> = { attack1: 0.18, attack2: 0.18, attack3: 0.18, hit: 0.06, roll: 0.1, block: 0.14 };
+//
+// Into an action and out of it are two different things: a blow takes him in 0.06 s, but he does not stand up straight
+// again in 0.06 s. With one number for both, a blow ended with the head up 16 cm in two frames and both feet scooting
+// under him at 9 to 10 m/s (docs/hero-moves.md, "Struck, thrown and rolling").
+const FADE_IN: Record<string, number> = { attack1: 0.18, attack2: 0.18, attack3: 0.18, hit: 0.06, hit_left: 0.06, hit_right: 0.06, knockdown: 0.08, get_up: 0.3, roll: 0.1, block: 0.14 };
+const FADE_OUT: Record<string, number> = { attack1: 0.18, attack2: 0.18, attack3: 0.18, hit: 0.28, hit_left: 0.28, hit_right: 0.28, knockdown: 0.3, get_up: 0.35, roll: 0.22, block: 0.14 };
 /** How far the hips come down at a full crouch, in metres. */
 const CROUCH_DEPTH = 0.53;
 const STANCE_FADE_SECONDS = 0.3;
@@ -287,8 +292,15 @@ export interface AnimatorFrame {
   leanForward: number;
   /** Turn of the chest about the upright axis, in radians; positive turns toward the hero's left. */
   twist: number;
+  /** Which reaction to a blow plays while `state` is 'hit' (by the side it came from); 'hit' when left out or not loaded. */
+  hitClip?: 'hit' | 'hit_left' | 'hit_right';
   /** 0 upright .. 1 flat on the back. */
   fall: number;
+  /**
+   * Knocked down by the recordings: which of the two is on and how far through it he is, 0..1. The whole body is the
+   * recording's (nothing is laid over it). Without it, `fall` tips him over backward about his heels.
+   */
+  down?: { clip: 'knockdown' | 'get_up'; time01: number } | null;
   /** Where each ankle goes, in the world, when the feet are on something other than the ground (a ladder). */
   feet?: { left: THREE.Vector3; right: THREE.Vector3; weight: number; turns?: { left: THREE.Quaternion; right: THREE.Quaternion } };
   /** With `feet`: how far the hips are moved over them, in the world. */
@@ -1008,17 +1020,21 @@ export class HeroAnimator {
       (this.gaitAsMade && (f.state === 'idle' || f.state === 'walk' || f.state === 'run') && f.fall < 0.05 && !f.reaches.some((r) => r.weight > 0.001)) ||
       (this.strikeAsMade && f.state === 'attack' && !f.swinging);
     this.plainGait = plain;
+    const baked = this.asBaked || !!f.down;
     if (INERTIAL) {
       this.inertia ??= new InertialBlend(this.boneList, this.hips ?? null);
       // (A baked move's layers go off and come on at once.)
-      if ((this.asBaked || plain) !== this.wasBaked) this.inertia.begin(0.16 * INERTIA_SECONDS);
-      this.wasBaked = this.asBaked || plain;
+      // (Out of a knock-down the layers come back over the same time as the recording gives way: the shortest join asked
+      // for in a frame is the one made, and 0.16 s here cut it to that.)
+      if ((baked || plain) !== this.wasBaked) this.inertia.begin((f.down ? FADE_IN[f.down.clip] : this.wasDown ? FADE_OUT.get_up : 0.16) * INERTIA_SECONDS);
+      this.wasBaked = baked || plain;
+      this.wasDown = !!f.down;
     }
     this.glb.root.updateMatrixWorld(true);
 
-    const thrown = f.state === 'dodge' || f.state === 'hit' || f.fall > 0.05;
+    const thrown = f.state === 'dodge' || f.state === 'hit' || f.fall > 0.05 || !!f.down;
     this.placeFeet(f, thrown ? 0 : 1);
-    if (this.asBaked || plain) {
+    if (baked || plain) {
       // A baked move's hands moved by what the game asks (ReachSpec.shift), the arm bent for it, the hand turned as the
       // move has it.
       for (const reach of f.reaches) {
@@ -1037,7 +1053,27 @@ export class HeroAnimator {
       this.lastYaw = f.yaw;
       this.lastVelocity.copy(f.velocity);
       this.lastPos.copy(f.position);
+      // (Knocked down with a tool in his hand, the fingers stay round it.)
+      if (f.down) this.shapeHands(f.dt);
       this.join(f.dt);
+      if (f.down) {
+        // And his arms out of him: sitting up, the recording has a forearm 6 cm inside this body's thigh. Over the
+        // join and not under it: from lying to getting up it is the join that takes the arm through his legs.
+        this.measureTorso();
+        this.touching.left = this.touching.right = this.seated.left = this.seated.right = 0;
+        this.firm.left.weight = this.firm.right.weight = 0;
+        this.landing.left = this.landing.right = null;
+        // (Given up again over the middle of getting up: on his feet it has nothing to do but hold the wrists in their
+        // range, and left out all at once at the end it dropped a hand 15 cm in a frame.)
+        const share = f.down.clip === 'knockdown' ? 1 : 1 - THREE.MathUtils.smoothstep(f.down.time01, 0.3, 0.7);
+        if (share > 0) {
+          for (const [hand, { limb }] of this.hands) [limb.root, limb.mid, limb.end].forEach((bone, i) => this.armAsMade[hand][i].copy(bone.quaternion));
+          if (this.keepClearOfBody) this.keepClear(f.dt, true);
+          this.handsOffGround(f);
+          for (const [hand, { limb }] of this.hands) [limb.root, limb.mid, limb.end].forEach((bone, i) => bone.quaternion.slerpQuaternions(this.armAsMade[hand][i], _q.copy(bone.quaternion), share));
+        }
+        this.glb.root.updateMatrixWorld(true);
+      }
       // (A move seen as made still takes a reach that must be exact: a strike's edge onto its target, strikeAim.ts.)
       let exact = false;
       for (const reach of f.reaches)
@@ -1111,6 +1147,7 @@ export class HeroAnimator {
     // the tool has already been through the head, so in a swing it comes in fast. (Not in a
     // roll: there it drove the blade further into the shield.)
     if (this.keepClearOfBody) this.keepClear(f.dt, f.state === 'attack' || f.swinging === true);
+    if (f.state === 'dodge') this.handsOffGround(f);
     this.shapeHands(f.dt);
 
     this.lastYaw = f.yaw;
@@ -1129,6 +1166,9 @@ export class HeroAnimator {
   }
 
   private wasBaked = false;
+  private wasDown = false;
+  /** Each arm's joints as the recording has them, while he is knocked down (see `update`). */
+  private readonly armAsMade: Record<Hand, THREE.Quaternion[]> = { left: [0, 1, 2].map(() => new THREE.Quaternion()), right: [0, 1, 2].map(() => new THREE.Quaternion()) };
   /** What is left of the last join, laid over the finished pose (JOINS). The last thing in a frame. */
   private join(dt: number): void {
     if (!this.inertia) return;
@@ -1153,14 +1193,14 @@ export class HeroAnimator {
     this.lean.x = smooth(this.lean.x, bank, 9, dt);
     this.lean.y = smooth(this.lean.y, pitch, 7, dt);
 
-    // If a recorded knockdown/down_idle clip exists, let the clip lay the hero down; otherwise
-    // fall back to tipping the root backward about the heels.
-    const hasKnockdownClip = this.clips.has('knockdown') || this.clips.has('down_idle');
-    const fallen = hasKnockdownClip ? 0 : THREE.MathUtils.smoothstep(f.fall, 0, 1) * -1.5;
+    // The recorded fall lays him down by itself (`down`); without it (its files not there) the whole of him is tipped
+    // over backward about his heels.
+    const tipped = f.down ? 0 : f.fall;
+    const fallen = THREE.MathUtils.smoothstep(tipped, 0, 1) * -1.5;
     _yawQ.setFromAxisAngle(UP, f.yaw);
     _leanQ.setFromEuler(_euler.set(this.lean.y + fallen, 0, this.lean.x));
     this.glb.root.position.copy(f.position);
-    if (!hasKnockdownClip) this.glb.root.position.y += 0.12 * THREE.MathUtils.smoothstep(f.fall, 0.5, 1);
+    this.glb.root.position.y += 0.12 * THREE.MathUtils.smoothstep(tipped, 0.5, 1);
     this.glb.root.quaternion.copy(_yawQ).multiply(_leanQ);
   }
 
@@ -1184,19 +1224,26 @@ export class HeroAnimator {
     // --- Actions first, to know how much of each half is left for movement ---
     let fullBody = 0;
     let upperOnly = 0;
-    const current = f.state === 'attack' || f.state === 'dodge' || f.state === 'hit' || f.state === 'block' ? clipNameForState(f.state, f.comboStep) : null;
+    const current = f.down
+      ? f.down.clip
+      : f.state === 'hit'
+        ? f.hitClip && this.clips.has(f.hitClip) ? f.hitClip : 'hit'
+        : f.state === 'attack' || f.state === 'dodge' || f.state === 'block' ? clipNameForState(f.state, f.comboStep) : null;
+    const through = f.down ? f.down.time01 : f.time01;
     for (const name of STATE_CLIPS) {
       const clip = this.clips.get(name);
       if (!clip) continue;
       const target = name === current ? 1 : 0;
       let w = this.stateWeight.get(name)!;
       if (INERTIAL) {
-        if (w !== target) this.inertia?.begin(FADE_SECONDS[name] * INERTIA_SECONDS);
+        if (w !== target) this.inertia?.begin((target ? FADE_IN[name] : FADE_OUT[name]) * INERTIA_SECONDS);
         w = target;
-      } else w = THREE.MathUtils.clamp(w + (Math.sign(target - w) * dt) / FADE_SECONDS[name], 0, 1);
+      } else w = THREE.MathUtils.clamp(w + (Math.sign(target - w) * dt) / (target ? FADE_IN[name] : FADE_OUT[name]), 0, 1);
       this.stateWeight.set(name, w);
+      // The same one begun again before it was over (a roll out of a roll, a blow on a blow): a join like any other.
+      if (INERTIAL && name === current && THREE.MathUtils.clamp(through, 0, 0.9999) * clip.duration < this.stateTime.get(name)! - 0.1 * clip.duration) this.inertia?.begin(FADE_IN[name] * INERTIA_SECONDS);
       // Each keeps its own clock so a swing that is fading out finishes where it was.
-      if (name === current) this.stateTime.set(name, THREE.MathUtils.clamp(f.time01, 0, 0.9999) * clip.duration);
+      if (name === current) this.stateTime.set(name, THREE.MathUtils.clamp(through, 0, 0.9999) * clip.duration);
       if (w <= 0) continue;
       const upperHalf = UPPER_ONLY_STATES.has(name);
       w = share(w);
@@ -2216,6 +2263,24 @@ export class HeroAnimator {
           }
         }
       }
+    }
+  }
+
+  /**
+   * On the ground himself (a roll, a fall), a hand kept out of his body went into the ground instead: pushed off his
+   * thighs in the tuck of a roll, 10 cm deep. It comes up as far as it must, its own turn kept.
+   */
+  private handsOffGround(f: AnimatorFrame): void {
+    for (const rig of this.hands.values()) {
+      const { end } = rig.limb;
+      const wrist = end.getWorldPosition(_a);
+      const tip = _b.copy(rig.fingers).transformDirection(end.matrixWorld).multiplyScalar(0.13);
+      const under = f.position.y + 0.025 - (wrist.y + Math.min(0, tip.y));
+      if (under <= 0) continue;
+      end.getWorldQuaternion(_q2);
+      wrist.y += under;
+      rig.limb.reach(wrist, 1);
+      setBoneWorldQuaternion(end, _q2);
     }
   }
 

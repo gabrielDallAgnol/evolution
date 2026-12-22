@@ -4,7 +4,7 @@
 // speed the hand reaches, how long it is above half its top speed, how still it is at the top of the wind-up and after
 // the blow.
 //   npm run play -- "?fair" run=scripts/runs/strike-speed.js        (&h=0.5 for another height)
-const THREE = await import('/node_modules/.vite/deps/three.js');
+const THREE = await import('/scripts/runs/three.js');
 const { PLACEHOLDER_TOOLS } = await import('/src/game/hero/equipment.ts');
 const { CUT_EDGE } = await import('/src/game/hero/chop.ts');
 const q = new URLSearchParams(location.search);

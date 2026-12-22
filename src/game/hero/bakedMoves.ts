@@ -45,6 +45,9 @@ export const GAME_MOVES: Record<string, string> = {
   attack3: 'combat strike 3',
   roll: 'combat roll',
   hit: 'combat hit',
+  // (A blow from the side: which one plays is chosen as the blow lands, game.ts `takeBlow`.)
+  hit_left: 'hit from the left',
+  hit_right: 'hit from the right',
   block: 'combat block',
 };
 
@@ -106,6 +109,28 @@ export function logContact(move: BakedMove, prop = 'log'): number | null {
   const lifting = !off(rows[0]);
   const at = lifting ? rows.findIndex(off) : rows.findIndex((r) => !off(r));
   return at < 0 ? null : at / (rows.length - 1);
+}
+
+/**
+ * Parts of longer moves the game plays: seconds from and to. `still`: the hips kept over his feet's place, and the way
+ * they went given back (`path`) for the game to move his body by, so that a wall stops him and he gets up where he fell.
+ *
+ * Knocked down, he falls and gets up by two recordings (docs/hero-moves.md, "Knocked down and getting up"): the fall from
+ * its blow to flat on his back, and the rise from the moment he starts to curl up to when he has his feet. The rest of
+ * them (4.97 and 8.37 s whole) is standing, lying and standing.
+ */
+export const MOVE_CUTS: Record<string, { move: string; from: number; to: number; still?: boolean }> = {
+  knockdown: { move: 'knocked out onto his back', from: 1.1, to: 2.7, still: true },
+  get_up: { move: 'get up from his back', from: 4.3, to: 5.9, still: true },
+};
+
+/** A part of a move (MOVE_CUTS), and where its hips went over the ground from their first place: [to his left, ahead] by frame. */
+export function cutMove(move: BakedMove, cut: { from: number; to: number; still?: boolean }): { move: BakedMove; path: Array<[number, number]> } {
+  const frames = move.frames.slice(Math.round(cut.from * move.fps), Math.round(cut.to * move.fps) + 1).map((row) => [...row]);
+  const [x, z] = [frames[0][0], frames[0][2]];
+  const path = frames.map((row): [number, number] => [row[0] - x, row[2] - z]);
+  if (cut.still) for (const row of frames) row[0] = row[2] = 0;
+  return { move: { ...move, frames, loop: false, duration: (frames.length - 1) / move.fps }, path };
 }
 
 /** Through the game's own asset fetch, so that the checks wait for it as for any model (repeatable.ts). */

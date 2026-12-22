@@ -414,3 +414,41 @@ converter but is used by nothing: bringing a trailing foot half way in with the 
 way that read as broken in play, which no number here caught (the knees' bend stayed between 6 and 90 degrees). A
 lunge's back leg is better left as recorded. As they are now: the back foot rides on its toes on the ground, the
 knees bend 6 to 90 degrees, a foot that would be 8 and 14 cm under is raised and nothing is under the ground.
+
+## The blow: what is held, what gives, and leaving it (22 December 2026)
+
+Measured in play with no pictures, before and after (`scripts/runs/strike-exit.js`, `strike-fists.js`; the axe's own stroke,
+not the tried strikes, which are not in every checkout).
+
+- **The end of a stroke jumped.** The game went on posing the stroke for the frame after the strike had ended, with the
+  strike's clock already back at nought: the edge went 55 to 99 cm in a frame, and a foot 59 cm, away and back. It is let go of
+  (`Chop.end`) in the frame the strike ends, and quickly when he rolls or is struck. No jolt is now left at the end of
+  a strike; the worst of three in a row at a slime was 117 cm and is about 39, inside the dash or the blow itself.
+  Letting go *quickly* for the dash to the next strike was tried and was worse (37 to 45 cm at the dash).
+- **The freeze held the wrong pose.** It began in the frame of the blow, before that frame was drawn, so what was held was
+  the frame before: the edge 18 to 33 cm short of what it had hit. It begins a frame later now, once the blow has been
+  drawn. What that uncovered: the last frame of a freeze was drawn with his lean and twist added a second time (the head 18 cm
+  down and ahead for one frame); that frame is held too now.
+- **0.05, 0.05 and 0.09 s** for the three strikes, and the animal gives before it is held (docs/animal-combat.md).
+- **The top of the wind-up.** The hips and chest set off 0.03 and 0.02 s before the stroke changes over from drawing back to
+  coming down, and so jumped to where they would have been. They set off with it now. Over that moment, three chops at a tree and
+  three strokes at a slime: the edge's worst jolt went from 12 to 36 cm to 3 to 16, the hand's from 8 to 25 to 3 to 20. The stress
+  run lands 11 or 12 of 31 as against 13 before: most targets moved by under 1 cm, and those near the 2 cm line fall on
+  one side of it or the other.
+- **The recorded strikes 1 and 3 at nothing** are shown on a bent clock (`strikeShown`, game.ts): 0.75u + 0.25u⁴ up to the
+  blow and eased out after it. The strike's length and the moment of its blow are as they were. The edge passes the
+  blow at 11 m/s, where it was 7 to 8 and level for a dozen frames; the top is quieter. It costs a little at the very start
+  (a jolt of 5 cm became 8 to 10, in the edge only). The second strike is quickest before its blow and is left alone.
+
+### His fists at an animal
+
+The recorded blows are at a man's chest. At a slime the hand went by 69 to 83 cm from the middle of its top and 39 to
+48 cm over it. He now goes down (0.32, and 0.42 for the third: no further than with the axe), leans, and the fist is brought
+to the point: 26 to 33 cm from the middle, which is its near side. Three things got wrong first: brought there by an even
+ease, the fist arrived four frames early and stood still when it struck, so its weight now gathers to the blow (power 1.8);
+a firm reach snatched it 61 cm in a frame in the third blow (now 32); and the full lean on the third, which is recorded
+leaning, bent his back level (now 0.2). A longer step was not tried: the step already slides his feet. Looked at in one still of each
+blow from the side.
+
+`strike-size`, `strike-dash`, `strike-speed`, `strike-legs`, `strike-aim` and `strike-feet` asked for a file of Vite's that
+is not there under `npm run play`; they take three.js from `scripts/runs/three.js` now.

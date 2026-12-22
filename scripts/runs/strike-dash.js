@@ -4,7 +4,7 @@
 // should be the same from everywhere), what the arm had left to make up, how far the wrist was left short, and how
 // far the edge is from the point aimed at when the blow lands. A picture of each at the blow from his side.
 //   npm run play -- "?fair" run=scripts/runs/strike-dash.js size=300x300
-const THREE = await import('/node_modules/.vite/deps/three.js');
+const THREE = await import('/scripts/runs/three.js');
 const { PLACEHOLDER_TOOLS } = await import('/src/game/hero/equipment.ts');
 const { CONTACT, CUT_EDGE } = await import('/src/game/hero/chop.ts');
 const key = (code, down) => window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code }));

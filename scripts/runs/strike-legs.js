@@ -3,7 +3,7 @@
 // come. Also how many frames after a tap to move the strike gives way. Cases: a strike at nothing whole; one left by
 // a tap of W a third of the way in; the same two at a slime (the aimed stroke); and three strikes in a row at a slime.
 //   npm run play -- "?fair" run=scripts/runs/strike-legs.js
-const THREE = await import('/node_modules/.vite/deps/three.js');
+const THREE = await import('/scripts/runs/three.js');
 const { PLACEHOLDER_TOOLS } = await import('/src/game/hero/equipment.ts');
 const key = (code, down) => window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code }));
 const tap = (code) => { key(code, true); go(1 / 60); key(code, false); };
