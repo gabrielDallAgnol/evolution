@@ -638,3 +638,58 @@ would begin a move nobody asked for, and is the owner's to decide.
 A trap in the checks: `check:uses` leaves some logs in every version (a palm 5.2 to 6.4 cm from its end: 48 of 65 taken before,
 50 of 65 now, animals held still), and its slime hops about on the game's own chance, so two versions can only be set
 beside each other with the animals stilled (then 24 of 24 slimes in both).
+
+## Standing: ready, hurt, and with nothing to do (22 December 2026)
+
+A boar scraping the ground at him, 15 health left, or five minutes at the yard's gate: he stood the same way in all three,
+and with an angry animal at his side he looked at whatever moved, or where the camera looked. Three small parts, each its
+own file, each off by one constant (`?bearing=0` turns off the first two, to compare):
+
+- **What he watches** (`src/game/hero/attention.ts`): an angry animal (`mood` angry, within 8 m, let go at 10; another takes
+  over only when 1.2 m nearer) before anything else, with the whole turn of the head; then what he has just struck, for
+  1.8 s; then what was there before (a thing in reach, something alive and moving), and, going by, a glance of 0.8 to 1.4 s
+  at a thing or an animal 1.4 to 6 m off and 11 to 63° round, the same one not again for 25 s.
+- **How he bears himself** (`src/game/hero/bearing.ts`). **Ready**: his standing goes 42% of the way to "axe ready" below the waist
+  and 60% above it with the axe (all of that recording is a deep lunge, and he stands upright). Bare hands take 30%
+  of it above the waist, and both fists come up by two resting reaches in the torso's space. He turns to face the animal,
+  4 radians a second, stepping round. On in 0.4 s (83%), off in about 1.5 after a wait of 1.2. **Hurt**: from 55% of his health down
+  to 15%, up to 0.05 of crouch and 4° of bend, and the breath deeper by 1.1 and slower by a quarter (`bodyLife.ts`).
+- **With nothing to do** (`src/game/hero/restless.ts`): after 20 to 35 s with nothing pressed, "stretch" or "look at his hand", by turns,
+  then every 35 to 70 s. Not with anything in his hands, in water, hurt, with an animal within 5 m, in a book or the reader,
+  in the checks, or in scripted play unless `&restless` asks. Any press ends it in that frame (`HeroAnimator.giveUp`), the body
+  coming down by inertia over 0.35 s while the legs already go.
+
+`npm run play -- "?fair&blind&restless" run=scripts/runs/bearing.js size=160x100` (1.5 minutes; `&pics` with `size=360x480` for the
+sheet of poses), 8 moments of each. The kink at the join (cm, the usual and the most) and the frames from press to answer:
+
+| | fists, no animal | fists, ready | axe, no animal | axe, ready |
+|---|---|---|---|---|
+| strike | 4.8, 4.8; 1 | 4.8, 4.8; 1 | 1.1, 1.2; 1 | 1.2, 1.2; 1 |
+| roll | 9.6, 9.8; 1 | 9.2, 9.5; 1 | 9.7, 9.7; 1 | 10.8, 11.0; 1 |
+| walk | 4.7, 5.9; 2 | 5.6, 5.9; 2 | 4.6, 4.6; 2 | 3.4, 3.5; 2 |
+| run | 5.1, 5.1; 1 | 5.2, 5.2; 1 | 5.1, 5.1; 1 | 5.0, 5.0; 1 |
+
+Making ready 1.3 to 1.6 usual, 2.3 most; letting it go 1.3 to 1.4, 2.4 most; no hand in the body. Badly hurt, a strike and a walk
+as when whole. Out of an act of his own: to a walk 4.9 to 5.0 (5.3 most), to a roll 8.8 to 8.9 (10.9), to a strike 6.3 (6.4: from
+standing it is 4.8, and here an arm may be over his head); the answer as quick as from standing. A strike with the axe and back to the
+ready stance is 2.9 (3.1) for 2.3 back to plain standing.
+
+`npm run play -- "?fair&blind" run=scripts/runs/attention.js size=160x100`, with the animals' own minds: each struck once from six sides.
+Before, his face came onto the boar in 3 of 6 and stayed on it 43 to 100% of the time; onto the slime in 4 of 6. Now in all
+twelve, in 0.02 to 0.15 s but for one of 0.88 (from furthest round), and then 89 to 100%. The head's top speed is 282° a second, as for a
+thing in use (276, body-life.js); 137 for a glance going by (83 before, when there were none). Ready by the same share each tenth of a
+second at 30, 60 and 120 frames.
+
+Worth knowing:
+
+- **What he faces is what he strikes.** Turned to an angry slime by himself, a press that before struck the air behind him
+  now finds the slime, and with it the short dash there is to any animal (strike-input.js, "axe at nothing": begun after 0.15 s
+  for 0.03; with the turn held off, 0.03 again). So too a roll with no way held goes the way he now faces. `TURN.speed` 0 in
+  `bearing.ts` leaves him as he stood.
+- His hands were first held open, high and close together, with fingers up: a man warding off a bee. Closed, further apart and
+  at the chest they read as a guard. No number showed it; the pictures did.
+- An animal once looked at was watched by a clock of 1/60 s a frame: twice as long at 30 frames a second. It goes by time now.
+- **A hand to his side when hurt** was left out: he can be walking off again at any moment, and it would want a pose made for it.
+- **Blocking** is not in play. `canBlock` is only true in the `combat` stance, that is with the sword, which he does not have, and
+  a blow is taken in full whether he blocks or not (`takeBlow` does not ask). "axe block" and "axe block hit" are baked and waiting;
+  whether he may block with an axe or bare hands, and what that takes off a blow, is a rule of the game for the owner to set.

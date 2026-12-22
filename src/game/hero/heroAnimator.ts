@@ -354,6 +354,10 @@ export interface AnimatorFrame {
   swinging?: boolean;
   /** How hard he is breathing from what he has just done, 0 rested .. 1 winded. */
   exertion?: number;
+  /** How badly hurt, 0..1: the breath is slower and deeper for it. */
+  hurt?: number;
+  /** How much of his standing is the clip `ready` (bearing.ts), above and below the waist, 0..1. */
+  ready?: { upper: number; lower: number };
   /** Optional procedural working-tool hold posture when no `hold_<tool>` clip exists yet. */
   holdStyle?: HoldStyle;
   /** Called right when a foot plants during walk/run, with the planted foot's world position and 0..1 speed. */
@@ -1037,6 +1041,16 @@ export class HeroAnimator {
     if (this.performance) this.performance.until = share ?? undefined;
   }
 
+  /** Break off the clip being performed, now: the body comes to what he does next over this long, by inertia. */
+  giveUp(seconds: number): void {
+    if (!this.performance) return;
+    this.performance = null;
+    this.inertia?.begin(seconds * INERTIA_SECONDS);
+    this.givenUp = seconds;
+  }
+  /** Seconds the join out of a move broken off is to take, until it is made (0 for none). */
+  private givenUp = 0;
+
   /** A clip by name, as added. */
   clipNamed(name: string): THREE.AnimationClip | null {
     const half = this.clips.get(name);
@@ -1159,7 +1173,8 @@ export class HeroAnimator {
       // (A baked move's layers go off and come on at once.)
       // (Out of a knock-down the layers come back over the same time as the recording gives way: the shortest join asked
       // for in a frame is the one made, and 0.16 s here cut it to that.)
-      if ((baked || plain) !== this.wasBaked) this.inertia.begin((f.down ? FADE_IN[f.down.clip] : this.wasDown ? FADE_OUT.get_up : 0.16) * INERTIA_SECONDS);
+      if ((baked || plain) !== this.wasBaked) this.inertia.begin((f.down ? FADE_IN[f.down.clip] : this.wasDown ? FADE_OUT.get_up : this.givenUp || 0.16) * INERTIA_SECONDS);
+      this.givenUp = 0;
       this.wasBaked = baked || plain;
       this.wasDown = !!f.down;
     }
@@ -1275,6 +1290,7 @@ export class HeroAnimator {
     this.breathe.yaw = f.yaw;
     this.breathe.velocity = f.velocity;
     this.breathe.exertion = f.exertion ?? 0;
+    this.breathe.hurt = f.hurt ?? 0;
     this.breathe.steady = !thrown && f.state !== 'attack';
     this.breathe.swinging = f.swinging === true;
     this.breathe.loaded.left = this.riders.has('left');
@@ -1362,7 +1378,7 @@ export class HeroAnimator {
   /** Each arm's joints as the recording has them, while he is knocked down (see `update`). */
   private readonly armAsMade: Record<Hand, THREE.Quaternion[]> = { left: [0, 1, 2].map(() => new THREE.Quaternion()), right: [0, 1, 2].map(() => new THREE.Quaternion()) };
   /** What `life` is told each frame. */
-  private breathe = { dt: 0, yaw: 0, velocity: new THREE.Vector3(), exertion: 0, steady: true, swinging: false, loaded: { left: false, right: false } };
+  private breathe = { dt: 0, yaw: 0, velocity: new THREE.Vector3(), exertion: 0, hurt: 0, steady: true, swinging: false, loaded: { left: false, right: false } };
   /** What is left of the last join, laid over the finished pose (JOINS). The last thing in a frame. */
   private join(dt: number): void {
     if (!this.inertia) return;
@@ -1606,7 +1622,14 @@ export class HeroAnimator {
         const time = phase === null ? this.idleClock % clip.duration : phase * clip.duration;
         add(name, weight * share * upperMove, weight * share * lowerMove, time);
       };
-      part(set.idle, idleW, null);
+      // (Near an angry animal, part of his standing is the ready stance.)
+      const ready = f.ready && (f.ready.upper > 0.001 || f.ready.lower > 0.001) ? this.clips.get('ready') : null;
+      if (ready && idleW > 0) {
+        const { upper, lower } = f.ready!;
+        const idle = this.clips.get(set.idle);
+        if (idle) add(set.idle, idleW * share * upperMove * (1 - upper), idleW * share * lowerMove * (1 - lower), this.idleClock % idle.duration);
+        add('ready', idleW * share * upperMove * upper, idleW * share * lowerMove * lower, this.loopClock % ready.duration);
+      } else part(set.idle, idleW, null);
       part(set.walk, (1 - idleW) * (1 - t), this.stride);
       part(set.run, (1 - idleW) * t, this.stride);
     };
@@ -1643,7 +1666,8 @@ export class HeroAnimator {
     const arm = this.bones.get('RightArm');
     const fore = this.bones.get('RightForeArm');
     if (!arm || !fore) return;
-    const w = this.holdStyleWeight * (1 - 0.45 * THREE.MathUtils.clamp(this.speed / Math.max(this.set.runSpeed, 0.1), 0, 1));
+    // (The ready stance has its own way with a tool.)
+    const w = this.holdStyleWeight * (1 - (f.ready?.upper ?? 0)) * (1 - 0.45 * THREE.MathUtils.clamp(this.speed / Math.max(this.set.runSpeed, 0.1), 0, 1));
     // Distinct carrying posture per working tool: heavier pick/axe ride slightly bent & out, hammer ready at side.
     const armOut = f.holdStyle === 'pick' ? 0.16 : f.holdStyle === 'axe' ? 0.14 : 0.09;
     const elbowBend = f.holdStyle === 'pick' ? -0.32 : f.holdStyle === 'axe' ? -0.24 : -0.18;

@@ -30,6 +30,9 @@ import { allLoaded, fixChance, seedOf } from './repeatable';
 import { startLook } from './labs/look';
 import { HeroAnimator, setClipSpeed, type Hand, type HandPoseName, type HoldStyle, type ReachSpec } from './hero/heroAnimator';
 import { ownChance } from './hero/bodyLife';
+import { Attention } from './hero/attention';
+import { Bearing } from './hero/bearing';
+import { Restless } from './hero/restless';
 import { beat, reportMiss, setReportState } from './errorReport';
 import { refitSkeleton } from './hero/bodySkeleton';
 import { BODY_GAIT, GAIT_SPEED, loadBodyClips } from './hero/gaitClips';
@@ -1544,6 +1547,36 @@ export function startGame(options: { awake?: boolean } = {}): void {
     }
   };
 
+  // ----- What he does and how he stands by himself (hero/attention.ts, bearing.ts, restless.ts) -----
+  const attention = new Attention();
+  const bearing = new Bearing();
+  const restless = new Restless();
+  /** Not in scripted play (`?still`, `?blind`), whose numbers count on him standing: `&restless` asks for it. */
+  const RESTS = !alone && (!['still', 'blind', 'stress'].some((k) => query.has(k)) || query.has('restless'));
+  /** The act of his own that is on, and how long it takes to give it up (s). */
+  let ownAct = false;
+  const GIVE_UP = 0.35;
+  const restlessNow = (dt: number, frame: InputFrame) => {
+    if (!RESTS || !animator) return;
+    const pressed = frame.moveX !== 0 || frame.moveZ !== 0 || frame.attackPressed || frame.attackHeld || frame.rollPressed || frame.usePressed || frame.toolPressed || frame.blockHeld || frame.keysPressed.size > 0;
+    let free =
+      screen === 'playing' && frame !== noInput && !pressed && controller.state === 'idle' && !task && !seatState && !trying && !toolSwitch && !carried && !carriedSlime && !equipment?.held &&
+      downTime < 0 && !attention.eyesOn && body.vx * body.vx + body.vz * body.vz < 0.01 && health >= HEALTH && depthAt(body.x, body.z) < 0.02 && !house.builds.aiming;
+    if (free)
+      for (const { herd } of herds)
+        for (const one of herd.list) if (one.object.visible && one.body.radius > 0.12 && Math.hypot(one.body.x - body.x, one.body.z - body.z) < 5) free = false;
+    if (ownAct) {
+      if (animator.performing === null) ownAct = false;
+      else if (!free) {
+        animator.giveUp(GIVE_UP);
+        ownAct = false;
+      }
+      return;
+    }
+    const act = restless.update(dt, free);
+    if (act) ownAct = animator.perform(`try:${act}`, { fadeOut: 0.4 });
+  };
+
   /** The baked log moves themselves, by the clip's name: where the log is in them, frame by frame. */
   const bakedLogMoves = new Map<string, BakedMove>();
   /** Where a baked log move has the log at a time, from his feet: left (+x), up, ahead (+z), as `load.at` is kept. */
@@ -2374,8 +2407,8 @@ export function startGame(options: { awake?: boolean } = {}): void {
    */
   let watched: { one: Critter; until: number } | null = null;
   let watchClock = 0;
-  const animalInView = (): Critter | null => {
-    watchClock += 1 / 60;
+  const animalInView = (dt: number): Critter | null => {
+    watchClock += dt;
     let best: Critter | null = null;
     let bestScore = Infinity;
     for (const { herd } of herds) {
@@ -3226,10 +3259,11 @@ export function startGame(options: { awake?: boolean } = {}): void {
       }
     }
     updateTry(dt);
+    restlessNow(dt, frame);
     // While a baked move plays, its arms are as the pose lab left them, clear of his body and of what he holds: the
     // animator's own clearing of the arms moved them, and a forearm went into the log (scripts/runs/log-contact.js).
     const seatBaked = !!(seatState && (seatState.phase === 'sit' || seatState.phase === 'held' || seatState.phase === 'stand'));
-    const bakedPlaying = !!(trying || seatBaked || (task?.clip && bakedContact.has(task.clip) && task.phase === 'act'));
+    const bakedPlaying = !!(trying || ownAct || seatBaked || (task?.clip && bakedContact.has(task.clip) && task.phase === 'act'));
     if (animator && !NO_CLEAR) animator.keepClearOfBody = !bakedPlaying;
     if (animator) animator.asBaked = bakedPlaying && (animator.performing !== null || !!trying?.held || seatState?.phase === 'held');
     if (carried?.object && !task?.from) {
@@ -3687,6 +3721,7 @@ export function startGame(options: { awake?: boolean } = {}): void {
         const hit = soft ? null : wood.find(body.x, body.z, facing, tool);
         if (hit) landBlow(hit);
         if (soft) {
+          attention.struck(soft.one);
           soft.herd.strike(soft.one, facing, tool ? 1.25 : 0.9);
           soft.cry();
           // It gives under the blow before everything stops, and is held squashed: moved on once here and once by its
@@ -3823,6 +3858,15 @@ export function startGame(options: { awake?: boolean } = {}): void {
       else controller.setState('idle', false, 0.14);
     }
 
+    // Standing ready, he turns to have the angry animal before him. (A way pushed says otherwise at once.)
+    if (attention.threat && !moving && controller.state === 'idle' && !using && !toolSwitch && !trying) {
+      const { x, z } = attention.threat.body;
+      const at = Math.atan2(facing.x, facing.y);
+      const off = Math.atan2(x - body.x, z - body.z) - at;
+      const turn = bearing.turn(Math.atan2(Math.sin(off), Math.cos(off)), dt);
+      if (turn !== 0) facing.set(Math.sin(at + turn), Math.cos(at + turn));
+    }
+
     // ----- Facing: each stance turns at its own rate -----
     if (rules.turnRate > 0) {
       const off = Math.atan2(facing.x, facing.y) - heroYaw;
@@ -3854,6 +3898,8 @@ export function startGame(options: { awake?: boolean } = {}): void {
     if (!held && controller.state === 'attack') {
       right = 'fist';
       left = 'fist';
+    } else if (!held && bearing.handsUp && !task) {
+      right = left = 'fist';
     } else if (carried) {
       // Under what is carried, fingers curling up round it; a log carried by its ends, flat on them.
       const flat = isLog(carried);
@@ -3938,14 +3984,22 @@ export function startGame(options: { awake?: boolean } = {}): void {
     lookTarget.copy(view.focus).addScaledVector(view.dir, -9);
     stood = speed < 0.2 && controller.state === 'idle' && !toolSwitch ? stood + dt : 0;
     if (stood === 0) glance = { until: 0, next: 4, yaw: 0, pitch: 0 };
+    // An angry animal before anything, and what he has just struck; going by, a glance at a thing of interest.
+    const watch = attention.eyesOn;
+    if (watch) {
+      lookTarget.copy(watch.object.position).y += watch.body.height * 0.6 + watch.air;
+      return;
+    }
     const near = speed < 2.5 && !carried ? nearestUsable() : null;
     const thing = near?.kind === 'water' ? null : near; // (it is not stared at all along the bank)
-    const animal = thing ? null : animalInView();
+    const animal = thing ? null : animalInView(dt);
     if (thing && Math.hypot(thing.x - body.x, thing.z - body.z) > 0.3) {
       lookTarget.set(thing.x, body.y + thing.height, thing.z);
     } else if (animal) {
       // Something alive moving close by draws the eye, and holds it a moment after.
       lookTarget.copy(animal.object.position).y += 0.25 + animal.air;
+    } else if (attention.passing) {
+      lookTarget.set(attention.passing.x, attention.passing.y, attention.passing.z);
     } else if (stood > glance.next) {
       glance = { until: stood + 1.4 + glanceChance() * 1.6, next: stood + 4.5 + glanceChance() * 4, yaw: (glanceChance() < 0.5 ? -1 : 1) * (0.5 + glanceChance() * 0.8), pitch: glanceChance() * 0.5 - 0.12 };
     }
@@ -3956,6 +4010,7 @@ export function startGame(options: { awake?: boolean } = {}): void {
     }
   };
 
+  const _bears = { dt: 0, free: true, armed: false, speed: 0, threat: null as { x: number; z: number } | null, health: 1 };
   /** How far under the trees the hero is, 0..1, and the light put back into them there so they stay easy to see. */
   let shade = 0;
   let shadeWanted = 0;
@@ -4057,7 +4112,11 @@ export function startGame(options: { awake?: boolean } = {}): void {
     // head left bowed to the water had the hand meet the forehead, which read as a hand to the brow.
     else if (task?.action === 'drink' && task.phase === 'act') lookTarget.copy(task.point).lerp(_ahead.set(body.x + facing.x * 3, body.y + 0.9, body.z + facing.y * 3), drinkUp);
     else if (task) lookTarget.copy(task.point);
-    else lookAround(dt, speed);
+    else {
+      attention.update(dt, body, facing, herds, level.usables);
+      lookAround(dt, speed);
+    }
+    if (task) attention.threat = null;
     eyelids.update(dt, Math.atan2(lookTarget.x - body.x, lookTarget.z - body.z), controller.state === 'hit' ? controller.time : -1, downTime >= 0 && downTime < DOWN.fall + DOWN.lie);
     // 0 upright .. 1 flat, through the fall, the lie and the get-up.
     const fall =
@@ -4080,6 +4139,19 @@ export function startGame(options: { awake?: boolean } = {}): void {
       const heave = animator.life.breath;
       leanForward += heaving * breath * (0.07 - 0.035 * heave);
       crouch += heaving * breath * (0.06 + 0.03 * heave);
+    }
+    // Ready near an angry animal; bent and breathing deep when badly hurt (bearing.ts).
+    {
+      const free = (controller.state === 'idle' || controller.state === 'walk' || controller.state === 'run') && !task && !seatState && !trying && !ownAct && !toolSwitch && !carried && !carriedSlime && !chop?.active && downTime < 0 && depthAt(body.x, body.z) < 0.3;
+      _bears.dt = dt;
+      _bears.free = free;
+      _bears.armed = held !== null;
+      _bears.speed = speed;
+      _bears.threat = attention.threat ? attention.threat.body : null;
+      _bears.health = health / HEALTH;
+      bearing.update(_bears, reaches);
+      crouch += bearing.crouch;
+      leanForward += bearing.lean;
     }
     // Swinging the axe takes over the arms, the chest, the hips and the feet.
     // (Let go of in the same frame as the strike ends: its clock is back at nought by now, and the stroke still held
@@ -4129,7 +4201,7 @@ export function startGame(options: { awake?: boolean } = {}): void {
       // (A recorded clip that moves the whole body moves the head too: turned to look on top of it, the head bowed
       // twice as far, and in a lift the arms came down against it, 18 cm inside its hair.)
       lookAt: screen === 'title' || downTime >= 0 || (task?.clip && task.phase === 'act') ? null : lookTarget,
-      lookFocused: task !== null || (stroke !== null && swing?.at != null),
+      lookFocused: task !== null || attention.eyesOn !== null || (stroke !== null && swing?.at != null),
       reaches,
       crouch: tryPosture?.crouch ?? crouch,
       leanForward: tryPosture?.lean ?? leanForward,
@@ -4141,6 +4213,8 @@ export function startGame(options: { awake?: boolean } = {}): void {
       hitClip,
       down: downTime >= 0 && DOWN === RECORDED ? downPose : null,
       exertion: breath,
+      hurt: bearing.hurt,
+      ready: bearing,
       holdStyle,
       onFootstep: onHeroFootstep,
     });
@@ -4515,6 +4589,12 @@ export function startGame(options: { awake?: boolean } = {}): void {
     },
     get carried() {
       return carried;
+    },
+    /** What he watches and how he bears himself (hero/attention.ts, bearing.ts), and the act of his own that is on. */
+    attention,
+    bearing,
+    get ownAct() {
+      return ownAct;
     },
     get stance() {
       return stance;

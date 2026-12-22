@@ -33,6 +33,8 @@ export const GAME_MOVES: Record<string, string> = {
   // (His idle stood up straighter, scripts/motion/upright-idle.mjs: the owner's choice of 20 December 2026 over the idle as
   // baked, which stood with the knees and elbows bent and the head forward. `?stand=idle` gives the old one back.)
   stand: 'idle upright',
+  // (Mixed into his standing near an angry animal: bearing.ts.)
+  ready: 'axe ready',
   lift: 'pick up the log',
   put_down: 'put the log down',
   lift_slime: 'pick up the slime',

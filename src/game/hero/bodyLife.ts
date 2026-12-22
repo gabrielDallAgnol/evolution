@@ -22,6 +22,8 @@ const DEG = Math.PI / 180;
 const RATE = { rest: 0.27, winded: 0.4 };
 /** How much deeper than at rest when winded. */
 const DEEPER = 1.7;
+/** Badly hurt: this much deeper again than at rest, and slower by this share. */
+const HURT = { deeper: 1.1, slower: 0.25 };
 /** The most a body's speed is taken to change, in m/s²: a roll or being put somewhere else is not a push. */
 const HARDEST_PUSH = 25;
 /** A change of speed in one frame past this (m/s) is no movement of his at all. */
@@ -71,6 +73,8 @@ export interface LifeFrame {
   velocity: THREE.Vector3;
   /** 0 rested .. 1 winded. */
   exertion: number;
+  /** 0 whole .. 1 badly hurt. */
+  hurt?: number;
   /** He stands, walks, runs or guards, and nothing else has the body. */
   steady: boolean;
   /** Something is being swung by reaches: this gives way over a few frames (there is no join to take it up). */
@@ -117,7 +121,7 @@ export class BodyLife {
   update(f: LifeFrame): void {
     const { dt } = f;
     if (dt <= 0) return;
-    const p = (this.phase = (this.phase + dt * 2 * Math.PI * (RATE.rest + RATE.winded * f.exertion)) % (2 * Math.PI));
+    const p = (this.phase = (this.phase + dt * 2 * Math.PI * (RATE.rest + RATE.winded * f.exertion) * (1 - HURT.slower * (f.hurt ?? 0))) % (2 * Math.PI));
     // (In a little quicker than out.)
     const breath = (this.breath = Math.sin(p + 0.4 * Math.sin(p)));
     const late = Math.sin(p - 0.5 + 0.4 * Math.sin(p - 0.5));
@@ -155,7 +159,7 @@ export class BodyLife {
     const h = this.head.x * w;
     const a = this.arms.x * w;
     // (Walking and running breathe under the stride.)
-    const deep = DEG * w * (1 + DEEPER * f.exertion) * (1 - 0.7 * Math.min(1, f.velocity.length() / 1.5));
+    const deep = DEG * w * (1 + DEEPER * f.exertion + HURT.deeper * (f.hurt ?? 0)) * (1 - 0.7 * Math.min(1, f.velocity.length() / 1.5));
     const b = breath * deep;
     const l = late * deep;
     this.turn('Spine1', 0.45 * c - 1.0 * b, 0);
