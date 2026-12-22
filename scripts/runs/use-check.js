@@ -11,14 +11,15 @@ const warns = [];
 const warn = console.warn;
 console.warn = (...a) => { warns.push(a.join(' ')); warn(...a); };
 const key = (code, down) => window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code, key: { KeyE: 'e', KeyW: 'w', ShiftLeft: 'Shift' }[code] }));
-const frame = () => g.step(0.016 + rand() * 0.034);
+// ("?blind": nothing drawn, for a machine with no graphics chip.)
+const frame = () => g.step(0.016 + rand() * 0.034, !q.has('blind'));
 let hips = null;
 g.heroModel.traverse((o) => { if (!hips && o.isBone && /Hips$/.test(o.name)) hips = o; });
 const at = () => hips.getWorldPosition(g.camera.position.clone());
 const report = {};
 for (const use of g.bakedUses) {
   const action = `${use.action} ${use.prop}`;
-  for (let i = 0; i < 300 && !g.useThings(use.prop).length; i++) g.step(1 / 30); // (a slime comes in its own time)
+  for (let i = 0; i < 300 && !g.useThings(use.prop).length; i++) g.step(1 / 30, !q.has('blind')); // (a slime comes in its own time)
   const thing = g.useThings(use.prop)[0];
   if (!thing) { report[action] = `no ${use.prop} here (the log is in "?trials"; a young slime lives by the house)`; continue; }
   const home = { x: thing.x, z: thing.z };

@@ -317,8 +317,8 @@ to a new pose, and walking or running with the log the arms moved too much.
   while carrying). `check=verify:lifting a log,carrying a log,running with a log,putting the log down`: 0 of 4 wrong
   (before, the lift had a forearm 2.4 cm in a thigh and a hand jumping 6.3 cm). The baked-uses check on hero_base:
   16 of 16 taken.
-- Still: once up he stands holding it with nothing moving at all, not even breathing, until he moves. A carrying rest
-  that breathes would end that.
+- Still, at the time: once up he stood holding it with nothing moving above the waist, not even breathing. Since 22
+  December he breathes under it, looks round, and the log goes with his sway ("Breath and weight", below).
 
 ## The new body's other moves, a night's round (18 December 2026)
 
@@ -519,3 +519,70 @@ ground) is kept until he can, and is then done once. The last press wins. Four p
 A second press of the roll within 0.28 s is the same tap (0.12 at first: a real double tap is 0.15 to 0.25 s, and gave two rolls). A strike pressed on the ground is not kept: he would get up swinging
 at nothing two seconds later; it takes back a roll asked for. A tool, a use and the shield are kept through a roll and a stagger too.
 What was asked for is forgotten when a screen opens. A tap to move during a strike takes back a strike that was asked for, as before.
+
+## Breath and weight (22 December 2026)
+
+Standing, his chest turned by a degree and his shoulders by 0.1: carved. Letting go of the key, body, head and hands all
+came to rest on the same frame. Eight seconds of running left no mark on him. What a body does by itself is now laid over
+standing, walking and running in one place, `src/game/hero/bodyLife.ts`, after the arms are hung and before any reach, so a
+hand that holds something is put back on it.
+
+- **Breath**: chest, shoulders, neck and head, the last two a little late; given back at the upper arms, or a rising
+  shoulder swings both hands 3 cm out.
+- **Weight**: chest, head and arms each on a damped spring pushed by the body's changes of speed. It is solved, not
+  stepped: at 30, 60 and 120 frames a second the hands follow the same course from a tenth or two of a second on. A tool
+  in the hand halves that arm's swing.
+- **Exertion**: the game's `breath` rises by running (0.62 after 8 s), a roll and a strike, as it did by chopping, and falls
+  again in some 15 s. It goes to the animator as `AnimatorFrame.exertion`. The heave of a chopping man reads the same
+  breath, eased on and off: 6° of lean used to go in one frame as he began to walk.
+- **The lean** in starts and stops tells a run from a walk: 0.007 a m/s², from -0.13 to 0.16, eased at 10 a second. At
+  0.012 stopped at 0.12 every start in the game asked for the same lean, and it came when the push was over.
+- **The head** is on springs, the neck slower than the head. A glance began at 90° a second on its first frame and crept
+  in; now 12, 33, 47, up to 68, and there in 0.53 s. The standing move's own look round is taken off while he looks at
+  something, or the two added up.
+- **Standing**, the pace of the idle wanders (0.65 to 1.35), so the shift of weight does not come round every 8 s like a
+  clock. Only the idle: other loops keep even time.
+- **Carrying**, he glances at half the angle, and the log follows 0.8 of his sway from side to side, late, at most 3 cm
+  each way, only standing and once it has settled.
+
+`npm run play -- "?fair&blind" run=scripts/runs/body-life.js size=160x100` gives the numbers; full in against full out,
+and how far ahead of his hips the hands are each tenth of a second after a run stops (cm):
+
+| | before | now |
+|---|---|---|
+| shoulder joint, rested; winded 0.7 | about 0 | 1.2; 2.6 |
+| head, rested; winded 0.7 | about 0 | 1.7; 3.7 |
+| left hand after the stop | 17 3 -2 -2 -2 -2 -2 | 21 13 9 4 -1 -4 -4 -3 -2 -1 0 |
+
+`npm run play -- "?trials&blind" run=scripts/runs/log-sway.js size=160x100`, 12 s with the log: it moves 5 cm with a
+chest that moves 4.5, where it hung still (0.05) over hips that slid 5; palms 4.7 cm from its ends (4.9 without the
+follow). `log-contact.js` and `log-sweep.js` (quick and nudged) come out as before.
+
+**It must be dropped at once** when a strike, a roll, a blow or a baked move takes the body: the inertial join then takes
+up what it was adding. Faded out over an eighth of a second, it went on moving the arms under the new move, and a
+strike from standing kinked 6.0 cm for 2.1. Its springs are stilled too, or an old swing comes back after a strike.
+
+`joins.js` with this and the feet's new hold (docs/gait-reference.md): mean kink 5.9 cm, 12.2 before; worst 13.2, 32.4
+before. Strike from standing 2.1, as before. Worse in that one run: a strike from a run (4.7 to 11.3) and the roll (9.1 and
+9.7 to 12); over eight moments of the stride each (`gait-suite.js`) they are level.
+
+**A turn of nothing moved the arm.** The first version turned its bones with `rotateBoneWorld` (`ik.ts`) and the animation
+check found the axe hand jumping. Any turn did it, one of a thousandth of a degree too: his hips and chest are scaled, so
+the bones under them are skewed in the world, and reading a bone's turn there and putting it back moved the upper arm
+by up to 4.8°. The axe then went into his thigh and was pushed out in one frame. `bodyLife` now lays the turn on the
+bone's own rotation. Taking an apple with the axe in the other hand, from 24 moments, a hand's worst jolt: 4.2 cm with the
+first version, 2.2 now, 2.6 without any of this. The other layers still use `rotateBoneWorld` and carry the same error.
+
+`check=verify`: 16 of 29, the same 16 as before; the numbers within them go up and down with the moment of the stride at which
+each begins (the same scenario after other ones gives another number, in the old version too). Better: the axe no longer
+in his thigh as it is drawn standing, nor the hand over the ground as he picks up from it (9.6 cm, now 7.8). Worse: his left hand
+moves 9.6 cm in a frame as he starts to run, and 12.6 (10.2) as he takes the apple; the axe 5.6 cm in his shin as he draws it
+running (7.6 and 4.7 before, in other orders of the scenarios); a forearm 3.0 cm in his thigh as a chop begins (2.9 before, likewise).
+
+Tried and not kept: the head leading into a turn. The body turns a quarter in 0.25 s and the lead reached 5° when he was two
+thirds round, so the head swung after the turn. Not made: a stretch or a look at his hand when left standing long: it
+would begin a move nobody asked for, and is the owner's to decide.
+
+A trap in the checks: `check:uses` leaves some logs in every version (a palm 5.2 to 6.4 cm from its end: 48 of 65 taken before,
+50 of 65 now, animals held still), and its slime hops about on the game's own chance, so two versions can only be set
+beside each other with the animals stilled (then 24 of 24 slimes in both).
