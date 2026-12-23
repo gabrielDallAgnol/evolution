@@ -21,6 +21,8 @@ const [w, h] = (opt.size ?? '640x420').split('x').map(Number);
 const slow = Number(opt.slow ?? 0.35);
 const RATE = Number(opt.rate ?? 30); // (60 for something over in a few frames: twice as long to draw)
 const FONT = ['/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', '/System/Library/Fonts/Supplemental/Arial Bold.ttf'].find((f) => fs.existsSync(f));
+// (Some builds of ffmpeg cannot write on a picture: the game's page writes BEFORE and NOW then, and SLOW is left out.)
+const WRITES = / drawtext /.test(execFileSync('ffmpeg', ['-hide_banner', '-filters'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }));
 const git = (...a) => execFileSync('git', a, { encoding: 'utf8' }).trim();
 
 let before = null;
@@ -37,7 +39,7 @@ if (opt.before) {
 }
 /** The scene drawn in one version of the game: its pictures, in that version's scratch/shots. */
 const shoot = (tree, as, scene, port) => new Promise((done, fail) => {
-  const child = spawn('node', [path.join(here, 'scripts/play.mjs'), `?${opt.with ?? 'fair'}&blind&packed=0&quality=${opt.quality ?? 'low'}&post=0&fps=0&rate=${RATE}&film=${scene}&as=${as}`, `run=${path.join(here, 'scripts/runs/film.js')}`, `size=${w}x${h}`], { cwd: tree, env: { ...process.env, PLAY_PORT: String(port) }, stdio: ['ignore', 'ignore', 'pipe'] });
+  const child = spawn('node', [path.join(here, 'scripts/play.mjs'), `?${opt.with ?? 'fair'}&blind&packed=0&quality=${opt.quality ?? 'low'}&post=0&fps=0&rate=${RATE}&film=${scene}&as=${as}${WRITES ? '' : '&label'}`, `run=${path.join(here, 'scripts/runs/film.js')}`, `size=${w}x${h}`], { cwd: tree, env: { ...process.env, PLAY_PORT: String(port) }, stdio: ['ignore', 'ignore', 'pipe'] });
   let said = '';
   child.stderr.on('data', (d) => (said += d));
   child.on('exit', (code) => (code ? fail(new Error(`${as} ${scene}: ${said}`)) : done(path.join(tree, 'scratch/shots', `film_${as}_${scene}_%04d.jpg`))));
@@ -51,7 +53,7 @@ for (const scene of scenes) {
   }
   const parts = await Promise.all([before && shoot(before, 'before', scene, port), shoot(here, 'now', scene, port + 1)].filter(Boolean));
   const says = before ? ['BEFORE', 'NOW'] : ['NOW'];
-  const word = (text, x, y) => (FONT ? `,drawtext=fontfile='${FONT}':text='${text}':x=${x}:y=${y}:fontsize=30:fontcolor=white:box=1:boxcolor=black@0.55:boxborderw=10` : '');
+  const word = (text, x, y) => (FONT && WRITES ? `,drawtext=fontfile='${FONT}':text='${text}':x=${x}:y=${y}:fontsize=30:fontcolor=white:box=1:boxcolor=black@0.55:boxborderw=10` : '');
   const stack = parts.map((_, i) => `[${i}:v]format=yuv420p${word(says[i], 20, 20)}[p${i}]`).join(';') + `;${parts.map((_, i) => `[p${i}]`).join('')}${parts.length > 1 ? 'vstack' : 'null'}[a]`;
   // (Full speed twice over would be missed on a phone: once at speed, once slowly.)
   const out = `scratch/films/${scene}.mp4`;

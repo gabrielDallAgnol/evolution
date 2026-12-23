@@ -99,5 +99,16 @@ for (let i = 0; i < s.long * 60; i++) {
   g.camera.updateProjectionMatrix();
   g.camera.updateMatrixWorld();
   g.draw();
-  shots[`film_${q.get('as')}_${name}_${String(Math.round(i / every)).padStart(4, '0')}`] = g.renderer.domElement.toDataURL('image/jpeg', 0.92);
+  // (`&label`: which version it is, written here where ffmpeg cannot.)
+  let from = g.renderer.domElement;
+  if (q.has('label')) {
+    const c = Object.assign(document.createElement('canvas'), { width: from.width, height: from.height }), x = c.getContext('2d');
+    x.drawImage(from, 0, 0);
+    x.font = `bold ${Math.round(c.height / 14)}px sans-serif`;
+    const text = q.get('as').toUpperCase(), p = c.height / 40;
+    x.fillStyle = 'rgba(0,0,0,0.55)'; x.fillRect(p, p, x.measureText(text).width + 2 * p, c.height / 10);
+    x.fillStyle = '#fff'; x.fillText(text, 2 * p, p + c.height / 13.5);
+    from = c;
+  }
+  shots[`film_${q.get('as')}_${name}_${String(Math.round(i / every)).padStart(4, '0')}`] = from.toDataURL('image/jpeg', 0.92);
 }
