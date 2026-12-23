@@ -789,7 +789,7 @@ export async function startPoseLab(): Promise<void> {
      * turn), over `duration` seconds, looping unless `loop` is false: the rules judge every frame of it as of any move
      * (a recording from Mixamo: scripts/runs/bake-mixamo.js).
      */
-    bakeFrom: (name: string, move: { bones: string[]; frames: number[][]; duration: number; speed: number; cap: number; loop?: boolean; skip?: string[] }, fps = 30) => {
+    bakeFrom: (name: string, move: { bones: string[]; frames: number[][]; duration: number; speed: number; cap: number; loop?: boolean; skip?: string[]; rests?: (t: number) => string[][] }, fps = 30) => {
       const looping = move.loop ?? true;
       const posed = (t: number) => {
         const last = move.frames.length - 1;
@@ -806,7 +806,14 @@ export async function startPoseLab(): Promise<void> {
         speed: move.speed,
         // The rules judge the pose the bones are in, read the lab's way (PoseRig.readPose): judged as standing, a
         // recording's raised heel or a foot in the air read as faults (Mixamo's walk, 22 of 31 frames "broken").
-        at: (t: number) => (posed(t), { q: rig.readPose(), held: null, offset: new THREE.Vector3(), key: name }),
+        at: (t: number) => {
+          posed(t);
+          const q = rig.readPose();
+          // (What a hand is laid on at this moment, over its own hip and thigh: a written act says so, bones cannot.)
+          const on = move.rests?.(t);
+          if (on) for (let k = 0; k < 2; k++) if (on[k].length) q.rests![k] = [...q.rests![k]!, ...on[k]];
+          return { q, held: null, offset: new THREE.Vector3(), key: name };
+        },
         posed,
       }));
       // A recording is judged against what a person can do (PoseRig.ranges).

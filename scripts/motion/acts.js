@@ -1,46 +1,227 @@
-// The stretch in the game is made from this. Written from what a stretch is, not yet from measurements; docs/acts.md is not written yet.
 // His own small acts, written as curves in time and not as whole poses: each part of him has its own keys, so that the
-// hips can start before the chest, the chest before the arms and the hands last (docs/acts.md). Read by
+// hips can start before the chest, the chest before the arms and the hands last. **docs/acts.md has the style they are
+// made in and how to write another**; scripts/motion/act-style.mjs measures one against it. Read by
 // scripts/runs/author-acts.js. Every number is what a part does over the way he stands, in degrees; nothing is in
-// centimetres but the hips' lean over a foot, so the same act can be asked of a body of any size.
+// centimetres but how far he sinks and how far a hand is off his skin, so the same act can be asked of a body of any size.
 //
 // A channel is [[seconds, value], ...]. Before its first key and after its last it holds. Channels:
-//   lean side twist curl sideCurl      the trunk: forward, to his left, turned to his left; the back alone
+//   lean side twist curl sideCurl      the trunk: forward, to his left, turned to his left; the back alone (- arched)
 //   nod tilt turn                      the head: down, to his left, turned to his left
 //   weight                             where his weight is: -1 over the right foot, 0 between, 1 over the left
 //   dip                                how far he sinks at the knees (cm)
 //   heelL heelR                        a heel raised
 //   shrugL shrugR, foreL foreR         a shoulder lifted; brought forward
-//   armL armR    [out, ahead, bend]    the upper arm raised out to the side and ahead (degrees), the elbow's bend
-//   swivelL/R                          the elbow turned up and out about the line from shoulder to wrist
+//   armL armR    [out, ahead, bend]    the line from shoulder to wrist, from hanging: out to the side and ahead (their
+//                                      sum as a turn: 180 is straight up, by whichever way), and the elbow's bend
+//   swivelL/R                          the elbow turned up and out about that line
 //   rollL rollR  flexL flexR           the palm turned over (up is negative), the hand bent toward its palm
-//   fistL fistR                        0 the hand as it hangs, 1 closed, -1 spread and straight
+//   fistL fistR                        0 the hand as it hangs, 1 closed, -1 straight
+//   eyes                               0 open, 1 shut (never held half shut: docs/face.md)
 // In an arm's keys `null` is as he stands.
+//   touchL touchR                      a hand laid on him: { on: a part, along: 0 to 1 up it (or keys, to slide), way,
+//                                      fingers, facing, off, elbow, from, to, in, out }, see author-acts.js. The arm's
+//                                      own keys bring it near and take it away; { joint } in place of { on } holds a joint.
+//   beats: [in, open, hold, let go]    when each part of the act ends (s), for act-style.mjs; the settle is what is left
+//   does: 'L', 'R' or 'both'           the arm that does the act
 export const ACTS = {
   stretch: {
+    seconds: 5.7,
+    cap: 0.85,
+    beats: [1.15, 2.1, 3.75, 4.5],
+    does: 'both',
+    // In: he folds, head down, the fists coming up close to his body to under the chin. Open: from the elbows, wide, then
+    // long, up onto his toes. Hold: over to his left the whole time and still going, the right arm the longer. Let go:
+    // heels, then the arms out to the sides and down; the head past level and back, the hands last.
+    lean: [[0, 0], [0.75, 5], [1.1, 5], [1.9, -4], [2.4, -6], [3.7, -5], [4.25, 4], [4.8, 1], [5.5, 0]],
+    curl: [[0, 0], [0.8, 10], [1.1, 10], [1.85, -8], [2.5, -11], [3.75, -9], [4.35, 8], [4.9, 2], [5.5, 0]],
+    sideCurl: [[1.3, 0], [2.2, 7], [3.7, 12], [4.4, -2], [4.9, 0]],
+    side: [[1.2, 0], [2.1, 3], [3.6, 5], [4.3, 0]],
+    twist: [[0.2, 0], [0.9, -3], [2.0, 4], [3.7, 8], [4.4, -1], [5.0, 0]],
+    nod: [[0, 0], [0.55, 14], [1.05, 20], [1.75, -10], [2.25, -24], [3.7, -19], [4.4, 14], [4.95, 4], [5.5, 0]],
+    tilt: [[1.3, 0], [2.3, 6], [3.7, 12], [4.4, 1], [5.0, 0]],
+    turn: [[1.4, 0], [2.4, 6], [3.7, 13], [4.5, -2], [5.2, 0]],
+    weight: [[0, 0], [0.8, -0.15], [1.9, 0.1], [3.6, 0.35], [4.3, 0.1], [5.2, 0]],
+    dip: [[0, 0], [0.8, 2.2], [1.1, 2.2], [1.7, 0], [3.9, 0], [4.35, 2], [5.0, 0.4], [5.5, 0]],
+    heelL: [[1.6, 0], [2.2, 13], [3.3, 10], [3.85, 0]],
+    heelR: [[1.55, 0], [2.15, 17], [3.4, 15], [3.95, 0]],
+    shrugL: [[0.4, 0], [1.05, 9], [2.0, 14], [3.8, 11], [4.4, -3], [4.9, 2], [5.5, 0]],
+    shrugR: [[0.35, 0], [1.0, 9], [1.9, 16], [3.8, 16], [4.4, -3], [4.9, 2], [5.5, 0]],
+    armR: [[0.12, null], [0.36, [14, 26, 62]], [0.65, [2, 62, 118]], [1.02, [-14, 92, 134]], [1.18, [-6, 102, 134]], [1.55, [54, 132, 108]], [2.05, [52, 156, 30]], [2.5, [56, 160, 16]], [3.75, [80, 140, 10]], [4.05, [112, 42, 14]], [4.38, [54, -10, 20]], [4.8, [21, -6, 26]], [5.5, null]],
+    armL: [[0.18, null], [0.42, [14, 26, 60]], [0.71, [2, 60, 114]], [1.08, [-12, 88, 130]], [1.24, [-4, 98, 130]], [1.62, [58, 120, 110]], [2.13, [62, 136, 48]], [2.6, [68, 138, 34]], [3.8, [98, 106, 24]], [4.12, [106, 32, 24]], [4.46, [48, -10, 24]], [4.88, [19, -6, 26]], [5.5, null]],
+    swivelL: [[1.1, 0], [1.6, 22], [2.3, 5], [4.0, 0]],
+    swivelR: [[1.0, 0], [1.5, 22], [2.2, 5], [4.0, 0]],
+    flexL: [[0.3, 0], [1.0, 16], [1.7, 10], [2.5, -18], [3.8, -24], [4.3, 16], [4.75, -8], [5.4, 0]],
+    flexR: [[0.25, 0], [0.95, 16], [1.6, 10], [2.4, -18], [3.8, -26], [4.25, 16], [4.7, -8], [5.4, 0]],
+    fistL: [[0.1, 0], [0.5, 0.8], [2.4, 0.95], [3.7, 0.8], [4.2, -0.5], [4.7, -0.3], [5.4, 0]],
+    fistR: [[0.05, 0], [0.45, 0.8], [2.3, 0.95], [3.7, 0.8], [4.15, -0.5], [4.65, -0.3], [5.4, 0]],
+    eyes: [[0.36, 0], [0.5, 1], [2.55, 1], [2.75, 0], [3.95, 0], [4.05, 1], [4.55, 1], [4.75, 0]],
+  },
+  'look far': {
+    seconds: 6.6,
+    cap: 0.75,
+    beats: [0.75, 1.6, 4.5, 5.2],
+    does: 'R',
+    // Something out there. The head finds it first; the right hand goes up to shade his eyes and the left to his hip as he
+    // leans toward it over his left foot. He follows it slowly from his right to his left, and cranes once to see better.
+    lean: [[0.1, 0], [0.6, -2], [1.5, 7], [3.2, 9], [3.55, 12], [4.5, 11], [5.2, -1], [5.9, 0]],
+    curl: [[0.2, 0], [0.7, -4], [1.6, 3], [4.4, 4], [5.2, -3], [6.0, 0]],
+    twist: [[0.1, 0], [0.7, -8], [1.6, -9], [4.4, 13], [5.3, 3], [6.0, 0]],
+    side: [[0.4, 0], [1.6, 2], [4.4, 3], [5.3, 0]],
+    nod: [[0, 0], [0.4, 5], [0.9, -6], [3.2, -7], [3.6, -11], [4.4, -9], [5.2, 6], [5.9, 0]],
+    turn: [[0, 0], [0.5, -22], [1.5, -19], [3.0, -2], [4.3, 24], [5.0, 14], [5.8, 0]],
+    tilt: [[0.8, 0], [1.6, -4], [4.3, 4], [5.2, 0]],
+    weight: [[0.1, 0], [0.55, -0.25], [1.5, 0.5], [4.5, 0.65], [5.3, 0.1], [6.0, 0]],
+    dip: [[0.2, 0], [0.6, 1.2], [1.5, 0.3], [4.6, 0.6], [5.2, 1.2], [6.0, 0]],
+    shrugR: [[0.5, 0], [1.5, 9], [4.5, 9], [5.2, -2], [5.9, 0]],
+    shrugL: [[0.7, 0], [1.6, 3], [4.6, 3], [5.4, 0]],
+    armR: [[0.35, null], [0.75, [18, 42, 88]], [1.2, [30, 108, 122]], [1.6, [34, 128, 118]], [4.5, [34, 128, 118]], [4.8, [62, 96, 70]], [5.15, [48, 24, 30]], [5.6, [16, -2, 26]], [6.3, null]],
+    swivelR: [[0.6, 0], [1.5, 22], [4.5, 22], [5.1, 0]],
+    armL: [[0.5, null], [0.95, [34, 8, 62]], [1.7, [30, -4, 82]], [4.75, [30, -4, 82]], [5.15, [36, 8, 48]], [5.7, [14, -4, 26]], [6.4, null]],
+    flexR: [[0.5, 0], [1.4, -6], [4.5, -4], [4.9, 14], [5.4, -8], [6.2, 0]],
+    fistR: [[0.4, 0], [1.3, -0.55], [4.5, -0.6], [5.1, -0.35], [6.0, 0]],
+    fistL: [[0.5, 0], [1.5, 0.35], [4.8, 0.3], [5.5, -0.2], [6.3, 0]],
+    touchR: [{ on: 'Head', along: 0.62, way: [-0.45, 0, 1], fingers: [1, 0.12, 0.1], facing: [0.1, -1, -0.15], off: 3.4, from: 1.6, to: 4.45, in: 0.4, out: 0.3 }],
+    touchL: [{ on: 'Hips', along: 0.8, way: [1, 0, 0.2], fingers: [-0.1, -0.45, 1], off: 2, from: 1.7, to: 4.75, in: 0.45, out: 0.35 }],
+  },
+  think: {
+    seconds: 7.8,
+    cap: 0.75,
+    beats: [0.8, 1.8, 5.6, 6.4],
+    does: 'R',
+    // The weight goes onto his right leg and the head goes down on that side; the left arm crosses and takes the right
+    // elbow, the right hand comes to his chin. He looks up and away as it comes to him, nods once to himself, lets go.
+    lean: [[0.1, 0], [0.7, 3], [1.8, 1], [3.6, 0], [4.6, -3], [5.6, -2], [6.3, 2], [7.0, 0]],
+    curl: [[0.2, 0], [0.8, 6], [1.8, 6], [3.8, 4], [4.7, -2], [5.6, -1], [6.4, 4], [7.2, 0]],
+    side: [[0.2, 0], [1.2, -4], [5.6, -3], [6.4, 0]],
+    sideCurl: [[0.4, 0], [1.6, 5], [5.6, 4], [6.6, 0]],
+    twist: [[0.2, 0], [1.4, -5], [3.8, -6], [4.8, 4], [5.6, 5], [6.5, 0]],
+    nod: [[0, 0], [0.6, 12], [1.6, 16], [3.5, 17], [4.3, -4], [4.95, -5], [5.2, 6], [5.5, 1], [6.2, 5], [7.0, 0]],
+    turn: [[0.1, 0], [0.8, -9], [3.5, -13], [4.2, 5], [5.5, 6], [6.3, 3], [7.1, 0]],
+    tilt: [[0.2, 0], [1.4, -6], [3.5, -7], [4.4, 5], [5.6, 6], [6.5, 0]],
+    weight: [[0, 0], [1.1, -0.7], [3.8, -0.75], [4.8, -0.45], [5.6, -0.4], [6.6, 0.1], [7.3, 0]],
+    dip: [[0.2, 0], [0.8, 1.6], [1.8, 0.5], [5.7, 0.4], [6.3, 1.4], [7.1, 0]],
+    heelL: [[0.6, 0], [1.4, 0], [6.6, 0]],
+    shrugR: [[0.7, 0], [1.7, 4], [5.6, 4], [6.4, -2], [7.1, 0]],
+    shrugL: [[0.6, 0], [1.7, 3], [5.7, 3], [6.6, 0]],
+    foreL: [[0.5, 0], [1.6, 16], [5.7, 16], [6.6, 0]],
+    armL: [[0.3, null], [0.75, [10, 34, 58]], [1.55, [-20, 44, 92]], [5.4, [-20, 44, 92]], [6.05, [-4, 46, 78]], [6.7, [20, 4, 30]], [7.5, null]],
+    armR: [[0.4, null], [0.85, [14, 44, 92]], [1.7, [-12, 92, 138]], [5.55, [-10, 92, 138]], [5.95, [28, 74, 84]], [6.4, [32, 14, 32]], [6.9, [14, -3, 26]], [7.6, null]],
+    flexR: [[0.6, 0], [1.6, 10], [5.5, 6], [6.0, -16], [6.5, 12], [7.4, 0]],
+    fistR: [[0.5, 0], [1.6, 0.68], [2.6, 0.68], [2.8, 0.52], [3.0, 0.68], [3.2, 0.52], [3.45, 0.68], [5.5, 0.62], [6.0, -0.4], [6.7, -0.1], [7.5, 0]],
+    fistL: [[0.4, 0], [1.6, 0.3], [5.8, 0.3], [6.4, -0.2], [7.4, 0]],
+    touchR: [{ on: 'Head', along: -0.05, way: [-0.08, 0, 1], fingers: [0.75, 0.6, 0.1], elbow: [0.1, -1, 0.7], off: 4, from: 1.75, to: 5.5, in: 0.45, out: 0.3 }],
+    touchL: [{ joint: 'RightForeArm', along: 0.42, way: [0.4, -0.7, 0.8], fingers: [-1, 0.35, 0.1], facing: [-0.3, 0.8, -0.6], off: 5, from: 1.75, to: 5.5, in: 0.5, out: 0.4 }],
+  },
+  'look at his hand': {
+    seconds: 5.2,
+    cap: 0.7,
+    beats: [0.55, 1.35, 3.6, 4.3],
+    does: 'R',
+    // His right hand, as if it were new to him: the head goes down to it before it comes, it is brought up before his
+    // face and opened, looked at, the fingers closed slowly to a fist; he nods to it and lets it fall away.
+    lean: [[0, 0], [0.6, 3], [1.5, 1], [3.5, 3], [4.3, -1], [4.9, 0]],
+    curl: [[0.1, 0], [0.7, 5], [1.6, 6], [3.5, 9], [4.3, -2], [5.0, 0]],
+    twist: [[0.1, 0], [0.8, -4], [1.6, 4], [3.5, 8], [4.4, -1], [5.0, 0]],
+    side: [[0.2, 0], [1.4, -3], [3.6, -4], [4.5, 0]],
+    nod: [[0, 0], [0.45, 17], [1.4, 11], [2.6, 14], [3.1, 20], [3.45, 15], [4.2, -4], [4.8, 0]],
+    turn: [[0, 0], [0.45, -16], [1.4, -9], [3.4, -4], [4.2, 4], [4.9, 0]],
+    tilt: [[0.2, 0], [1.4, -5], [3.4, -9], [4.3, 1], [4.9, 0]],
+    weight: [[0, 0], [0.9, 0.35], [3.5, 0.55], [4.4, 0.1], [5.0, 0]],
+    dip: [[0.1, 0], [0.7, 1.2], [1.5, 0.3], [3.6, 0.6], [4.2, 1.1], [5.0, 0]],
+    shrugR: [[0.4, 0], [1.4, 4], [3.6, 5], [4.3, -2], [5.0, 0]],
+    foreR: [[0.4, 0], [1.4, 5], [3.6, 7], [4.4, 0]],
+    armR: [[0.22, null], [0.62, [16, 38, 82]], [1.35, [-10, 72, 112]], [3.6, [-10, 72, 112]], [3.95, [36, 48, 62]], [4.35, [26, 2, 28]], [5.05, null]],
+    armL: [[0.4, null], [1.4, [15, -9, 34]], [3.5, [14, -13, 40]], [4.4, [16, 2, 24]], [5.05, null]],
+    flexR: [[0.3, 0], [0.75, 12], [1.4, -4], [3.6, 4], [4.0, -14], [4.4, 10], [5.0, 0]],
+    fistR: [[0.25, 0], [0.75, 0.45], [1.45, -0.7], [2.2, -0.6], [2.95, 0.8], [3.55, 0.85], [4.0, -0.3], [4.6, -0.1], [5.1, 0]],
+    fistL: [[0.4, 0], [1.4, 0.25], [2.9, 0.5], [4.0, 0.1], [5.0, 0]],
+    touchR: [{ on: 'Head', along: 0.05, way: [-0.12, -0.42, 1], fingers: [0.35, 1, 0.35], elbow: [-0.2, -1, 0.4], off: 22, from: 1.4, to: 3.55, in: 0.55, out: 0.4 }],
+  },
+  'rub his neck': {
     seconds: 6.4,
     cap: 0.8,
-    // A breath in first, the weight settling back; the arms float up ahead of him and over, the chest opening after
-    // them; he goes up onto his toes at the top with the last of the breath, leans into one side and then the other,
-    // and lets go: the arms fall out to the sides, the chest drops, the shoulders roll and settle.
-    lean: [[0, 0], [0.5, 3], [1.7, -5], [2.3, -7], [4.1, -6], [4.9, 5], [5.6, 1], [6.3, 0]],
-    curl: [[0, 0], [0.55, 6], [1.7, -8], [2.4, -13], [3.4, -9], [4.2, -11], [5.0, 9], [5.7, 2], [6.3, 0]],
-    sideCurl: [[2.1, 0], [2.85, 13], [3.1, 13], [3.85, -12], [4.1, -12], [4.7, 0]],
-    twist: [[0.4, 0], [1.6, 3], [2.85, -4], [3.9, 4], [4.8, 0]],
-    nod: [[0, 0], [0.6, 9], [1.9, -14], [2.4, -20], [3.0, -12], [4.1, -14], [5.1, 16], [5.8, 4], [6.3, 0]],
-    tilt: [[2.2, 0], [2.95, 9], [3.2, 9], [3.95, -8], [4.2, -8], [4.9, 0]],
-    turn: [[2.2, 0], [3.0, -7], [4.0, 7], [4.9, 0]],
-    weight: [[0, 0], [0.8, -0.1], [2.2, 0], [2.85, -0.45], [3.1, -0.45], [3.85, 0.45], [4.1, 0.4], [5.0, -0.2], [5.9, 0]],
-    dip: [[0, 0], [0.5, 1.5], [1.5, 0], [4.4, 0], [5.0, 2.2], [5.8, 0]],
-    heelL: [[1.5, 0], [2.2, 20], [2.5, 21], [3.0, 5], [3.4, 0]],
-    heelR: [[1.55, 0], [2.25, 20], [2.55, 21], [3.0, 0]],
-    shrugL: [[0.9, 0], [2.1, 16], [4.2, 15], [4.9, -3], [5.4, 5], [6.1, 0]],
-    shrugR: [[0.95, 0], [2.15, 16], [4.2, 15], [4.95, -3], [5.45, 5], [6.1, 0]],
-    armL: [[0.35, null], [1.0, [10, 62, 42]], [1.55, [12, 118, 40]], [2.25, [16, 158, 14]], [4.15, [18, 158, 12]], [4.65, [92, 72, 14]], [5.2, [34, -2, 16]], [5.75, [9, 6, 24]], [6.35, null]],
-    armR: [[0.42, null], [1.07, [10, 62, 42]], [1.62, [12, 118, 40]], [2.3, [16, 158, 14]], [4.22, [18, 158, 12]], [4.72, [92, 72, 14]], [5.27, [34, -2, 16]], [5.82, [9, 6, 24]], [6.38, null]],
-    flexL: [[1.2, 0], [2.3, -30], [4.2, -30], [4.9, 18], [5.6, 0]],
-    flexR: [[1.25, 0], [2.35, -30], [4.25, -30], [4.95, 18], [5.65, 0]],
-    fistL: [[0.4, 0], [1.2, 0.5], [2.3, -0.8], [4.3, -0.9], [5.1, 0.15], [5.8, 0]],
-    fistR: [[0.45, 0], [1.25, 0.5], [2.35, -0.8], [4.35, -0.9], [5.15, 0.15], [5.85, 0]],
+    beats: [0.7, 1.55, 4.3, 5.1],
+    does: 'L',
+    // A stiff neck. The head goes down first and the left hand to the back of it, the elbow up; he rubs, the head going
+    // slowly over to the right under the hand; then it comes away outward, and the shoulder is rolled up, back and down.
+    lean: [[0, 0], [0.6, 4], [1.6, 4], [4.2, 2], [4.9, -3], [5.6, 0]],
+    curl: [[0.1, 0], [0.8, 9], [1.7, 10], [4.2, 8], [4.9, -5], [5.6, 0]],
+    twist: [[0.2, 0], [1.5, 4], [4.2, -4], [5.0, 3], [5.8, 0]],
+    sideCurl: [[0.6, 0], [1.7, -4], [4.2, -7], [5.0, 2], [5.7, 0]],
+    nod: [[0, 0], [0.6, 17], [1.6, 25], [2.9, 23], [4.1, 17], [4.7, -7], [5.3, 3], [5.9, 0]],
+    tilt: [[0.3, 0], [1.5, 3], [2.4, -5], [4.1, -18], [4.9, 5], [5.6, 0]],
+    turn: [[0.2, 0], [1.5, -5], [4.1, -14], [4.8, 3], [5.6, 0]],
+    weight: [[0, 0], [0.9, 0.35], [2.4, 0.3], [4.2, -0.35], [5.1, 0.1], [5.9, 0]],
+    dip: [[0.1, 0], [0.8, 1.4], [4.2, 0.8], [4.8, 0.2], [5.9, 0]],
+    shrugL: [[0.4, 0], [1.4, 8], [4.2, 7], [4.75, 13], [5.15, 1], [5.6, -2], [6.1, 0]],
+    foreL: [[0.4, 0], [1.4, 4], [4.2, 5], [4.6, 6], [5.0, -7], [5.6, 0]],
+    shrugR: [[0.6, 0], [1.6, 2], [4.2, 4], [5.0, 0]],
+    armL: [[0.2, null], [0.6, [26, 44, 78]], [1.0, [98, 56, 92]], [1.3, [62, 116, 62]], [1.55, [40, 130, 138]], [4.1, [40, 130, 138]], [4.5, [112, 24, 84]], [4.9, [62, 16, 46]], [5.4, [20, -8, 26]], [6.1, null]],
+    swivelL: [[0.5, 0], [1.2, 20], [4.3, 20], [4.8, 0]],
+    armR: [[0.5, null], [1.6, [17, 6, 34]], [4.2, [16, 9, 38]], [5.1, [13, -4, 22]], [6.0, null]],
+    flexL: [[0.4, 0], [1.4, 8], [4.2, 8], [4.6, -14], [5.1, 14], [5.9, 0]],
+    fistL: [[0.3, 0], [1.4, 0.2], [2.0, 0.42], [2.4, 0.15], [2.8, 0.42], [3.2, 0.15], [3.6, 0.4], [4.1, 0.15], [4.7, -0.4], [5.4, -0.1], [6.1, 0]],
+    fistR: [[0.6, 0], [1.6, 0.3], [4.2, 0.3], [5.2, -0.1], [6.0, 0]],
+    touchL: [{ on: 'Head', along: [[1.5, 0.1], [2.0, 0.3], [2.4, 0.12], [2.8, 0.3], [3.2, 0.12], [3.6, 0.27], [4.2, 0.14]], way: [0.5, 0, -1], fingers: [-0.8, 0.6, -0.3], elbow: [1, 0.2, 0.5], clear: 0.24, off: 3, from: 1.6, to: 4.1, in: 0.5, out: 0.3 }],
+    eyes: [[0.7, 0], [0.84, 1], [4.4, 1], [4.6, 0]],
+  },
+  'hands on his hips': {
+    seconds: 7.5,
+    cap: 0.75,
+    beats: [0.6, 1.5, 5.2, 6.0],
+    does: 'both',
+    // A good day. A breath in lifts him, the hands find his hips one after the other, the chest opens and he looks up; his
+    // weight goes slowly from one leg to the other, and the breath goes out of him before his hands leave.
+    lean: [[0, 0], [0.5, 3], [1.5, -3], [3.4, -4], [4.3, 0], [5.2, 1], [5.8, 2], [6.5, 0]],
+    curl: [[0, 0], [0.5, 5], [1.5, -6], [3.4, -8], [4.3, 3], [5.2, 2], [6.0, 4], [6.8, 0]],
+    side: [[0.4, 0], [1.6, 3], [3.6, 2], [5.0, -3], [6.0, 0]],
+    sideCurl: [[0.4, 0], [1.6, -5], [3.6, -3], [5.0, 4], [6.1, 0]],
+    twist: [[0.2, 0], [1.5, 5], [3.4, 7], [5.0, -7], [6.0, 0]],
+    nod: [[0, 0], [0.5, 9], [1.5, -10], [3.2, -17], [4.2, 4], [5.1, -2], [5.8, 7], [6.7, 0]],
+    turn: [[0.1, 0], [1.4, 9], [3.2, 13], [4.4, -8], [5.1, -20], [5.9, -4], [6.8, 0]],
+    tilt: [[0.3, 0], [1.6, 4], [3.4, 5], [5.0, -4], [6.0, 0]],
+    weight: [[0, 0], [1.4, 0.6], [3.4, 0.5], [4.9, -0.65], [5.7, -0.4], [6.7, 0]],
+    dip: [[0, 0], [0.5, 1.6], [1.5, 0], [3.4, 0], [4.3, 0.9], [5.9, 1.3], [6.8, 0]],
+    shrugL: [[0.1, 0], [0.8, 7], [1.6, 3], [3.3, 7], [4.3, -4], [5.4, -2], [6.4, 0]],
+    shrugR: [[0.1, 0], [0.7, 7], [1.5, 3], [3.3, 8], [4.3, -4], [5.4, -2], [6.4, 0]],
+    foreL: [[0.5, 0], [1.6, -5], [3.3, -7], [4.3, 2], [5.6, 0]],
+    foreR: [[0.4, 0], [1.5, -5], [3.3, -7], [4.3, 2], [5.6, 0]],
+    armR: [[0.25, null], [0.65, [36, 24, 66]], [1.35, [30, -4, 84]], [5.45, [30, -4, 84]], [5.8, [42, 14, 50]], [6.25, [20, -4, 28]], [6.9, null]],
+    armL: [[0.4, null], [0.82, [36, 22, 66]], [1.55, [30, -4, 84]], [5.2, [30, -4, 84]], [5.55, [40, 18, 50]], [6.05, [18, -4, 28]], [6.75, null]],
+    flexR: [[0.4, 0], [1.3, 6], [5.5, 6], [5.9, -12], [6.4, 6], [7.0, 0]],
+    flexL: [[0.5, 0], [1.5, 6], [5.2, 6], [5.65, -12], [6.15, 6], [6.9, 0]],
+    fistR: [[0.3, 0], [1.3, 0.6], [5.4, 0.55], [5.9, -0.2], [6.8, 0]],
+    fistL: [[0.4, 0], [1.5, 0.3], [5.2, 0.3], [5.7, -0.2], [6.7, 0]],
+    touchR: [{ on: 'Hips', along: 0.85, way: [-1, 0, 0.1], fingers: [0.1, -0.5, 1], off: 2, from: 1.35, to: 5.45, in: 0.4, out: 0.35 }],
+    touchL: [{ on: 'Hips', along: 0.8, way: [1, 0, 0.2], fingers: [-0.1, -0.3, 1], off: 2, from: 1.55, to: 5.2, in: 0.4, out: 0.35 }],
+    eyes: [[1.55, 0], [1.7, 1], [3.1, 1], [3.35, 0]],
+  },
+  'swing his arms': {
+    seconds: 5.6,
+    cap: 0.8,
+    beats: [0.7, 1.35, 3.6, 4.4],
+    does: 'both',
+    swings: true,
+    // Loosening up: he turns from the hips and lets his arms be thrown round him, each swing begun by the hips and ended by
+    // the hands, each less than the one before; then a roll of the shoulders and a breath.
+    twist: [[0, 0], [0.55, -16], [1.25, 32], [2.0, -31], [2.75, 26], [3.45, -17], [4.05, 5], [4.6, 0]],
+    turn: [[0, 0], [0.5, -10], [1.2, 17], [1.95, -17], [2.7, 13], [3.4, -8], [4.0, 0]],
+    lean: [[0, 0], [0.5, 4], [1.6, 2], [3.4, 3], [4.2, -4], [4.9, 0]],
+    curl: [[0, 0], [0.5, 5], [1.7, 2], [3.4, 4], [4.2, -7], [5.0, 0]],
+    nod: [[0, 0], [0.5, 7], [1.6, 2], [3.4, 6], [4.2, -11], [4.9, 2], [5.3, 0]],
+    weight: [[0, 0], [0.5, -0.45], [1.15, 0.6], [1.9, -0.6], [2.65, 0.5], [3.35, -0.3], [4.0, 0]],
+    dip: [[0, 0], [0.5, 2], [0.85, 2.6], [1.25, 0.8], [1.6, 2.6], [2.0, 0.8], [2.35, 2.4], [2.75, 0.8], [3.1, 2], [3.5, 0.8], [4.3, 0], [5, 0]],
+    heelL: [[1.55, 0], [2.0, 14], [2.35, 0]],
+    heelR: [[0.8, 0], [1.25, 14], [1.6, 0]],
+    shrugL: [[3.2, 0], [3.7, 9], [4.15, 7], [4.55, -3], [5.1, 0]],
+    shrugR: [[3.2, 0], [3.75, 9], [4.2, 7], [4.6, -3], [5.1, 0]],
+    foreL: [[3.2, 0], [3.65, 7], [4.15, -9], [4.7, 0]],
+    foreR: [[3.2, 0], [3.7, 7], [4.2, -9], [4.7, 0]],
+    armL: [[0.1, null], [0.68, [-2, 38, 40]], [1.42, [44, -26, 34]], [2.17, [-6, 52, 52]], [2.92, [40, -22, 32]], [3.62, [4, 26, 34]], [4.25, [22, -10, 24]], [5.2, null]],
+    armR: [[0.1, null], [0.68, [40, -18, 28]], [1.42, [-6, 54, 54]], [2.17, [44, -26, 34]], [2.92, [-2, 46, 46]], [3.62, [30, -16, 28]], [4.32, [22, -10, 24]], [5.25, null]],
+    flexL: [[0.2, 0], [0.8, -14], [1.2, 12], [1.55, -14], [1.95, 14], [2.3, -14], [2.7, 10], [3.05, -10], [3.75, 6], [4.5, 0]],
+    flexR: [[0.2, 0], [0.8, 12], [1.2, -12], [1.55, 14], [1.95, -14], [2.3, 12], [2.7, -12], [3.05, 10], [3.75, -6], [4.5, 0]],
+    fistL: [[0, 0], [0.8, 0.25], [3.6, 0.25], [4.4, -0.3], [5.2, 0]],
+    fistR: [[0, 0], [0.8, 0.25], [3.6, 0.25], [4.45, -0.3], [5.2, 0]],
   },
 };

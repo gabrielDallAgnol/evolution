@@ -6,7 +6,9 @@ round by round with every number, is [hero-moves.md](hero-moves.md). Read
 
 ## The idea in one paragraph
 
-No move is recorded or keyed by hand. A move is **wishes in time** (where the feet go, where a hand goes, what it
+**His small acts (a stretch, a hand to his chin) are the exception: written as curves, by [acts.md](acts.md).**
+
+No other move is recorded or keyed by hand. A move is **wishes in time** (where the feet go, where a hand goes, what it
 takes hold of), the pose lab's solver turns each into a pose, and its **rules judge every frame**: joint ranges,
 reach, balance, strength, a **stress cap**, no limb inside his body, no arm inside what he holds, no skin in the
 ground. Only then is the move **baked**: every bone's turn in every frame is kept as a clip, and the game plays the

@@ -32,7 +32,7 @@ import { HeroAnimator, setClipSpeed, type Hand, type HandPoseName, type HoldStyl
 import { ownChance } from './hero/bodyLife';
 import { Attention } from './hero/attention';
 import { Bearing } from './hero/bearing';
-import { Restless } from './hero/restless';
+import { OWN_ACTS, Restless } from './hero/restless';
 import { beat, reportMiss, setReportState } from './errorReport';
 import { refitSkeleton } from './hero/bodySkeleton';
 import { BODY_GAIT, GAIT_SPEED, loadBodyClips } from './hero/gaitClips';
@@ -979,7 +979,9 @@ export function startGame(options: { awake?: boolean } = {}): void {
             }
           });
         // And the moves to try where he stands, by key (TRY_KEYS), each with its last pose held.
-        for (const { move: name, back } of Object.values(TRY_KEYS))
+        // (And what he does by himself, with a key or without.)
+        const own = OWN_ACTS.filter((act) => !Object.values(TRY_KEYS).some((t) => t.move === act)).map((move) => ({ move, back: undefined }));
+        for (const { move: name, back } of [...Object.values(TRY_KEYS), ...own])
           for (const one of back ? [name, back] : [name])
             void loadBakedMove(one).then((move) => {
               if (!move) return;
@@ -1563,6 +1565,7 @@ export function startGame(options: { awake?: boolean } = {}): void {
   const RESTS = !alone && (!['still', 'blind', 'stress'].some((k) => query.has(k)) || query.has('restless'));
   /** The act of his own that is on, and how long it takes to give it up (s). */
   let ownAct = false;
+  let ownActMove: BakedMove | undefined;
   const GIVE_UP = 0.35;
   const restlessNow = (dt: number, frame: InputFrame) => {
     if (!RESTS || !animator) return;
@@ -1584,7 +1587,16 @@ export function startGame(options: { awake?: boolean } = {}): void {
       return;
     }
     const act = restless.update(dt, free);
-    if (act) ownAct = animator.perform(`try:${act}`, { fadeOut: 0.4 });
+    if (!act) return;
+    ownAct = animator.perform(`try:${act}`, { fadeOut: 0.4 });
+    ownActMove = tryMoves.get(act);
+  };
+
+  /** How far shut an act of his own has his eyes now (docs/acts.md), 0 to 1. */
+  const eyesInAct = (): number => {
+    const move = ownAct ? ownActMove : trying && !trying.held ? trying.move : undefined;
+    const at = animator?.performing;
+    return move?.eyes && at != null ? (move.eyes[Math.min(move.eyes.length - 1, Math.round(at * move.duration * move.fps))] ?? 0) : 0;
   };
 
   /** The baked log moves themselves, by the clip's name: where the log is in them, frame by frame. */
@@ -4157,7 +4169,7 @@ export function startGame(options: { awake?: boolean } = {}): void {
       lookAround(dt, speed);
     }
     if (task) attention.threat = null;
-    eyelids.update(dt, Math.atan2(lookTarget.x - body.x, lookTarget.z - body.z), controller.state === 'hit' ? controller.time : -1, downTime >= 0 && downTime < DOWN.fall + DOWN.lie);
+    eyelids.update(dt, Math.atan2(lookTarget.x - body.x, lookTarget.z - body.z), controller.state === 'hit' ? controller.time : -1, downTime >= 0 && downTime < DOWN.fall + DOWN.lie, eyesInAct());
     // 0 upright .. 1 flat, through the fall, the lie and the get-up.
     const fall =
       downTime < 0

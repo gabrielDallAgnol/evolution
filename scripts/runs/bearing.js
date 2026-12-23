@@ -51,7 +51,11 @@ if (q.has('pics')) {
   return 'scratch/shots/bearing__sheet.jpg';
 }
 let rows = [];
-const frame = () => { go(1 / 60); g.heroModel.updateMatrixWorld(true); rows.push(parts.map((p) => g.heroModel.worldToLocal(p.getWorldPosition(new Vec())))); };
+/** While `watch`: the deepest a hand has been in the shapes of the rest of him (cm), as he comes out of something. */
+let watch = false, deepest = 0;
+const frame = () => { go(1 / 60); g.heroModel.updateMatrixWorld(true); rows.push(parts.map((p) => g.heroModel.worldToLocal(p.getWorldPosition(new Vec()))));
+  if (watch) { g.animator.collider.update(); for (const [, rig] of g.animator.hands) deepest = Math.max(deepest, g.animator.collider.probe(rig.limb.end.getWorldPosition(new Vec()), 0.03, rig.own) * 100); }
+};
 /** The worst kink from frame `from` on, and the part. */
 const kink = (from) => {
   const jolt = rows.map((r, i) => (i < 2 ? null : r.map((p, k) => p.clone().sub(rows[i - 1][k]).sub(rows[i - 1][k].clone().sub(rows[i - 2][k])).length() * 100)));
@@ -79,7 +83,7 @@ const leave = (way, frames = 24) => {
   const [k, p] = kink(5);
   return { k, p, n };
 };
-for (const armed of [false, true]) {
+for (const armed of q.has('acts') ? [] : [false, true]) {
   stand(false); axe(armed);
   const who = armed ? 'axe' : 'fists';
   for (const angry of [true, false])
@@ -117,7 +121,7 @@ for (const armed of [false, true]) {
   out[`${who}, hands in the body`] = `${Math.max(0, ...deep).toFixed(1)} cm`;
 }
 // ----- what begins with no change of state, a blow, and a roll with no way pressed -----
-for (const [who, armed] of [['fists', false], ['axe', true]]) for (const angry of [true, false]) {
+for (const [who, armed] of q.has('acts') ? [] : [['fists', false], ['axe', true]]) for (const angry of [true, false]) {
   const [tool, hurt] = [[], []];
   for (let i = 0; i < 4; i++) {
     stand(false); axe(armed); stand(angry); go(1.2 + i * 0.23);
@@ -156,15 +160,18 @@ if (g.ownAct !== undefined && q.has('restless')) {
   for (let i = 0; i < 4; i++) { const t = until(() => g.ownAct, 90); acts.push(`${g.animator.performance?.name} after ${t.toFixed(0)} s`); until(() => !g.ownAct, 9); }
   out['his own acts'] = acts;
   // Broken off at many moments of each, by each press.
-  const { Restless } = await import('/src/game/hero/restless.ts');
+  const { Restless, OWN_ACTS } = await import('/src/game/hero/restless.ts');
   const tell = Restless.prototype.update;
   let ask = null;
   Restless.prototype.update = () => { const a = ask; ask = null; return a; };
-  for (const act of ['stretch', 'look at his hand'])
+  // (All through each: the arms are at their highest late in some. `&acts=stretch,think`: these alone, and nothing else is checked.)
+  for (const act of q.get('acts')?.split(',') ?? OWN_ACTS)
     for (const way of ['walk', 'strike', 'roll']) {
+      const long = (await (await fetch(`/assets/hero/moves/hero_base/${act.replace(/ /g, '_')}.json`)).json()).duration;
       const all = [];
-      for (let i = 0; i < 8; i++) { stand(false); go(1); ask = act; go(1 / 60); if (!g.ownAct) throw new Error('the act did not begin'); go(0.3 + i * 0.35); all.push(leave(way, 40)); if (g.ownAct) throw new Error('the act went on'); go(0.8); }
-      out[`${act}, ${way}`] = say(all);
+      deepest = 0;
+      for (let i = 0; i < 8; i++) { stand(false); go(1); ask = act; go(1 / 60); if (!g.ownAct) throw new Error('the act did not begin'); go(0.3 + (i * (long - 0.9)) / 7); watch = true; all.push(leave(way, 40)); watch = false; if (g.ownAct) throw new Error('the act went on'); go(0.8); }
+      out[`${act}, ${way}`] = `${say(all)}; hands ${deepest.toFixed(1)} cm in him`;
     }
   // A move asked for by a try-key in the middle of one plays, and he is not held with nothing playing.
   stand(false); go(1); ask = 'stretch'; go(1 / 60); go(1); down('KeyU'); go(1 / 60); up('KeyU'); go(0.2);

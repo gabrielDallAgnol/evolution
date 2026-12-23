@@ -15,8 +15,7 @@ move is [making-hero-moves.md](making-hero-moves.md)**; this is the full record,
 | walk | 0.74 (loop) | 70% | 48% | 0 of 22 | 1.5 m/s, 162 steps a minute; heel strike, roll, toe-off |
 | run | 0.64 (loop) | 80% | 53% | 0 of 19 | 3.0 m/s, 188 steps a minute; on the middle of the foot |
 | idle | 8 (loop) | 40% | 26% | 0 of 240 | breathing, weight from foot to foot, a look round |
-| stretch | 4.6 | 70% | 69% | 0 | arms forward, up, onto his toes, down |
-| look at his hand | 3.1 | 70% | 18% | 0 | |
+| stretch, look at his hand | | | | | made anew on 23 December 2026 with five more small acts, as written curves: [acts.md](acts.md) |
 | eat a berry (at his waist) | 4.9 | 70% | 54% | 0 | |
 | eat a low berry | 6.0 | 70% | 62% | 0 | squats, the free hand sliding down its thigh; from his chest on, the waist berry's keys |
 | eat a high berry | 5.3 | 70% | 57% | 0 | reaches over his head |
@@ -671,8 +670,8 @@ own file, each off by one constant (`?bearing=0` turns off the first two, to com
   of it above the waist, and both fists come up by two resting reaches in the torso's space. He turns to face the animal,
   4 radians a second, stepping round. On in 0.4 s (83%), off in about 1.5 after a wait of 1.2. **Hurt**: from 55% of his health down
   to 15%, up to 0.07 of crouch and 10° of bend (at 0.05 and 4° a film showed nothing at all), and the breath deeper by 1.1 and slower by a quarter (`bodyLife.ts`).
-- **With nothing to do** (`src/game/hero/restless.ts`): after 20 to 35 s with nothing pressed, "stretch" or "look at his hand", by turns,
-  then every 35 to 70 s. Not with anything in his hands, in water, hurt, with an animal within 5 m, in a book or the reader,
+- **With nothing to do** (`src/game/hero/restless.ts`): after 20 to 35 s with nothing pressed, one of his small acts
+  (seven since 23 December 2026: [acts.md](acts.md)), never the same twice running, then every 35 to 70 s. Not with anything in his hands, in water, hurt, with an animal within 5 m, in a book or the reader,
   in the checks, or in scripted play unless `&restless` asks. Any press ends it in that frame (`HeroAnimator.giveUp`), the body
   coming down by inertia over 0.35 s while the legs already go.
 

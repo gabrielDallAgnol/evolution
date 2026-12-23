@@ -138,6 +138,7 @@ export class Eyelids {
   private look: number | null = null;
   private lastHit = -1;
   private lying = 0;
+  private acted = 0;
   /** His own stream of chance: Math.random would change what the checks and everything else draw. */
   private seed = 0x5eed;
 
@@ -158,9 +159,10 @@ export class Eyelids {
 
   /**
    * `lookYaw`: which way he looks, in the world (radians). `hitTime`: seconds he has been reeling from a blow, -1 when he
-   * is not; when it starts again, a second blow has landed. `down`: falling or lying knocked down.
+   * is not; when it starts again, a second blow has landed. `down`: falling or lying knocked down. `act`: how far shut what he is doing has
+   * them (a stretch: docs/acts.md); let go of at once, they open as from a blink.
    */
-  update(dt: number, lookYaw: number, hitTime: number, down: boolean): void {
+  update(dt: number, lookYaw: number, hitTime: number, down: boolean, act = 0): void {
     this.blink += dt;
     this.wince += dt;
     this.next -= dt;
@@ -189,7 +191,9 @@ export class Eyelids {
     this.lastHit = hitTime;
     this.lying = down ? Math.min(1, this.lying + dt / WINCE.shut) : Math.max(0, this.lying - dt / COME_TO);
 
-    LID.value = this.pinned ?? Math.max(shutAt(this.blink, BLINK), WINCE.far * shutAt(this.wince, WINCE), smooth(this.lying));
+    this.acted = Math.max(act, this.acted - dt / BLINK.open);
+
+    LID.value = this.pinned ?? Math.max(smooth(this.acted), shutAt(this.blink, BLINK), WINCE.far * shutAt(this.wince, WINCE), smooth(this.lying));
   }
 }
 

@@ -1,4 +1,3 @@
-// The stretch in the game is made from this. Written from what a stretch is, not yet from measurements; docs/acts.md is not written yet.
 // His small acts made from curves (scripts/motion/acts.js), fitted to what his body does, and baked (docs/acts.md):
 //   npm run play -- "?pose&body=hero_base&acts=stretch" run=scripts/runs/author-acts.js size=160x100     (to look at the numbers)
 //   ... "&save=1"    writes public/assets/hero/moves/hero_base/<act>.json and its line in index.json
@@ -66,12 +65,20 @@ const smooth = (row, sigma) => {
   for (let i = -r; i <= r; i++) w.push(Math.exp(-(i * i) / (2 * sigma * sigma)));
   return row.map((_, i) => { let s = 0, sum = 0; for (let j = -r; j <= r; j++) { const v = row[clamp(i + j, 0, row.length - 1)]; s += v * w[j + r]; sum += w[j + r]; } return s / sum; });
 };
-const SINGLE = ['lean', 'side', 'twist', 'curl', 'sideCurl', 'nod', 'tilt', 'turn', 'weight', 'dip', 'heelL', 'heelR', 'shrugL', 'shrugR', 'foreL', 'foreR', 'swivelL', 'swivelR', 'rollL', 'rollR', 'flexL', 'flexR', 'fistL', 'fistR'];
+const SINGLE = ['lean', 'side', 'twist', 'curl', 'sideCurl', 'nod', 'tilt', 'turn', 'weight', 'dip', 'heelL', 'heelR', 'shrugL', 'shrugR', 'foreL', 'foreR', 'swivelL', 'swivelR', 'rollL', 'rollR', 'flexL', 'flexR', 'fistL', 'fistR', 'eyes'];
 const sampled = (act, count, blur) => {
   const c = {};
   const row = (f) => smooth(Array.from({ length: count }, (_, i) => f(i / FPS)), blur);
   for (const n of SINGLE) c[n] = act[n] ? row(curve(act[n])) : new Array(count).fill(0);
   for (const [k, n] of [[0, 'armL'], [1, 'armR']]) c[n] = [0, 1, 2].map((j) => (act[n] ? row(curve(act[n], (v) => (v ?? baseArm[k])[j])) : new Array(count).fill(baseArm[k][j])));
+  c.touch = [act.touchL, act.touchR].map((list) => (list ?? []).map((one) => ({
+    ...one,
+    // How much of the hand is where the touch has it, and how far along the part it is (a hand may slide).
+    share: row(curve([[one.from - (one.in ?? 0.45), 0], [one.from, 1], [one.to, 1], [one.to + (one.out ?? 0.4), 0]])),
+    // The hand is turned for the place before it gets there, and keeps that turn until it is away.
+    turned: row(curve([[one.from - (one.in ?? 0.45) - 0.12, 0], [one.from - 0.18, 1], [one.to + 0.14, 1], [one.to + (one.out ?? 0.4) + 0.14, 0]])),
+    alongs: Array.isArray(one.along) ? row(curve(one.along)) : null,
+  })));
   c.ahead = weightAhead(c, count);
   return c;
 };
@@ -133,7 +140,170 @@ const poseAt = (c, i, share) => {
   rig.solve(p);
   hands(p, c, i, share);
   rig.solve(p);
+  // A hand laid on him goes with the part it is laid on; one that holds the other elbow is put there last.
+  for (const onArm of [false, true]) if (touches(p, c, i, onArm)) rig.solve(p);
   return p;
+};
+/**
+ * The hands laid on him (touchL, touchR). `way` is which way out of the part the skin is that the palm lies on,
+ * `fingers` where the fingers point and `facing` where the palm looks (into the part unless given), all as he stands
+ * upright, x to his left, y up, z ahead; they turn with the part. `off` is how far the palm is off the skin (cm).
+ */
+const standQ = {};
+const PALM_OFF = 0.016;
+/** How far off the skin a hand is aimed as it comes and goes (m): it lands, and is not slid in through him. */
+const CLEAR = 0.07;
+const partTurn = (name) => rig.bone(name).getWorldQuaternion(new Q4()).multiply(standQ[name].clone().invert());
+const touches = (p, c, i, onArm) => {
+  let any = false;
+  for (let k = 0; k < 2; k++)
+    for (const one of c.touch?.[k] ?? []) {
+      const w = one.share[i];
+      if ((w <= 0.001 && one.turned[i] <= 0.001) || !!one.joint !== onArm) continue;
+      const name = one.joint ?? one.on;
+      const turn = one.joint ? partTurn('Spine2') : partTurn(name);
+      const way = new V3(...one.way).normalize().applyQuaternion(turn);
+      const skin = one.joint ? rig.at(name).lerp(rig.at(name.replace('ForeArm', 'Hand')), one.along ?? 0) : rig.onSurface(name, one.alongs ? one.alongs[i] : one.along, way);
+      const at = skin.addScaledVector(way, (one.off ?? 0) / 100 + (one.joint ? 0 : PALM_OFF) + (one.clear ?? CLEAR) * (1 - w));
+      const n = one.facing ? new V3(...one.facing).normalize().applyQuaternion(turn) : way.clone().negate();
+      const f = new V3(...one.fingers).applyQuaternion(turn); f.addScaledVector(n, -f.dot(n)).normalize();
+      const now = rig.palm(k), a = frameOf(now.fingers, now.facing), b = frameOf(f, n);
+      // Turned from there by what his wrist asked for (settle): about the palm's own line, then rocked two ways.
+      const [yaw, tip, rock] = one.fit ?? [0, 0, 0];
+      b.multiply(new Q4().setFromAxisAngle(new V3(0, 1, 0), yaw * D)).multiply(new Q4().setFromAxisAngle(new V3(1, 0, 0), tip * D)).multiply(new Q4().setFromAxisAngle(new V3(0, 0, 1), rock * D));
+      const q = a.slerp(b, Math.max(w, one.turned[i]));
+      p.aim[k] = true;
+      p.palmAt[k].copy(now.at).lerp(at, w);
+      p.palmF[k].set(1, 0, 0).applyQuaternion(q); p.palmN[k].set(0, 1, 0).applyQuaternion(q);
+      any = true;
+      if (one.elbow) p.elbow[k].lerp(new V3(...one.elbow).normalize(), w).normalize();
+    }
+  return any;
+};
+/**
+ * A place on him says where a hand is, not how his arm gets there. For each touch: the elbow's way and the hand's turn
+ * that keep the arm furthest inside its limits and out of his body, over the whole touch, changing the hand as asked by
+ * the least; then the arm's own keys are made to arrive there and to leave from there, so that the hand is not dragged.
+ */
+const WHOLE = { neck: 1, back: 1, armL: 1, armR: 1, legs: 1 };
+const settle = (act, c, count, cap, blur) => {
+  const all = [0, 1].flatMap((k) => c.touch[k].map((one) => ({ k, one }))).sort((a, b) => !!a.one.joint - !!b.one.joint);
+  for (const { k, one } of all) {
+    const side = SIDES[k].toLowerCase(), mine = new RegExp(`${side} (shoulder|elbow|wrist)`), frames = [0, 0.25, 0.5, 0.75, 1].map((u) => Math.round((one.from + (one.to - one.from) * u) * FPS));
+    const mid = frames[2], wasShare = one.share;
+    one.share = wasShare.map((v, i) => (i >= frames[0] && i <= frames[4] ? 1 : v));
+    poseAt(c, mid, WHOLE);
+    const line = rig.at(`${SIDES[k]}Hand`).sub(rig.at(`${SIDES[k]}Arm`)).applyQuaternion(chestQ().invert()).normalize();
+    const first = new V3(OUT[k], 0, 0); first.addScaledVector(line, -first.dot(line)).normalize();
+    const want = one.elbow && new V3(...one.elbow).normalize();
+    const put = (x) => { one.fit = x.slice(1); one.elbow = first.clone().applyAxisAngle(line, x[0] * D).toArray(); };
+    const cost = (x) => {
+      put(x);
+      let worst = 0;
+      for (const i of frames) {
+        const p = poseAt(c, i, WHOLE), on = restsAt(c, i);
+        p.rests = p.rests.map((r, j) => [...r, ...on[j]]);
+        const r = rig.measure(p);
+        let v = 0;
+        for (const j of r.joints) if (mine.test(j.name)) v += 4 * Math.max(0, j.used - cap + 0.06) + 0.15 * j.used * j.used;
+        for (const b of r.broken) if (b.rule === 'inside' && b.text.includes(side)) v += 1.5 * b.excess;
+        v += rig.palm(k).at.distanceTo(p.palmAt[k]) * 40;
+        worst = Math.max(worst, v);
+      }
+      return worst + (want ? 0.5 * want.angleTo(new V3(...one.elbow)) : 0) + Math.abs(x[1]) * 0.004 + (Math.abs(x[2]) + Math.abs(x[3])) * 0.006;
+    };
+    // From the four best of many starts, so that a poor hollow near the first is not where it ends.
+    const starts = [];
+    for (let a = 0; a < 360; a += 30) for (const yaw of [-45, 0, 45]) { const x = [a, yaw, 0, 0]; starts.push([cost(x), x]); }
+    let best = null;
+    for (let one of starts.sort((a, b) => a[0] - b[0]).slice(0, 4)) {
+      for (const step of [30, 15, 7])
+        for (let round = 0; round < 3; round++) {
+          let moved = false;
+          for (let j = 0; j < 4; j++) for (const sign of [-1, 1]) {
+            const x = one[1].slice(); x[j] += sign * step;
+            if (j && Math.abs(x[j]) > (j === 1 ? 75 : 40)) continue;
+            const v = cost(x);
+            if (v < one[0] - 1e-4) { one = [v, x]; moved = true; }
+          }
+          if (!moved) break;
+        }
+      if (!best || one[0] < best[0]) best = one;
+    }
+    put(best[1]);
+    const why = frames.flatMap((i) => { const p = poseAt(c, i, WHOLE), on = restsAt(c, i); p.rests = p.rests.map((r, j) => [...r, ...on[j]]); const r = rig.measure(p); return [...r.joints.filter((j) => mine.test(j.name) && j.used > cap).map((j) => `${j.name} ${Math.round(j.used * 100)}%`), ...r.broken.filter((b) => b.text.includes(side)).map((b) => b.text)].map((t) => `${(i / FPS).toFixed(1)} ${t}`); });
+    // The arm there, said as a channel says it, in place of the act's own keys while the hand is laid on him.
+    const name = k ? 'armR' : 'armL', keys = act[name].filter(([t]) => t < one.from - 0.02 || t > one.to + 0.02), before = keys.filter(([t]) => t < one.from).at(-1), after = keys.find(([t]) => t > one.to);
+    // (Only where it lands and where it leaves: in between the touch alone says where the hand is.)
+    const land = (poseAt(c, frames[0], WHOLE), armThere(k, before?.[1] ?? baseArm[k])), leave = (poseAt(c, frames[4], WHOLE), armThere(k, after?.[1] ?? baseArm[k]));
+    const there = [[one.from, land], [one.from + 0.2, land], [one.to - 0.2, leave], [one.to, leave]];
+    act[name] = [...keys, ...there].sort((a, b) => a[0] - b[0]);
+    one.share = wasShare;
+    const row = (j) => smooth(Array.from({ length: count }, (_, i) => curve(act[name], (v) => (v ?? baseArm[k])[j])(i / FPS)), blur);
+    c[name] = [0, 1, 2].map(row);
+    said.push(`  ${side} hand on ${one.on ?? one.joint}: cost ${best[0].toFixed(2)}, elbow ${best[1][0]}, hand turned ${best[1].slice(1).join(' ')}; the arm there [${land.map((v) => Math.round(v))}] and [${leave.map((v) => Math.round(v))}]${why.length ? `\n    still: ${why.slice(0, 5).join(' | ')}` : ''}`);
+  }
+};
+const armThere = (k, near) => {
+  const back = chestQ().invert(), [s, e, w] = ['Arm', 'ForeArm', 'Hand'].map((b) => rig.at(SIDES[k] + b));
+  const u = w.clone().sub(s).normalize().applyQuaternion(back), a = Math.acos(clamp(-u.y, -1, 1)) / D, f = Math.hypot(u.x, u.z) || 1;
+  const bend = 180 - s.clone().sub(e).angleTo(w.clone().sub(e)) / D, x = (u.x * OUT[k]) / f, z = u.z / f;
+  // (The same way can be said two ways round; the one nearer the key before it.)
+  return [[a * x, a * z, bend], [-(360 - a) * x, -(360 - a) * z, bend]].sort((p, r) => Math.hypot(p[0] - near[0], p[1] - near[1]) - Math.hypot(r[0] - near[0], r[1] - near[1]))[0];
+};
+const M4 = rig.root.matrixWorld.constructor;
+const frameOf = (f, n) => { const x = f.clone().normalize(), y = n.clone().addScaledVector(x, -n.dot(x)).normalize(); return new Q4().setFromRotationMatrix(new M4().makeBasis(x, y, new V3().crossVectors(x, y))); };
+/** What a hand may lie against (2 cm of give) while it is laid on him: the part and those it runs into. */
+const BESIDE = { Neck: ['Neck', 'Head', 'Spine2'], Head: ['Head', 'Neck'], Hips: ['Hips', 'Spine', 'LeftUpLeg', 'RightUpLeg'], Spine: ['Spine', 'Spine1', 'Hips'], Spine1: ['Spine', 'Spine1', 'Spine2'], Spine2: ['Spine1', 'Spine2', 'Neck'] };
+const restsAt = (c, i) => [0, 1].map((k) => c.touch[k].filter((one) => one.share[i] > 0.05).flatMap((one) => (one.on ? BESIDE[one.on] ?? [one.on] : ['Spine1', 'Spine2'])));
+/** The way an arm lies from its shoulder, in the chest's frame, for a channel's [out, ahead]. */
+const wayOf = (k, out, ahead) => {
+  const turn = Math.hypot(out, ahead) * D, f = turn > 1e-6 ? Math.sin(turn) / Math.hypot(out, ahead) : 0;
+  return new V3(out * f * OUT[k], -Math.cos(turn), ahead * f);
+};
+/** The elbow where it falls by itself: behind with the arm down, below and out with it ahead, out and ahead overhead. */
+const ownElbow = (k, out, ahead, way, swivel) => {
+  const up = clamp((Math.hypot(out, ahead) - 60) / 90, 0, 1), low = clamp(Math.hypot(out, ahead) / 60, 0, 1);
+  const own = base.elbow[k].clone().lerp(new V3(0.6 * OUT[k], -0.7, -0.4), low).lerp(new V3(1 * OUT[k], 0.1, 0.25), up).normalize();
+  return own.applyQuaternion(new Q4().setFromAxisAngle(way, swivel * D * OUT[k]));
+};
+/**
+ * The elbows through the whole act. Taken frame by frame, an elbow whose way comes near the arm's own line (out, with the
+ * arm straight out to the side) has no way to point, and the arm spun 17 to 55 degrees in a frame as it went by. So its
+ * angle round the arm is followed through time, from a mark that goes along with the arm without turning about it, and
+ * smoothed, each moment counting by how plainly the elbow has a way then.
+ */
+const ELBOW_EASE = 5;
+const elbows = (c, count) => {
+  c.elbow = [0, 1].map((k) => {
+    const a = c[k ? 'armR' : 'armL'], sw = c[k ? 'swivelR' : 'swivelL'], ways = [], marks = [];
+    for (let i = 0; i < count; i++) {
+      const way = wayOf(k, a[0][i], a[1][i]);
+      const mark = i ? marks[i - 1].clone().applyQuaternion(new Q4().setFromUnitVectors(ways[i - 1], way)) : new V3(0, 0, -1);
+      marks.push(mark.addScaledVector(way, -mark.dot(way)).normalize()); ways.push(way);
+    }
+    const whole = 2 * Math.PI, nearest = (angle, to) => angle + Math.round((to - angle) / whole) * whole;
+    /** An elbow's angle through the act, and how plain it is at each moment, smoothed by that. */
+    const follow = (elbowAt) => {
+      const angles = [], plain = [];
+      for (let i = 0; i < count; i++) {
+        const e = elbowAt(i).clone(); e.addScaledVector(ways[i], -e.dot(ways[i]));
+        const angle = Math.atan2(new V3().crossVectors(marks[i], e).dot(ways[i]), e.dot(marks[i]));
+        angles.push(i ? nearest(angle, angles[i - 1]) : angle); plain.push(Math.max(1e-4, e.lengthSq() ** 2));
+      }
+      const top = smooth(angles.map((v, i) => v * plain[i]), ELBOW_EASE), under = smooth(plain, ELBOW_EASE);
+      return top.map((v, i) => v / under[i]);
+    };
+    let round = follow((i) => ownElbow(k, a[0][i], a[1][i], ways[i], sw[i]));
+    // To where a hand laid on him has it, by the shorter way round, begun before the hand is there.
+    for (const one of c.touch[k]) {
+      const there = follow(() => new V3(...one.elbow).normalize()), mid = Math.round(((one.from + one.to) / 2) * FPS);
+      const share = smooth(one.turned, ELBOW_EASE);
+      const off = nearest(there[mid], round[mid]) - there[mid];
+      round = round.map((v, i) => v + (there[i] + off - v) * share[i]);
+    }
+    return marks.map((m, i) => m.clone().applyAxisAngle(ways[i], round[i]));
+  });
 };
 /** The arms, from the chest: the line from shoulder to wrist, as long as the elbow's bend leaves it. */
 const arms = (p, c, i, share) => {
@@ -142,15 +312,11 @@ const arms = (p, c, i, share) => {
   for (let k = 0; k < 2; k++) {
     const s = share[k ? 'armR' : 'armL'], a = c[k ? 'armR' : 'armL'];
     const [out, ahead, bend] = [0, 1, 2].map((j) => baseArm[k][j] + (a[j][i] - baseArm[k][j]) * s);
-    const turn = Math.hypot(out, ahead) * D, f = turn > 1e-6 ? Math.sin(turn) / Math.hypot(out, ahead) : 0;
-    const way = new V3(out * f * OUT[k], -Math.cos(turn), ahead * f);
+    const way = wayOf(k, out, ahead);
     const [l1, l2] = L[k], reach = Math.sqrt(l1 * l1 + l2 * l2 + 2 * l1 * l2 * Math.cos(Math.max(3, bend) * D));
     const at = rig.at(`${SIDES[k]}Arm`).add(way.clone().multiplyScalar(reach).applyQuaternion(cq));
     p.hand[k].copy(chest.worldToLocal(at));
-    // The elbow where it falls by itself: behind with the arm down, below and out with it ahead, out and ahead overhead.
-    const up = clamp((Math.hypot(out, ahead) - 60) / 90, 0, 1), low = clamp(Math.hypot(out, ahead) / 60, 0, 1);
-    const own = base.elbow[k].clone().lerp(new V3(0.6 * OUT[k], -0.7, -0.4), low).lerp(new V3(1 * OUT[k], 0.1, 0.25), up).normalize();
-    p.elbow[k].copy(own.applyQuaternion(new Q4().setFromAxisAngle(way, -c[k ? 'swivelR' : 'swivelL'][i] * D * s * OUT[k])));
+    p.elbow[k].copy(c.elbow ? c.elbow[k][i] : ownElbow(k, out, ahead, way, c[k ? 'swivelR' : 'swivelL'][i] * s));
   }
 };
 /** The hands: from how each lies at the end of its forearm, turned over and bent; and the fingers. */
@@ -175,6 +341,8 @@ const hands = (p, c, i, share) => {
 };
 const CLOSED = [0.35, 0.5, 0.5, 1.15, 1.4, 0.8, 1.2, 1.45, 0.85, 1.25, 1.45, 0.85, 1.25, 1.4, 0.8];
 // How the hand is turned on its forearm as he stands (the solver's own is a hand with no roll).
+rig.solve(base);
+for (const n of ['Hips', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head']) standQ[n] = rig.bone(n).getWorldQuaternion(new Q4());
 {
   const was = base.palmN.map((v) => v.clone());
   const flat = sampled({}, 1, 1), all = { neck: 1, back: 1, armL: 1, armR: 1, legs: 1 };
@@ -191,12 +359,15 @@ if (q.has('probe')) {
   return JSON.stringify({ baseArm, roll: natural.map((n) => n.roll / D), baseLeg, off: now.map(([b, v]) => [b, +(v.distanceTo(rig.at(b)) * 100).toFixed(2)]) });
 }
 
-const GROUPS = { neck: /neck/, back: /back/, armL: /left (shoulder|elbow|wrist)/, armR: /right (shoulder|elbow|wrist)/, legs: /(hip|knee|ankle)/ };
 const said = [];
+const GROUPS = { neck: /neck/, back: /back/, armL: /left (shoulder|elbow|wrist)/, armR: /right (shoulder|elbow|wrist)/, legs: /(hip|knee|ankle)/ };
 const index = await (await fetch(`${dir}/index.json`, { cache: 'no-store' })).json();
 for (const name of (q.get('acts') ?? Object.keys(ACTS).join(',')).split(',')) {
-  const act = ACTS[name], cap = act.cap ?? 0.8, count = Math.round(act.seconds * FPS) + 1;
+  const act = { ...ACTS[name] }, cap = act.cap ?? 0.8, count = Math.round(act.seconds * FPS) + 1;
   const c = sampled(act, count, act.blur ?? 2);
+  settle(act, c, count, cap, act.blur ?? 2);
+  elbows(c, count);
+  const laid = { armL: (i) => c.touch[0].some((one) => one.turned[i] > 0.4), armR: (i) => c.touch[1].some((one) => one.turned[i] > 0.4) };
   const keep = Object.fromEntries(Object.keys(GROUPS).map((g) => [g, new Array(count).fill(1)]));
   const at = (i) => Object.fromEntries(Object.keys(GROUPS).map((g) => [g, keep[g][i]]));
   const over = (i) => { const r = rig.measure(poseAt(c, i, at(i))); return Object.fromEntries(Object.entries(GROUPS).map(([g, re]) => [g, Math.max(...r.joints.filter((j) => re.test(j.name)).map((j) => j.used))])); };
@@ -206,7 +377,7 @@ for (const name of (q.get('acts') ?? Object.keys(ACTS).join(',')).split(',')) {
     const need = Object.fromEntries(Object.keys(GROUPS).map((g) => [g, keep[g].slice()]));
     for (let i = 0; i < count; i++) {
       const o = over(i);
-      for (const g in GROUPS) { if (!round) asked[g] = Math.max(asked[g], o[g]); if (o[g] > cap + 0.005) { bad = true; need[g][i] = keep[g][i] * Math.max(0.6, 1 - (o[g] - cap + 0.02) * 0.8); } }
+      for (const g in GROUPS) { if (!round) asked[g] = Math.max(asked[g], o[g]); if (o[g] > cap + 0.005 && !laid[g]?.(i)) { bad = true; need[g][i] = keep[g][i] * Math.max(0.6, 1 - (o[g] - cap + 0.02) * 0.8); } }
     }
     if (!bad) break;
     for (const g in GROUPS) {
@@ -228,8 +399,12 @@ for (const name of (q.get('acts') ?? Object.keys(ACTS).join(',')).split(',')) {
   // One turn, one sign: no bone goes the long way round between two frames.
   for (let i = 1; i < count; i++) for (let b = 0; b < bones.length; b++) { const o = 3 + b * 4; let dot = 0; for (let j = 0; j < 4; j++) dot += frames[i][o + j] * frames[i - 1][o + j]; if (dot < 0) for (let j = 0; j < 4; j++) frames[i][o + j] *= -1; }
   const out = frames.map((r) => r.map((v) => +v.toFixed(5)));
-  const b = P.bakeFrom(name, { bones, frames: out, duration: (count - 1) / FPS, speed: 0, cap, loop: false, skip: [] });
+  const b = P.bakeFrom(name, { bones, frames: out, duration: (count - 1) / FPS, speed: 0, cap, loop: false, skip: act.skip ?? [], rests: (t) => restsAt(c, Math.min(count - 1, Math.round(t * FPS))) });
   b.bones = bones; b.frames = out;
+  delete b.props;
+  if (act.eyes) b.eyes = c.eyes.map((v) => +clamp(v, 0, 1).toFixed(2));
+  // How near each hand laid on him came to its place (cm), at the middle of the touch.
+  for (const [k, list] of c.touch.entries()) for (const one of list) { const i = Math.round(((one.from + one.to) / 2) * FPS), p = poseAt(c, i, at(i)); said.push(`  ${SIDES[k]} hand on ${one.on ?? one.joint}: ${(rig.palm(k).at.distanceTo(p.palmAt[k]) * 100).toFixed(1)} cm off at ${(i / FPS).toFixed(2)} s`); }
   const k = b.check;
   said.push(`${name}: ${b.duration.toFixed(2)} s; asked ${Object.entries(asked).map(([g, v]) => `${g} ${Math.round(v * 100)}%`).join(', ')}; kept at least ${Object.entries(keep).map(([g, v]) => `${g} ${Math.round(Math.min(...v) * 100)}%`).join(', ')}\n  cap ${cap * 100}%, most ${Math.round(k.mostStress * 100)}% (${k.mostAt}); broken ${k.brokeIn}/${k.frames} ${JSON.stringify(k.byRule)} ${k.first ?? ''}; skin ${k.skinCm} cm`);
   if (k.kinds?.length) said.push('  ' + k.kinds.slice(0, 6).join(' | '));

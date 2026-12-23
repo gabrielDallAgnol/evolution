@@ -345,11 +345,11 @@ export async function startMoveStage(): Promise<void> {
       parts: [
         { move: 'idle', start: 0, hold: 8 },
         { move: 'stretch', start: 8 },
-        { move: 'look at his hand', start: 12.6 },
-        { move: 'idle', start: 15.7, hold: 3 },
+        { move: 'look at his hand', start: 13.7 },
+        { move: 'idle', start: 18.9, hold: 3 },
       ],
-      length: 18.5,
-      camera: (t) => ({ from: t < 8 ? orbit(t, 0, 8, 0.55, -0.55, 3.3, 0.15, V(0, 0.9, 0)) : t < 12.6 ? dolly(t, 8, 12.6, V(1.8, 1.0, 3.2), V(-1.4, 0.9, 3.3)) : dolly(t, 12.6, 18.5, V(-1.2, 1.25, 1.6), V(-0.8, 1.2, 1.9)), to: t < 8 ? V(0, 0.88, 0) : t < 12.6 ? V(0, 1.02, 0) : V(-0.1, 1.08, 0.2), fov: t < 12.6 ? 32 : 30 }),
+      length: 21.9,
+      camera: (t) => ({ from: t < 8 ? orbit(t, 0, 8, 0.55, -0.55, 3.3, 0.15, V(0, 0.9, 0)) : t < 13.7 ? dolly(t, 8, 13.7, V(1.8, 1.0, 3.2), V(-1.4, 0.9, 3.3)) : dolly(t, 13.7, 21.9, V(-1.2, 1.25, 1.6), V(-0.8, 1.2, 1.9)), to: t < 8 ? V(0, 0.88, 0) : t < 13.7 ? V(0, 1.02, 0) : V(-0.1, 1.08, 0.2), fov: t < 13.7 ? 32 : 30 }),
       set: ['belt'],
     },
     berries: {

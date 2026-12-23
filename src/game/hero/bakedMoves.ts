@@ -22,6 +22,8 @@ export interface BakedMove {
   frames: number[][];
   /** Where each thing is in each frame (x, y, z, then its turn), in his own frame; an empty row when it is not out. */
   props?: Record<string, number[][]>;
+  /** How far his eyes are shut in each frame, 0 open to 1 shut (a written act: docs/acts.md); he blinks as ever besides. */
+  eyes?: number[];
   /** Set as it is loaded: baked on the body now worn (moves/<body>/), so its hips need no fitting (bodySkeleton.ts fitClip). */
   ownBody?: boolean;
 }

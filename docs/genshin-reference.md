@@ -73,6 +73,8 @@ hands (open in the walk, fists in the run), and how the game joins one move to t
 
 ## Not done
 
+- (The fidgets were watched on 23 December 2026, for how they are built: [acts.md](acts.md). The site's terms forbid scripts
+  that collect from it; look at it as a person does.)
 - Jump, idle and the fidgets; the front and top views (hips' and shoulders' turn, side to side); Diluc's set.
 - Every frame of a step: every second one was taken, so times are within a sixtieth or two.
 - Their foot's time on the ground is from the ankle's height, there being no dot on the foot.

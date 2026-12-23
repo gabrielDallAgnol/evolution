@@ -70,9 +70,9 @@ const SCENES = {
   // (with=trials)
   pick: { long: 3, cam: side(2.2, 1, 0.55, -Math.PI / 2), ready: () => beside('mushroom'), keys: tap('KeyE', 0.2) },
   log: { long: 5, cam: side(2.6, 1.1, 0.6, -Math.PI / 2 + 0.5), ready: () => beside('log', 0.25, -1.4), keys: tap('KeyE', 0.2) },
-  // What he does left alone, asked for at once (with='trials&restless', quoted).
+  // What he does left alone, asked for at once (with='trials&restless&act=think', quoted; the stretch if none is named; `&long=8.4` seconds for a longer one).
   idle: {
-    long: 7.2, cam: side(3, 1.2, 1.05, Math.PI + 0.6), ready: () => { open(); alone(); skip(0.5); }, keys: [[0.3, () => ask()]],
+    long: +(q.get('long') || 7.2), cam: side(3, 1.2, 1.05, Math.PI + 0.6), ready: () => { open(); alone(); skip(0.5); }, keys: [[0.3, () => ask()]],
   },
   blink: { long: 4, cam: face, ready: open, keys: [[2.4, () => g.combat.hurt(1, false, 0)]] },
 };
@@ -80,7 +80,7 @@ let ask = () => {};
 if (name === 'idle') {
   // (An older version has no such thing: he stands.)
   const own = await import('/src/game/hero/restless.ts').catch(() => null);
-  if (own) { let act = null; own.Restless.prototype.update = () => { const a = act; act = null; return a; }; ask = () => (act = 'stretch'); }
+  if (own) { let act = null; own.Restless.prototype.update = () => { const a = act; act = null; return a; }; ask = () => (act = q.get('act') ?? 'stretch'); }
 }
 const s = SCENES[name];
 if (!s) throw new Error(`no scene called "${name}": ${Object.keys(SCENES).join(', ')}`);

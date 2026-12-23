@@ -8,8 +8,8 @@ import { ownChance } from './bodyLife';
 
 /** Off (false) and he only stands. */
 const ON = true;
-/** Baked moves that ask for nothing but himself (public/assets/hero/moves/hero_base/index.json). */
-export const OWN_ACTS = ['stretch', 'look at his hand'] as const;
+/** Baked moves that ask for nothing but himself, all written in one style (docs/acts.md; game.ts loads each by these names). */
+export const OWN_ACTS = ['stretch', 'look at his hand', 'look far', 'think', 'rub his neck', 'hands on his hips', 'swing his arms'] as const;
 /** Seconds of standing before the first, and between one and the next. */
 const FIRST = { least: 20, most: 35 };
 const LATER = { least: 35, most: 70 };
@@ -35,7 +35,7 @@ export class Restless {
     if (this.stood < this.wait) return null;
     this.stood = 0;
     this.wait = this.draw(LATER);
-    // (With two to choose from they take turns; with more, any but the last.)
+    // (Any but the last.)
     const others = OWN_ACTS.filter((a) => a !== this.last);
     return (this.last = others[Math.floor(this.chance() * others.length)]);
   }
