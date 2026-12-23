@@ -1,4 +1,4 @@
-// DRAFT, NOT YET RUN: nothing in the game uses this, and docs/acts.md is not written yet.
+// The stretch in the game is made from this. Written from what a stretch is, not yet from measurements; docs/acts.md is not written yet.
 // His small acts made from curves (scripts/motion/acts.js), fitted to what his body does, and baked (docs/acts.md):
 //   npm run play -- "?pose&body=hero_base&acts=stretch" run=scripts/runs/author-acts.js size=160x100     (to look at the numbers)
 //   ... "&save=1"    writes public/assets/hero/moves/hero_base/<act>.json and its line in index.json
@@ -72,7 +72,24 @@ const sampled = (act, count, blur) => {
   const row = (f) => smooth(Array.from({ length: count }, (_, i) => f(i / FPS)), blur);
   for (const n of SINGLE) c[n] = act[n] ? row(curve(act[n])) : new Array(count).fill(0);
   for (const [k, n] of [[0, 'armL'], [1, 'armR']]) c[n] = [0, 1, 2].map((j) => (act[n] ? row(curve(act[n], (v) => (v ?? baseArm[k])[j])) : new Array(count).fill(baseArm[k][j])));
+  c.ahead = weightAhead(c, count);
   return c;
+};
+
+/**
+ * How far ahead his weight must be, for each frame. With the heels up only the front of each sole is on the ground
+ * (PoseRig.measure brings its back edge forward over the first 10 degrees), so the weight has to be over the toes, and to be
+ * there before the heels leave: the most wanted within a third of a second of each frame, then smoothed.
+ */
+const TOES = 0.17, SPARE = 0.02, BEFORE = 10;
+const weightAhead = (c, count) => {
+  const need = Array.from({ length: count }, (_, i) => Math.min(...[0, 1].map((k) => {
+    const [, , back] = rig.sole[k], heel = c[k ? 'heelR' : 'heelL'][i] * D;
+    const edge = back + (rig.toeFrom[k].z - 0.02 - back) * clamp(heel / TOES, 0, 1);
+    return base.foot[k].z + edge * Math.cos(base.footTurn[k]) + SPARE;
+  })));
+  const wide = need.map((_, i) => Math.max(baseCom.z, ...need.slice(Math.max(0, i - BEFORE), i + BEFORE + 1)));
+  return smooth(wide, BEFORE / 3);
 };
 
 // ----- A frame -----
@@ -100,7 +117,7 @@ const poseAt = (c, i, share) => {
     rig.solve(p);
     const com = rig.measure(p).com;
     p.hips.x += (wantX - com.x) * 0.9;
-    p.hips.z += (baseCom.z + 0.05 * onToes - com.z) * 0.9;
+    p.hips.z += (c.ahead[i] - com.z) * 0.9;
     rig.solve(p);
     let low = Infinity;
     for (let k = 0; k < 2; k++) {
@@ -184,12 +201,12 @@ for (const name of (q.get('acts') ?? Object.keys(ACTS).join(',')).split(',')) {
   const at = (i) => Object.fromEntries(Object.keys(GROUPS).map((g) => [g, keep[g][i]]));
   const over = (i) => { const r = rig.measure(poseAt(c, i, at(i))); return Object.fromEntries(Object.entries(GROUPS).map(([g, re]) => [g, Math.max(...r.joints.filter((j) => re.test(j.name)).map((j) => j.used))])); };
   const asked = Object.fromEntries(Object.keys(GROUPS).map((g) => [g, 0]));
-  for (let round = 0; round < 4; round++) {
+  for (let round = 0; round < 8; round++) {
     let bad = false;
     const need = Object.fromEntries(Object.keys(GROUPS).map((g) => [g, keep[g].slice()]));
     for (let i = 0; i < count; i++) {
       const o = over(i);
-      for (const g in GROUPS) { if (!round) asked[g] = Math.max(asked[g], o[g]); if (o[g] > cap + 0.005) { bad = true; need[g][i] = keep[g][i] * Math.max(0.6, 1 - (o[g] - cap) * 0.6); } }
+      for (const g in GROUPS) { if (!round) asked[g] = Math.max(asked[g], o[g]); if (o[g] > cap + 0.005) { bad = true; need[g][i] = keep[g][i] * Math.max(0.6, 1 - (o[g] - cap + 0.02) * 0.8); } }
     }
     if (!bad) break;
     for (const g in GROUPS) {

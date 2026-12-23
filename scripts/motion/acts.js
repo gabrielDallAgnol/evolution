@@ -1,4 +1,4 @@
-// DRAFT, NOT YET RUN: nothing in the game uses this, and docs/acts.md is not written yet.
+// The stretch in the game is made from this. Written from what a stretch is, not yet from measurements; docs/acts.md is not written yet.
 // His own small acts, written as curves in time and not as whole poses: each part of him has its own keys, so that the
 // hips can start before the chest, the chest before the arms and the hands last (docs/acts.md). Read by
 // scripts/runs/author-acts.js. Every number is what a part does over the way he stands, in degrees; nothing is in

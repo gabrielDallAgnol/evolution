@@ -9,6 +9,8 @@ const dir = `public/assets/hero/moves/${q.get('body') ?? 'hero_base'}`;
 const index = await (await fetch(`/${dir.replace('public/', '')}/index.json`, { cache: 'no-store' })).json();
 const out = [];
 for (const name of q.get('moves').split(',')) {
+  // (The lab still has the first way of a move since written as curves: baked here it would take the new one's place.)
+  if (/^written/.test(index[name]?.source ?? '') && !q.has('again')) { out.push(`${name}: left alone, it is ${index[name].source} (scripts/runs/author-acts.js); &again=1 to bake the lab's over it`); continue; }
   const b = P.bake(name);
   const c = b.check;
   const file = name.replace(/ /g, '_');

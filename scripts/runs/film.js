@@ -72,7 +72,7 @@ const SCENES = {
   log: { long: 5, cam: side(2.6, 1.1, 0.6, -Math.PI / 2 + 0.5), ready: () => beside('log', 0.25, -1.4), keys: tap('KeyE', 0.2) },
   // What he does left alone, asked for at once (with='trials&restless', quoted).
   idle: {
-    long: 5, cam: side(2.3, 1.2, 0.95, Math.PI + 0.6), ready: () => { open(); alone(); skip(0.5); }, keys: [[0.3, () => ask()]],
+    long: 7.2, cam: side(3, 1.2, 1.05, Math.PI + 0.6), ready: () => { open(); alone(); skip(0.5); }, keys: [[0.3, () => ask()]],
   },
   blink: { long: 4, cam: face, ready: open, keys: [[2.4, () => g.combat.hurt(1, false, 0)]] },
 };
