@@ -1,0 +1,377 @@
+{
+ "games": [
+  {
+   "name": "The Legend of Zelda: Breath of the Wild",
+   "made_by": "Nintendo EPD. About 300 staff over about four years, from Aonuma's Le Monde interview as relayed by one news site; not read at source.",
+   "why_loved": "You see a far shape, go there by any means you can think of, and the world's few rules (fire, wind, cold, climbing) answer whatever you try.",
+   "mechanisms": [
+    {
+     "what": "A 'chemistry' rule set: a few elements (fire, water, ice, wind, electricity) change the state of every material (wood, grass, metal, the player); no case is made by hand.",
+     "why_it_works": "Players predict results from a handful of rules, so problems have answers nobody authored. Dohta called it a rule-based state calculator.",
+     "in_our_plan": "partly",
+     "where_in_plan": "Five troubles table; Powers; 'whatever burns, wets, grows or rings'",
+     "refinement": "Write one table: kinds of matter (dry wood, thorn, water, ice, crystal, gloom, crop, creature) by states (lit, soaked, frozen, lifted, ringing). Spells, twins, weather and fires all set those states. Derive half the thirty answers from it.",
+     "cost": "M",
+     "lives": [
+      "all"
+     ]
+    },
+    {
+     "what": "Triangle rule: hills and rocks in three sizes. Big ones are landmarks, middle ones hide what lies behind, small ones change the walking rhythm; each offers over or round.",
+     "why_it_works": "Hiding then revealing makes surprise from plain ground. Playtest heat maps spread out once many pulls of differing size replaced tower-to-tower lines.",
+     "in_our_plan": "partly",
+     "where_in_plan": "Wanderer's look-outs and minute rule; 'Height' in what is lacking",
+     "refinement": "Give place-making rules three sizes of rise, with a find behind each middle one. Extend the minute check to a sight check: from every 50 m of path, one to three marked things in view.",
+     "cost": "M",
+     "lives": [
+      "wanderer"
+     ]
+    },
+    {
+     "what": "About 120 shrines scattered over the land: small rooms, one idea each, a few minutes, built from one kit, each paying the same token.",
+     "why_it_works": "A walker meets a short, whole problem every few minutes wherever they go; one kit made so many affordable.",
+     "in_our_plan": "partly",
+     "where_in_plan": "The Spire's ten floors; wayside shrines; dens (cut first)",
+     "refinement": "Floors sit in one far tower and seven are cut. Hang each built floor's rule once in the open as a stray bell (the plan's forgotten bells), so fighters and walkers meet one without reaching the Spire.",
+     "cost": "M",
+     "lives": [
+      "fighter",
+      "wanderer",
+      "spirit"
+     ]
+    },
+    {
+     "what": "The Great Plateau: a small walled start that hands over every tool and shows each hazard (cold included) with two or three answers, then opens everything, the ending too.",
+     "why_it_works": "After it nothing needs explaining, so the rest can be met in any order.",
+     "in_our_plan": "partly",
+     "where_in_plan": "Home woods; five troubles; 'Cut these first'",
+     "refinement": "Cold appears only at the Snow Gate and the White Floor, both cut. Put a small instance of all five troubles within reach of home (a frost hollow in the Deep), or call it four until the Pass.",
+     "cost": "S",
+     "lives": [
+      "all"
+     ]
+    },
+    {
+     "what": "Cooking by property: any ingredients go in the pot, and the dish's effect comes from what each ingredient is (a hot pepper warms), not from a recipe list.",
+     "why_it_works": "Players find dishes by reasoning, and each new plant enlarges every dish at once.",
+     "in_our_plan": "partly",
+     "where_in_plan": "Grower: dishes, crossings by rule; snow tea, ember broth",
+     "refinement": "Give each crop one property shown as a small picture (warms, glows, calms, draws animals, keeps). A dish carries the properties of what went in, so fifteen crossings make new dishes with no new cards.",
+     "cost": "M",
+     "lives": [
+      "grower",
+      "wanderer",
+      "fighter"
+     ]
+    }
+   ],
+   "do_not_take": "Tools that break, and rain that takes a verb away with no answer: its most-voiced complaints. 900 seeds counted on a list. A seamless land needing some 300 people; climbing every surface (the land here is flat)."
+  },
+  {
+   "name": "The Legend of Zelda: Tears of the Kingdom",
+   "made_by": "Nintendo EPD, on the first game's land and engine. Team size unverified; nearly complete by March 2022, then about a year of polish (GamesRadar citing the Washington Post).",
+   "why_loved": "The same land made new: stick any two things together, and the game accepts whatever raft, bridge or cart you made as a fair answer.",
+   "mechanisms": [
+    {
+     "what": "Ultrahand: one sticking rule. Any loose things join where they touch, so logs become a raft, a bridge or a ramp by where the player puts them.",
+     "why_it_works": "One act replaces many plans. Dohta's rule, in short: make a system that causes fun things, not each fun thing.",
+     "in_our_plan": "partly",
+     "where_in_plan": "Builder: Lash, the log raft, six-log bridge, ladder and rope",
+     "refinement": "One lashed log frame, three uses by where he sets it: across a gap a bridge, on water a raft, against a ledge a ladder. Fixed shapes he lashes by hand; no free physics.",
+     "cost": "M",
+     "lives": [
+      "builder",
+      "wanderer"
+     ]
+    },
+    {
+     "what": "The Depths: total dark. Thrown glowing seeds light a few metres; each lightroot reached lights its district for good and fills in that part of the map.",
+     "why_it_works": "Light becomes progress you can see, and the dark map gives every step a reason.",
+     "in_our_plan": "partly",
+     "where_in_plan": "The Deep; 'Light moves the gloom'; the map he draws",
+     "refinement": "Underground there is no look-out, so let light ink the Deep's sheet: a lantern post, a set hearthstone or a glowcap bed draws the ground round it. Keep the Deep small.",
+     "cost": "S",
+     "lives": [
+      "wanderer",
+      "builder",
+      "spirit",
+      "grower"
+     ]
+    },
+    {
+     "what": "The makers' rule that everything, without exception, obeys the physics. Objects that did not (gates, cogs) clashed with player-built things daily until changed.",
+     "why_it_works": "A rule the player has learned must never fail silently, or they stop trying things.",
+     "in_our_plan": "partly",
+     "where_in_plan": "Rules table; Powers; the Rope Yard (floor 8)",
+     "refinement": "Add a meetings stage: every spell, twin and meeting tried on every kind of thing on a bare floor, printed as a table. An empty cell is filled or visibly refused in play, as on the Rope Yard.",
+     "cost": "S",
+     "lives": [
+      "all"
+     ]
+    },
+    {
+     "what": "The first game's whole land reused, made new by new verbs and by what has changed in it since.",
+     "why_it_works": "Players like knowing a place and seeing it differently; no new land had to be built.",
+     "in_our_plan": "has",
+     "where_in_plan": "Wanderer: three crossings (day, night, a spirit's way)",
+     "refinement": "",
+     "cost": "none",
+     "lives": [
+      "wanderer"
+     ]
+    }
+   ],
+   "do_not_take": "Free physics building: it worked only because everything was physics, and took a large team years plus about a year of polish. A second and third layer of map that players found thin. Fusing to patch breaking weapons."
+  },
+  {
+   "name": "Genshin Impact",
+   "made_by": "miHoYo. Press reports of company figures: 300 to 400 people over about four years, about $100 million before launch, 700 people on it by 2021.",
+   "why_loved": "An anime world where something small is found every minute, and switching between elements mid-fight makes named reactions; free to start, on phones.",
+   "mechanisms": [
+    {
+     "what": "A first element stays on a target for some seconds as a mark; a second sets off a named reaction. Rain and standing water leave the wet mark themselves.",
+     "why_it_works": "Two-step combos are easy to read, and weather joins in, so elements feel like the world's rules.",
+     "in_our_plan": "partly",
+     "where_in_plan": "Meetings of spells; Powers table and its twins",
+     "refinement": "Let the world supply one half: rain or the stream soaks, a camp fire or torch is fire, frost is cold. Then one spell, or two twins, makes a meeting, and non-spirit lives find them too.",
+     "cost": "S",
+     "lives": [
+      "all"
+     ]
+    },
+    {
+     "what": "Each reaction's name (Vaporize, Melt, Frozen, Swirl) appears in lettering over the target at the moment it happens.",
+     "why_it_works": "The name teaches the rule at the moment it is used.",
+     "in_our_plan": "has",
+     "where_in_plan": "'A power is a moment'; Powers table; meeting cards",
+     "refinement": "The page's Powers table lists five meetings of the four spells; the spirit design has six. Add burning whirl (fire met with whirl), and the four of light, so the ten can be counted.",
+     "cost": "S",
+     "lives": [
+      "spirit"
+     ]
+    },
+    {
+     "what": "On a phone: one skill button whose meaning follows the active character, and four portraits to switch; about nine touch buttons in all.",
+     "why_it_works": "One thumb position casts every element; switching is the combination.",
+     "in_our_plan": "partly",
+     "where_in_plan": "What the game lacks: phone buttons, 'a fifth spell'",
+     "refinement": "One spell button on touch: tap casts the leading spirit's spell, a flick up, down, left or right casts another's, a hold is shine. A meeting is two flicks; no fifth button.",
+     "cost": "M",
+     "lives": [
+      "spirit",
+      "fighter"
+     ]
+    },
+    {
+     "what": "Chests in four visibly different grades, and small lights (seelies) that, followed home, open one; each region shows a percent explored.",
+     "why_it_works": "A small reward every half minute pulls players off the road; the percent turns wandering into clearing a list.",
+     "in_our_plan": "has",
+     "where_in_plan": "Wisps and chests; Rustle tugs toward finds; minute rule",
+     "refinement": "Keep finds told apart from far by kind (glint, wisp, keepsake), and show no count or percent for a place: the joined map sheets are the only measure.",
+     "cost": "none",
+     "lives": [
+      "wanderer"
+     ]
+    }
+   ],
+   "do_not_take": "Resin, daily commissions, random gear rolls and paid character draws: rationed, repeated play built to bring people back daily. A team of hundreds adding regions for years. Reactions that are mostly bigger numbers. A home in a separate realm."
+  },
+  {
+   "name": "Animal Crossing: New Horizons",
+   "made_by": "Nintendo EPD; director Aya Kyogoku, producer Hisashi Nogami (checked). Team size and years: unverified.",
+   "why_loved": "The home is the whole game: each real day brings a few small new things, neighbours potter about, and nothing can be failed.",
+   "mechanisms": [
+    {
+     "what": "Each morning the island holds a small fixed round of new things to walk to: fossils to dig, a bottle on the beach, a visitor, new shop stock.",
+     "why_it_works": "A short round with an end gives a reason to start the day and a natural place to stop.",
+     "in_our_plan": "partly",
+     "where_in_plan": "Goals and morning cards; Old Tusk's morning gift",
+     "refinement": "Let the card only name the morning's gifts; put them in the yard to be walked to (where Tusk rooted, what rain brought, who is at the gate). Three at most, caused by yesterday.",
+     "cost": "S",
+     "lives": [
+      "builder",
+      "grower",
+      "neighbour"
+     ]
+    },
+    {
+     "what": "Nook Miles: a page of small goals across every activity, unknown ones hidden. Kyogoku said it is there to help players discover ways to play.",
+     "why_it_works": "A newcomer sees that fishing, building and visiting all count, with no tutorial.",
+     "in_our_plan": "partly",
+     "where_in_plan": "Goals ('the next goal fades in'); five ranks; the cord",
+     "refinement": "One wordless page on the reader: six pictures, each life's next deed, a grey outline until that life is first touched. It shows six ways exist and presses none. No rotating tasks.",
+     "cost": "S",
+     "lives": [
+      "all"
+     ]
+    },
+    {
+     "what": "Speech with no voice actors: each villager's lines sound as quick synthesised syllables at that villager's own pitch.",
+     "why_it_works": "Every character has a voice you recognise, at almost no cost and in any language.",
+     "in_our_plan": "missing",
+     "where_in_plan": "The people; 'two short lines at most'; sound",
+     "refinement": "Give each person and spirit a voice made in foley.ts: a pitch, a speed and a syllable shape, played under their two lines. It tells thirteen same-bodied people apart by ear. The owner must listen.",
+     "cost": "S",
+     "lives": [
+      "neighbour",
+      "spirit"
+     ]
+    },
+    {
+     "what": "Neighbours are seen using what the player places outdoors: sitting on a bench, reading, singing on the plaza. No talk is needed.",
+     "why_it_works": "The village feels alive, and the player's making is visibly enjoyed by someone.",
+     "in_our_plan": "partly",
+     "where_in_plan": "People at posts; the guest bed; Old Tusk in the yard",
+     "refinement": "Each thing he makes at home has one user seen using it: a guest on the stool, Tolly at the fire, a spirit in its shrine, Tusk at the fence. Sitting is already a baked move.",
+     "cost": "M",
+     "lives": [
+      "builder",
+      "neighbour"
+     ]
+    },
+    {
+     "what": "Crafting at a bench from recipe cards, one item at a time with a fixed animation; tools wear out and break.",
+     "why_it_works": "It gave gathering a purpose, but one-at-a-time making and breaking tools were its commonest complaints.",
+     "in_our_plan": "partly",
+     "where_in_plan": "'He builds with his own hands'; Joiner's fence; 'nothing repeated'",
+     "refinement": "The first of each kind is made step by step by hand. A repeat of a kind he has made takes one beat, or a guest or house-shrine spirit finishes the row overnight. Tools never break.",
+     "cost": "S",
+     "lives": [
+      "builder",
+      "grower"
+     ]
+    }
+   ],
+   "do_not_take": "The real clock and waits until tomorrow; date-bound events (the critics already cut the calendar). Hundreds of villagers with houses to enter. Moving things by cursor. Its thin, repeating villager talk is a warning for two-line people."
+  },
+  {
+   "name": "The Elder Scrolls V: Skyrim",
+   "made_by": "Bethesda Game Studios, directed by Todd Howard. Team size (about 100, from memory) and years (about three): unverified.",
+   "why_loved": "No class: you become whatever you do, in a land where any shape on the horizon can be walked to and holds a small story.",
+   "mechanisms": [
+    {
+     "what": "Eighteen skills rise only by use; each rise feeds the character's level; perks are picked from that skill's own tree. No class is chosen.",
+     "why_it_works": "The character becomes a record of how the player actually played.",
+     "in_our_plan": "has",
+     "where_in_plan": "Six skills, by doing: 'a repeat teaches less'",
+     "refinement": "",
+     "cost": "none",
+     "lives": [
+      "all"
+     ]
+    },
+    {
+     "what": "What went wrong: sneaking with a bow was safest and strongest almost everywhere, so many players drifted into it whatever they set out to be.",
+     "why_it_works": "A warning: freedom collapses when one answer beats the others in most places.",
+     "in_our_plan": "partly",
+     "where_in_plan": "Five troubles table; 'Any steady light finishes it'",
+     "refinement": "Ember's fire answers dark, cold and thorns for the Spirit-friend, and a steady light ends every guardian. Let no one thing answer more than two troubles; have the walk-alone check print each life's most-used answer.",
+     "cost": "S",
+     "lives": [
+      "all"
+     ]
+    },
+    {
+     "what": "The world barely notices who you became: a guild's head is greeted as a stranger. Its cheap part-fix: guards' one-line remarks on your skills and deeds.",
+     "why_it_works": "Being recognised is the reward for a role. Howard has said parts of the game were only a veneer.",
+     "in_our_plan": "partly",
+     "where_in_plan": "Greet (two lines); the cord of beads",
+     "refinement": "Each person's greeting answers the longest row of beads on his cord: Alder holds out a mallet, Maren a ladle, Sedge nods at the Spire. One small move or line a person per life.",
+     "cost": "S",
+     "lives": [
+      "neighbour",
+      "all"
+     ]
+    },
+    {
+     "what": "'Radiant' errands without end, made from a template (fetch this, clear that place), handed out after a guild's story is over.",
+     "why_it_works": "They fill time, but players name them as the shallow part: one errand under many place names.",
+     "in_our_plan": "partly",
+     "where_in_plan": "Want-cards and trade; bonds 'never by gifts'",
+     "refinement": "Keep want-cards as trade only: never a step to a bond, a rank or a raising, and never a list that refills to be cleared.",
+     "cost": "none",
+     "lives": [
+      "neighbour",
+      "grower"
+     ]
+    }
+   ],
+   "do_not_take": "Hundreds of hand-dressed places and voiced people; a level number, and enemies that scale with it. Guild stories finished in an evening with no change to the world. Template errands without end."
+  },
+  {
+   "name": "Ni no Kuni: Wrath of the White Witch",
+   "made_by": "Level-5 with Studio Ghibli (both credited in the reviews seen). Team size and years: unverified.",
+   "why_loved": "A Ghibli-drawn fairy tale with a Hisaishi score: a boy mends people's broken hearts and raises small creatures, told with great warmth.",
+   "mechanisms": [
+    {
+     "what": "Mending hearts: a person lacks one quality (courage, kindness). The boy finds someone with a surplus, takes a piece and carries it to them.",
+     "why_it_works": "A peaceful verb that links two strangers and leaves a visibly changed person in each town.",
+     "in_our_plan": "partly",
+     "where_in_plan": "Neighbour: parcels, each villager's story; Lowmarsh's lights",
+     "refinement": "Show a story's end from far: that person's porch lantern glows from then on (paint, not a new light), so the lights seen from the downs are his friends. Never make every lack one fetch.",
+     "cost": "S",
+     "lives": [
+      "neighbour",
+      "wanderer"
+     ]
+    },
+    {
+     "what": "Familiars grow through three forms when fed their treat, with a choice of two last forms; changing form sets the creature back to level one.",
+     "why_it_works": "Feeding and a visible change make a pet one's own; the reset was resented.",
+     "in_our_plan": "has",
+     "where_in_plan": "Four spirits, three steps; each spirit's plant",
+     "refinement": "",
+     "cost": "none",
+     "lives": [
+      "spirit"
+     ]
+    },
+    {
+     "what": "The Wizard's Companion: one illustrated book inside the game that fills with spells, creatures, tales and recipes as the journey goes. Some puzzles need it read.",
+     "why_it_works": "The journey's record is a lovely object in itself, and players keep leafing through it.",
+     "in_our_plan": "partly",
+     "where_in_plan": "The reader; 'What a book is now'; books sent back",
+     "refinement": "Let his own book fill during play, not only at the end: a pencil page per creature, place and meeting, made from the game's own picture of the moment through a sketch filter. No reading needed.",
+     "cost": "M",
+     "lives": [
+      "all"
+     ]
+    },
+    {
+     "what": "Battle partners act by themselves and were faulted for wasting magic and standing in harm's way; the opening hours hold the systems back.",
+     "why_it_works": "A warning: helpers with minds of their own are costly to make good; slow is not the same as warm.",
+     "in_our_plan": "has",
+     "where_in_plan": "Work beside; lantern-bearers; Glint's one stone a night",
+     "refinement": "",
+     "cost": "none",
+     "lives": [
+      "fighter",
+      "neighbour",
+      "spirit"
+     ]
+    }
+   ],
+   "do_not_take": "Ghibli-grade drawings and an orchestra are what is loved, and cannot be had. Hundreds of catchable creatures; random battles; helpers that fight by themselves; many hours before the systems open; the sequel's town-building on timers."
+  }
+ ],
+ "top_lessons": [
+  "Write rules, not cases: one table of matter and states that spells, twins, weather and fires all obey. The six-answers table then becomes a promise checked by script, not thirty things made one by one.",
+  "A rule must hold everywhere or be visibly refused. Tears of the Kingdom needed a large team and a polish year for that; here: few rules, no free physics, a stage testing every pair.",
+  "Cold has no place in the first three places built, and Ember's fire answers three troubles of five. Teach all five small near home, and let no one thing answer more than two.",
+  "Seeing far and going there is what these games are loved for. Here it waits on height and on painted far shapes (the owner's first question); decide those before more places are designed.",
+  "Copy nothing that rations or repeats: resin, daily tasks, real-clock waits, breaking tools, one-at-a-time crafting, template errands. First time by hand and slow; every later time short or done by a friend."
+ ],
+ "facts_unverified": [
+  "Sources actually reached: Matt Walker's translation of Nintendo's CEDEC 2017 talks (read: triangle rule, three sizes, 'gravity', heat maps, tower-to-tower playtest); search summaries of GamesBeat and Shacknews on GDC 2017 'Change and Constant' (chemistry engine as a 'rule-based state calculator', elements and materials); Digital Trends and Shacknews on GDC 2024 'Tunes of the Kingdom' (Dohta's and Takayama's words on multiplicative play, everything physics-driven, gates and cogs).",
+  "tomsguide.com and gamedeveloper.com could not be opened (outside this session's allowed network), so the GDC 2017 report and the Kyogoku and Nogami 'Launcher' interview were not read directly. Everything below was seen only as a search summary or is from memory.",
+  "Breath of the Wild: the exact wording of the chemistry engine's three rules, and the full list of elements (one secondary site lists fire, water, ice, wind, electricity), were not confirmed.",
+  "Breath of the Wild: about 300 staff and about four years rests on one news site's relay of Aonuma's Le Monde interview. The counts of 120 shrines and 900 Korok seeds, the Great Plateau's contents, cooking by ingredient property, and the complaints about breaking weapons and rain are from memory, not checked.",
+  "Tears of the Kingdom: 'nearly complete by March 2022, then about a year of polish' is GamesRadar's paraphrase of a Washington Post interview. Team size, total years, how the Depths' seeds and lightroots work, and that players found the Depths and sky thin are from memory.",
+  "Genshin Impact: the $100 million, 400-staff and 700-staff figures are press reports of company statements (a speech by Cai Haoyu, a Xinmin report), not audited. No maker's account of how the reactions were designed was found. Element marks, rain making things wet, chest grades, seelies, region percentages, the phone button layout, resin and daily commissions are from memory.",
+  "Animal Crossing: New Horizons: Kyogoku's line that Nook Miles is 'just a way to facilitate the discovery of ways to play' was seen only in a search summary of a 20 Minutes interview. Team size and years, the morning round, the syllable voices, neighbours using placed furniture, and the complaints (one-at-a-time crafting, breaking tools, thin villager talk) are from memory.",
+  "Skyrim: team size and years were not confirmed. Howard's 'veneer' remark (to IGN, relayed by NME and GamesRadar) was seen only in a search summary. Eighteen skills, the sneaking-archer drift, guards' remarks and the standing of radiant errands with players are from memory.",
+  "Ni no Kuni: team size and years not checked. The heart-mending verb, the familiars' three forms and level reset, and the Wizard's Companion's contents are from memory. Reviews' complaints about combat, partner behaviour, difficulty spikes and slow pace were seen in search summaries (GamesBeat, Trusted Reviews, Digital Trends, Hardcore Gamer). Hisaishi's score was not confirmed by a source read here.",
+  "From the plan's own files, not the web: 'burning whirl' as the sixth meeting and the four meetings of light are in docs/game-plan/design-spirits.md but not in the Powers table of docs/game-plan.md; that cold appears only in cut places was worked out from the plan's tables and its 'Cut these first' list.",
+  "Memory held no notes for this session, so nothing here comes from it. No file was changed and nothing was run in the repository. Three of the refinements are tools in the sense AGENTS.md asks for: the meetings stage, the sight check, and the walk-alone check printing each life's most-used answer."
+ ]
+}

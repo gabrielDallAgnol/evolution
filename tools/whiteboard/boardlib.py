@@ -65,17 +65,38 @@ def block_h(w, text, size='body', least=44):
 
 
 class Board:
-    def __init__(self, first=1, page=None):
+    """
+    Every element is made inside a named part (`scope`), and keeps the id it was first given: `ids` maps
+    "part:its number in that part" to the id on the board. So a part added later, or a block added at the end of a
+    part, takes new ids and leaves every other element's id alone, and what people changed on the board is not
+    written over by a neighbour's content.
+    """
+
+    def __init__(self, first=1, page=None, ids=None):
         self.els = []          # (id, dict)
         self.boxes = {}        # id -> (x, y, w, h, kind)
         self.n = first - 1
         self.page = page
         self.problems = []
+        self.ids = dict(ids or {})
+        self.part = 'top'
+        self.count = 0
+        for v in self.ids.values():
+            self.n = max(self.n, int(v[1:]))
+
+    def scope(self, name):
+        self.part = name
+        self.count = 0
 
     def _add(self, data, box=None, kind='thing', eid=None):
+        self.count += 1
+        key = '%s:%d' % (self.part, self.count)
+        if eid is None:
+            eid = self.ids.get(key)
         if eid is None:
             self.n += 1
             eid = 'e%d' % self.n
+        self.ids[key] = eid
         if self.page:
             data = dict(page=self.page, **data)
         self.els.append((eid, data))

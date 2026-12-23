@@ -1,0 +1,434 @@
+{
+ "games": [
+  {
+   "name": "A Short Hike",
+   "made_by": "One developer, Adam Robinson-Yu. Begun December 2018 and first released April 2019 after a three-to-four-month push paid for as a Humble Original (checked; sources differ on three or four months). Composer not checked.",
+   "why_loved": "A whole mountain island that can be finished in an afternoon, where every side path pays and the glide down from the top crosses everything walked.",
+   "mechanisms": [
+    {
+     "what": "One peak seen from almost everywhere and one plain reason to reach it; everything else on the island is optional and lies off the trail up.",
+     "why_it_works": "The player always knows which way is onward, so wandering off never feels like being lost.",
+     "in_our_plan": "partly",
+     "where_in_plan": "Owner question 1; the 'Seen from far' column",
+     "refinement": "Treat question 1 as needed. As places load one at a time, let the painted far shapes carry points of light for his deeds (a camp fire, the Hearth, a lit road); otherwise look-outs show nothing of his.",
+     "cost": "M",
+     "lives": [
+      "all"
+     ]
+    },
+    {
+     "what": "Golden feathers: about twenty of one find, each adding one more climb or flap. Some are hidden, some bought, some won; the peak needs only a share of them.",
+     "why_it_works": "Every find is worth the same seen thing, reach, so any side path is worth walking.",
+     "in_our_plan": "partly",
+     "where_in_plan": "Look-outs and finds; keepsakes; wisps and chests",
+     "refinement": "Give finds one fixed worth besides keepsakes: a rope coil. Each coil found is one more ladder he may leave for good; about twenty, the easy ones just off a path.",
+     "cost": "M",
+     "lives": [
+      "wanderer",
+      "builder"
+     ]
+    },
+    {
+     "what": "No map and no markers: wooden signs at forks, people who say what lies which way, and treasure notes that are a drawing of the spot.",
+     "why_it_works": "The player reads the land and not a screen; a drawn spot turns a walk into a hunt.",
+     "in_our_plan": "partly",
+     "where_in_plan": "Her books; Pim's map corners; wisps and chests",
+     "refinement": "Point to finds with picture cards of the spot, seen from where he should stand. The game can take such a picture itself from a fixed view, so a clue costs no drawing.",
+     "cost": "S",
+     "lives": [
+      "wanderer",
+      "grower",
+      "spirit"
+     ]
+    },
+    {
+     "what": "The glide down: from the top he flies back over the whole island in about a minute, steering as he goes.",
+     "why_it_works": "Going home is the prize for the climb, and it shows how far he came.",
+     "in_our_plan": "partly",
+     "where_in_plan": "The world: rides on one card; Wanderer rank 4",
+     "refinement": "Play the first raft ride down the river under the hills as a two-minute trip he steers a little, past places he walked. Later rides are the card.",
+     "cost": "M",
+     "lives": [
+      "wanderer"
+     ]
+    }
+   ],
+   "do_not_take": "With enough feathers he flies over every puzzle: 'nobody overpowered' forbids that. Its few hours are the honest size of one handmade island; do not expect more from one place here."
+  },
+  {
+   "name": "Yonder: The Cloud Catcher Chronicles",
+   "made_by": "Prideful Sloth, Brisbane: three full-time people (Cheryl Vance, Joel Styles, John Northwood) with a contract composer; released July 2017 (checked). Years in the making: unverified.",
+   "why_loved": "An open island of farming, crafting, fishing and animals with no fighting at all: gentle, pretty, and never able to go wrong.",
+   "mechanisms": [
+    {
+     "what": "Murk: purple fog closes side areas, and each patch clears only when he has gathered enough hidden sprites. A gate opened by a count.",
+     "why_it_works": "It gives a reason to search; but the fog says nothing about its answer, so the number feels arbitrary.",
+     "in_our_plan": "contradicts",
+     "where_in_plan": "Five troubles, six answers; ranks by deed",
+     "refinement": "",
+     "cost": "none",
+     "lives": [
+      "all"
+     ]
+    },
+    {
+     "what": "No money: every thing has a worth and a trade must balance on a two-sided screen; a village values far goods above its own.",
+     "why_it_works": "Carrying a thing from one region to another becomes worth doing, and there is nothing to hoard.",
+     "in_our_plan": "has",
+     "where_in_plan": "Owner question 6: want-cards, no coin",
+     "refinement": "Keep a want at one thing for one thing: balancing worth invites hauling stacks. Let a far thing be wanted more near home, to pay for the carrying.",
+     "cost": "S",
+     "lives": [
+      "neighbour",
+      "wanderer",
+      "grower"
+     ]
+    },
+    {
+     "what": "The long tail is lists: dozens of hidden cats, sprites, trees to plant in each region, and a percentage showing how complete each region is.",
+     "why_it_works": "It gave peaceful players many hours, but reviews called it a checklist of fetching in which the act never changes.",
+     "in_our_plan": "contradicts",
+     "where_in_plan": "Rule: nothing repeated; a first time is worth most",
+     "refinement": "Have the hours ledger count kinds of act, not things found: the same act a fourth time counts as nothing new. Run it on the Wanderer and Grower first.",
+     "cost": "S",
+     "lives": [
+      "all"
+     ]
+    },
+    {
+     "what": "Travel stones: each stone head opens by its own small errand and all join through one hub. Animals are won with a favourite food and walked home.",
+     "why_it_works": "Travel back is earned place by place; an animal led across country is a small journey of its own.",
+     "in_our_plan": "has",
+     "where_in_plan": "The Atlas and camps slept at; Keeper rank 4",
+     "refinement": "",
+     "cost": "none",
+     "lives": [
+      "wanderer",
+      "grower"
+     ]
+    }
+   ],
+   "do_not_take": "Guild crafting chains of many gathered parts, a farm in every region that runs itself, and a world where nothing answers back: with no risk and no change, eight regions played as one long errand."
+  },
+  {
+   "name": "Sable",
+   "made_by": "Shedworks: two founders, Daniel Fineberg and Gregorios Kythreotis, from 2017 to September 2021 (checked). A writer, a composer and a publisher helped (not checked).",
+   "why_loved": "A desert crossed on a hoverbike with no fighting at all, where a girl tries trades, earns their masks, and goes home when she chooses.",
+   "mechanisms": [
+    {
+     "what": "Masks: three errands for a trade earn its mask. She may go home once she has one, lay them all out, and choose which to wear.",
+     "why_it_works": "The player decides when the game is done and who she became; no path is the right one.",
+     "in_our_plan": "partly",
+     "where_in_plan": "The last bell; the book he sends back",
+     "refinement": "Settle who picks the book: at the bell, lay out the beads on his cord and let him choose among lives at rank three or more. Show plainly the bell may be rung early.",
+     "cost": "S",
+     "lives": [
+      "all"
+     ]
+    },
+    {
+     "what": "A map seller sits under a balloon at each region's highest point, seen from far; climb to it and that region's map is drawn. Until then it is blank.",
+     "why_it_works": "The map is earned by a climb, and the balloon says where to climb with no marker.",
+     "in_our_plan": "partly",
+     "where_in_plan": "Look-outs; the map he draws; Pim",
+     "refinement": "Make every look-out show from the ground: a pole with a cloth, a bare tree, a cairn against the sky. One look-out inks one whole sheet.",
+     "cost": "S",
+     "lives": [
+      "wanderer"
+     ]
+    },
+    {
+     "what": "With no fights, the hours are climbing any surface on a stamina ring, wrecked ships as climbing puzzles, bike rides between, and small errands.",
+     "why_it_works": "The climbs were loved; the long empty rides and the errands, with stutter and bugs at launch, were what reviews faulted.",
+     "in_our_plan": "partly",
+     "where_in_plan": "Height (still lacking); step 3; Wanderer's hours",
+     "refinement": "Give each place one climb to be worked out from below, ending at its look-out, before adding another place. Without height the Wanderer only walks: the critics' 'an hour's walk'.",
+     "cost": "M",
+     "lives": [
+      "wanderer",
+      "builder"
+     ]
+    }
+   ],
+   "do_not_take": "One seamless desert with a vehicle: two people shipped it with stutter and bugs. Errands told in text. A last choice that changes nothing seen afterwards."
+  },
+  {
+   "name": "Outer Wilds",
+   "made_by": "Mobius Digital. Begun in 2012 as Alex Beachum's master's thesis at USC, released 2019; a team of six was reported when it was crowdfunded (checked). Team size at release, about a dozen: unverified.",
+   "why_loved": "A small solar system open from the first minute, where the only thing gained is understanding and each answer points at another place.",
+   "mechanisms": [
+    {
+     "what": "The ship's log: each place found is a picture card; a line joins two cards when one told of the other; a mark shows where more remains.",
+     "why_it_works": "It remembers leads, not tasks: after a week away the player still sees three places worth going to.",
+     "in_our_plan": "missing",
+     "where_in_plan": "Goals and morning cards; the map he draws",
+     "refinement": "A leads page behind each map sheet: a picture card for each far shape looked at, each gate met, each want heard, with a line where one showed another. No words.",
+     "cost": "M",
+     "lives": [
+      "all"
+     ]
+    },
+    {
+     "what": "No item unlocks anything. Every place can be reached at once; what stops him is not yet knowing a rule the world shows somewhere else.",
+     "why_it_works": "A thing understood feels owned, and no number can hand it over.",
+     "in_our_plan": "partly",
+     "where_in_plan": "Five troubles: the Wanderer's column",
+     "refinement": "Make it a rule: the Wanderer's five answers are things seen (low water, the deer gap at dawn, the long way seen from above), open from the first day to whoever knows. No rank unlocks them.",
+     "cost": "S",
+     "lives": [
+      "wanderer"
+     ]
+    },
+    {
+     "what": "The signalscope: each far traveller plays one instrument that can be heard across the whole system; he turns until it is loudest and flies that way.",
+     "why_it_works": "Sound gives a direction before anything is seen, and needs no art.",
+     "in_our_plan": "partly",
+     "where_in_plan": "The far bell at dusk",
+     "refinement": "Give each region a sound heard before it is seen (falls, a windmill, dripping dark, a camp fire), and let the dusk toll come from the Spire's true side. Sounds here are code.",
+     "cost": "S",
+     "lives": [
+      "all"
+     ]
+    },
+    {
+     "what": "The world runs on a clock: sand drains from one planet to its twin, another breaks apart, so a place differs by the minute he arrives.",
+     "why_it_works": "One place gives several visits with no new ground built.",
+     "in_our_plan": "has",
+     "where_in_plan": "Three crossings: day, night, a spirit's way",
+     "refinement": "",
+     "cost": "none",
+     "lives": [
+      "wanderer"
+     ]
+    }
+   ],
+   "do_not_take": "The loop that resets everything, the fear and the deaths, and lore that must be read. Players who lost the thread early gave up: with no words, this plan needs a leads page more."
+  },
+  {
+   "name": "Tunic",
+   "made_by": "Andrew Shouldice, alone from February 2015 and doing most of the design, code, art and animation; a sound studio (Power Up Audio) and a level artist joined later; released 2022, about seven years (checked).",
+   "why_loved": "A small bright world that hides its own rules in a picture manual found page by page, so that learning the game is the adventure.",
+   "mechanisms": [
+    {
+     "what": "Manual pages lie in the world: pictures, an unreadable script, maps with pencil notes. Some show what he could do from the first minute but was never told.",
+     "why_it_works": "A page turns old ground into new play with nothing built, and pictures teach where words are not read.",
+     "in_our_plan": "partly",
+     "where_in_plan": "What a book is now; three yellow pages",
+     "refinement": "Let some of her pictures show an act he always had (sit at a fire till dusk, whistle, knock on a hollow tree). Extras only: nothing needed may hide in a book.",
+     "cost": "S",
+     "lives": [
+      "all"
+     ]
+    },
+    {
+     "what": "By its maker's account the manual was blank pages for most of development and came together in the last six to twelve months.",
+     "why_it_works": "Pictures that teach must match what is really there; drawn early, they go out of date.",
+     "in_our_plan": "missing",
+     "where_in_plan": "A book for each rank: thirty books",
+     "refinement": "Draw no book until its rank can be played. Thirty books of five pictures is 150 drawings: reuse the game's own plan cards for the middle three, leaving two a book.",
+     "cost": "S",
+     "lives": [
+      "all"
+     ]
+    },
+    {
+     "what": "Shortcuts fold the world: a ladder let down, a door opened from behind, a path the fixed camera hid, so a long first crossing is seconds afterwards.",
+     "why_it_works": "Travel back needs no menu, and finding the fold is itself a find.",
+     "in_our_plan": "has",
+     "where_in_plan": "Short cuts and loops; cairns and ladders stay",
+     "refinement": "",
+     "cost": "none",
+     "lives": [
+      "wanderer"
+     ]
+    },
+    {
+     "what": "Hard bosses stand between puzzle-lovers and the secrets; a no-fail switch and other helps sit in the options.",
+     "why_it_works": "It lets those who came for secrets go on, though many met the wall first and stopped.",
+     "in_our_plan": "has",
+     "where_in_plan": "The gentle way; comfort settings; the stair",
+     "refinement": "A floor's timing rule (the ring through the water, bells in order in wind) can wall a gentle player with no blow struck. Let comfort settings slow a toll; keep the stair free of timing.",
+     "cost": "S",
+     "lives": [
+      "fighter",
+      "spirit"
+     ]
+    }
+   ],
+   "do_not_take": "Seven years of one man's polish. A fixed camera that hides paths: this game's camera turns freely. A script that wants pen and paper. Its hard fights; and anything needed hidden so well it is missed for hours."
+  },
+  {
+   "name": "Lil Gator Game",
+   "made_by": "MegaWobble: three core developers (Scott Slucher, then Robin Burgess and Connor Quinn), begun in 2020 from a small demo (checked). Release in December 2022 and any further helpers: not checked.",
+   "why_loved": "A child's island playground where every person met is a two-minute favour and then a friend, and nothing can hurt or fail.",
+   "mechanisms": [
+    {
+     "what": "Each person is one small job, then a friend: a count rises, the friend walks to the playground, and the cardboard town there grows where all can see.",
+     "why_it_works": "Kindness leaves a mark in one place that can be seen, so the player wants the next friend.",
+     "in_our_plan": "has",
+     "where_in_plan": "Lowmarsh's raisings; tokens on the porch rail",
+     "refinement": "",
+     "cost": "none",
+     "lives": [
+      "neighbour"
+     ]
+    },
+    {
+     "what": "Cardboard monsters never strike back. They stand in rows along paths and at the feet of climbs, and break into scraps that buy toys.",
+     "why_it_works": "A row of small things to hit leads the eye along a route with no marker.",
+     "in_our_plan": "partly",
+     "where_in_plan": "Wisps and chests; Rustle tugs toward finds",
+     "refinement": "Lay a short harmless trail (five wisps or moths, never fifty) from a path toward each find or look-out, thicker at forks. Placed by rule, as the ground's small life is.",
+     "cost": "S",
+     "lives": [
+      "wanderer",
+      "spirit"
+     ]
+    },
+    {
+     "what": "Rewards are movement toys: a shield to sled on, a shirt to glide with, bracelets for longer climbs. The makers saw late that four of ten items were ranged weapons.",
+     "why_it_works": "A reward that changes how he moves renews all the ground already built; four alike renew it once.",
+     "in_our_plan": "partly",
+     "where_in_plan": "The gifts table; floor prizes; the Dark row",
+     "refinement": "Count the plan's rewards by kind. A dozen or more are a light (hip lantern, moonbloom jar, hearthstone, belt lantern, posts, hedge, bearers). Give each a different job, or merge some.",
+     "cost": "S",
+     "lives": [
+      "all"
+     ]
+    }
+   ],
+   "do_not_take": "A few hours from three people's two years; dozens of separate character models; charm carried by written jokes. No stakes at all suits an afternoon, not the many hours each life here claims."
+  },
+  {
+   "name": "Eastshade",
+   "made_by": "Eastshade Studios, founded December 2013 by Danny Weinbaum, a former big-studio environment artist who did most of the code, art and design; four people in 2018; released 2019; first budget about $200,000 (checked).",
+   "why_loved": "An island walked as a painter with no fighting: he frames a view, paints it, and gives the painting to whoever asked for it.",
+   "mechanisms": [
+    {
+     "what": "Painting: frame any view and press. People ask for, say, a painting with a windmill and water in it; the game checks what stands in the frame.",
+     "why_it_works": "The finds are views, so looking carefully is the play, and every painting is the player's own.",
+     "in_our_plan": "partly",
+     "where_in_plan": "Look far; Atlas; A House by Hand; the Album",
+     "refinement": "Name a missing system: a picture the game takes of what he looks at, kept as a card (place, direction and hour stored; drawn again when shown). Three of the six last books need it.",
+     "cost": "M",
+     "lives": [
+      "wanderer",
+      "builder",
+      "neighbour"
+     ]
+    },
+    {
+     "what": "Inspiration: a store filled by reaching new places, tea and books, and spent by each painting.",
+     "why_it_works": "It sends the player walking; but a meter on the one loved act grates when it runs dry.",
+     "in_our_plan": "has",
+     "where_in_plan": "Six skills: a first time is worth most",
+     "refinement": "",
+     "cost": "none",
+     "lives": [
+      "all"
+     ]
+    },
+    {
+     "what": "The makers first tried survival bars (hunger, thirst, sickness) to give the painter something to do. The finished game has none of them.",
+     "why_it_works": "Walking, looking and helping people stood up without them.",
+     "in_our_plan": "has",
+     "where_in_plan": "Rules: slow, warm and free; cold only as a trouble",
+     "refinement": "",
+     "cost": "none",
+     "lives": [
+      "all"
+     ]
+    },
+    {
+     "what": "Every islander is a bear, deer, owl or ape person: a few shared bodies in different clothes make a whole island of people.",
+     "why_it_works": "A village from few bodies; but stiff faces and movement were a common complaint.",
+     "in_our_plan": "has",
+     "where_in_plan": "The people: one body, portraits; question 7",
+     "refinement": "",
+     "cost": "none",
+     "lives": [
+      "neighbour"
+     ]
+    }
+   ],
+   "do_not_take": "Years of a studio scenery artist's handmade views were the game; places made by rule will not carry a looking game alone. Long talk trees. Picking up clutter everywhere to craft with."
+  },
+  {
+   "name": "Alba: A Wildlife Adventure",
+   "made_by": "ustwo games: began with two people and grew to a core of about 16, 25 with contractors near the end; two and a half to three years; first released December 2020 on Apple Arcade (checked). Not a small team.",
+   "why_loved": "A child's week on a Mediterranean island, naming birds with a phone camera and mending small things, in a few hours with nothing to fail.",
+   "mechanisms": [
+    {
+     "what": "Point the phone at an animal: the first photograph names it and fills its page. Sixty-odd kinds live in fixed places, some heard before they are seen.",
+     "why_it_works": "Watching is the act; a page filled is a find that needs no fight and no reading.",
+     "in_our_plan": "missing",
+     "where_in_plan": "The reader keeps his own; creatures by region",
+     "refinement": "A field book on the reader: watch a creature at an act (drinking, feeding, asleep, warning) and that picture is inked. Some twenty kinds, a few acts each; the Fighter reads tells there.",
+     "cost": "M",
+     "lives": [
+      "wanderer",
+      "grower",
+      "fighter"
+     ]
+    },
+    {
+     "what": "Boards around the island show outlines of the kinds that live near; each outline is filled in when photographed.",
+     "why_it_works": "It says what is left and roughly where, with no task list and no marker on the ground.",
+     "in_our_plan": "missing",
+     "where_in_plan": "The map he draws; free play after the bell",
+     "refinement": "On each map sheet's border, faint outlines of that place's finds, creatures and look-out, inked as met. It also serves the player who comes back after the bell.",
+     "cost": "S",
+     "lives": [
+      "all"
+     ]
+    },
+    {
+     "what": "Broken things seen on the first day (bird boxes, a bridge, signs) can be mended only once she has the tool box; each stays mended and birds return.",
+     "why_it_works": "A tool makes old ground new, and the island shows her care for good.",
+     "in_our_plan": "partly",
+     "where_in_plan": "Things to carry out; Housewright raises anywhere",
+     "refinement": "Put three or four small broken things in each road place, each mended by one piece made at home (a rail, a plank, a wick). The Builder then has a road before rank five.",
+     "cost": "M",
+     "lives": [
+      "builder",
+      "wanderer",
+      "neighbour"
+     ]
+    },
+    {
+     "what": "The week is chapters: each day has one main job and ends when she chooses to go home; what is undone waits.",
+     "why_it_works": "A natural stopping place every half hour, which suits a phone.",
+     "in_our_plan": "has",
+     "where_in_plan": "Day and night; goals and morning cards",
+     "refinement": "",
+     "cost": "none",
+     "lives": [
+      "all"
+     ]
+    }
+   ],
+   "do_not_take": "Sixty animals each modelled and moved by hand, with an animator kept on them: here creatures are four body kinds. Hold-a-button clean-ups done many times. A story week that ends the game after a few hours."
+  }
+ ],
+ "top_lessons": [
+  "Hours come from depth in a place, not from more places: each of these games is one handmade world and a few to twenty hours. Build the ledger and the minute check before Deepwood.",
+  "Leading with no markers needs three things at once: a far shape in view, a sound from its side, and a picture page of leads. The plan has the first, if question 1 is yes.",
+  "Fix what a find is worth, in three kinds only: reach (a rope coil), a picture that points onward, or a thing another life uses. Never a count toward a gate, never one more light.",
+  "Watching is the peaceful player's verb, and knowing can be his key: a field book, look-outs that show from the ground, and Wanderer's answers open from day one to whoever has seen them.",
+  "These games ran thin on errands, long empty stretches and tails of lists, and tiny teams shipped open worlds with bugs. Small separate places are right; mends, climbs and three crossings must fill them."
+ ],
+ "facts_unverified": [
+  "How the checking was done: ten web searches, read as search summaries only. No talk, postmortem or interview was read in full: the two pages tried (80.lv's write-up of the A Short Hike talk and GamesRadar's making of Outer Wilds) could not be opened, because 80.lv and www.gamesradar.com are outside this session's allowed network hosts. Every 'checked' above means 'a search summary of a named source said so'. No direct quotation of a maker is given anywhere in this report.",
+  "A Short Hike: the number of golden feathers (about twenty), how many the peak needs, that there is no map, the signs at forks, the treasure drawings, the glide down, and its length (roughly two to four hours) are from memory, not checked. Sources differ on whether the committed push was three months (Wikipedia) or four (the maker, as reported by Game Developer). What he said in his 2020 GDC talk was not read.",
+  "Yonder: the Murk and sprite counts, barter by balanced worth, the hidden cats, the travel stones and their hub, farms with hired hands, the eight regions, and what reviewers faulted (fetching, crafting chains, no change) are from memory, not checked. How long it took to make was not found.",
+  "Sable: the rule of three badges for a mask, ending the journey at any time after one mask, map sellers under balloons, the stamina climbing, and its play length are from memory. The complaints of stutter and bugs at launch were checked (PC Gamer, Stuff, Axios); 'long empty rides and errands' as a common complaint is from memory. Sources differ by a day on the release date (22 or 23 September 2021).",
+  "Outer Wilds: how the ship's log and its rumour view work is from memory; that it was added because playtesters lost the thread, the team's size at release, and that many players give up lost in the first hours are not checked.",
+  "Tunic: the no-fail option and whether it was there at launch, that many players missed how to level up for hours, and the hard-boss complaint are from memory. That the manual was blank for most of development and came together in the last six to twelve months is from a search summary of the PlayStation Blog piece on the manual, not read in full.",
+  "Lil Gator Game: its length (about four to five hours), the number of characters, the release month (December 2022), and the details of cardboard monsters, sled shield, glide shirt and bracelets are from memory. The line that four of the ten special items were ranged weapons is from a search snippet of GameGrin's post-release interview with the makers; the interview itself was not read.",
+  "Eastshade: the four animal kinds of islander, the inspiration store and that players resented it, stiff faces as a common complaint, and how commissions check the frame are from memory. That survival bars were tried first is checked; that they were then cut, and why, is inferred from the finished game. Development is given as 2013 to 2019 by the postmortem's summary and as 'five years' elsewhere.",
+  "Alba: the outline boards, the tool box given on a later day, the week of chapters, and its length (about three hours) are from memory. Team size (two growing to about 16, then 25 with contractors) and two and a half to three years are checked, with two sources differing slightly.",
+  "The count of 'a dozen or more rewards that are a light' is my own count from docs/game-plan.md (crystal panes, lantern walk, lantern posts, gate lantern, dawnbloom hedge, moonbloom jar, road braziers, standing flame, hearthstone, shine, lanterns lasting till dawn, hip lantern, lantern-bearers, climbers lighting the causeway, the keeper's belt lantern), not a fact about any game.",
+  "Sources the checked facts rest on (search summaries): gdcvault.com/play/1026613/Independent-Games-Summit-Crafting-A ; en.wikipedia.org/wiki/A_Short_Hike ; gamedeveloper.com/business/road-to-the-igf-adam-robinson-yu-s-i-a-short-hike-i- ; www.gamesradar.com/yonder-is-the-most-adorable-game-i-played-at-psx ; wikipedia.com/wiki/Shedworks ; pcgamer.com/sable-review ; www.axios.com/2021/10/08/sable-video-game-xbox-windows ; www.gamesradar.com/the-making-of-outer-wilds ; blog.playstation.com/2022/09/21/the-creation-of-tunics-invaluable-in-game-manual/ ; www.gameinformer.com/2022/05/30/tracing-threads-the-making-of-tunic ; www.wikipedia.org/wiki/Lil_Gator_Game ; gamegrin.com/articles/lil-gator-game-post-release-interview ; www.gamedeveloper.com/business/postmortem-eastshade ; www.pocketgamer.biz/interview/75834/alba-a-wildlife-adventures-journey-to-plant-one-million-trees-around-the-world/ ; ustwogames.co.uk/news/the-environment-art-of-alba-a-wildlife-adventure/",
+  "Memory: no stored notes were found for this session, so nothing in this report comes from memory of the user. No file was changed and nothing was run in the repository; the plan read was /home/user/evolution/docs/game-plan.md and the cost digest /home/user/evolution/docs/game-plan/digest-production.md."
+ ]
+}

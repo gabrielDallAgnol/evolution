@@ -1,0 +1,342 @@
+[
+ {
+  "from": "isekai",
+  "name": "The other-world reveal",
+  "seen": "Re:Zero (lizard-folk and a dragon-drawn cart in the street); KonoSuba (the town of Axel); Slime (the dragon Veldora).",
+  "state": "partly",
+  "text": "Out behind the falls, hold one placed wide shot: pool, woods, mountains, the chimney, and the painted Spire if question 1 is yes. A slime bounces past, a drawn '!?' pops over him, then the title card.",
+  "cost": "S",
+  "adds": 3,
+  "id": 1
+ },
+ {
+  "from": "isekai",
+  "name": "First words and inner voice",
+  "seen": "So I'm a Spider (almost all monologue); KonoSuba (Kazuma's dry asides); Slime (Rimuru and the Great Sage).",
+  "state": "partly",
+  "text": "One spoken line in the cave, two or three words. After that his thoughts are drawn signs over his head ('!?', '...', a sweat drop, a sparkle), as new kinds of impact word. Ember's face says the rest.",
+  "cost": "S",
+  "adds": 3,
+  "id": 2
+ },
+ {
+  "from": "isekai",
+  "name": "Home knowledge as power",
+  "seen": "Ascendance of a Bookworm (paper, hairpins, shampoo); Dr. Stone (ramen, cola, glass); Farming Life (crops and tools).",
+  "state": "partly",
+  "text": "Each of her books holds one thing this world has never seen: a kite, a swing, pancakes, a paper boat. Once he makes it near people, it turns up in Lowmarsh later, made by them.",
+  "cost": "M",
+  "adds": 3,
+  "id": 3
+ },
+ {
+  "from": "isekai",
+  "name": "Titles for odd deeds",
+  "seen": "BOFURI (Maple gains skills by eating monsters); So I'm a Spider (titles such as Foul Feeder, Kin Eater).",
+  "state": "partly",
+  "text": "Some twenty hidden titles, each for one odd first: slept in the rain, fed a slime, fainted from hunger, carried a log through the falls. Lettered once, kept as stamps on a reader page. They change no number.",
+  "cost": "M",
+  "adds": 2,
+  "id": 4
+ },
+ {
+  "from": "isekai",
+  "name": "Ranks, a card, a board",
+  "seen": "KonoSuba (the adventurer's card); Campfire Cooking and By the Grace of the Gods (adventurers' and merchants' guilds).",
+  "state": "partly",
+  "text": "No guild hall. The bead cord is the card: whoever greets him glances at it and their portrait reacts. The day's want-cards hang on a post in Lowmarsh's square, a request board in pictures.",
+  "cost": "S",
+  "adds": 2,
+  "id": 5
+ },
+ {
+  "from": "isekai",
+  "name": "The first village marvels",
+  "seen": "KonoSuba (Axel); Slime (the goblin village); Dr. Stone (Ishigami Village); Ascendance of a Bookworm (the merchant Benno).",
+  "state": "partly",
+  "text": "One marvel reaction shared by the whole cast: a second drawn portrait with wide eyes, and a sparkle lettering kind. It fires once each for the reader, his trainers, a dish, a thing from her books.",
+  "cost": "M",
+  "adds": 3,
+  "id": 6
+ },
+ {
+  "from": "isekai",
+  "name": "Food as wonder",
+  "seen": "Campfire Cooking (Fel the Fenrir, won by ginger pork); Restaurant to Another World (a Saturday door to a diner).",
+  "state": "partly",
+  "text": "First time anyone eats a new dish (him, Ember, Tolly, Old Tusk): a placed close shot, eyelids shut, a beat, a 'delight' lettering kind, the dish's card. Once per eater and dish. Old Tusk's pie is this scene: keep it.",
+  "cost": "S",
+  "adds": 3,
+  "id": 7
+ },
+ {
+  "from": "isekai",
+  "name": "The small companion",
+  "seen": "Campfire Cooking (Sui the slime); Natsume's Book of Friends (Nyanko-sensei); BOFURI (Syrup the turtle).",
+  "state": "partly",
+  "text": "Ember exists; give it the reaction job. Four drawn faces (glad, afraid, proud, hungry), and it reacts a beat before he does: it sees the slime first. Keep these four though spirit moods are cut.",
+  "cost": "S",
+  "adds": 3,
+  "id": 8
+ },
+ {
+  "from": "isekai",
+  "name": "Taming and naming",
+  "seen": "Slime (named goblins evolve; Rimuru is out three days); By the Grace of the Gods (slimes change by diet); Natsume.",
+  "state": "partly",
+  "text": "On first trust, pick one of three drawn name tags: the name is lettered over it, it gains a mark of colour, he sleeps till morning. A kept slime also changes kind by diet: embers, a lantern slime; reeds, a mop slime.",
+  "cost": "M",
+  "adds": 3,
+  "id": 9
+ },
+ {
+  "from": "isekai",
+  "name": "The bath episode",
+  "seen": "Slime (Tempest's hot-spring baths); Farming Life (the village bath); Laid-Back Camp (hot springs between camps).",
+  "state": "partly",
+  "text": "Bring a barrel bath forward to the Cottage: hot stones dropped in water, the plan's own twin for steam. One shot to the shoulders, a drawn sigh, Rill bobbing. Washing swaps his dirty paint for clean.",
+  "cost": "M",
+  "adds": 2,
+  "id": 10
+ },
+ {
+  "from": "isekai",
+  "name": "The festival episode",
+  "seen": "Frieren (a town's Liberation Festival for the hero's party); Slime (Tempest's founding festival); Farming Life.",
+  "state": "partly",
+  "text": "With no music and few people: he lights the lanterns one by one (glow, not new lights), far lantern silhouettes, fireworks as drawn lettering over the lake, bells and clapping made in code, one two-line porch talk.",
+  "cost": "M",
+  "adds": 2,
+  "id": 11
+ },
+ {
+  "from": "isekai",
+  "name": "A training stretch",
+  "seen": "Mushoku Tensei (Roxy teaches Rudeus magic); Frieren (Fern's years of practice); Dr. Stone (failed batches before success).",
+  "state": "partly",
+  "text": "At the training post, three presses across three placed shots in morning, noon and dusk light; then the picture stops and names the technique. It reads as weeks and takes a minute. Nothing repeats.",
+  "cost": "S",
+  "adds": 2,
+  "id": 12
+ },
+ {
+  "from": "isekai",
+  "name": "A faint is a return",
+  "seen": "Re:Zero (Return by Death: back to a checkpoint, memories kept); KonoSuba (Kazuma's deaths played for laughs).",
+  "state": "partly",
+  "text": "After a faint he wakes to Ember's worried face, and the reader holds one picture: the frame of the blow that felled him, kept by the game. The first faint of each kind gets a comic card.",
+  "cost": "S",
+  "adds": 2,
+  "id": 13
+ },
+ {
+  "from": "isekai",
+  "name": "Episodes, titles, next time",
+  "seen": "Every TV anime. Frieren's manga dates chapters in years since the hero Himmel's death.",
+  "state": "partly",
+  "text": "The morning card becomes an episode card: 'Day 12' lettered, with a picture of yesterday's biggest first. At sleep, an end card of the day's best view, and the next goal faded in as 'next time'.",
+  "cost": "M",
+  "adds": 3,
+  "id": 14
+ },
+ {
+  "from": "control",
+  "name": "One sitting, one episode",
+  "seen": "Asura's Wrath (episodes with credits, 'to be continued', recap); Alan Wake (six episodes); Persona 5 (one day at a time).",
+  "state": "partly",
+  "text": "One game day is one episode: daytime.ts already makes a day about 21 minutes, six dark. Wake and morning card open it, the dusk toll is its midpoint, bed ends it. Sleeping at dusk gives a ten-minute episode.",
+  "cost": "M",
+  "adds": 3,
+  "id": 15
+ },
+ {
+  "from": "control",
+  "name": "Recap, then a cold open",
+  "seen": "Alan Wake ('Previously on'); Dragon Quest XI (recap on loading a save); Asura's Wrath (recap opens episodes).",
+  "state": "missing",
+  "text": "Under the loading bar, three picture cards of last session's first-times, from a kept log. He wakes to the morning card and the thread he picked. Any press skips. If the tab was closed mid-episode, the recap stands in for the missed end card.",
+  "cost": "M",
+  "adds": 2,
+  "id": 16
+ },
+ {
+  "from": "control",
+  "name": "Title drawn over the world",
+  "seen": "The Legend of Zelda: Breath of the Wild (title at the cliff's edge); the title after a TV cold open.",
+  "state": "partly",
+  "text": "He steers out of the cave through the falls; at the cliff's edge the placed camera lifts over the valley and THE SPIRE is drawn in the impact-word lettering. Four seconds, once. Later episodes show only a small episode number.",
+  "cost": "S",
+  "adds": 2,
+  "id": 17
+ },
+ {
+  "from": "control",
+  "name": "Episode titled by his deed",
+  "seen": "Asura's Wrath and Alan Wake name every episode; Wildermyth builds its comic chapters from the party's own deeds.",
+  "state": "partly",
+  "text": "A table of about sixty first-times (thirty rank deeds, techniques, meetings, guardians, places) each with a hand-written title: 'Old Tusk Eats Pie'. The session's rarest one wins. Fallbacks by place and hour: 'A Quiet Day at Home'. Never shown before it is earned.",
+  "cost": "M",
+  "adds": 3,
+  "id": 18
+ },
+ {
+  "from": "control",
+  "name": "Eyecatch at the dusk bell",
+  "seen": "TV anime bumpers; Asura's Wrath mid-episode (unverified here).",
+  "state": "partly",
+  "text": "The toll holds the picture one second, then a card: him as he stands now, posterised from the live frame, episode number, a two-note chime from foley.ts. It saves the game and is the honest place to stop. The same card hides place loads.",
+  "cost": "S",
+  "adds": 2,
+  "id": 19
+ },
+ {
+  "from": "control",
+  "name": "End card with a kept picture",
+  "seen": "Anime end cards; Final Fantasy XV (Prompto's photos reviewed at camp, saved ones in the credits); Asura's Wrath.",
+  "state": "partly",
+  "text": "The game quietly takes three stills at the session's first-times, from placed cameras. At bed he keeps one; it gets the title stamp. A faint ends on 'to be continued' instead. The album later fills the book he sends back.",
+  "cost": "M",
+  "adds": 2,
+  "id": 20
+ },
+ {
+  "from": "control",
+  "name": "Next time: he picks the thread",
+  "seen": "Anime next-episode previews; Life is Strange (end-of-episode summary of the player's choices); Persona 5 (choosing how to spend each day).",
+  "state": "partly",
+  "text": "Three picture cards at bed: the next deed in today's life, one from an untouched life, one story thread (a mote, Wren, a book coming). The tapped one opens the next session; the others stay open. None is a must.",
+  "cost": "M",
+  "adds": 3,
+  "id": 21
+ },
+ {
+  "from": "control",
+  "name": "A stinger after the card",
+  "seen": "Post-credits scenes in TV anime and film; Asura's Wrath's illustrated interludes between episodes.",
+  "state": "partly",
+  "text": "The plan's story beats become stingers, picked by where he lives: a builder sees the mote land on his roof, a wanderer sees Wren pass his cold camp. A placed camera, no words, at most one per episode, each once.",
+  "cost": "S",
+  "adds": 2,
+  "id": 22
+ },
+ {
+  "from": "control",
+  "name": "An ending without a song",
+  "seen": "TV anime endings built on a walk cycle and stills; Asura's Wrath (credits on every episode).",
+  "state": "missing",
+  "text": "Only when the episode earned a rank, fifteen seconds, skippable: his real walk filmed from his side, the episode's first-times sliding past as picture cards, over fire, crickets and one far toll. An opening sequence waits until the owner chooses how music is made.",
+  "cost": "M",
+  "adds": 1,
+  "id": 23
+ },
+ {
+  "from": "control",
+  "name": "His face, large, for a beat",
+  "seen": "Persona 5 (face cut-ins on criticals and All-Out Attacks); Genshin Impact (burst cut-ins); Tales (mystic arte portraits).",
+  "state": "missing",
+  "text": "Rendered live, so it wears the look the player chose: in a held frame a second camera frames his eyes into a slanted strip with speed lines. Cheap on a phone because the main picture is frozen. A guardian's eye the same way.",
+  "cost": "M",
+  "adds": 2,
+  "id": 24
+ },
+ {
+  "from": "control",
+  "name": "Entrance card for a guardian",
+  "seen": "Genshin Impact (character introduction cards); Borderlands (boss title cards); Naruto: Ultimate Ninja Storm (staged boss entrances).",
+  "state": "partly",
+  "text": "Each guardian's first sight: a one-second hold, its name in drawn lettering, and under it one small picture of its wish (a pie, a nest), so the gentle answer is hinted from the start. The card differs if he arrives carrying that thing.",
+  "cost": "S",
+  "adds": 2,
+  "id": 25
+ },
+ {
+  "from": "control",
+  "name": "Marks over heads",
+  "seen": "Metal Gear Solid ('!'); Pokemon trainers; Animal Crossing and Stardew Valley emotes; comedy anime everywhere.",
+  "state": "partly",
+  "text": "A new kind on the impact-words canvas, pinned above heads. Animals show what they will do (! before the boar's charge), people show wants, spirits show moods, and the hero answers the player: ? at a locked thing, sparkles at a find.",
+  "cost": "S",
+  "adds": 3,
+  "id": 26
+ },
+ {
+  "from": "control",
+  "name": "Thoughts as small pictures",
+  "seen": "The Sims (pictogram thought bubbles); Machinarium (wordless animated thought bubbles); Life is Strange (Max thinks aloud at things).",
+  "state": "missing",
+  "text": "A bubble over him with one icon from the picture cards the game already has: a berry when hungry, a plank at an unfinished frame, the thread he picked last night when he idles. It is the goal reminder, said by him.",
+  "cost": "S",
+  "adds": 2,
+  "id": 27
+ },
+ {
+  "from": "control",
+  "name": "Flashes of the old world",
+  "seen": "Isekai anime as a genre (the first life recalled in flashes); Life is Strange (Max's recurring vision of the storm).",
+  "state": "partly",
+  "text": "Six drawn cards, each shown once, set off by his own acts: the first rain he stands in, the first child's drawing, a street-lamp shape, the first bell he touches. Each adds a piece in the plan's order of reveals; none uses a word.",
+  "cost": "S",
+  "adds": 3,
+  "id": 28
+ },
+ {
+  "from": "control",
+  "name": "The world marvels at his things",
+  "seen": "Slow-life isekai (Campfire Cooking in Another World, Ascendance of a Bookworm); Dragon Quest Builders 2 (residents drop hearts at builds).",
+  "state": "partly",
+  "text": "The first time a person sees a thing made from her books (a stool, a pie, a jar lantern): sparkles, a drawn OOOH, and next day a want-card asking for one. Which wonders the village gets depends on which books his life brought.",
+  "cost": "S",
+  "adds": 3,
+  "id": 29
+ },
+ {
+  "from": "control",
+  "name": "Speed lines and impact frames",
+  "seen": "Hi-Fi Rush (comic flashes, a splash-page redraw on a boss's last blow); Naruto: Ultimate Ninja Storm; Guilty Gear Xrd.",
+  "state": "partly",
+  "text": "Add lines on the same canvas for the roll, the Running Cut and a boar's charge, and one two-tone frame through picture.ts on a 'crit' only. Both under the comfort settings the plan already lists, with flashes off as a choice.",
+  "cost": "S",
+  "adds": 2,
+  "id": 30
+ },
+ {
+  "from": "control",
+  "name": "The still that ends a fight",
+  "seen": "Persona 5 (All-Out Attack finishing splash); Hi-Fi Rush (splash-page final blows); Naruto Storm (finishers staged like the show).",
+  "state": "partly",
+  "text": "Guardians only. His own last press triggers it: one second, a placed low camera, the frame flattened to two tones, the technique's name or, for the gentle answer, the gift he gave. That frame becomes the episode's picture. No button prompts, ever.",
+  "cost": "M",
+  "adds": 2,
+  "id": 31
+ },
+ {
+  "from": "control",
+  "name": "Colour says the element",
+  "seen": "Genshin Impact (colour-coded elements; reaction names float at the hit).",
+  "state": "partly",
+  "text": "After the first-time card, later meetings pop as a small two-colour word at the place (STEAM, MUD) through a new impact-word kind. Give each spirit one colour used on its mote, its spell, its shrine lamp and its bead.",
+  "cost": "S",
+  "adds": 2,
+  "id": 32
+ },
+ {
+  "from": "control",
+  "name": "Quiet talks, bonds that show",
+  "seen": "Tales (portrait skits); Xenoblade (Heart-to-Hearts at marked spots); Persona 5 (Confidant ranks); Sakuna (talk over dinner); Rune Factory.",
+  "state": "partly",
+  "text": "A note mark over a fire, porch or table when a friend has something new. He sits; a fixed two-shot; two lines, marks over heads, one picture card. The second half of an episode is where these live. A spirit at the hearth counts too.",
+  "cost": "S",
+  "adds": 2,
+  "id": 33
+ },
+ {
+  "from": "control",
+  "name": "One look on every card",
+  "seen": "Persona 5 (styled menus and transitions throughout); Ni no Kuni and Dragon Quest XI (one storybook look); Hi-Fi Rush.",
+  "state": "partly",
+  "text": "One lettering family, one paper, one border for title, eyecatch, end, morning and name cards. Add a card sheet (a ?cards page and a run that prints every card kind on one contact sheet) so a new card is checked against the rest.",
+  "cost": "M",
+  "adds": 2,
+  "id": 34
+ }
+]

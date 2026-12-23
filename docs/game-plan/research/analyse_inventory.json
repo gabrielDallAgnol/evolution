@@ -1,0 +1,401 @@
+{
+ "counts": {
+  "progress_tracks": [
+   "Skills: six (four in chapter one), 1 to 10, grown by doing",
+   "Level: one experience count on the reader; each level gives points",
+   "The tree: five rows a branch, a row opens at its rank",
+   "Number perks (Heart, Spirit, Strength): capped at fifteen points",
+   "Ranks: five deeds in each of six lives, thirty in all",
+   "The cord at his belt: one bead a rank, thirty",
+   "Gifts between lives: thirty, one from each rank",
+   "Spirits' steps: three for each of four spirits, fed with cores",
+   "Awakenings: one elder shrine a spirit, five, each giving a way",
+   "Wick: three yellow pages, then the Fifth Landing",
+   "Spirits' wishes and last wishes; a fed spirit's favour",
+   "Meetings: ten pairs of spells, found by trying",
+   "Techniques: six, each found by doing it once",
+   "House stages: seven, the Ruin to the Lantern House",
+   "Comfort of the home: adds health and magic, to a top",
+   "Workshop tools: Split, Lash, Weave, Saw, Raise, Set stone",
+   "Kinds of bed: plain, trellis, pond, pantry, orchard, wild plot",
+   "Crops and crossings: six crops, fifteen pairs",
+   "Animals' trust: fed until one follows, stays or roots truffles",
+   "Lowmarsh raisings: five, first and last fixed",
+   "Bonds: three steps a person, a dozen people",
+   "Spire floors: ten bells silenced, one rule each",
+   "Bells hung again: two rules at once, forty-five pairs",
+   "Stair landings: five tuned, one offering each",
+   "Guardians answered: nine, each by a fight or a wish",
+   "Map sheets: one a place, joined edge to edge",
+   "Each place crossed three ways: day, night, a spirit's way",
+   "Seasons: five and three specials, an end card each",
+   "Her books: one a rank, and four rare paper books",
+   "Strength: grows by doing, quickening lifts and swings (older documents)",
+   "The reader's store: books gated by level and price (built)"
+  ],
+  "spendables": [
+   "Points: a level's pay; spent on the tree and on store books",
+   "Cores: left by the night's gloom; spirits eat them",
+   "Logs, sticks, reeds, river stone: gathered; spent on builds",
+   "Split pieces, planks and cord: made at the bench; spent on plans",
+   "Seeds, kept and crossed: spent in beds",
+   "Crops: eaten, cooked, offered, traded or used as bait",
+   "Dishes and packed meals: eaten, shared, offered, used on a floor",
+   "Spirits' plants (pepper, reeds, sunflower, moonbloom): offered for a favour",
+   "Far goods: slate, reed, nails, glass, crystal, spring stone, elderwood, bell bronze",
+   "Want-card goods: a turnip for salt, lamp oil, far seeds",
+   "A morning's work: paid in that person's goods",
+   "Stair offerings: five, each of a different kind",
+   "Three things brought to each raising",
+   "A close friend's one great favour",
+   "Fire wood and lamp oil: burned through a night",
+   "Morning rest: given up for a vigil's cores",
+   "Days: counted away on a ride's card",
+   "Health and magic: spent in fights and spells, back with rest",
+   "Discoveries: traded to Pim for corners of map"
+  ],
+  "lists_that_fill": [
+   "Picture cards of things to make: twelve plans, then more",
+   "Technique cards: six",
+   "Meeting cards: ten",
+   "Dish cards: about six",
+   "Crossings found: fifteen",
+   "Map sheets, look-outs and finds",
+   "Keepsakes on the shelf, one a landmark",
+   "Wisps and chests",
+   "Friends' tokens on the porch rail",
+   "Beads on the cord",
+   "Bells silenced, and a seed from each floor",
+   "Guardians calmed, who visit or spar",
+   "Her books in the reader's library; three yellow pages",
+   "Tools hung on the workshop wall",
+   "Animals of the yard",
+   "Camps slept at, cairns and ladders left",
+   "People met: twelve named, and climbers freed",
+   "Fires and lanterns lit, seen from the stair",
+   "The reader's firsts: each food eaten, each creature beaten"
+  ],
+  "verbs": [
+   "Walk and run",
+   "Roll",
+   "Strike; hold it for the heavy blow",
+   "Block; block on the beat; strike while blocking",
+   "Change tool",
+   "Use: take, chop, eat, drink, place, build",
+   "Sit",
+   "Open the reader",
+   "Cast one of four spells, later five",
+   "Meet two spells",
+   "Ask two spirits with one press",
+   "Sleep, or keep a vigil",
+   "Plant, water, harvest, cross two crops",
+   "Cook and pack a meal",
+   "Offer at an altar, shrine or landing",
+   "Split",
+   "Lash",
+   "Weave",
+   "Saw",
+   "Raise, in mallet beats",
+   "Set stone",
+   "Carry: a log, parcel, hearthstone, young slime",
+   "Lead an animal with food",
+   "Look far",
+   "Make camp",
+   "Mark the way: cairn, rope ladder",
+   "Walk the night with a lantern",
+   "Ride: barrow, raft, lit road",
+   "Greet",
+   "Trade on a want-card",
+   "Work beside",
+   "Invite",
+   "Ask a great favour",
+   "Gather: ring the answering bell",
+   "The Call: a hand bell",
+   "Silence a bell with bare hands",
+   "Calm a creature with light or food",
+   "Open the map",
+   "Still the last bell, or ring it"
+  ],
+  "screens": [
+   "The reader: Library, Store, Search",
+   "The tree, in the reader",
+   "The quiet screen that fades",
+   "The bag",
+   "The picture-card picker",
+   "A building book's pages: make it here",
+   "The map of joined sheets",
+   "The want-card for a trade",
+   "The talk card with a portrait",
+   "The morning card at waking",
+   "The moment a power or technique is named",
+   "The title card while a place loads",
+   "The ride card that counts days",
+   "A season's end card",
+   "Her book: five pictures",
+   "The last choice, and the book he sends",
+   "The creation screen",
+   "The pause screen, with comfort settings (a second 'comfort')"
+  ],
+  "kinds_of_card": [
+   "Picture card of a thing to make",
+   "Dish card",
+   "Technique card",
+   "Meeting card",
+   "Rank card for a deed",
+   "Morning card: a gift arrives",
+   "Want-card: both halves of a trade",
+   "Talk card: a portrait and two lines",
+   "Guest's card: what they saw from a camp",
+   "Title card for a place",
+   "Ride card that counts the days",
+   "End card of a season",
+   "Opening rain card",
+   "The three picture cards inside her book",
+   "Goal that fades in"
+  ],
+  "rules_of_night": [
+   "Days are calm; one far toll at dusk brings the gloom",
+   "Light keeps the gloom off: it moves it, never removes it",
+   "Unlit ground grows thicker gloom and richer cores",
+   "Sleep skips the night; gifts and books come at waking",
+   "Stay out: cores, owls and shrine lamps come only at night",
+   "A vigil: feed the fire till dawn; cores at its edge; no morning rest",
+   "The gloom waits at a ring's edge and melts at dawn",
+   "A camp fire burns down unless fed; wolves leap through a dark flank",
+   "A standing flame, a dawnbloom hedge, shine's ring: gloom will not cross",
+   "Chime stills the gloom while it rings",
+   "Road braziers and the causeway's lamps stay lit once won",
+   "Lanterns need oil; a moonbloom jar and shine do not",
+   "Gloom-taken animals: calmed by light or food, then cleared by Wick",
+   "Glint stands as a stone before one charge a night",
+   "Lowmarsh closes its shutters at the toll",
+   "The Still Night: the bell wrapped, no gloom, no book next morning",
+   "A faint wakes him by his bed or his last fire",
+   "In the Spire a faint puts him at the foot at dawn",
+   "Each place has a night crossing of its own",
+   "After the last bell: stars for good, or gloom for good"
+  ]
+ },
+ "things_to_hold": [
+  {
+   "when": "after the first hour",
+   "how_many": 24,
+   "which": "Six tracks (skills, level, tree, Ember's steps, house steps, comfort); four spendables (points, cores, wood, health and magic); seven hand acts; five night rules; two cards (a thing to make, the goal)."
+  },
+  {
+   "when": "after five hours",
+   "how_many": 72,
+   "which": "Twenty tracks (ranks, cord, gifts, meetings, techniques, wishes, her books join the first six); twelve spendables (split wood, seeds, crops, dishes, want-card goods); twenty hand acts (four spells, Split, Lash, Greet, Look far, Make camp); ten night rules; ten kinds of card."
+  },
+  {
+   "when": "after twenty hours",
+   "how_many": 124,
+   "which": "Every track (31), spendable (19), hand act (39), night rule (20) and kind of card (15) in the lists above; the 19 filling lists and 18 screens are where they show."
+  }
+ ],
+ "conflicts": [
+  {
+   "a": "A book 'is given, never bought'; the tree gives 'two points a level'",
+   "b": "The reader as built: a Store, books priced in points, three points a level",
+   "clash": "Points buy two unlike things, one of which the plan says is never bought; tree points come back free, book points cannot; two numbers for a level's pay.",
+   "fix": "Points go only to the tree, two a level. The Store tab becomes the shelf where arrived books stand; Hand Tools, Rafts and the rest arrive as her books."
+  },
+  {
+   "a": "'A bag with no end: few things, many uses'",
+   "b": "Logs in his arms; a wheelbarrow; a carried ladder; 'meals that keep on the road'",
+   "clash": "Nothing says what goes in the bag and what in his arms. Meals 'that keep' means others spoil: a rule against hoarding inside a bag made for it.",
+   "fix": "One line: what fits in a hand goes in the bag and never spoils; anything bigger is carried in plain sight, one at a time. The wheelbarrow carries five."
+  },
+  {
+   "a": "The owner: the village is 'very far', 'two or three episodes, with nights camped'",
+   "b": "After a first walk, 'one card that counts the days'; yet Ride is Wanderer's rank 4",
+   "clash": "Far is felt once, then is a loading card. And the ride is given to everyone in one place and earned by one life in another.",
+   "fix": "Everyone rides after the first walk, and far stays far through time: the card shows days gone, and home has changed on return. Wanderer's rank 4 opens stops on the way."
+  },
+  {
+   "a": "Sleep skips the night; gifts, books and rest come 'at waking'",
+   "b": "Cores, owls, shrine lamps and night crossings exist only for whoever stays awake",
+   "clash": "Each night he must give up one set of rewards. A spirit-friend needs cores, so his night is no choice; a watcher's rank book has no waking to arrive at.",
+   "fix": "Dawn pays, not sleep: at first light one card comes to sleeper and watcher alike. Sleep adds rest, a vigil adds cores. Nothing else hangs on which he chose."
+  },
+  {
+   "a": "Comfort of the home adds health and magic; a skill level moves a number",
+   "b": "'Nobody becomes overpowered'; 'wider, never stronger'; 'number perks stop at fifteen points'",
+   "clash": "Numbers still rise from four places: comfort, six skills, the tree's perks, and strength by doing. The cap covers one of the four.",
+   "fix": "One place for ceilings: the tree's fifteen points. Comfort then sets how fully he wakes, not how much he holds (chapter one's detail: the owner's call). Skills quicken work, never blows."
+  },
+  {
+   "a": "Six skills 'by doing', 1 to 10; chapter one has four",
+   "b": "Five ranks, each 'a deed, never a count'; a tree; a level",
+   "clash": "Four answers to 'how far am I as a builder': Craft 7, Joiner, tree row 2, level 9. Travel and Bonds as numbers grow by walking and visiting: repetition.",
+   "fix": "Show one thing: the page. Skill is its ink, the deed turns it, points choose on it. Travel and Bonds fill only by firsts: a new place, a new thing done together."
+  },
+  {
+   "a": "A rank is 'a deed, never a count'",
+   "b": "'Each of the six crops once'; 'three different people'; 'three floors'; 'three yellow pages'; 'every sheet'",
+   "clash": "About a third of the thirty ranks are counts or full sets, which send the player down a checklist, the thing the rule was written to stop.",
+   "fix": "Test every rank: can it be drawn as one picture of one moment? 'Three floors silenced' becomes 'a bell hung again with two rules'. Sets belong to lists, which pay nothing."
+  },
+  {
+   "a": "'No life is required'; 'staying home is a full game'; the Spire 'never a must'",
+   "b": "Carpenter's deed needs Lowmarsh's saw; Housewright's is 'far from home'; Chorus needs the Fifth Landing",
+   "clash": "The Builder stops at rank 2 at home (and his rank-3 deed needs the saw that rank opens). The Spirit-friend's top needs the Spire and two cut regions.",
+   "fix": "Each rank's deed gets a home form and a far form, as the ending has (yard bell or loft). Tolly brings the saw; Wick wakes at the yard bell too."
+  },
+  {
+   "a": "'No way is ever the key to a gate'",
+   "b": "Spirit-friend's answer to a gap: 'crystal rows raised as stepping stones', Glint's way",
+   "clash": "If stepping stones are the way, the Spirit-friend's key to the first gap lies past the Deep's Black Lake. If not, a way adds nothing the spell lacked.",
+   "fix": "A spell answers a trouble from its first step, everywhere. A way is only a faster road between places already reached: a short cut, never an answer."
+  },
+  {
+   "a": "'A power is a moment: every unlock stops the picture'",
+   "b": "'A quiet screen that fades'; slow and warm",
+   "clash": "Thirty ranks, thirty gifts, ten meetings, six techniques, twelve spirit steps, a book a rank: some ninety stops. One morning can bring three cards.",
+   "fix": "Two sizes. Small: the name drawn in the world, play not stopped. Big: a spirit's new power, and one page a dawn. Never two stopped pictures in one waking."
+  },
+  {
+   "a": "Chapter one: light keeps the gloom off",
+   "b": "'Unlit ground grows thicker gloom and richer cores'; the Builder's pride is lanterns",
+   "clash": "Every lantern he plants makes the dark beside it worse. The home player is told to light the yard (Old Tusk's gentle answer) and punished for it.",
+   "fix": "Keep chapter one's line whole: light makes a safe room and changes nothing outside it. Cores come from standing in the dark or keeping a vigil, not from where lanterns are."
+  },
+  {
+   "a": "Reveals sit at places: a book 'beside the fire' on the road, 'My Family' in Lowmarsh",
+   "b": "The ending 'may be reached at home', at the yard bell; no life is required",
+   "clash": "A player who stays home reaches the last choice without learning the stone is his or that she is his daughter. The choice then means nothing.",
+   "fix": "Reveals ride on her books in order, whatever life earned them: the fifth book shows the stone, the tenth the family. Places add a picture, never the news."
+  },
+  {
+   "a": "The owner: 'just go to the village and play there', or 'only the tower'",
+   "b": "'Everything comes home'; every gift a life receives is earned in another life",
+   "clash": "A tower-only fighter never sees his trophies (days away) and never gets the five gifts meant for fighters, since he ranks no other life.",
+   "fix": "A reward shows first where it was earned (a quiet bell, a lit porch) and a copy goes home. Each rank's one new thing serves its own life too (see merges)."
+  },
+  {
+   "a": "'Nothing has to be read'; no bars; two short lines at most",
+   "b": "'The five must differ'; 'a repeat teaches less'; hunger, rest, cold and wet with no bars",
+   "clash": "Many rules have no picture: perks capped at fifteen, light moving gloom, middle raisings in any order. And he must feel six body states with nothing to show them.",
+   "fix": "A test for every rule: it must fit one picture card, 'this and this make that'. A rule that cannot be drawn so leaves the plan. One body state: see merges."
+  }
+ ],
+ "duplicates": [
+  {
+   "things": "Rank card, bead on the cord, morning card, her book on waking, the stopped moment, the goal fading in: six ways to say 'something new'.",
+   "keep": "Her book's turned page at dawn, and the name drawn in the world. Rank card, bead and gift card become that page; the goal stays as chapter one has it.",
+   "why": "One sign for progress is learned once; six compete for the same morning."
+  },
+  {
+   "things": "Ways a thing to make reaches him: the Store, her books, morning cards, plans from look-outs, chests and wisps, Maren's dish cards, Tolly.",
+   "keep": "The picture card, kept in the reader. It arrives one way: he saw the thing or was shown it. Look-outs, chests and people are all 'seeing'; the Store goes.",
+   "why": "Seven doors for one kind of card; the player cannot guess where the next comes from."
+  },
+  {
+   "things": "Pride shelves: the workshop wall, keepsake shelf, porch rail of tokens, cord of beads, trophies, technique cards, the grave page, the book he sends.",
+   "keep": "The house shows it (one wall a life) and the grave page gathers it. The book he sends is those pages. The cord and separate shelves go.",
+   "why": "Eight trophy cases for one feeling; the cord also strains 'one recognisable look'."
+  },
+  {
+   "things": "Helpers: a spirit's favour, a house-shrine chore, a watering friend, Old Tusk breaking ground, a guardian hauling a beam, lantern-bearers, the great favour, the Call.",
+   "keep": "'A friend's turn': every friend (spirit, person, animal, guardian) has one thing it does, asked the same way, once a day. The eight names go.",
+   "why": "Same job: someone does one thing for him. Eight rules where one would do."
+  },
+  {
+   "things": "Warming to him: spirits' three steps, awakenings and wishes; people's bonds (met, known, close); animals' trust; guardians calmed, then visiting or sparring.",
+   "keep": "One friendship of five steps for everyone, the first three as chapter one's spirits have them. Wishes, trust, moods and tokens become steps of it.",
+   "why": "Four meters for one feeling, each with its own food and its own count."
+  },
+  {
+   "things": "Places that grow by his deeds: seven house stages, five raisings, ten bells silenced, five landings tuned, dens made camps.",
+   "keep": "One place-book of five steps each. House: five raisings after the Shelter. Lowmarsh: five raisings. Spire: five landings, each with its two floors.",
+   "why": "Seven, five, ten and five steps for the same job: a place that shows what he did."
+  },
+  {
+   "things": "Giving: cores to spirits, plants for favours, stair offerings, three things for a raising, want-card trades, a dish for a guest, food for trust, bait.",
+   "keep": "The want-card: whoever wants something shows both halves over its head, and E gives. Spirits, shrines, landings, people and animals all ask this way.",
+   "why": "Eight names for 'hand this over, get that'; one card teaches all."
+  },
+  {
+   "things": "Bells he rings: the yard bell on a raising day, the Call's hand bell, Gather's answering bell, chime the spell, the bell-bronze hand bell twin.",
+   "keep": "One bell he owns, in the yard (a hand bell away from home): rung, his friends come. Call and Gather become its uses; chime stays a spell.",
+   "why": "Three rank-5 rewards are the same act: ring, and someone comes."
+  },
+  {
+   "things": "'A first time is worth most': skill by doing, the reader's experience, techniques found once, meetings named when first found, the first walk on foot.",
+   "keep": "One rule, said once: a first counts, a repeat fades. Skills are the only meters it feeds; the level is their sum, not a second count.",
+   "why": "As built, the reader counts experience apart from the skills that the same acts feed."
+  },
+  {
+   "things": "Showing where something is: look far, Pim's map corners, a guest's card, Rustle's tug, Wick's shine, Ilse reading marks, a lair read from a look-out.",
+   "keep": "Look far, and his map sheet. Everyone else adds a mark to that sheet in their own hand; nobody opens a second kind of hint.",
+   "why": "Seven hint systems; a phone has room for one map."
+  },
+  {
+   "things": "Things given twice: the saw (Builder rank 3, Neighbour rank 2), the raft (Builder's answer, Wanderer rank 4), a carried lantern (four sources).",
+   "keep": "Each thing has one giver. The saw is Alder's (Tolly carries it home); the raft is the Builder's; the hip lantern is the Wanderer's. Other ranks open something else.",
+   "why": "A rank that opens what he already holds is an empty rank."
+  },
+  {
+   "things": "'Comfort of the home' and the pause screen's 'comfort settings' (timing windows, shake, lettering size).",
+   "keep": "Comfort is the home's. The settings take another name, such as Ease.",
+   "why": "One word for two things on a screen with almost no words."
+  }
+ ],
+ "merges": [
+  {
+   "title": "The tree is six picture books",
+   "merge": "Rank, tree row, her book, bead and gift card become one page. Each life is a book of five pages on the reader: doing inks the page, its deed turns it, points pick one of its choices.",
+   "player_sees": "Six thin books in the Library. He wakes, a page has turned in her hand, and it shows what opened. He taps one choice on it.",
+   "removes": "The cord and beads, rank cards, the Store tab, skill numbers on screen, a book for every rank."
+  },
+  {
+   "title": "One card face for every rule",
+   "merge": "Plans, dishes, meetings, techniques, trades, offerings and a trouble's answer all use chapter one's picture card: what goes in on the left, what comes out on the right. Two logs make a stool; fire and wave make steam.",
+   "player_sees": "One kind of card everywhere. Roll and strike make Counter-cut; a turnip makes salt; six logs make a bridge. A grey half means he lacks it.",
+   "removes": "Seven card kinds as separate designs; any rule that cannot be drawn this way."
+  },
+  {
+   "title": "One friendship, five steps",
+   "merge": "Spirits, people, animals and guardians share one bond of five steps: met; two things given or done together; their trouble ended (an awakening, a story, a wish); they come home. Chapter one's three spirit steps are the first three.",
+   "player_sees": "Every friend has a five-page book with their face on it, and greets him more warmly at each page. At page five they have a place at the house.",
+   "removes": "Wishes, moods, favours, trust, tokens, great favours and awakenings as separate tracks."
+  },
+  {
+   "title": "One new thing, two uses",
+   "merge": "A rank's 'opens' and its 'gives' become one thing with a use in its own life and in one other, as each spell serves fight and house. The lantern jar lights the Grower's pantry and the Wanderer's road.",
+   "player_sees": "Thirty new things, not sixty. Each page shows one thing and two small pictures of where it works. A one-life player still gets every page's gain.",
+   "removes": "The thirty-cell gift table as a second list; gifts that reach only players of another life."
+  },
+  {
+   "title": "Five signs for every five",
+   "merge": "Fire, water, wind, stone and light already name the spirits and the landings. Line the rest up: cold, deep water, a gap, a wall of thorn or rock, and dark are their troubles; one region, one raising, two floors each.",
+   "player_sees": "Five signs, four of them known from chapter one, on every map, floor, shrine and card. The fire sign anywhere tells him what that place asks.",
+   "removes": "Floor, raising and region themes that carry no sign; a sixth theme of any kind."
+  },
+  {
+   "title": "One card at dawn",
+   "merge": "Rank card, gift card, her book, a guest's card and comfort's reward become the one morning card: the page that turned. In play only a spirit's new power stops the picture; techniques and meetings are named as play goes on.",
+   "player_sees": "Every dawn, asleep or on a vigil, one picture stops the screen. Two deeds in a day: the second page waits for the next dawn.",
+   "removes": "Stopped pictures in the middle of play; stacked cards; rewards that need sleep."
+  },
+  {
+   "title": "One body measure",
+   "merge": "Hunger, tiredness, cold and wet stop being rules of their own: each only drains or slows the health and magic chapter one already shows. A meal, a fire and a comfortable night are one cure, sized by comfort.",
+   "player_sees": "The red at the screen's edge, and how he stands. Cold, soaked or unfed, he looks worn and mends slowly; warm, fed and rested, he mends fast.",
+   "removes": "Hunger's own faint, 'morning rest', spoiling meals, a separate cold slowing, comfort raising ceilings."
+  },
+  {
+   "title": "A raising builds every big thing",
+   "merge": "A room at home, a bridge over the gorge and a Lowmarsh work are one act: three things brought, then three to five mallet beats with whoever came. House stages after the Shelter become five raisings.",
+   "player_sees": "A want-card on a frame showing three things. He brings them, friends or spirits gather, he strikes the beats, and the place has changed by morning.",
+   "removes": "Seven house stages as a separate ladder; festivals as their own thing; bridge-building as a special case."
+  },
+  {
+   "title": "One bell in the yard",
+   "merge": "The yard bell (now with two origins: Old Tusk's cracked bell, the fighter's bronze), the Call and Gather become one bell. Rung, his friends come: spirits, neighbours, calmed guardians. The last choice can be made there.",
+   "player_sees": "He rings, and the friends he has made walk in with lanterns. A fighter sees guardians, a neighbour sees the village: one scene, cast by his life.",
+   "removes": "The Call, Gather and the hand bell as three rank-5 rewards."
+  }
+ ],
+ "one_shape": "Five steps, always. A step is one deed that fits one picture. It shows as a five-page picture book on the reader; a turned page comes as the one card at dawn. In a life's book, doing inks the page (skill) and points pick a choice on it (tree). Friends and places are plainer books."
+}

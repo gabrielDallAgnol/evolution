@@ -1,0 +1,435 @@
+{
+ "games": [
+  {
+   "name": "Spiritfarer",
+   "made_by": "Thunder Lotus, Montreal. Studio listed at 34 staff (undated); this game's own team size and years of making: unverified. Its director spent a month in end-of-life care homes for research (Wikipedia, through search summaries).",
+   "why_loved": "Caring for friends on a boat by cooking, building and hugging until each asks to be taken to the last door; the goodbyes are earned by many small kindnesses.",
+   "mechanisms": [
+    {
+     "what": "A hug is always on offer to any passenger: one button, a long embrace, a small lift in mood, no item and no cost.",
+     "why_it_works": "Affection is a verb, not a prize. Its makers said the hug became central to a game about caring for others.",
+     "in_our_plan": "missing",
+     "where_in_plan": "Neighbour's Greet; the spirits; sitting by the Echo",
+     "refinement": "Add 'sit with': on any seat or fire log he sits (the baked sitting move) and a spirit, calm animal or friend near by settles against him. No reward. It is already how the Echo is answered.",
+     "cost": "S",
+     "lives": [
+      "all"
+     ]
+    },
+    {
+     "what": "Each passenger has a favourite dish, foods they refuse, and a house built for them alone; their mood is shown with its causes.",
+     "why_it_works": "A character is known by what they like and refuse; learning it feels like knowing a person.",
+     "in_our_plan": "partly",
+     "where_in_plan": "Spirit-friend: 'tempers of their own'; moods on the cut list",
+     "refinement": "Keep moods cut, but give each spirit three fixed quirks in code: one plant loved, one thing refused, one habit when left alone (Ember hides from rain). Otherwise 'tempers of their own' is only a claim.",
+     "cost": "S",
+     "lives": [
+      "spirit",
+      "grower"
+     ]
+    },
+    {
+     "what": "The first friend asks to leave within the first hours, so the door's rule (final, and the house stays) is learned on one parting before the others.",
+     "why_it_works": "A player can only choose fairly what he has already felt once at small cost.",
+     "in_our_plan": "partly",
+     "where_in_plan": "The last bell: the Still Night, Neighbour rank 5 only",
+     "refinement": "Give every life the trial: once hung, the yard bell can be wrapped in cloth for one night. Stars, no gloom, and no book in the morning. Today only a player who finishes Lowmarsh's five raisings tries it.",
+     "cost": "S",
+     "lives": [
+      "all"
+     ]
+    },
+    {
+     "what": "When a friend has gone their house stays, empty; a flower they leave is a tool kept for good; their constellation appears in the sky.",
+     "why_it_works": "The loss is seen every day after, yet something useful of them remains, so parting is not a penalty.",
+     "in_our_plan": "contradicts",
+     "where_in_plan": "The last bell: Still it; rule 'wider, never stronger'",
+     "refinement": "Still it must not narrow him: Wick's light stays in the bedpost lantern (Shine kept), and star nights get their own finds in place of cores. Have the walk-alone check count his verbs after each ending.",
+     "cost": "M",
+     "lives": [
+      "all"
+     ]
+    },
+    {
+     "what": "Later passengers ask for long lists of materials from far islands; reviewers called the last stretch rote and repetitive, over twenty-odd hours.",
+     "why_it_works": "It did not work: care turned into fetching just when the story needed room.",
+     "in_our_plan": "partly",
+     "where_in_plan": "Lowmarsh's five raisings: 'three things brought'; want-cards",
+     "refinement": "Of a raising's three things let one at most be carried in; one is made on the spot beside people and one is an act (light, lead, mend). Fifteen carried things would repeat Spiritfarer's fault.",
+     "cost": "S",
+     "lives": [
+      "neighbour",
+      "builder",
+      "grower"
+     ]
+    }
+   ],
+   "do_not_take": "Friends who each must leave for good: it breaks 'everything comes home'. Stories told in pages of talk. A hand-animated animal body per character. Errands for materials that stretched it past twenty hours and drew its main complaint."
+  },
+  {
+   "name": "Journey",
+   "made_by": "thatgamecompany: 18 people, more than three years for a two-hour game (Sony expected one year); it nearly bankrupted the studio. Checked (GDC Vault listing of Jenova Chen's talk; press reports of it).",
+   "why_loved": "A wordless walk to a mountain beside a stranger who can only chime; two hours shaped as one rise, fall and rise.",
+   "mechanisms": [
+    {
+     "what": "All speech is one button: a chime. Standing close to the other traveller refills both their scarves, which is what lets them fly.",
+     "why_it_works": "With nothing to say wrong, every call reads as kindness, and nearness itself is rewarded.",
+     "in_our_plan": "partly",
+     "where_in_plan": "Neighbour rank 1: Greet, for people only",
+     "refinement": "Let Greet work on anything alive: near a spirit or animal he whistles, and each answers in its own voice and gesture. One button, no words; the sounds are made in code.",
+     "cost": "S",
+     "lives": [
+      "spirit",
+      "grower",
+      "neighbour"
+     ]
+    },
+    {
+     "what": "Testers pushed each other into pits, so the makers took collision out: travellers can help one another and cannot harm one another.",
+     "why_it_works": "Players do whatever answers them most strongly; remove the harmful answer and company is what is left.",
+     "in_our_plan": "partly",
+     "where_in_plan": "The gentle way; the people; nothing says friends cannot be struck",
+     "refinement": "Write the rule: a strike aimed at a person, a spirit or a calmed animal never lands; he lowers the axe. Otherwise the first thing a tester does in Lowmarsh is hit Tolly.",
+     "cost": "S",
+     "lives": [
+      "neighbour",
+      "fighter"
+     ]
+    },
+    {
+     "what": "Rules are taught by a sound paired with a sight (chime beside cloth and it wakes), not by written prompts.",
+     "why_it_works": "A rule seen twice with the same sound is learned for good, in any language.",
+     "in_our_plan": "partly",
+     "where_in_plan": "The far bell; 'a book on waking after a rank'",
+     "refinement": "Books come at ranks and tolls nightly, so 'each toll is a visit' cannot be seen. When a book is due, ring the dusk toll twice with a yellow ring on the skyline; the book is there at waking.",
+     "cost": "S",
+     "lives": [
+      "all"
+     ]
+    },
+    {
+     "what": "The game was plotted as one curve of feeling. Just before the summit the traveller slows in snow, the scarf freezes and the music thins.",
+     "why_it_works": "The top lifts only because the player's own powers went quiet just before it.",
+     "in_our_plan": "partly",
+     "where_in_plan": "Season 5; floor 8 'no spirit answers'; the stair; yard bell",
+     "refinement": "Give every route one quiet stretch before its bell: spirits silent, lantern light small, no card. On the yard-bell route, one dusk when the far bell does not ring at all.",
+     "cost": "S",
+     "lives": [
+      "all"
+     ]
+    }
+   ],
+   "do_not_take": "One fixed two-hour path polished for three years by eighteen people, an orchestral score, and a stranger met over the network. Take the curve and the chime, not the corridor: it nearly sank its studio."
+  },
+  {
+   "name": "Outer Wilds (its ending)",
+   "made_by": "Mobius Digital. Began in 2012 as Alex Beachum's master's thesis (a student project the year before); the team spent about a year without clear direction. Release year (2019) and team size: unverified.",
+   "why_loved": "At the end of everything he gathers the friends he met round a fire; each plays one instrument, and a tune heard in pieces all game is whole once.",
+   "mechanisms": [
+    {
+     "what": "Each traveller plays one instrument of one tune at their own camp, heard singly from far off all game; only at the last fire do they play together.",
+     "why_it_works": "The score lives in the world and is learned without noticing, so the gathering needs no words.",
+     "in_our_plan": "partly",
+     "where_in_plan": "Lacks: Music 'unknown'; the far bell; Chime; floor 9",
+     "refinement": "Let bells be the score: one five-note tune, hers, in tones made in code. The dusk toll is its first note; each spirit, landing and stilled bell adds one. Whole only at the last bell. The owner picks the tune.",
+     "cost": "M",
+     "lives": [
+      "all"
+     ]
+    },
+    {
+     "what": "Friends who were optional stand at the last fire only if he found them, and the picture after the credits changes with who was there.",
+     "why_it_works": "The ending counts what the player did without scoring it; a missing face is noticed, not punished.",
+     "in_our_plan": "partly",
+     "where_in_plan": "Neighbour rank 5: Gather; the After card",
+     "refinement": "Give Gather to every ending: at the loft or the yard bell, each friend, spirit, calmed guardian and yard animal he has comes and sounds its note. The after card draws the same company.",
+     "cost": "M",
+     "lives": [
+      "all"
+     ]
+    },
+    {
+     "what": "There is no choice at the end. The universe ends whatever he does; he can only gather, listen and step forward.",
+     "why_it_works": "The last act is consent, so nobody leaves wondering whether they picked wrong.",
+     "in_our_plan": "contradicts",
+     "where_in_plan": "The last bell: still it or ring it back",
+     "refinement": "Keep the choice but take the wrong answer out of it: the same warm after card for both, and both lives shown lived beforehand, Sedge at peace with a stilled bell, Maren glad of the place she lays.",
+     "cost": "S",
+     "lives": [
+      "all"
+     ]
+    }
+   ],
+   "do_not_take": "Lore in walls of text to be read and cross-checked, a 22-minute loop that hurries him, and progress kept only in the player's head: the opposite of 'nothing has to be read' and 'everything comes home'."
+  },
+  {
+   "name": "Unpacking",
+   "made_by": "Witch Beam (Brisbane). Idea early 2018, full work from early 2019, out November 2021; planned at a year and a half and took twice that. Team size unverified (a handful). Over 14,000 foley files, by Jeff van Dyck with his wife and daughter.",
+   "why_loved": "A woman's life told with no words: the same belongings unpacked in home after home, and what fits, what is gone and what has no place says everything.",
+   "mechanisms": [
+    {
+     "what": "The same few things come out of the boxes in every home; in one flat her diploma fits nowhere but under the bed.",
+     "why_it_works": "The player works the story out from a difference between two views of one thing, so it feels found, not told.",
+     "in_our_plan": "partly",
+     "where_in_plan": "What a book is: the last page, a stone under a tree",
+     "refinement": "Make every last page the same view exactly, put together in code: one painted ground, then small stickers for her things (boots, a satchel, a bicycle) and his signs. An image model will not redraw one scene alike.",
+     "cost": "M",
+     "lives": [
+      "all"
+     ]
+    },
+    {
+     "what": "Years pass between homes with only a date shown; her age and her troubles are read from what she owns.",
+     "why_it_works": "Time is shown by what changed, never announced, so each jump is a small discovery.",
+     "in_our_plan": "partly",
+     "where_in_plan": "Story seasons 3 and 4; 'later books show her grown'",
+     "refinement": "Age her by the drawing hand alone, one step a story season: crayon, coloured pencil, ink, watercolour. And let the yellow coat be outgrown: hung on the tree, then on a smaller child.",
+     "cost": "S",
+     "lives": [
+      "all"
+     ]
+    },
+    {
+     "what": "Every object has its own put-down sound for every kind of surface: over 14,000 recorded files in a game with almost no other reward.",
+     "why_it_works": "With no words and little music, the sound of a hand setting a thing down is the pay for doing it.",
+     "in_our_plan": "missing",
+     "where_in_plan": "What the game still lacks: only 'Music' is listed",
+     "refinement": "Add a 'sound of hands' row: set-down, peg, mallet and pour made by rule from material against material (wood, stone, reed, clay, bronze), so each new made thing sounds right unasked. The owner listens once a pair.",
+     "cost": "M",
+     "lives": [
+      "builder",
+      "grower"
+     ]
+    },
+    {
+     "what": "Each finished home becomes one photo in an album with a single line under it; the album is the whole story.",
+     "why_it_works": "The player's own arrangement is the keepsake, so no two albums are alike.",
+     "in_our_plan": "has",
+     "where_in_plan": "The last bell: the book he sends back, per life",
+     "refinement": "",
+     "cost": "none",
+     "lives": [
+      "all"
+     ]
+    }
+   ],
+   "do_not_take": "One right place for each thing, with a red outline when wrong: the opposite of free placing by hand. And 14,000 recorded sounds was a family's long work; make them by rule."
+  },
+  {
+   "name": "To the Moon and A Space for the Unbound",
+   "made_by": "To the Moon: Kan Gao, Freebird's only employee, with commissioned help, in RPG Maker XP, begun 2010. A Space for the Unbound: Mojiken (Indonesia), 2015 to January 2023, begun by two or three people; one developer counts 14 by the end.",
+   "why_loved": "Each makes players weep over one small life: one walks backwards through a dying man's memories, the other follows two schoolfriends ticking off a list of wishes.",
+   "mechanisms": [
+    {
+     "what": "To the Moon: unexplained things recur from the first scene (paper rabbits, a toy platypus, a lighthouse); their meaning comes hours later, where they began.",
+     "why_it_works": "The answer lands on things the player has already handled many times, so no speech is needed to feel it.",
+     "in_our_plan": "partly",
+     "where_in_plan": "Story seasons 2 to 4: the yellow figure; floor 10's lamp",
+     "refinement": "Plant the crossing's street lamp in the home woods, dark and unexplained, from the first day; it glows only at the last bell. The yard-bell ending then holds floor 10's picture without the Spire.",
+     "cost": "S",
+     "lives": [
+      "all"
+     ]
+    },
+    {
+     "what": "To the Moon: to grant the wish the player must himself take the wife out of the man's memories, scene by scene. There is no choice.",
+     "why_it_works": "Doing the sad thing with his own hands hurts more than watching it done.",
+     "in_our_plan": "has",
+     "where_in_plan": "The last bell: his hand on the bronze, one press",
+     "refinement": "",
+     "cost": "none",
+     "lives": [
+      "all"
+     ]
+    },
+    {
+     "what": "A Space for the Unbound: a hand-written list of small wishes is the spine; the two tick them off together through the town.",
+     "why_it_works": "Small wishes done together make the bond; the player wants the list finished for her sake, not his.",
+     "in_our_plan": "partly",
+     "where_in_plan": "What a book is: three cards of things to make",
+     "refinement": "Let one early book be hers, not his: a child's drawn wishes (a kite on the fence, a bird table, a pond with fish), each makeable at home. Those made appear by the stone on later last pages.",
+     "cost": "M",
+     "lives": [
+      "builder",
+      "grower"
+     ]
+    }
+   ],
+   "do_not_take": "Both lean on pages of written talk, with filler play between scenes. A Space for the Unbound took eight years on and off, its director stuck for years growing a jam prototype; its heavy themes do not fit here."
+  },
+  {
+   "name": "Before Your Eyes",
+   "made_by": "GoodbyeWorld Games. Began in 2014 as the student project Close Your; about seven years to release, the team holding day jobs. Team size unverified. BAFTA 2022, Game Beyond Entertainment.",
+   "why_loved": "A whole life remembered, where each real blink of the player's eyes jumps time on; he cannot stay in any moment, however much he wants to.",
+   "mechanisms": [
+    {
+     "what": "A webcam reads the player's blinks, and a blink ends the scene. Staying longer means holding his eyes open until they sting.",
+     "why_it_works": "The point of the story (time cannot be held) is felt in the body, not said.",
+     "in_our_plan": "partly",
+     "where_in_plan": "The last bell: 'one press'",
+     "refinement": "Make the two presses unlike in the hand, and safe: stilling is held until the hum dies (lift the thumb and it rings on); ringing is one long pull. Either can be given up before it ends.",
+     "cost": "S",
+     "lives": [
+      "all"
+     ]
+    },
+    {
+     "what": "The life is told to a ferryman who must judge it; a short, plain life told truly is accepted as enough.",
+     "why_it_works": "It frees the player from having to have done everything before the end.",
+     "in_our_plan": "has",
+     "where_in_plan": "Rule 'no life is required'; one book per life",
+     "refinement": "",
+     "cost": "none",
+     "lives": [
+      "all"
+     ]
+    }
+   ],
+   "do_not_take": "The webcam, and a pace the player cannot slow: the opposite of slow and free. And seven years of evenings spent on one short story built round one idea; this plan has six."
+  },
+  {
+   "name": "Slow-life another-world stories: Farming Life in Another World, Campfire Cooking in Another World, Ascendance of a Bookworm",
+   "made_by": "Novels turned anime, not games: no team facts. Farming Life: 12 episodes, 2023, premise checked. The other details here are from memory: unverified.",
+   "why_loved": "A tired adult wakes somewhere green with one odd gift, makes a home step by step and feeds whoever turns up. Nothing is at stake but supper.",
+   "mechanisms": [
+    {
+     "what": "Farming Life: each newcomer to the farm (wolves, a great spider, elves, dwarves) stays for good and brings one craft: guarding, weaving, building, brewing.",
+     "why_it_works": "The home's growth is counted in who lives there; each face stands for one thing the farm can now do.",
+     "in_our_plan": "partly",
+     "where_in_plan": "Rule 'everything comes home'; Grower: what comes to the yard",
+     "refinement": "Say what each one who comes home does there, one act that can be seen, at a spot he builds: Old Tusk digs, a heron fishes the pond, a calmed wolf walks the fence at night.",
+     "cost": "M",
+     "lives": [
+      "grower",
+      "builder",
+      "fighter"
+     ]
+    },
+    {
+     "what": "Campfire Cooking: every episode ends in a meal cooked step by step; the great wolf demands meat and scorns greens, the baby slime wants sweets.",
+     "why_it_works": "Food gives a wordless companion a will of its own, and their faces are the cook's reward.",
+     "in_our_plan": "partly",
+     "where_in_plan": "Grower rank 3, Cook; 'a dish to share'; dishes cut",
+     "refinement": "Supper at dusk: when he eats at his fire or table, friends, spirits and yard animals near by gather, and each shows its liking or refusal of that dish. It reuses sitting and the creatures' expressions.",
+     "cost": "M",
+     "lives": [
+      "grower",
+      "neighbour",
+      "spirit"
+     ]
+    },
+    {
+     "what": "A small tame slime rides with the cook, eats scraps and rubbish, and is the audience's favourite; a friendly slime is near a rule of these stories.",
+     "why_it_works": "The weakest monster as the dearest pet tells the viewer at once that this world is kind.",
+     "in_our_plan": "partly",
+     "where_in_plan": "Home woods' peaceful answer: 'carry the young slime'",
+     "refinement": "After the Great Slime, let the young slime keep coming to the yard: it eats spoiled food and weeds, follows him to the gate, and takes its colour from what it last ate. Its body exists already.",
+     "cost": "S",
+     "lives": [
+      "grower",
+      "spirit"
+     ]
+    },
+    {
+     "what": "Bookworm: a girl in a world without books makes one from nothing: clay tablets that fail, bark paper, soot ink; each step needs a friend and a craftsman.",
+     "why_it_works": "A thing made step by step with other people's help is loved more than a thing handed over.",
+     "in_our_plan": "partly",
+     "where_in_plan": "The last bell: 'he sends one book'; Lantern House",
+     "refinement": "Make the book he sends a last build by hand: sheets, ink, cord and boards, each step answerable from any life (reed paper, dye ink, map sheets). It reuses step-by-step making and the 3D book.",
+     "cost": "M",
+     "lives": [
+      "all"
+     ]
+    },
+    {
+     "what": "The year turns: a first winter with a stocked pantry, spring planting, a harvest feast. Viewers expect snow on the roof at least once.",
+     "why_it_works": "A turning year shows time passing and makes stored food and a warm room matter.",
+     "in_our_plan": "missing",
+     "where_in_plan": "Cut list: a calendar; 'season' means a story chapter",
+     "refinement": "No calendar. Tint the world by story season with the colour grade that exists, and a leaf tint: spring, high summer, leaf-fall, first frost, thaw. It also shows her years going by. Snow on the ground waits.",
+     "cost": "M",
+     "lives": [
+      "all"
+     ]
+    }
+   ],
+   "do_not_take": "The hero whose gift solves everything, familiars who win every fight for him, a household of admirers, and long talk of trade and rank. Keep the supper and the slime; drop the cheat. Nobody here is overpowered."
+  },
+  {
+   "name": "Frieren: Beyond Journey's End, and Natsume's Book of Friends (the tone)",
+   "made_by": "Manga turned anime, not games: no team facts. Story details are from memory: unverified.",
+   "why_loved": "Quiet stories about what the dead leave in the living: an elf walking an old road again, a boy giving spirits back their names, one small kindness an episode.",
+   "mechanisms": [
+    {
+     "what": "Natsume: each spirit wants its name back from a dead woman's book; as the page goes back he sees, for a moment, its memory of her.",
+     "why_it_works": "Giving something up is paid with a glimpse of a person, so small errands add up to one portrait.",
+     "in_our_plan": "partly",
+     "where_in_plan": "The Spire's floors: 'silencing its bell gives' a thing",
+     "refinement": "Each forgotten bell, when stilled or tuned, shows one picture card of whom it rang for (a cup left on a stone, gone grey). Ten small pictures teach what a bell is before hers.",
+     "cost": "M",
+     "lives": [
+      "fighter",
+      "spirit"
+     ]
+    },
+    {
+     "what": "Frieren: the elf collects useless spells (a field of flowers, cleaning a bronze statue); the flower spell, which her dead friend loved, matters most.",
+     "why_it_works": "Magic kept for small pleasures says what a person loves; power says nothing about them.",
+     "in_our_plan": "missing",
+     "where_in_plan": "Powers he unlocks: every power has three uses",
+     "refinement": "One small delight a spirit, found and not earned, with no use: Ember colours a flame, Rill skips stones, Rustle draws in leaves, Glint rings like glass. Friends, animals and her last page notice.",
+     "cost": "S",
+     "lives": [
+      "spirit",
+      "neighbour"
+     ]
+    },
+    {
+     "what": "Frieren: in village after village a statue of the dead hero stands, and someone old remembers one small thing he did there.",
+     "why_it_works": "The lost person is met again in places, so grief becomes a road with stops.",
+     "in_our_plan": "has",
+     "where_in_plan": "Lightfinder: yellow pages 'in the places her books draw'",
+     "refinement": "",
+     "cost": "none",
+     "lives": [
+      "wanderer",
+      "spirit"
+     ]
+    },
+    {
+     "what": "Natsume: his guard is a great spirit stuck as a fat lucky cat: greedy, rude, mostly asleep, and always there when it counts.",
+     "why_it_works": "Affection shown by turning up, never said, reads with no words at all.",
+     "in_our_plan": "partly",
+     "where_in_plan": "The people: Old Tusk, 'asleep by the gate'",
+     "refinement": "Let Old Tusk turn up unasked once in each far place, at a low moment, and walk off before thanks. One scripted visit each; it needs animals that follow, which the plan lists as lacking.",
+     "cost": "S",
+     "lives": [
+      "wanderer",
+      "fighter"
+     ]
+    }
+   ],
+   "do_not_take": "Both rest on spoken thought, long talk and decades passing; Frieren's battles and mage exams are a different show. Take the one-picture memory and the useless spell, not the monologue, which this game cannot have."
+  }
+ ],
+ "top_lessons": [
+  "The last choice is not yet fair. Stilling takes Wick and the night's play away, and only a finished Neighbour tries it first. Give every life the Still Night, and let neither answer narrow him.",
+  "With no words and no composer, let the bells be the score: one five-note tune of hers, made in code, gathered a note at a time and heard whole once, at the last bell.",
+  "Her story must be read from differences, not lines: the same last page every book with only her things changed, her drawing hand growing up, a double toll when a book is due.",
+  "Spirits and animals get character from what they like, refuse and do unasked, seen at supper and when he sits with them. That costs acts in code, not a mood system or talk.",
+  "Journey, Unpacking, Before Your Eyes and A Space for the Unbound each took three to eight years to finish one idea. Keep the thin yard-bell ending early, and keep carried errands out of raisings."
+ ],
+ "facts_unverified": [
+  "Spiritfarer: its own team size, start year, years of making, release date and sales were not found. Only the studio's listed 34 staff (undated), the director's words on the hug (Game Developer interview) and his month in care homes (Wikipedia, through a search summary) were seen.",
+  "Spiritfarer: that the first friend leaves within the first hours, the flower left behind and the constellation are from memory. The complaints about late pacing and repetitive errands were checked in reviews (NME, RPGFan, New Game Network, Nintendo Life).",
+  "Journey: the snow climb's details and everything about its score are from memory; the search found nothing on the composer. The removed collision, the scarf refilled by nearness, the 18 people and the three years were checked.",
+  "Outer Wilds: release year (2019), team size, the 22-minute loop, and that optional friends stand at the last fire only if met and change the picture after the credits are from memory. The 2012 thesis start, the year without direction and the instruments planned from the start were checked.",
+  "Unpacking: team size; the diploma that fits only under the bed (the search confirmed only that its makers discuss placing the diploma); the red outline; the album with one line a photo.",
+  "To the Moon: release year (2011), its length, the paper rabbits, platypus and lighthouse, and the plot summary given are from memory. RPG Maker XP, the 2010 start and Kan Gao as only employee with commissioned help were checked.",
+  "A Space for the Unbound: the list of wishes as its spine and the heavy themes are from memory; so is any complaint about its late pacing, which is why none is relied on. 'About 14 people' is one developer's count, not the director's.",
+  "Before Your Eyes: team size, release year (2021), its length, and how the ferryman's judgement ends are from memory. The 2014 student start, the seven years with day jobs and the BAFTA were checked.",
+  "All anime details beyond Farming Life's premise and episode count are from memory: the wolves and spider and their crafts, Campfire Cooking's wolf and slime, Bookworm's steps to a book, Frieren's spells and statues, Natsume's returned names and the cat.",
+  "en.wikipedia.org could not be opened from this session (it is outside the session's allowed network), so facts credited to Wikipedia came only through search summaries. Ten searches were used. No note from the user's memory was used: none exists.",
+  "About the project, not the games: that the baked sitting move (on a seat; floor sitting is listed as costly), the slime's expressions, the colour grade and the 3D book can be reused as proposed is read from AGENTS.md and the production digest, not tried. Costs given are estimates on that reading."
+ ]
+}

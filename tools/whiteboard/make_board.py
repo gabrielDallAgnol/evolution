@@ -17,7 +17,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 WORK = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), 'scratch', 'board')
 plan = json.load(open(sys.argv[1] if len(sys.argv) > 1 else os.path.join(WORK, 'plan.json')))
 
-b = Board(first=1)
+IDS = os.path.join(HERE, 'ids.json')
+b = Board(first=3, ids=json.load(open(IDS)) if os.path.exists(IDS) else None)
 W = 4600
 GAP = 210
 ORDER = ['builder', 'grower', 'fighter', 'spirit', 'wanderer', 'neighbour']
@@ -44,7 +45,6 @@ def header(x, y, title, sub=None, wrap=2300):
 SUMMARY = plan['summary']
 b.text(0, 0, 'The Spire: every path through the game', size='huge', eid='e1')
 b.text(0, 150, SUMMARY, size='large', wrap=2600, eid='e2')
-b.n = 2
 top = 150 + b.text_h(SUMMARY, 'large', 2600)
 
 kx = 2860
@@ -83,6 +83,7 @@ SHARED = [tuple(c) for c in plan['shared']]
 
 
 def part_lives(x, y):
+    b.scope('lives')
     y0 = header(x, y, 'One hero, six lives',
                 'Each life is a game by itself. The arrows are fourteen of the gifts that pass between them; all thirty are in "What each life gives the others".',
                 wrap=2900)
@@ -138,15 +139,18 @@ ALT = {'ground': 'A map of the world: the home woods in the middle, mountains ro
        'lowmarsh': 'A small village with a windmill and market stalls on the shore.',
        'high_pass': 'Two snowy peaks, a wall of snow between them, a hut and a hot spring.',
        'elder_tree': 'One great tree with a walkway round its trunk.', 'spire': 'A tall tower on an island, with bells and a stair winding round it.'}
-MAP_NOTES = ('**Far, not seamless.** About nine places of 300 to 700 m, each loaded behind a title card. The dotted line is the river '
-             'under the hills: a way home from the marsh.\n'
-             '**Getting about.** The first walk anywhere is on foot. After that Tolly\'s barrow, the raft or a lit road take him on one '
-             'card that counts the days. He never swims: ice, a raft, a punt or a wading line.\n'
-             '**The map** is blank until he walks it or looks far from a look-out.\n'
+MAP_NOTES = ('**Far, not seamless.** Each place opens small (150 m or so: one far shape, one trouble, one find, and one thing for every life) '
+             'and widens only when it is full. Each is loaded behind a title card. The dotted line is the river under the hills: a way '
+             'home from the marsh.\n'
+             '**Getting about.** The first walk anywhere is on foot. After that everyone rides: Tolly\'s barrow, the raft or a lit road, '
+             'on one card that counts the days, and home has changed on return. He never swims: ice, a raft, a punt or a wading line.\n'
+             '**The map** is a book on the reader, blank until he walks a place or looks far from a look-out. Everyone he meets adds a '
+             'mark to it in their own hand.\n'
              '**Build first:** the Deep, one stretch of road, a corner of Lowmarsh. The High Pass and the Elder Wood wait for a later season.')
 
 
 def part_world(x, y, width):
+    b.scope('world')
     y0 = header(x, y, 'The world', 'Seven regions round the old house. North is up.', wrap=width)
     gx, gy = x + 270, y0
     gw, gh, svg = mapart.ground()
@@ -176,6 +180,7 @@ def part_world(x, y, width):
 
 
 def part_gentle(x, y, width):
+    b.scope('gentle')
     y0 = header(x, y, 'The gentle way', 'Every fight has a peaceful answer, so a player who never strikes anything still sees it all.', wrap=width)
     rows = [['The fight', 'The peaceful answer']] + plan['gentle']
     t, th = b.table(x, y0, [('c1', 300), ('c2', width - 300)], rows)
@@ -186,12 +191,13 @@ def part_gentle(x, y, width):
 # Gifts, rules, what to cut
 # ---------------------------------------------------------------------------------------------------------------------
 def part_gifts(x, y):
+    b.scope('gifts')
     y0 = header(x, y, 'What each life gives the others',
-                'Read a row across. Every gift is a thing to do or to see, never only a number; the rank that gives it is beside it.', wrap=1950)
+                'Read a row across: the second use of what each page opens, with the number of the page. A thing to do or to see, never only a number.', wrap=1950)
     gift = {}
     for l in plan['lives']:
         for i, r in enumerate(l['ranks']):
-            gift[(l['id'], r['gift_to'])] = 'rank %d: %s' % (i + 1, r['gift_short'])
+            gift[(l['id'], r['gift_to'])] = 'page %d: %s' % (i + 1, r['gift_short'])
     rows = [['Gives, to:'] + ['**%s**' % SHORT[l] for l in ORDER]]
     fills = {}
     for ri, a in enumerate(ORDER):
@@ -203,6 +209,7 @@ def part_gifts(x, y):
 
 
 def part_rules(x, y):
+    b.scope('rules')
     y0 = header(x, y, 'The rules it keeps', 'Four are yours. Eight are proposed here.', wrap=1180)
     rows = [['Rule', 'What it means', 'Whose']] + [['**%s**' % r['rule'], r['means'], 'yours' if r['whose'] == 'owner' else 'proposed'] for r in plan['rules']]
     t, th = b.table(x, y0, [('c1', 330), ('c2', 700), ('c3', 150)], rows)
@@ -210,6 +217,7 @@ def part_rules(x, y):
 
 
 def part_cut(x, y, width):
+    b.scope('cut')
     y0 = header(x, y, 'Cut these first', 'The critics found the plan too large. These wait on a later list.', wrap=width)
     t = '\n'.join('- ' + c for c in plan['cut_first'])
     b.text(x, y0, t, wrap=width)
@@ -220,6 +228,7 @@ def part_cut(x, y, width):
 # Regions, troubles
 # ---------------------------------------------------------------------------------------------------------------------
 def part_regions(x, y):
+    b.scope('regions')
     y0 = header(x, y, 'The seven regions', 'What each place is, who is there, what it sends back to the house, and its guardian with both answers.')
     rows = [['Region', 'What it is', 'Seen from far', 'People', 'Creatures', 'What it sends home', 'Awakens there', 'What closes the way',
              'Its guardian', 'The fight', 'The peaceful answer']]
@@ -240,8 +249,9 @@ def part_regions(x, y):
 
 
 def part_troubles(x, y):
+    b.scope('troubles')
     y0 = header(x, y, 'Five troubles, six answers',
-                'Only five things close a road or a floor, and each life has its own answer to each. So no life is ever locked out, and no life is required.')
+                'Only five things close a road or a floor, and each life has its own answer to each: so no life is locked out, and none is required. All five are met small near home first. No one thing answers more than two. The Wanderer\'s answers are things seen, open from the first day.')
     rows = [['The trouble'] + ['**%s**' % SHORT[l] for l in ORDER]] + [[r[0].replace('\n', ': ')] + r[1:] for r in plan['troubles']]
     cols = [('c1', 330)] + [('c%d' % (i + 2), 620) for i in range(6)]
     t, th = b.table(x, y0, cols, rows)
@@ -256,7 +266,7 @@ def lane_text(life):
 
 
 def rank_text(r):
-    return '**%s**\n**By:** %s\n**Opens:** %s\n**Gives the %s** %s' % (r['name'], r['reached_by'], r['opens'], SHORT[r['gift_to']], r['gift'])
+    return '**%s**\n**By:** %s\n**Opens:** %s\n**And for the %s:** %s' % (r['name'], r['reached_by'], r['opens'], SHORT[r['gift_to']], r['gift'])
 
 
 def book_text(life):
@@ -264,8 +274,9 @@ def book_text(life):
 
 
 def part_paths(x, y):
-    y0 = header(x, y, 'Every path, rank by rank',
-                'Five ranks a life, each reached by a deed and never by a count. Any one of the six reaches the ending alone. The hours are claimed, not yet counted: the critics found the fighter and the wanderer thinner than their designs said.',
+    b.scope('paths')
+    y0 = header(x, y, 'Every path, page by page',
+                'Five pages a life. A page is turned by one deed that fits one picture, with a form at home; what it opens also works in one other life. Any one of the six reaches the ending alone. The hours are claimed, not yet counted: the critics found the fighter and the wanderer thinner than their designs said.',
                 wrap=3600)
     LW, RW, BW, FW, G = 430, 560, 400, 330, 64
     heights = []
@@ -295,10 +306,11 @@ def part_paths(x, y):
 
 
 def part_grow(x, y):
+    b.scope('grow')
     y0 = header(x, y, 'Two places that grow where you can see it',
                 'The house and the village are the two prides anyone can read from across a field.')
     G = 64
-    b.text(x, y0, 'The old house, stage by stage', size='large')
+    b.text(x, y0, 'The old house: three stages, then room by room in his own order', size='large')
     yy = y0 + 60
     st = plan['house_stages']
     bw = int((W - (len(st) - 1) * G) / len(st))
@@ -307,7 +319,7 @@ def part_grow(x, y):
     prev = None
     for i, (t, (_, _, status)) in enumerate(zip(texts, st)):
         cur = b.block(x + i * (bw + G), yy, bw, t, h=h, color=COLOUR[status], align='left')
-        if prev:
+        if prev and i <= 3:
             b.arrow(prev, cur, 'right', 'left')
         prev = cur
     yy += h + 90
@@ -330,6 +342,7 @@ def part_grow(x, y):
 # Powers, techniques
 # ---------------------------------------------------------------------------------------------------------------------
 def part_powers(x, y):
+    b.scope('powers')
     y0 = header(x, y, 'Powers he unlocks',
                 'Each is good for a fight, for the house and for the road. A twin made without magic does the same job in another way.', wrap=1870)
     rows = [['Power', 'From', 'In a fight', 'At home', 'On the road', 'Its twin without magic']] + plan['powers']
@@ -338,6 +351,7 @@ def part_powers(x, y):
 
 
 def part_techniques(x, y):
+    b.scope('techniques')
     y0 = header(x, y, 'Six techniques', 'All on roll, strike and block. Each buys a beat; none adds harm. The picture stops and names each when first done.', wrap=1500)
     rows = [['Technique', 'What he presses and sees', 'How it is learned']] + plan['techniques']
     t, th = b.table(x, y0, [('c1', 280), ('c2', 800), ('c3', 420)], rows)
@@ -348,6 +362,7 @@ def part_techniques(x, y):
 # The story, and the last bell
 # ---------------------------------------------------------------------------------------------------------------------
 def part_story(x, y):
+    b.scope('story')
     y0 = header(x, y, 'The story, in seasons', 'Told with places, pictures and end cards. Nobody speaks more than two short lines.', wrap=2900)
     n = len(plan['story'])
     G = 64
@@ -390,6 +405,7 @@ def part_story(x, y):
 # The Spire
 # ---------------------------------------------------------------------------------------------------------------------
 def part_spire(x, y):
+    b.scope('spire')
     sp = plan['spire']
     y0 = header(x, y, 'The Spire', 'Two ways up: the floors inside for a fighter, the stair outside for everyone else.', wrap=1900)
     TW, FWd, SW = 500, 720, 500
@@ -431,8 +447,9 @@ def part_spire(x, y):
 # The people
 # ---------------------------------------------------------------------------------------------------------------------
 def part_people(x, y, width):
+    b.scope('people')
     y0 = header(x, y, 'The people',
-                "Everyone shares the hero's one body and face, told apart by clothes, hair, colours and what they carry. Costs: S hours, M a day or two, L many days.",
+                "Everyone shares the hero's one body and face, told apart by clothes, hair, colours, what they carry and a voice made in code. Lowmarsh opens with three people, and each raising brings one more. Each has a day post and a dusk post, and one line chosen by his last deed. Costs: S hours, M a day or two, L many days.",
                 wrap=width)
     PW, G = 360, 24
     groups = ['At home', 'Lowmarsh', 'On the road', 'The Spire', 'Far away']
@@ -465,8 +482,9 @@ def part_people(x, y, width):
 # The order to build it in
 # ---------------------------------------------------------------------------------------------------------------------
 def part_build(x, y):
+    b.scope('build')
     y0 = header(x, y, 'The order to build it in',
-                'Each step can be played and judged in one sitting, and gives something to at least three lives. Two pilots come before most of it: a second person measured on a phone, and a second place loading.',
+                'Before any of it: the checks on this plan (walk each life alone; count the kinds of act in each hour). Each step can be played and judged in one sitting, and gives something to at least three lives. Two pilots come before most of it: a second person measured on a phone, and a second place loading.',
                 wrap=3600)
     BW, G = 520, 64
     texts = ['**Now · Chapter one**\n**Play:** the cave, the river, the house and the animals: four spirits, gloom nights, the Great Slime, Old Tusk.\n**For:** the base every later step stands on.\n**Who:** another session is building it.']
@@ -490,7 +508,8 @@ def part_build(x, y):
 # For you to decide; what the game still lacks
 # ---------------------------------------------------------------------------------------------------------------------
 def part_decide(x, y):
-    y0 = header(x, y, 'For you to decide', 'The board proposes an answer to each. Write yours on the line, and the plan changes to fit.', wrap=2700)
+    b.scope('decide')
+    y0 = header(x, y, 'For you to decide', 'The board proposes an answer to each. Write yours on the line, and the plan changes to fit. Chapter one is being built on 4, 11, 12 and 14 now; 1 opens the far world.', wrap=2700)
     QW, OW, G = 620, 430, 24
     yy = y0
     ax = x + QW + G + 3 * (OW + G) + 60
@@ -510,6 +529,7 @@ def part_decide(x, y):
 
 
 def part_missing(x, y):
+    b.scope('missing')
     y0 = header(x, y, 'What the game still lacks', 'Systems the plan needs and the code does not have. Costs: S hours, M a day or two, L many days.', wrap=1700)
     rows = [['System', 'Why the plan needs it', 'Cost', 'Needs first']] + plan['missing']
     t, th = b.table(x, y0, [('c1', 420), ('c2', 500), ('c3', 120), ('c4', 600)], rows)
@@ -517,8 +537,124 @@ def part_missing(x, y):
 
 
 # ---------------------------------------------------------------------------------------------------------------------
+# An anime you control: the promise of an isekai, and the first ten minutes
+# ---------------------------------------------------------------------------------------------------------------------
+def part_isekai(x, y):
+    b.scope('isekai')
+    k = plan['isekai']
+    y0 = header(x, y, 'An anime you control', k['sub'], wrap=3600)
+    pill = '**What must stay true**\n' + '\n'.join('- ' + t for t in k['pillars'])
+    b.text(x, y0, pill, wrap=2200)
+    b.text(x + 2400, y0, '**Left out on purpose**\n' + k['leave_out'].replace('Left out on purpose: ', ''), wrap=1800)
+    yy = y0 + max(b.text_h(pill, 'body', 2200), b.text_h(k['leave_out'], 'body', 1800) + 30) + 70
+    G = 64
+
+    def strip(title, texts, yy):
+        b.text(x, yy, title, size='large')
+        yy += 60
+        n = len(texts)
+        bw = int((W - (n - 1) * G) / n)
+        h = max(block_h(bw, t) for t in texts)
+        prev = None
+        for i, t in enumerate(texts):
+            cur = b.block(x + i * (bw + G), yy, bw, t, h=h, color='gray', align='left')
+            if prev:
+                b.arrow(prev, cur, 'right', 'left')
+            prev = cur
+        return yy + h + 90
+
+    yy = strip('One day of play is one episode', ['**%s**\n%s' % (n, t) for n, t in k['episode']], yy)
+    yy = strip('The first ten minutes, as a first episode (for the session building chapter one to take or leave)',
+               ['**%d**\n%s' % (i + 1, t) for i, t in enumerate(k['first_ten'])], yy)
+    b.text(x, yy, 'What an isekai promises, and how he gets it here', size='large')
+    yy += 60
+    rows = [['The promise', 'How he gets it here', 'Learned from', 'In the plan before', 'Cost']]
+    rows += [['**%s**: %s' % (r['title'], r['promise']), r['how'], r['seen_in'], r['state'], r['cost']] for r in k['items']]
+    t, th = b.table(x, yy, [('c1', 720), ('c2', 2100), ('c3', 760), ('c4', 330), ('c5', 110)], rows)
+    return yy + th
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# One system, squeezed: four ideas, the table of pairs, what was merged, what clashed
+# ---------------------------------------------------------------------------------------------------------------------
+def part_core(x, y):
+    b.scope('core')
+    k = plan['core']
+    y0 = header(x, y, 'One system, squeezed', k['sub'], wrap=3800)
+    G = 64
+    n = len(k['four'])
+    bw = int((W - (n - 1) * G) / n)
+    texts = ['**%s**\n%s' % (a, t) for a, t in k['four']]
+    h = max(block_h(bw, t, 'body') for t in texts)
+    for i, t in enumerate(texts):
+        b.block(x + i * (bw + G), y0, bw, t, h=h, color='gray', align='left')
+    yy = y0 + h + 90
+    # the elements, and their meetings
+    b.text(x, yy, 'Where each element shows', size='large')
+    rows = [['', 'Its spirit and spell', 'Where it is large', 'Fixed at home for good', 'Carried by a plant']] + k['signs']
+    t1, h1 = b.table(x, yy + 60, [('c1', 300), ('c2', 300), ('c3', 520), ('c4', 480), ('c5', 500)], rows)
+    mx = x + 2100 + 170
+    b.text(mx, yy, 'The one table of pairs', size='large')
+    rows = [['', 'Fire', 'Water', 'Wind', 'Stone']] + k['meetings']
+    fills = {'r%d' % (r + 2): {'c%d' % (c + 2): '#ece9e1' for c in range(r)} for r in range(1, 4)}
+    t2, h2 = b.table(mx, yy + 60, [('c1', 170), ('c2', 380), ('c3', 560), ('c4', 560), ('c5', 560)], rows, fills=fills)
+    b.text(mx, yy + 60 + h2 + 30, k['meetings_note'], wrap=2230)
+    yy += 60 + max(h1, h2 + 30 + b.text_h(k['meetings_note'], 'body', 2230)) + 90
+    # books, and the budget
+    b.text(x, yy, 'What a book, a friend and a place are', size='large')
+    rows = [['', 'How it grows', 'What that gives']] + k['books']
+    t3, h3 = b.table(x, yy + 60, [('c1', 420), ('c2', 1100), ('c3', 720)], rows)
+    bx = x + 2240 + 170
+    bud = '**A budget against being overwhelmed**\n' + '\n'.join('- ' + t for t in k['budget']) + '\n\n' + k['holds']
+    b.text(bx, yy, bud, wrap=2150)
+    yy += max(60 + h3, b.text_h(bud, 'body', 2150)) + 90
+    # merged, and clashes
+    b.text(x, yy, 'What was merged', size='large')
+    rows = [['The plan had', 'It now has']] + k['merged']
+    t4, h4 = b.table(x, yy + 60, [('c1', 1180), ('c2', 1000)], rows)
+    cx = x + 2180 + 170
+    b.text(cx, yy, 'What clashed, and what the plan now says', size='large')
+    rows = [['Two things that could not both hold', 'What the plan now says']] + k['clashes']
+    t5, h5 = b.table(cx, yy + 60, [('c1', 1050), ('c2', 1180)], rows)
+    yy += 60 + max(h4, h5) + 50
+    b.text(x, yy, k['left'], wrap=W)
+    return yy + b.text_h(k['left'], 'body', W)
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# What the best games of this kind teach, and what changed in the plan after the comparison
+# ---------------------------------------------------------------------------------------------------------------------
+def part_learned(x, y):
+    b.scope('learned')
+    k = plan['learned']
+    y0 = header(x, y, 'What good games of this kind teach us', k['sub'], wrap=3600)
+    rows = [['The game', 'Made by', 'What it does best', 'In our plan before', 'What we take', 'What we leave']]
+    rows += [['**%s**' % r['game'], r['made_by'], r['best'], r['state'], r['take'], r['leave']] for r in k['games']]
+    t, th = b.table(x, y0, [('c1', 380), ('c2', 420), ('c3', 1000), ('c4', 280), ('c5', 1250), ('c6', 1050)], rows)
+    return y0 + th
+
+
+def part_changed(x, y):
+    b.scope('changed')
+    k = plan['changed']
+    y0 = header(x, y, 'What changed in the plan after the comparison', k['sub'], wrap=3600)
+    if k.get('ranked'):
+        b.text(x, y0, k['ranked'], size='large', wrap=3600)
+        y0 += b.text_h(k['ranked'], 'large', 3600) + 50
+    rows = [['The change', 'What the plan now says', 'Learned from', 'Where it stands on this board', 'Cost']]
+    rows += [['**%s**' % r['title'], r['change'], r['from'], r['where'], r['cost']] for r in k['rows']]
+    t, th = b.table(x, y0, [('c1', 520), ('c2', 2100), ('c3', 760), ('c4', 760), ('c5', 110)], rows)
+    return y0 + th
+
+
+# ---------------------------------------------------------------------------------------------------------------------
 # Put it together
 # ---------------------------------------------------------------------------------------------------------------------
+if plan.get('isekai'):
+    y = part_isekai(0, y) + GAP
+if plan.get('core'):
+    y = part_core(0, y) + GAP
+
 ya, wa = part_lives(0, y)
 xb = wa + 170
 yb = part_world(xb, y, W - xb)
@@ -551,8 +687,14 @@ yd, wd = part_decide(0, y)
 ym = part_missing(wd + 170, y)
 y = max(yd, ym)
 
+if plan.get('learned'):
+    y = part_learned(0, y + GAP)
+if plan.get('changed'):
+    y = part_changed(0, y + GAP)
+
 problems = b.check()
 order = b.write(os.path.join(WORK, 'out'), 'The Spire game plan')
+json.dump(b.ids, open(IDS, 'w'), indent=0, sort_keys=True)
 b.preview(os.path.join(WORK, 'out', 'preview.svg'), 0.3)
 x0, y0, x1, y1 = b.extent()
 print('%d elements, board %d x %d' % (len(order), x1 - x0, y1 - y0))
