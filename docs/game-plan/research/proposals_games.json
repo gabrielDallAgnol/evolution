@@ -1,0 +1,1406 @@
+[
+ {
+  "from": "tiny-teams",
+  "game": "Stardew Valley",
+  "state": "partly",
+  "text": "Give home the same shape early: hanging the yard bell takes three unlike things, from any lives, shown as pictures on its frame. The raising is then learned at home, before Lowmarsh. (from: The Community Center: six rooms of bundles, each asking for things from several activities; each finished room mends one thing in the valley (a bridge, the mine carts, the greenhouse).)",
+  "cost": "S",
+  "severity": "",
+  "id": 1
+ },
+ {
+  "from": "tiny-teams",
+  "game": "Stardew Valley",
+  "state": "partly",
+  "text": "State how long a day is. Promise one change he can see in the yard every morning, with no card needed, and count, beside the minute check, the mornings with nothing new. (from: Every waking shows change: crops a stage on, post in the box, new stock, a forecast. A day is about fourteen real minutes, and sleeping saves.)",
+  "cost": "S",
+  "severity": "",
+  "id": 2
+ },
+ {
+  "from": "tiny-teams",
+  "game": "Stardew Valley",
+  "state": "missing",
+  "text": "After chapter one, offer the six lives' first deeds one a morning, never two new cards on one morning. Show six empty places on the belt cord from the first day. (from: The first week adds one system a day: seeds and an errand to meet everyone, then the rod on day two, the mine on day five, each by letter.)",
+  "cost": "S",
+  "severity": "",
+  "id": 3
+ },
+ {
+  "from": "tiny-teams",
+  "game": "Stardew Valley",
+  "state": "contradicts",
+  "text": "Keep 'never by gifts'. Give each person two posts (day and dusk) and three picture beats at bond steps, the last changing their post for good. Fewer people, each finished. (from: About thirty villagers with weekly routines, loved gifts, birthdays and a scene at each friendship step, in text and portraits. Barone later wished he had fleshed them out more.)",
+  "cost": "M",
+  "severity": "",
+  "id": 4
+ },
+ {
+  "from": "tiny-teams",
+  "game": "Stardew Valley",
+  "state": "partly",
+  "text": "When a bell is hung again, lay the floor out afresh by rule (pillars, puddles, braziers moved by a seed), so the second visit is read anew, not remembered. (from: The mine: 120 floors laid out by rule from a few rocks and monsters, a lift stop every five floors, a fixed reward every ten.)",
+  "cost": "M",
+  "severity": "",
+  "id": 5
+ },
+ {
+  "from": "tiny-teams",
+  "game": "Littlewood",
+  "state": "partly",
+  "text": "Keep the clock, but let it take nothing away: no crop wilts, no dish spoils, and a want-card stays up until answered or swapped, never for one day only. (from: The day moves only when he does a deed (chop, catch, dig); walking and looking are free. When the day's deeds are spent, it is night.)",
+  "cost": "none",
+  "severity": "",
+  "id": 6
+ },
+ {
+  "from": "tiny-teams",
+  "game": "Littlewood",
+  "state": "missing",
+  "text": "Each friend who comes to stay shows one picture-wish for their place at home (by the pool, in sight of the hive, under the home tree). Met, they sit there at dusk. (from: He places every house himself, and each townsperson has wishes for theirs (near water, high ground, a certain thing inside) that raise the bond when met.)",
+  "cost": "S",
+  "severity": "",
+  "id": 7
+ },
+ {
+  "from": "tiny-teams",
+  "game": "Littlewood",
+  "state": "partly",
+  "text": "Show what is missing in the world itself: an outline on the wall for each tool not yet made, an empty place on the shelf, a blank edge on the map. (from: A journal page for each hobby shows every fish, insect, crop and dish as a blank until he has found it.)",
+  "cost": "S",
+  "severity": "",
+  "id": 8
+ },
+ {
+  "from": "tiny-teams",
+  "game": "Littlewood",
+  "state": "partly",
+  "text": "Open each far place at the smallest size that holds its far shape, one trouble and one find (150 m or so), and widen it only when the minute check finds it full. (from: Far places are small single scenes reached by balloon, and with the adventure over there is no fighting to make at all.)",
+  "cost": "none",
+  "severity": "",
+  "id": 9
+ },
+ {
+  "from": "tiny-teams",
+  "game": "Dinkum",
+  "state": "partly",
+  "text": "Make the cut the design: Lowmarsh opens with three people, and each raising brings one more home to the post it made. Before Lowmarsh, visitors reach his gate one at a time. (from: The town begins as one tent. Visitors come singly for a few days; dealt with enough, one moves in where he chooses. Each resident is one shop.)",
+  "cost": "none",
+  "severity": "",
+  "id": 10
+ },
+ {
+  "from": "tiny-teams",
+  "game": "Dinkum",
+  "state": "contradicts",
+  "text": "None: the plan's rule is the better one. Hold to it when the hours ledger comes up short; add a new thing to do, never a larger number. (from: Milestones count lifetime deeds (so many fish caught, trees felled), and a few small daily tasks pay points.)",
+  "cost": "none",
+  "severity": "",
+  "id": 11
+ },
+ {
+  "from": "tiny-teams",
+  "game": "Dinkum",
+  "state": "missing",
+  "text": "Name the step after which someone other than the owner plays it from a link (proposed: step 1), and write down where each stops. A browser game makes this nearly free. (from: Sold unfinished for nearly three years: players lived on the island long before it had an ending, and updates followed what they did.)",
+  "cost": "S",
+  "severity": "",
+  "id": 12
+ },
+ {
+  "from": "tiny-teams",
+  "game": "Kynseed",
+  "state": "partly",
+  "text": "Have the walk-alone check also print each life's first ten minutes: what he is shown, and the one next thing he can do. A life with no next thing is not opened. (from: The first hours: a long childhood prologue stacked with tutorials, then little direction. Reviewers called the start wonky and long and the systems under-explained.)",
+  "cost": "S",
+  "severity": "",
+  "id": 13
+ },
+ {
+  "from": "tiny-teams",
+  "game": "Sakuna: Of Rice and Ruin",
+  "state": "contradicts",
+  "text": "None. The gifts table joins the lives without making one a must; strength that comes from a crop would break two of the plan's rules. (from: Fights give no experience. Each harvest raises her strength for good, by the rice's amount and quality: farming is the levelling.)",
+  "cost": "none",
+  "severity": "",
+  "id": 14
+ },
+ {
+  "from": "tiny-teams",
+  "game": "Sakuna: Of Rice and Ruin",
+  "state": "partly",
+  "text": "Make supper at his own table the day's hinge at home: whoever is there (a spirit, a guest, Old Tusk at the gate) joins, and one small picture of the story may come. Never required. (from: Supper: each evening the household eats what was brought home; the dishes chosen set the next day's benefits, and the story comes out in talk at the table.)",
+  "cost": "M",
+  "severity": "",
+  "id": 15
+ },
+ {
+  "from": "tiny-teams",
+  "game": "Ooblets",
+  "state": "partly",
+  "text": "Add a rule: a want or a raising asks for one thing or one armful, never a number to fill. A raising's three things are three kinds. (from: The mayor's town tasks and many requests ask for piles of made things (so many planks, so many of one crop), each taking days to grow or craft.)",
+  "cost": "none",
+  "severity": "",
+  "id": 16
+ },
+ {
+  "from": "tiny-teams",
+  "game": "Fields of Mistria",
+  "state": "partly",
+  "text": "Let him pin one card (a plan, a want, a raising): its pictures sit small at the screen's edge and tick as he picks each thing up. One pin at a time. (from: He can pin a recipe or request so its parts stay on screen and tick off; a thing's label says whether the museum still lacks it.)",
+  "cost": "S",
+  "severity": "",
+  "id": 17
+ },
+ {
+  "from": "tiny-teams",
+  "game": "Fields of Mistria",
+  "state": "partly",
+  "text": "No dates needed: after the Hearth, dusk at the Long Table is the gathering. Measure it on the people stage first; a full table on a phone needs far versions of people. (from: Every Friday night the whole town gathers at the inn, and Saturday is a market on the square.)",
+  "cost": "M",
+  "severity": "",
+  "id": 18
+ },
+ {
+  "from": "tiny-teams",
+  "game": "Fields of Mistria",
+  "state": "contradicts",
+  "text": "Do not compete on talk. Spend the two lines on what changed: each person keeps a few pairs keyed to the last raising, the weather and what he carries. (from: A large cast with expressive portraits and much talk that answers the day's events, the thing reviewers praise most.)",
+  "cost": "M",
+  "severity": "",
+  "id": 19
+ },
+ {
+  "from": "small-and-wide",
+  "game": "A Short Hike",
+  "state": "partly",
+  "text": "Treat question 1 as needed. As places load one at a time, let the painted far shapes carry points of light for his deeds (a camp fire, the Hearth, a lit road); otherwise look-outs show nothing of his. (from: One peak seen from almost everywhere and one plain reason to reach it; everything else on the island is optional and lies off the trail up.)",
+  "cost": "M",
+  "severity": "",
+  "id": 20
+ },
+ {
+  "from": "small-and-wide",
+  "game": "A Short Hike",
+  "state": "partly",
+  "text": "Give finds one fixed worth besides keepsakes: a rope coil. Each coil found is one more ladder he may leave for good; about twenty, the easy ones just off a path. (from: Golden feathers: about twenty of one find, each adding one more climb or flap. Some are hidden, some bought, some won; the peak needs only a share of them.)",
+  "cost": "M",
+  "severity": "",
+  "id": 21
+ },
+ {
+  "from": "small-and-wide",
+  "game": "A Short Hike",
+  "state": "partly",
+  "text": "Point to finds with picture cards of the spot, seen from where he should stand. The game can take such a picture itself from a fixed view, so a clue costs no drawing. (from: No map and no markers: wooden signs at forks, people who say what lies which way, and treasure notes that are a drawing of the spot.)",
+  "cost": "S",
+  "severity": "",
+  "id": 22
+ },
+ {
+  "from": "small-and-wide",
+  "game": "A Short Hike",
+  "state": "partly",
+  "text": "Play the first raft ride down the river under the hills as a two-minute trip he steers a little, past places he walked. Later rides are the card. (from: The glide down: from the top he flies back over the whole island in about a minute, steering as he goes.)",
+  "cost": "M",
+  "severity": "",
+  "id": 23
+ },
+ {
+  "from": "small-and-wide",
+  "game": "Yonder: The Cloud Catcher Chronicles",
+  "state": "contradicts",
+  "text": "Have the hours ledger count kinds of act, not things found: the same act a fourth time counts as nothing new. Run it on the Wanderer and Grower first. (from: The long tail is lists: dozens of hidden cats, sprites, trees to plant in each region, and a percentage showing how complete each region is.)",
+  "cost": "S",
+  "severity": "",
+  "id": 24
+ },
+ {
+  "from": "small-and-wide",
+  "game": "Sable",
+  "state": "partly",
+  "text": "Settle who picks the book: at the bell, lay out the beads on his cord and let him choose among lives at rank three or more. Show plainly the bell may be rung early. (from: Masks: three errands for a trade earn its mask. She may go home once she has one, lay them all out, and choose which to wear.)",
+  "cost": "S",
+  "severity": "",
+  "id": 25
+ },
+ {
+  "from": "small-and-wide",
+  "game": "Sable",
+  "state": "partly",
+  "text": "Make every look-out show from the ground: a pole with a cloth, a bare tree, a cairn against the sky. One look-out inks one whole sheet. (from: A map seller sits under a balloon at each region's highest point, seen from far; climb to it and that region's map is drawn. Until then it is blank.)",
+  "cost": "S",
+  "severity": "",
+  "id": 26
+ },
+ {
+  "from": "small-and-wide",
+  "game": "Sable",
+  "state": "partly",
+  "text": "Give each place one climb to be worked out from below, ending at its look-out, before adding another place. Without height the Wanderer only walks: the critics' 'an hour's walk'. (from: With no fights, the hours are climbing any surface on a stamina ring, wrecked ships as climbing puzzles, bike rides between, and small errands.)",
+  "cost": "M",
+  "severity": "",
+  "id": 27
+ },
+ {
+  "from": "small-and-wide",
+  "game": "Outer Wilds",
+  "state": "missing",
+  "text": "A leads page behind each map sheet: a picture card for each far shape looked at, each gate met, each want heard, with a line where one showed another. No words. (from: The ship's log: each place found is a picture card; a line joins two cards when one told of the other; a mark shows where more remains.)",
+  "cost": "M",
+  "severity": "",
+  "id": 28
+ },
+ {
+  "from": "small-and-wide",
+  "game": "Outer Wilds",
+  "state": "partly",
+  "text": "Make it a rule: the Wanderer's five answers are things seen (low water, the deer gap at dawn, the long way seen from above), open from the first day to whoever knows. No rank unlocks them. (from: No item unlocks anything. Every place can be reached at once; what stops him is not yet knowing a rule the world shows somewhere else.)",
+  "cost": "S",
+  "severity": "",
+  "id": 29
+ },
+ {
+  "from": "small-and-wide",
+  "game": "Outer Wilds",
+  "state": "partly",
+  "text": "Give each region a sound heard before it is seen (falls, a windmill, dripping dark, a camp fire), and let the dusk toll come from the Spire's true side. Sounds here are code. (from: The signalscope: each far traveller plays one instrument that can be heard across the whole system; he turns until it is loudest and flies that way.)",
+  "cost": "S",
+  "severity": "",
+  "id": 30
+ },
+ {
+  "from": "small-and-wide",
+  "game": "Tunic",
+  "state": "partly",
+  "text": "Let some of her pictures show an act he always had (sit at a fire till dusk, whistle, knock on a hollow tree). Extras only: nothing needed may hide in a book. (from: Manual pages lie in the world: pictures, an unreadable script, maps with pencil notes. Some show what he could do from the first minute but was never told.)",
+  "cost": "S",
+  "severity": "",
+  "id": 31
+ },
+ {
+  "from": "small-and-wide",
+  "game": "Tunic",
+  "state": "missing",
+  "text": "Draw no book until its rank can be played. Thirty books of five pictures is 150 drawings: reuse the game's own plan cards for the middle three, leaving two a book. (from: By its maker's account the manual was blank pages for most of development and came together in the last six to twelve months.)",
+  "cost": "S",
+  "severity": "",
+  "id": 32
+ },
+ {
+  "from": "small-and-wide",
+  "game": "Lil Gator Game",
+  "state": "partly",
+  "text": "Lay a short harmless trail (five wisps or moths, never fifty) from a path toward each find or look-out, thicker at forks. Placed by rule, as the ground's small life is. (from: Cardboard monsters never strike back. They stand in rows along paths and at the feet of climbs, and break into scraps that buy toys.)",
+  "cost": "S",
+  "severity": "",
+  "id": 33
+ },
+ {
+  "from": "small-and-wide",
+  "game": "Lil Gator Game",
+  "state": "partly",
+  "text": "Count the plan's rewards by kind. A dozen or more are a light (hip lantern, moonbloom jar, hearthstone, belt lantern, posts, hedge, bearers). Give each a different job, or merge some. (from: Rewards are movement toys: a shield to sled on, a shirt to glide with, bracelets for longer climbs. The makers saw late that four of ten items were ranged weapons.)",
+  "cost": "S",
+  "severity": "",
+  "id": 34
+ },
+ {
+  "from": "small-and-wide",
+  "game": "Eastshade",
+  "state": "partly",
+  "text": "Name a missing system: a picture the game takes of what he looks at, kept as a card (place, direction and hour stored; drawn again when shown). Three of the six last books need it. (from: Painting: frame any view and press. People ask for, say, a painting with a windmill and water in it; the game checks what stands in the frame.)",
+  "cost": "M",
+  "severity": "",
+  "id": 35
+ },
+ {
+  "from": "small-and-wide",
+  "game": "Alba: A Wildlife Adventure",
+  "state": "missing",
+  "text": "A field book on the reader: watch a creature at an act (drinking, feeding, asleep, warning) and that picture is inked. Some twenty kinds, a few acts each; the Fighter reads tells there. (from: Point the phone at an animal: the first photograph names it and fills its page. Sixty-odd kinds live in fixed places, some heard before they are seen.)",
+  "cost": "M",
+  "severity": "",
+  "id": 36
+ },
+ {
+  "from": "small-and-wide",
+  "game": "Alba: A Wildlife Adventure",
+  "state": "missing",
+  "text": "On each map sheet's border, faint outlines of that place's finds, creatures and look-out, inked as met. It also serves the player who comes back after the bell. (from: Boards around the island show outlines of the kinds that live near; each outline is filled in when photographed.)",
+  "cost": "S",
+  "severity": "",
+  "id": 37
+ },
+ {
+  "from": "small-and-wide",
+  "game": "Alba: A Wildlife Adventure",
+  "state": "partly",
+  "text": "Put three or four small broken things in each road place, each mended by one piece made at home (a rail, a plank, a wick). The Builder then has a road before rank five. (from: Broken things seen on the first day (bird boxes, a bridge, signs) can be mended only once she has the tool box; each stays mended and birds return.)",
+  "cost": "M",
+  "severity": "",
+  "id": 38
+ },
+ {
+  "from": "home-and-away",
+  "game": "Valheim",
+  "state": "partly",
+  "text": "Add a column: what each answered guardian sends home, by fight or by peace, as Old Tusk already does (Mudjaw opens the sluice: trout reach the home pool). Never the only key to a road. (from: Each boss drops one thing that opens the next land's material (antler for a pickaxe, a key to the crypts' iron); its trophy, hung at home, lends one chosen power.)",
+  "cost": "S",
+  "severity": "",
+  "id": 39
+ },
+ {
+  "from": "home-and-away",
+  "game": "Valheim",
+  "state": "partly",
+  "text": "Say what morning rest gives, and let the house's stage set how many nights away it lasts; a camp bed never renews it. Only its length grows, never its size. (from: Furniture near his seat adds comfort; comfort lengthens a 'Rested' bonus he carries out the door. Unrested is the plain state, never a penalty.)",
+  "cost": "S",
+  "severity": "",
+  "id": 40
+ },
+ {
+  "from": "home-and-away",
+  "game": "Valheim",
+  "state": "contradicts",
+  "text": "Keep the growl, but make sure each region has food to forage and any fire cooks it, or a Wanderer needs the Grower's road meals, against 'no life is required'. Add it to the walk-alone check. (from: Food only adds: three dishes eaten raise what he can do for a while. Nobody starves; an empty stomach is the plain state.)",
+  "cost": "S",
+  "severity": "",
+  "id": 41
+ },
+ {
+  "from": "home-and-away",
+  "game": "Valheim",
+  "state": "partly",
+  "text": "The first named piece from each region (first crystal, first slate) comes home in his arms, on foot, once. After that the barrow brings it. Never a second haul. (from: Metal will not pass through a portal: ore goes home by boat or cart, so the loaded road back is its own adventure.)",
+  "cost": "S",
+  "severity": "",
+  "id": 42
+ },
+ {
+  "from": "home-and-away",
+  "game": "Hades",
+  "state": "partly",
+  "text": "Make a faint give: on waking, one picture card of the tell that beat him (a still the game takes itself), and whoever is near (Sedge, Tolly, a spirit) has one two-line remark keyed to it. (from: After every death he walks through the House; people's lines are picked by what just happened: who beat him, what he carried. The makers' aim: every run counts.)",
+  "cost": "M",
+  "severity": "",
+  "id": 43
+ },
+ {
+  "from": "home-and-away",
+  "game": "Hades",
+  "state": "partly",
+  "text": "In comfort settings: each faint to the same floor or guardian widens its tells a little, and resets once answered. It widens the read, never his blow, so nobody grows stronger. (from: God Mode, a switch: he takes 20% less harm, and 2% less again after each death, up to 80%. Nothing else in the game changes.)",
+  "cost": "S",
+  "severity": "",
+  "id": 44
+ },
+ {
+  "from": "home-and-away",
+  "game": "Hades",
+  "state": "partly",
+  "text": "Let him lift one token off the rail when he sets out; it adds one sight or act to that trip (Marlo's float shows the wading line). One at a time, changed only at home. (from: A gift to a person brings back one keepsake; he wears one per run, chosen at home, and it changes that run in one way.)",
+  "cost": "M",
+  "severity": "",
+  "id": 45
+ },
+ {
+  "from": "home-and-away",
+  "game": "Hades",
+  "state": "partly",
+  "text": "State it as a rule: one made thing may be left for good on each floor and road place (a post, a plank, a brazier), so the tower shows the builder's hand. (from: The house's builder takes gems from runs for two lists: things for the House, and changes to the underworld itself, such as a fountain room.)",
+  "cost": "S",
+  "severity": "",
+  "id": 46
+ },
+ {
+  "from": "home-and-away",
+  "game": "Cult of the Lamb",
+  "state": "missing",
+  "text": "Write the opposite rule: home waits. While he is away no bed dies, no animal strays, nothing goes backwards; days away only add (a guest, a seedling up, a card at the gate). (from: The base's clock runs while he crusades: followers grow hungry, ill and doubtful. A death leaves the base untouched, but the time away has still passed.)",
+  "cost": "S",
+  "severity": "",
+  "id": 47
+ },
+ {
+  "from": "home-and-away",
+  "game": "Cult of the Lamb",
+  "state": "partly",
+  "text": "Never add a chore so that a later rank can remove it. Cap the yard's morning round at about five minutes at every house stage, and have the minute check measure it. (from: Daily upkeep (cooking, cleaning, burying) grows with the flock until late buildings take each job over.)",
+  "cost": "S",
+  "severity": "",
+  "id": 48
+ },
+ {
+  "from": "home-and-away",
+  "game": "Dave the Diver",
+  "state": "partly",
+  "text": "No clock may force him, so make coming home a moment: the first time a kind of thing comes through the gate, the picture stops, it goes to its place, and it decides tomorrow's morning card. (from: The clock splits every day: dives by day, one restaurant service at night. Air and a weight limit end a dive; closing time ends the service.)",
+  "cost": "S",
+  "severity": "",
+  "id": 49
+ },
+ {
+  "from": "home-and-away",
+  "game": "Dave the Diver",
+  "state": "partly",
+  "text": "Add a column to the gentle-way table: what each answer leaves. A beaten gloom creature leaves a core; a calmed one comes to the yard or shows a find. Different in kind, never better. (from: A fish killed by harpoon is worth one star; taken alive by net or sleep dart, three, and makes more servings.)",
+  "cost": "S",
+  "severity": "",
+  "id": 50
+ },
+ {
+  "from": "home-and-away",
+  "game": "Moonlighter",
+  "state": "partly",
+  "text": "Say what 'work beside' is for each villager, and make each one a verb from another life: mallet beats with Alder, a wave in Hob's ditches, strike timing at Bram's anvil. No new moves. (from: The shop is one small read: he guesses a price, the buyer's face shows one of four answers, his notebook keeps it. It never gains a second verb.)",
+  "cost": "S",
+  "severity": "",
+  "id": 51
+ },
+ {
+  "from": "home-and-away",
+  "game": "Moonlighter",
+  "state": "partly",
+  "text": "Sort the ten rules by the act they ask. Floors 1, 2, 4 and 6 all ask him to stand in the safe spot (light, stone, wet patch, crystal). Change two, so neighbours differ. (from: Four dungeons share one shape: three floors of rooms, then a boss who opens the next door. Only the look and the foes change.)",
+  "cost": "S",
+  "severity": "",
+  "id": 52
+ },
+ {
+  "from": "home-and-away",
+  "game": "Moonlighter",
+  "state": "partly",
+  "text": "Say how he leaves a floor by choice and what stays done: what he lit or laid stays until the bell is silenced, so fetching a dish or a friend is a move, not a loss. (from: Leaving is a choice with a price: one charm takes him home with everything; a dearer one also leaves a door back to that floor.)",
+  "cost": "S",
+  "severity": "",
+  "id": 53
+ },
+ {
+  "from": "home-and-away",
+  "game": "Core Keeper",
+  "state": "partly",
+  "text": "Mend the dug-up yard bell in five pieces, each from a different kind of deed, by the stair's own rule; the Fighter's bronze is one piece, not the whole bell. The home ending is built in sight. (from: The first three bosses each leave a relic. Set into three statues round the core, in the middle of his base, they wake it and the far wall falls.)",
+  "cost": "M",
+  "severity": "",
+  "id": 54
+ },
+ {
+  "from": "home-and-away",
+  "game": "Core Keeper",
+  "state": "partly",
+  "text": "Make dishes by rule as crossings are: a dish is two crops and does each crop's one visible thing; its card is the two crop pictures on a plate. No golden kind. (from: Any two ingredients in the pot make a dish that does what both do, named by rule. Rare golden plants make a stronger kind.)",
+  "cost": "M",
+  "severity": "",
+  "id": 55
+ },
+ {
+  "from": "home-and-away",
+  "game": "Core Keeper",
+  "state": "partly",
+  "text": "Give each guardian a path he can see by day, and let made things count on it: a log wall Old Tusk stuns on, braziers on Greymane's flank. The builder's answer, built beforehand. (from: A giant worm circles one ring tunnel for ever. He finds its track long before he meets it, and can lay traps along the path first.)",
+  "cost": "M",
+  "severity": "",
+  "id": 56
+ },
+ {
+  "from": "home-and-away",
+  "game": "Graveyard Keeper",
+  "state": "contradicts",
+  "text": "Run the walk-alone check before anything else. One slip already: Builder 3's deed is a plank floor, but planks seem to need the saw, which is Neighbour 2's gift. Give planks a home-made twin (boards split with wedges). (from: Three colours of points, each earned by one kind of work (hand-craft, growing, study), are spent on one tree whose later steps need all three.)",
+  "cost": "S",
+  "severity": "",
+  "id": 57
+ },
+ {
+  "from": "home-and-away",
+  "game": "Graveyard Keeper",
+  "state": "partly",
+  "text": "Tie a person or an answer to an hour of the day at most, never a day. Sitting at any fire runs time to that hour on one card, so a wait is one press. (from: Each important person is at his place on one day of a six-day week. Miss him and the errand waits a week; errands chain through several people.)",
+  "cost": "S",
+  "severity": "",
+  "id": 58
+ },
+ {
+  "from": "home-and-away",
+  "game": "Graveyard Keeper",
+  "state": "partly",
+  "text": "Hold the table to the critics' own fix: one building material a region with three uses, plus one seed and one animal. Lowmarsh now sends four materials, the Old Road and the Deep two each. (from: Most made things need a chain of half-made parts from several benches; Kotaku's review said it adds too many steps to each task.)",
+  "cost": "S",
+  "severity": "",
+  "id": 59
+ },
+ {
+  "from": "life-sim-rpg",
+  "game": "Rune Factory 4 and 5",
+  "state": "partly",
+  "text": "Say what counts as a first time: the same act with a new thing, place, hour or companion teaches again. Then have the hours ledger count the firsts each skill has, so none runs dry by its third hour. (from: Dozens of skills, one per act: each weapon, farming, logging, cooking, even walking, sleeping, eating and bathing. A level adds a little health or strength and makes that act cheaper.)",
+  "cost": "S",
+  "severity": "",
+  "id": 60
+ },
+ {
+  "from": "life-sim-rpg",
+  "game": "Rune Factory 4 and 5",
+  "state": "partly",
+  "text": "Make each person's first want-card a door into a life the player has not tried: it asks for one easy thing of that life and pays with its first tool. Never more than one such card open. (from: A request box gives one small task at a time. The early ones each teach one system and pay with a tool, seeds or a recipe for the next.)",
+  "cost": "S",
+  "severity": "",
+  "id": 61
+ },
+ {
+  "from": "life-sim-rpg",
+  "game": "Rune Factory 4 and 5",
+  "state": "partly",
+  "text": "Give each raising's festival a show table: he sets down one thing from any life, and three people answer it with a line or a gift. A festival called again wants a thing never shown before. (from: Festivals fall on fixed dates, and most are small contests that judge what he grew, cooked, caught or tamed against the villagers' own.)",
+  "cost": "M",
+  "severity": "",
+  "id": 62
+ },
+ {
+  "from": "life-sim-rpg",
+  "game": "Story of Seasons and Harvest Moon",
+  "state": "partly",
+  "text": "Open each morning with one pencil page of yesterday in three small pictures: what he made, where he went, who was with him. Keep the pages: his last book is then picked from them, not made up. (from: Each day's goods go in a shipping bin; at a fixed hour the shipper empties it and pays for the lot, so every day has one closing sum.)",
+  "cost": "M",
+  "severity": "",
+  "id": 63
+ },
+ {
+  "from": "life-sim-rpg",
+  "game": "Story of Seasons and Harvest Moon",
+  "state": "partly",
+  "text": "Give each person three posts and no walking: a work post, an evening place, a rain place. They change between them unseen. It reads as a habit and needs no pathfinding. (from: Each villager keeps a timetable by weekday, hour and weather, has a birthday, and loves a few things; shops shut on their own day of the week.)",
+  "cost": "S",
+  "severity": "",
+  "id": 64
+ },
+ {
+  "from": "life-sim-rpg",
+  "game": "Story of Seasons and Harvest Moon",
+  "state": "partly",
+  "text": "Write it as a rule: every chore that returns daily has a helper waiting. The hours ledger lists each daily chore beside the rank, spirit or friend that takes it over. (from: A tool used enough can be upgraded and then does more at a stroke: the watering can wets one square, then a row, then a block.)",
+  "cost": "S",
+  "severity": "",
+  "id": 65
+ },
+ {
+  "from": "life-sim-rpg",
+  "game": "My Time at Portia and My Time at Sandrock",
+  "state": "partly",
+  "text": "Give each home life one slow thing that ripens over days away: green planks seasoning in a stack, daub drying, the smoke rack. One of each, nothing to speed up, shown on the morning card. (from: Furnaces, saws and grinders in his yard take raw stuff and fuel and finish hours later, so he loads them in the morning and goes out.)",
+  "cost": "M",
+  "severity": "",
+  "id": 66
+ },
+ {
+  "from": "life-sim-rpg",
+  "game": "My Time at Portia and My Time at Sandrock",
+  "state": "contradicts",
+  "text": "Keep want-cards without dates or ranking. Take only this: a card unanswered for some days is answered by another villager, seen done, and a new want takes its place. Nothing is lost. (from: A board posts a few orders each morning, each with pay, a deadline and standing. A rival takes the best one if he is late; standing is ranked each month.)",
+  "cost": "S",
+  "severity": "",
+  "id": 67
+ },
+ {
+  "from": "life-sim-rpg",
+  "game": "My Time at Portia and My Time at Sandrock",
+  "state": "partly",
+  "text": "If chapter one's tree lets points from one skill be spent anywhere, change it: a point is spent in the branch of the skill that earned it. (from: In Sandrock each kind of work (gathering, workshop, fighting, people) earns its own points, spent only in its own branch of one skill tree.)",
+  "cost": "S",
+  "severity": "",
+  "id": 68
+ },
+ {
+  "from": "life-sim-rpg",
+  "game": "Dragon Quest Builders 2",
+  "state": "partly",
+  "text": "Give every made thing a user who is seen using it: a guest on the stool, a hen in the coop, a spirit at its shrine. The first use is the 'first time' that teaches Craft. (from: Villagers drop hearts when they use what he built: a bed slept in, a table eaten at. Hearts rung in at the town bell raise its level and open recipes.)",
+  "cost": "M",
+  "severity": "",
+  "id": 69
+ },
+ {
+  "from": "life-sim-rpg",
+  "game": "Dragon Quest Builders 2",
+  "state": "missing",
+  "text": "Corners: two or three made things set close make a named place (stool, table and lantern: a reading corner), named in drawn lettering when first made, each drawing its own user. Ten to fifteen, like the crossings. (from: A walled space becomes a named room by its contents: beds and a light make a bedroom, a fire and a chest a kitchen. Sets are found by trying.)",
+  "cost": "M",
+  "severity": "",
+  "id": 70
+ },
+ {
+  "from": "life-sim-rpg",
+  "game": "Dragon Quest Builders 2",
+  "state": "partly",
+  "text": "Let the raising go on in sight once the three things are brought, with him free to join any job or just cook. Then a Grower's or Wanderer's raising does not turn into Builder work. (from: For the largest builds he lays out a plan and fills a chest with materials; the villagers then place every piece themselves while he helps or goes elsewhere.)",
+  "cost": "M",
+  "severity": "",
+  "id": 71
+ },
+ {
+  "from": "life-sim-rpg",
+  "game": "Harvestella",
+  "state": "partly",
+  "text": "Decide the day's length by measure: the minute check also prints, for each place, the walk from its far end to the nearest fire. Dusk must last longer than that, and nothing begun is cut off. (from: The clock keeps running, quickly, through walking, fighting and making. A Game Informer review named it the game's biggest nuisance; another called the day's limit a bit too tight.)",
+  "cost": "S",
+  "severity": "",
+  "id": 72
+ },
+ {
+  "from": "life-sim-rpg",
+  "game": "Harvestella",
+  "state": "partly",
+  "text": "Let the morning card carry a friend's next step: their portrait and the place, in one picture. A person's story then never waits on him guessing where to stand. (from: Each companion and town has a side story in chapters; a letter in his box at home says when the next chapter is ready and where.)",
+  "cost": "S",
+  "severity": "",
+  "id": 73
+ },
+ {
+  "from": "life-sim-rpg",
+  "game": "Fantasy Life (3DS) and Fantasy Life i",
+  "state": "partly",
+  "text": "Keep it desk-free. Add one place to see all six at once: the cord at his belt, held up, shows each life's next deed as a small picture. Reviewers disliked Fantasy Life's trips back to report. (from: He changes Life at a guild desk whenever he likes, between twelve of them, and a skill learned in one Life still works in every other.)",
+  "cost": "S",
+  "severity": "",
+  "id": 74
+ },
+ {
+  "from": "life-sim-rpg",
+  "game": "Fantasy Life (3DS) and Fantasy Life i",
+  "state": "partly",
+  "text": "Give each rank two or three deeds, any one of which will do, at least one doable without another life's gift. Today the Carpenter's plank floor seems to need the Neighbour's saw. (from: A Life's rank rises by stars from its own list of challenges: fell this named tree, forge that blade, beat this beast. Several are open at once.)",
+  "cost": "S",
+  "severity": "",
+  "id": 75
+ },
+ {
+  "from": "life-sim-rpg",
+  "game": "Fantasy Life (3DS) and Fantasy Life i",
+  "state": "partly",
+  "text": "Let Tolly's barrow carry a plain, small form of every gift another life gives (a few planks, one meal that keeps, a lantern), for a want-card. The walk-alone check then passes; the gift stays the better road. (from: A maker's recipes want what a gatherer brings, and a fighter wants what the maker makes; but shops sell the basics, dearer and plainer.)",
+  "cost": "S",
+  "severity": "",
+  "id": 76
+ },
+ {
+  "from": "life-sim-rpg",
+  "game": "Fantasy Life (3DS) and Fantasy Life i",
+  "state": "partly",
+  "text": "Add a six-in-a-place check to the minute check: every place must hold at least one thing for each life (a timber, a wild plant, a den, a shrine, a look-out, a person or guest). (from: The same cave holds a beast for the fighter, a great ore for the miner and a rare fish for the angler; great trees and ores are fought like bosses.)",
+  "cost": "S",
+  "severity": "",
+  "id": 77
+ },
+ {
+  "from": "life-sim-rpg",
+  "game": "Atelier Ryza",
+  "state": "partly",
+  "text": "Draw want-cards as kinds: something sweet, something that burns, something that holds water. Any life can then pay from its own goods, which answers the worry that he must hold the one thing wanted that day. (from: A recipe slot asks for a kind (any wood, any water, any fuel), not one item. What he chooses changes how the made thing turns out.)",
+  "cost": "S",
+  "severity": "",
+  "id": 78
+ },
+ {
+  "from": "life-sim-rpg",
+  "game": "Atelier Ryza",
+  "state": "partly",
+  "text": "Let a plan grow into the next by one changed part: a stool given a back is a chair, a table given a roof a stall. Named when first made. Built of the same logs, so each is cheap. (from: Most recipes are not bought: filling one marked ring of a known recipe with the right thing changes it into a new recipe, found at the pot.)",
+  "cost": "M",
+  "severity": "",
+  "id": 79
+ },
+ {
+  "from": "life-sim-rpg",
+  "game": "Atelier Ryza",
+  "state": "partly",
+  "text": "Carry the Builder's rule outdoors: each new tool and spell draws one new thing from what already stands in the home woods (shingles from a fallen trunk, clay from the bank under a wave). (from: The same tree or rock gives different things to the staff, the axe, the sickle and the hammer, so each new tool re-opens every place he has been.)",
+  "cost": "M",
+  "severity": "",
+  "id": 80
+ },
+ {
+  "from": "giants",
+  "game": "The Legend of Zelda: Breath of the Wild",
+  "state": "partly",
+  "text": "Write one table: kinds of matter (dry wood, thorn, water, ice, crystal, gloom, crop, creature) by states (lit, soaked, frozen, lifted, ringing). Spells, twins, weather and fires all set those states. Derive half the thirty answers from it. (from: A 'chemistry' rule set: a few elements (fire, water, ice, wind, electricity) change the state of every material (wood, grass, metal, the player); no case is made by hand.)",
+  "cost": "M",
+  "severity": "",
+  "id": 81
+ },
+ {
+  "from": "giants",
+  "game": "The Legend of Zelda: Breath of the Wild",
+  "state": "partly",
+  "text": "Give place-making rules three sizes of rise, with a find behind each middle one. Extend the minute check to a sight check: from every 50 m of path, one to three marked things in view. (from: Triangle rule: hills and rocks in three sizes. Big ones are landmarks, middle ones hide what lies behind, small ones change the walking rhythm; each offers over or round.)",
+  "cost": "M",
+  "severity": "",
+  "id": 82
+ },
+ {
+  "from": "giants",
+  "game": "The Legend of Zelda: Breath of the Wild",
+  "state": "partly",
+  "text": "Floors sit in one far tower and seven are cut. Hang each built floor's rule once in the open as a stray bell (the plan's forgotten bells), so fighters and walkers meet one without reaching the Spire. (from: About 120 shrines scattered over the land: small rooms, one idea each, a few minutes, built from one kit, each paying the same token.)",
+  "cost": "M",
+  "severity": "",
+  "id": 83
+ },
+ {
+  "from": "giants",
+  "game": "The Legend of Zelda: Breath of the Wild",
+  "state": "partly",
+  "text": "Cold appears only at the Snow Gate and the White Floor, both cut. Put a small instance of all five troubles within reach of home (a frost hollow in the Deep), or call it four until the Pass. (from: The Great Plateau: a small walled start that hands over every tool and shows each hazard (cold included) with two or three answers, then opens everything, the ending too.)",
+  "cost": "S",
+  "severity": "",
+  "id": 84
+ },
+ {
+  "from": "giants",
+  "game": "The Legend of Zelda: Breath of the Wild",
+  "state": "partly",
+  "text": "Give each crop one property shown as a small picture (warms, glows, calms, draws animals, keeps). A dish carries the properties of what went in, so fifteen crossings make new dishes with no new cards. (from: Cooking by property: any ingredients go in the pot, and the dish's effect comes from what each ingredient is (a hot pepper warms), not from a recipe list.)",
+  "cost": "M",
+  "severity": "",
+  "id": 85
+ },
+ {
+  "from": "giants",
+  "game": "The Legend of Zelda: Tears of the Kingdom",
+  "state": "partly",
+  "text": "One lashed log frame, three uses by where he sets it: across a gap a bridge, on water a raft, against a ledge a ladder. Fixed shapes he lashes by hand; no free physics. (from: Ultrahand: one sticking rule. Any loose things join where they touch, so logs become a raft, a bridge or a ramp by where the player puts them.)",
+  "cost": "M",
+  "severity": "",
+  "id": 86
+ },
+ {
+  "from": "giants",
+  "game": "The Legend of Zelda: Tears of the Kingdom",
+  "state": "partly",
+  "text": "Underground there is no look-out, so let light ink the Deep's sheet: a lantern post, a set hearthstone or a glowcap bed draws the ground round it. Keep the Deep small. (from: The Depths: total dark. Thrown glowing seeds light a few metres; each lightroot reached lights its district for good and fills in that part of the map.)",
+  "cost": "S",
+  "severity": "",
+  "id": 87
+ },
+ {
+  "from": "giants",
+  "game": "The Legend of Zelda: Tears of the Kingdom",
+  "state": "partly",
+  "text": "Add a meetings stage: every spell, twin and meeting tried on every kind of thing on a bare floor, printed as a table. An empty cell is filled or visibly refused in play, as on the Rope Yard. (from: The makers' rule that everything, without exception, obeys the physics. Objects that did not (gates, cogs) clashed with player-built things daily until changed.)",
+  "cost": "S",
+  "severity": "",
+  "id": 88
+ },
+ {
+  "from": "giants",
+  "game": "Genshin Impact",
+  "state": "partly",
+  "text": "Let the world supply one half: rain or the stream soaks, a camp fire or torch is fire, frost is cold. Then one spell, or two twins, makes a meeting, and non-spirit lives find them too. (from: A first element stays on a target for some seconds as a mark; a second sets off a named reaction. Rain and standing water leave the wet mark themselves.)",
+  "cost": "S",
+  "severity": "",
+  "id": 89
+ },
+ {
+  "from": "giants",
+  "game": "Genshin Impact",
+  "state": "partly",
+  "text": "One spell button on touch: tap casts the leading spirit's spell, a flick up, down, left or right casts another's, a hold is shine. A meeting is two flicks; no fifth button. (from: On a phone: one skill button whose meaning follows the active character, and four portraits to switch; about nine touch buttons in all.)",
+  "cost": "M",
+  "severity": "",
+  "id": 90
+ },
+ {
+  "from": "giants",
+  "game": "Animal Crossing: New Horizons",
+  "state": "partly",
+  "text": "Let the card only name the morning's gifts; put them in the yard to be walked to (where Tusk rooted, what rain brought, who is at the gate). Three at most, caused by yesterday. (from: Each morning the island holds a small fixed round of new things to walk to: fossils to dig, a bottle on the beach, a visitor, new shop stock.)",
+  "cost": "S",
+  "severity": "",
+  "id": 91
+ },
+ {
+  "from": "giants",
+  "game": "Animal Crossing: New Horizons",
+  "state": "partly",
+  "text": "One wordless page on the reader: six pictures, each life's next deed, a grey outline until that life is first touched. It shows six ways exist and presses none. No rotating tasks. (from: Nook Miles: a page of small goals across every activity, unknown ones hidden. Kyogoku said it is there to help players discover ways to play.)",
+  "cost": "S",
+  "severity": "",
+  "id": 92
+ },
+ {
+  "from": "giants",
+  "game": "Animal Crossing: New Horizons",
+  "state": "missing",
+  "text": "Give each person and spirit a voice made in foley.ts: a pitch, a speed and a syllable shape, played under their two lines. It tells thirteen same-bodied people apart by ear. The owner must listen. (from: Speech with no voice actors: each villager's lines sound as quick synthesised syllables at that villager's own pitch.)",
+  "cost": "S",
+  "severity": "",
+  "id": 93
+ },
+ {
+  "from": "giants",
+  "game": "Animal Crossing: New Horizons",
+  "state": "partly",
+  "text": "Each thing he makes at home has one user seen using it: a guest on the stool, Tolly at the fire, a spirit in its shrine, Tusk at the fence. Sitting is already a baked move. (from: Neighbours are seen using what the player places outdoors: sitting on a bench, reading, singing on the plaza. No talk is needed.)",
+  "cost": "M",
+  "severity": "",
+  "id": 94
+ },
+ {
+  "from": "giants",
+  "game": "Animal Crossing: New Horizons",
+  "state": "partly",
+  "text": "The first of each kind is made step by step by hand. A repeat of a kind he has made takes one beat, or a guest or house-shrine spirit finishes the row overnight. Tools never break. (from: Crafting at a bench from recipe cards, one item at a time with a fixed animation; tools wear out and break.)",
+  "cost": "S",
+  "severity": "",
+  "id": 95
+ },
+ {
+  "from": "giants",
+  "game": "The Elder Scrolls V: Skyrim",
+  "state": "partly",
+  "text": "Ember's fire answers dark, cold and thorns for the Spirit-friend, and a steady light ends every guardian. Let no one thing answer more than two troubles; have the walk-alone check print each life's most-used answer. (from: What went wrong: sneaking with a bow was safest and strongest almost everywhere, so many players drifted into it whatever they set out to be.)",
+  "cost": "S",
+  "severity": "",
+  "id": 96
+ },
+ {
+  "from": "giants",
+  "game": "The Elder Scrolls V: Skyrim",
+  "state": "partly",
+  "text": "Each person's greeting answers the longest row of beads on his cord: Alder holds out a mallet, Maren a ladle, Sedge nods at the Spire. One small move or line a person per life. (from: The world barely notices who you became: a guild's head is greeted as a stranger. Its cheap part-fix: guards' one-line remarks on your skills and deeds.)",
+  "cost": "S",
+  "severity": "",
+  "id": 97
+ },
+ {
+  "from": "giants",
+  "game": "The Elder Scrolls V: Skyrim",
+  "state": "partly",
+  "text": "Keep want-cards as trade only: never a step to a bond, a rank or a raising, and never a list that refills to be cleared. (from: 'Radiant' errands without end, made from a template (fetch this, clear that place), handed out after a guild's story is over.)",
+  "cost": "none",
+  "severity": "",
+  "id": 98
+ },
+ {
+  "from": "giants",
+  "game": "Ni no Kuni: Wrath of the White Witch",
+  "state": "partly",
+  "text": "Show a story's end from far: that person's porch lantern glows from then on (paint, not a new light), so the lights seen from the downs are his friends. Never make every lack one fetch. (from: Mending hearts: a person lacks one quality (courage, kindness). The boy finds someone with a surplus, takes a piece and carries it to them.)",
+  "cost": "S",
+  "severity": "",
+  "id": 99
+ },
+ {
+  "from": "giants",
+  "game": "Ni no Kuni: Wrath of the White Witch",
+  "state": "partly",
+  "text": "Let his own book fill during play, not only at the end: a pencil page per creature, place and meeting, made from the game's own picture of the moment through a sketch filter. No reading needed. (from: The Wizard's Companion: one illustrated book inside the game that fills with spells, creatures, tales and recipes as the journey goes. Some puzzles need it read.)",
+  "cost": "M",
+  "severity": "",
+  "id": 100
+ },
+ {
+  "from": "few-words",
+  "game": "Spiritfarer",
+  "state": "missing",
+  "text": "Add 'sit with': on any seat or fire log he sits (the baked sitting move) and a spirit, calm animal or friend near by settles against him. No reward. It is already how the Echo is answered. (from: A hug is always on offer to any passenger: one button, a long embrace, a small lift in mood, no item and no cost.)",
+  "cost": "S",
+  "severity": "",
+  "id": 101
+ },
+ {
+  "from": "few-words",
+  "game": "Spiritfarer",
+  "state": "partly",
+  "text": "Keep moods cut, but give each spirit three fixed quirks in code: one plant loved, one thing refused, one habit when left alone (Ember hides from rain). Otherwise 'tempers of their own' is only a claim. (from: Each passenger has a favourite dish, foods they refuse, and a house built for them alone; their mood is shown with its causes.)",
+  "cost": "S",
+  "severity": "",
+  "id": 102
+ },
+ {
+  "from": "few-words",
+  "game": "Spiritfarer",
+  "state": "partly",
+  "text": "Give every life the trial: once hung, the yard bell can be wrapped in cloth for one night. Stars, no gloom, and no book in the morning. Today only a player who finishes Lowmarsh's five raisings tries it. (from: The first friend asks to leave within the first hours, so the door's rule (final, and the house stays) is learned on one parting before the others.)",
+  "cost": "S",
+  "severity": "",
+  "id": 103
+ },
+ {
+  "from": "few-words",
+  "game": "Spiritfarer",
+  "state": "contradicts",
+  "text": "Still it must not narrow him: Wick's light stays in the bedpost lantern (Shine kept), and star nights get their own finds in place of cores. Have the walk-alone check count his verbs after each ending. (from: When a friend has gone their house stays, empty; a flower they leave is a tool kept for good; their constellation appears in the sky.)",
+  "cost": "M",
+  "severity": "",
+  "id": 104
+ },
+ {
+  "from": "few-words",
+  "game": "Spiritfarer",
+  "state": "partly",
+  "text": "Of a raising's three things let one at most be carried in; one is made on the spot beside people and one is an act (light, lead, mend). Fifteen carried things would repeat Spiritfarer's fault. (from: Later passengers ask for long lists of materials from far islands; reviewers called the last stretch rote and repetitive, over twenty-odd hours.)",
+  "cost": "S",
+  "severity": "",
+  "id": 105
+ },
+ {
+  "from": "few-words",
+  "game": "Journey",
+  "state": "partly",
+  "text": "Let Greet work on anything alive: near a spirit or animal he whistles, and each answers in its own voice and gesture. One button, no words; the sounds are made in code. (from: All speech is one button: a chime. Standing close to the other traveller refills both their scarves, which is what lets them fly.)",
+  "cost": "S",
+  "severity": "",
+  "id": 106
+ },
+ {
+  "from": "few-words",
+  "game": "Journey",
+  "state": "partly",
+  "text": "Write the rule: a strike aimed at a person, a spirit or a calmed animal never lands; he lowers the axe. Otherwise the first thing a tester does in Lowmarsh is hit Tolly. (from: Testers pushed each other into pits, so the makers took collision out: travellers can help one another and cannot harm one another.)",
+  "cost": "S",
+  "severity": "",
+  "id": 107
+ },
+ {
+  "from": "few-words",
+  "game": "Journey",
+  "state": "partly",
+  "text": "Books come at ranks and tolls nightly, so 'each toll is a visit' cannot be seen. When a book is due, ring the dusk toll twice with a yellow ring on the skyline; the book is there at waking. (from: Rules are taught by a sound paired with a sight (chime beside cloth and it wakes), not by written prompts.)",
+  "cost": "S",
+  "severity": "",
+  "id": 108
+ },
+ {
+  "from": "few-words",
+  "game": "Journey",
+  "state": "partly",
+  "text": "Give every route one quiet stretch before its bell: spirits silent, lantern light small, no card. On the yard-bell route, one dusk when the far bell does not ring at all. (from: The game was plotted as one curve of feeling. Just before the summit the traveller slows in snow, the scarf freezes and the music thins.)",
+  "cost": "S",
+  "severity": "",
+  "id": 109
+ },
+ {
+  "from": "few-words",
+  "game": "Outer Wilds (its ending)",
+  "state": "partly",
+  "text": "Let bells be the score: one five-note tune, hers, in tones made in code. The dusk toll is its first note; each spirit, landing and stilled bell adds one. Whole only at the last bell. The owner picks the tune. (from: Each traveller plays one instrument of one tune at their own camp, heard singly from far off all game; only at the last fire do they play together.)",
+  "cost": "M",
+  "severity": "",
+  "id": 110
+ },
+ {
+  "from": "few-words",
+  "game": "Outer Wilds (its ending)",
+  "state": "partly",
+  "text": "Give Gather to every ending: at the loft or the yard bell, each friend, spirit, calmed guardian and yard animal he has comes and sounds its note. The after card draws the same company. (from: Friends who were optional stand at the last fire only if he found them, and the picture after the credits changes with who was there.)",
+  "cost": "M",
+  "severity": "",
+  "id": 111
+ },
+ {
+  "from": "few-words",
+  "game": "Outer Wilds (its ending)",
+  "state": "contradicts",
+  "text": "Keep the choice but take the wrong answer out of it: the same warm after card for both, and both lives shown lived beforehand, Sedge at peace with a stilled bell, Maren glad of the place she lays. (from: There is no choice at the end. The universe ends whatever he does; he can only gather, listen and step forward.)",
+  "cost": "S",
+  "severity": "",
+  "id": 112
+ },
+ {
+  "from": "few-words",
+  "game": "Unpacking",
+  "state": "partly",
+  "text": "Make every last page the same view exactly, put together in code: one painted ground, then small stickers for her things (boots, a satchel, a bicycle) and his signs. An image model will not redraw one scene alike. (from: The same few things come out of the boxes in every home; in one flat her diploma fits nowhere but under the bed.)",
+  "cost": "M",
+  "severity": "",
+  "id": 113
+ },
+ {
+  "from": "few-words",
+  "game": "Unpacking",
+  "state": "partly",
+  "text": "Age her by the drawing hand alone, one step a story season: crayon, coloured pencil, ink, watercolour. And let the yellow coat be outgrown: hung on the tree, then on a smaller child. (from: Years pass between homes with only a date shown; her age and her troubles are read from what she owns.)",
+  "cost": "S",
+  "severity": "",
+  "id": 114
+ },
+ {
+  "from": "few-words",
+  "game": "Unpacking",
+  "state": "missing",
+  "text": "Add a 'sound of hands' row: set-down, peg, mallet and pour made by rule from material against material (wood, stone, reed, clay, bronze), so each new made thing sounds right unasked. The owner listens once a pair. (from: Every object has its own put-down sound for every kind of surface: over 14,000 recorded files in a game with almost no other reward.)",
+  "cost": "M",
+  "severity": "",
+  "id": 115
+ },
+ {
+  "from": "few-words",
+  "game": "To the Moon and A Space for the Unbound",
+  "state": "partly",
+  "text": "Plant the crossing's street lamp in the home woods, dark and unexplained, from the first day; it glows only at the last bell. The yard-bell ending then holds floor 10's picture without the Spire. (from: To the Moon: unexplained things recur from the first scene (paper rabbits, a toy platypus, a lighthouse); their meaning comes hours later, where they began.)",
+  "cost": "S",
+  "severity": "",
+  "id": 116
+ },
+ {
+  "from": "few-words",
+  "game": "To the Moon and A Space for the Unbound",
+  "state": "partly",
+  "text": "Let one early book be hers, not his: a child's drawn wishes (a kite on the fence, a bird table, a pond with fish), each makeable at home. Those made appear by the stone on later last pages. (from: A Space for the Unbound: a hand-written list of small wishes is the spine; the two tick them off together through the town.)",
+  "cost": "M",
+  "severity": "",
+  "id": 117
+ },
+ {
+  "from": "few-words",
+  "game": "Before Your Eyes",
+  "state": "partly",
+  "text": "Make the two presses unlike in the hand, and safe: stilling is held until the hum dies (lift the thumb and it rings on); ringing is one long pull. Either can be given up before it ends. (from: A webcam reads the player's blinks, and a blink ends the scene. Staying longer means holding his eyes open until they sting.)",
+  "cost": "S",
+  "severity": "",
+  "id": 118
+ },
+ {
+  "from": "few-words",
+  "game": "Slow-life another-world stories: Farming Life in Another World, Campfire Cooking in Another World, Ascendance of a Bookworm",
+  "state": "partly",
+  "text": "Say what each one who comes home does there, one act that can be seen, at a spot he builds: Old Tusk digs, a heron fishes the pond, a calmed wolf walks the fence at night. (from: Farming Life: each newcomer to the farm (wolves, a great spider, elves, dwarves) stays for good and brings one craft: guarding, weaving, building, brewing.)",
+  "cost": "M",
+  "severity": "",
+  "id": 119
+ },
+ {
+  "from": "few-words",
+  "game": "Slow-life another-world stories: Farming Life in Another World, Campfire Cooking in Another World, Ascendance of a Bookworm",
+  "state": "partly",
+  "text": "Supper at dusk: when he eats at his fire or table, friends, spirits and yard animals near by gather, and each shows its liking or refusal of that dish. It reuses sitting and the creatures' expressions. (from: Campfire Cooking: every episode ends in a meal cooked step by step; the great wolf demands meat and scorns greens, the baby slime wants sweets.)",
+  "cost": "M",
+  "severity": "",
+  "id": 120
+ },
+ {
+  "from": "few-words",
+  "game": "Slow-life another-world stories: Farming Life in Another World, Campfire Cooking in Another World, Ascendance of a Bookworm",
+  "state": "partly",
+  "text": "After the Great Slime, let the young slime keep coming to the yard: it eats spoiled food and weeds, follows him to the gate, and takes its colour from what it last ate. Its body exists already. (from: A small tame slime rides with the cook, eats scraps and rubbish, and is the audience's favourite; a friendly slime is near a rule of these stories.)",
+  "cost": "S",
+  "severity": "",
+  "id": 121
+ },
+ {
+  "from": "few-words",
+  "game": "Slow-life another-world stories: Farming Life in Another World, Campfire Cooking in Another World, Ascendance of a Bookworm",
+  "state": "partly",
+  "text": "Make the book he sends a last build by hand: sheets, ink, cord and boards, each step answerable from any life (reed paper, dye ink, map sheets). It reuses step-by-step making and the 3D book. (from: Bookworm: a girl in a world without books makes one from nothing: clay tablets that fail, bark paper, soot ink; each step needs a friend and a craftsman.)",
+  "cost": "M",
+  "severity": "",
+  "id": 122
+ },
+ {
+  "from": "few-words",
+  "game": "Slow-life another-world stories: Farming Life in Another World, Campfire Cooking in Another World, Ascendance of a Bookworm",
+  "state": "missing",
+  "text": "No calendar. Tint the world by story season with the colour grade that exists, and a leaf tint: spring, high summer, leaf-fall, first frost, thaw. It also shows her years going by. Snow on the ground waits. (from: The year turns: a first winter with a stocked pantry, spring planting, a harvest feast. Viewers expect snow on the roof at least once.)",
+  "cost": "M",
+  "severity": "",
+  "id": 123
+ },
+ {
+  "from": "few-words",
+  "game": "Frieren: Beyond Journey's End, and Natsume's Book of Friends (the tone)",
+  "state": "partly",
+  "text": "Each forgotten bell, when stilled or tuned, shows one picture card of whom it rang for (a cup left on a stone, gone grey). Ten small pictures teach what a bell is before hers. (from: Natsume: each spirit wants its name back from a dead woman's book; as the page goes back he sees, for a moment, its memory of her.)",
+  "cost": "M",
+  "severity": "",
+  "id": 124
+ },
+ {
+  "from": "few-words",
+  "game": "Frieren: Beyond Journey's End, and Natsume's Book of Friends (the tone)",
+  "state": "missing",
+  "text": "One small delight a spirit, found and not earned, with no use: Ember colours a flame, Rill skips stones, Rustle draws in leaves, Glint rings like glass. Friends, animals and her last page notice. (from: Frieren: the elf collects useless spells (a field of flowers, cleaning a bronze statue); the flower spell, which her dead friend loved, matters most.)",
+  "cost": "S",
+  "severity": "",
+  "id": 125
+ },
+ {
+  "from": "few-words",
+  "game": "Frieren: Beyond Journey's End, and Natsume's Book of Friends (the tone)",
+  "state": "partly",
+  "text": "Let Old Tusk turn up unasked once in each far place, at a low moment, and walk off before thanks. One scripted visit each; it needs animals that follow, which the plan lists as lacking. (from: Natsume: his guard is a great spirit stuck as a fat lucky cat: greedy, rude, mostly asleep, and always there when it counts.)",
+  "cost": "S",
+  "severity": "",
+  "id": 126
+ },
+ {
+  "from": "audit",
+  "game": "Breath of the Wild shows castle and volcano in minute two; A Short Hike shows its peak at once; Stardew shows the broken Community Center in week one.",
+  "state": "missing",
+  "text": "Something far to want before chapter one ends: On day one, from the yard: one painted far shape (owner's question 1), a lantern far south at dusk, barrow ruts at the gate, a glint down the Deep's crack. Signs only; no person.",
+  "cost": "S",
+  "severity": "must",
+  "id": 127
+ },
+ {
+  "from": "audit",
+  "game": "Breath of the Wild's Great Plateau teaches every rune before the glider; Animal Crossing's first day ends by the campfire; Stardew's first week opens one thing a day.",
+  "state": "missing",
+  "text": "The first ten minutes, hour and evening written as beats: Add a beat table to plan_data.py: by minute ten one thing made; by hour one a taste of four lives and a sign of the other two; first night, the choice. Check it by a played run.",
+  "cost": "S",
+  "severity": "must",
+  "id": 128
+ },
+ {
+  "from": "audit",
+  "game": "Stardew saves each night and keeps a backup; Animal Crossing autosaves constantly; Townscaper turns a whole town into a string to copy.",
+  "state": "missing",
+  "text": "A save that survives a phone: leaving, backup, a file: Save on every sleep, card and on leaving the page (place, hour, carried thing). Ask the browser to keep storage. Keep three dated copies. Pause screen: save to a file, load from a file.",
+  "cost": "M",
+  "severity": "must",
+  "id": 129
+ },
+ {
+  "from": "audit",
+  "game": "Dragon Quest XI recaps the story on loading; Pokemon FireRed shows 'previously on your quest'; Animal Crossing greets a returning player with what changed.",
+  "state": "missing",
+  "text": "A 'where was I' card on coming back: After a day or more away, one card of three pictures from the game's own frames: the last thing done, the thing left half done, who or what waits. Then the morning card.",
+  "cost": "S",
+  "severity": "must",
+  "id": 130
+ },
+ {
+  "from": "audit",
+  "game": "Breath of the Wild's sparse piano by day and night; Animal Crossing's hourly themes and a town tune the player writes; Proteus's music made by the land.",
+  "state": "missing",
+  "text": "A sound plan: a game about bells has no music: Music made in code, as the sounds are: sparse bell and plucked notes by rule of hour, place, weather and danger. Six short stingers. Home gains a voice with each house stage; Lowmarsh with each raising.",
+  "cost": "M",
+  "severity": "must",
+  "id": 131
+ },
+ {
+  "from": "audit",
+  "game": "Stardew's Community Center and shipping bin eat any surplus; Animal Crossing's museum and loan; Breath of the Wild's Tarrey Town asks for early wood late.",
+  "state": "missing",
+  "text": "A ledger of sources and sinks, with sinks that last: In plan_data.py give every good its sources, uses and one sink that never ends: fires and lamps burn, spirits and animals eat, Lowmarsh takes surplus and shows it. Fail the check on any good without one.",
+  "cost": "S",
+  "severity": "must",
+  "id": 132
+ },
+ {
+  "from": "audit",
+  "game": "Stardew's fourteen-minute day ends on a tally, then mail and grown crops; Animal Crossing's day is a short list of things that renew; Hades comes home between runs.",
+  "state": "missing",
+  "text": "The day named as one sitting, with a close: State it: one day is one sitting; three errands fit. At bed, three pictures of what today made and one of what ripens, arrives or opens tomorrow. Any day can be left midway and resumed.",
+  "cost": "S",
+  "severity": "should",
+  "id": 133
+ },
+ {
+  "from": "audit",
+  "game": "A Short Hike makes climbing and gliding the whole toy; Stardew's hoe, can and rod each feel different; Spiritfarer gives every craft station its own small hand game.",
+  "state": "missing",
+  "text": "What the hands do, named for each life: One row a life in plan_data.py: the press, what makes it good or poor, what it sounds like. Reuse the mallet beat for work beside; bake the downloaded climbing moves for the Wanderer.",
+  "cost": "M",
+  "severity": "should",
+  "id": 134
+ },
+ {
+  "from": "audit",
+  "game": "Animal Crossing's Critterpedia silhouettes and empty museum halls; Stardew's bundle slots; Hades's keepsake cabinet with locked places.",
+  "state": "missing",
+  "text": "Empty places that show what is not yet his: Each pride gets its outline from day one: tool pegs with painted shapes, a keepsake shelf with rings, porch-rail hooks, thirty knots on the cord, technique and meeting cards face down.",
+  "cost": "S",
+  "severity": "should",
+  "id": 135
+ },
+ {
+  "from": "audit",
+  "game": "Breath of the Wild's Compendium; Alba's wildlife book filled by spotting; Animal Crossing's museum, where each gift goes on show; Hades's list of small prophecies that pay.",
+  "state": "missing",
+  "text": "A sketchbook that fills, and pays for filling: His own pencil book on the reader: a page a kind, drawn by code from the model with a pencil filter, grey outlines for the unmet. A full page gives a keepsake or a plan.",
+  "cost": "M",
+  "severity": "should",
+  "id": 136
+ },
+ {
+  "from": "audit",
+  "game": "Stardew and Animal Crossing: a fish list by place, hour and weather. A Short Hike and Spiritfarer: a short, soft hand game.",
+  "state": "missing",
+  "text": "Fishing as a quiet pastime: One read-and-answer press, as in a fight: the float dips, he lifts. Eight fish, colour variants of the trout, over pool, stream, marsh, Black Lake and ice, by hour and rain.",
+  "cost": "M",
+  "severity": "should",
+  "id": 137
+ },
+ {
+  "from": "audit",
+  "game": "Animal Crossing's daily fossils, bottle on the beach and visitor; Stardew's travelling cart and daily luck; Breath of the Wild's blood moon bringing things back.",
+  "state": "missing",
+  "text": "Something different every morning at home: Each dawn one draw from a short list, shown and never told: an animal come to the yard, something washed down the stream, a windfall, a rare bloom, Tolly's want. Never the same twice running.",
+  "cost": "S",
+  "severity": "should",
+  "id": 138
+ },
+ {
+  "from": "audit",
+  "game": "Undertale remembers every mercy and blow; Sable's badges become the mask you choose; Stardew's Community Center or Joja changes the town for good.",
+  "state": "missing",
+  "text": "A mark that stays for how he answered: Keep the first answer to each trouble and guardian for good: the bridge that stands, a scar or a ribbon on the guardian, a mark on the map sheet. Bead order on the cord tells his story.",
+  "cost": "M",
+  "severity": "should",
+  "id": 139
+ },
+ {
+  "from": "audit",
+  "game": "Zelda's held-up find and jingle; Animal Crossing's catch pose; Stardew's pop and chime for each crop; Genshin's chest glow and ring.",
+  "state": "missing",
+  "text": "A sight and sound for every small success: Three sizes, as a rule: every success gets a sound, a small pop and, where the phone allows, a buzz; a first of its kind is held up and named; a rank stops the picture.",
+  "cost": "M",
+  "severity": "should",
+  "id": 140
+ },
+ {
+  "from": "audit",
+  "game": "Breath of the Wild's scope pins that stand as beams of light; Elden Ring's map beacons; A Short Hike's peak always in sight.",
+  "state": "missing",
+  "text": "A pin on a far shape, and a way home: While looking far, one press pins a shape, and a bird circles over it until he arrives. Home's chimney smoke, lit by his own fire, is always the way back.",
+  "cost": "S",
+  "severity": "should",
+  "id": 141
+ },
+ {
+  "from": "audit",
+  "game": "Stardew's perfection tracker and Grandpa's shrine candles; Hades's epilogue earned through bonds; Breath of the Wild's completion count on the map after the ending.",
+  "state": "missing",
+  "text": "One finishing picture, seen all along: The stone under the tree already gathers signs of his life. Make it thirty signs, one a rank, viewable at any time on the reader, grey until earned. The full page is the last picture.",
+  "cost": "S",
+  "severity": "should",
+  "id": 142
+ },
+ {
+  "from": "audit",
+  "game": "Animal Crossing's camera and dream addresses; Dragon Quest Builders 2's photo board; Genshin's photo mode; Townscaper towns shared as a line of text.",
+  "state": "missing",
+  "text": "A postcard: house, map and book as pictures to send: A postcard press in the pause screen: stop time, turn the camera, drawn title, save or share as a picture. The same for a map sheet and for the book he sends.",
+  "cost": "M",
+  "severity": "should",
+  "id": 143
+ },
+ {
+  "from": "audit",
+  "game": "Terraria's moon phases and Breath of the Wild's blood moon change the night; Stardew's and Animal Crossing's seasons change the look and what is ripe.",
+  "state": "missing",
+  "text": "A soft rhythm of time: a moon, a turning year: An eight-night moon: thick gloom at the dark of it, a quiet bright night at the full. A slow year as colour grade, leaf tint and what grows wild. Nothing is ever missed or dated.",
+  "cost": "M",
+  "severity": "could",
+  "id": 144
+ },
+ {
+  "from": "audit",
+  "game": "Animal Crossing's dream islands; Genshin's teapot visits; Dragon Quest Builders 2's island visits. All of them look, do not touch.",
+  "state": "missing",
+  "text": "Walking in a friend's house, opened from a file: The save file from the pause screen opens read-only with ?visit: his house and yard at one chosen hour, nothing to take or break. No server and no accounts.",
+  "cost": "M",
+  "severity": "could",
+  "id": 145
+ },
+ {
+  "from": "audit",
+  "game": "Pokemon's rival is always one town ahead; Hades's Thanatos counts kills beside you; Hollow Knight's Hornet is glimpsed leaving ahead of you.",
+  "state": "missing",
+  "text": "The rival seen moving ahead of him: Traces, not scenes: her cold fire ring a day ahead on the road, a bell-hook scratch on the next floor's door, her bedroll at the Spire's foot. Later, a first book beside it.",
+  "cost": "S",
+  "severity": "could",
+  "id": 146
+ },
+ {
+  "from": "audit",
+  "game": "",
+  "state": "weak",
+  "text": "Goals: 'the next goal fades in': One goal at a time cannot hold six lives. The plan does not say whether the next rank's deed is shown, so a deed 'never a count' may be a guess. FIX: One screen of the cord: six strands, five knots each, the next knot's deed as a single picture card. Beside it, the want-cards he holds. That is the journal, with no words.",
+  "cost": "",
+  "severity": "should",
+  "id": 147
+ },
+ {
+  "from": "audit",
+  "game": "",
+  "state": "weak",
+  "text": "Morning cards: Thirty gifts, a book a rank and the goals all arrive at waking. Some mornings will stack several; gifts for a life never tried land where he never goes. FIX: One card a morning; the rest wait on a hook by the door. A gift for an untried life comes as an invitation: the thing itself set in the yard, its first step pictured.",
+  "cost": "",
+  "severity": "should",
+  "id": 148
+ },
+ {
+  "from": "audit",
+  "game": "",
+  "state": "weak",
+  "text": "The people: one post, two lines: Thirteen people sharing one body, each at one post with two lines, read as stalls. Nothing says they notice what he did or have a day of their own. Romance is rightly left out. FIX: Two posts each (work by day, the table at evening). One line chosen by his latest deed, the weather or what he carries. Bond shown in the greeting: a nod, a wave, a walk to meet him.",
+  "cost": "",
+  "severity": "should",
+  "id": 149
+ },
+ {
+  "from": "audit",
+  "game": "",
+  "state": "weak",
+  "text": "The Neighbour's start: Four lives can be tasted in chapter one; Travel opens above the falls; Bonds waits for Tolly, after Old Tusk. A player who came for people spends chapter one alone. FIX: Without changing chapter one: count what he already does with animals and spirits (the rabbit fed, the young slime carried) toward Bonds when that skill opens, so he starts with something. Tolly's ruts promise people.",
+  "cost": "",
+  "severity": "should",
+  "id": 150
+ },
+ {
+  "from": "audit",
+  "game": "",
+  "state": "weak",
+  "text": "Festivals: 'A festival comes with each raising', but nothing says what the player does at one. Five happen once each and none returns, so the village goes quiet after the last. FIX: Each festival is one small play on a verb he has: the mallet beat as a contest, lanterns set on the water, a dish for the long table. After the five, Gather holds any again.",
+  "cost": "",
+  "severity": "should",
+  "id": 151
+ },
+ {
+  "from": "audit",
+  "game": "",
+  "state": "weak",
+  "text": "The vigil: The gentle player's only source of cores, so it repeats most of all, yet it is about six minutes of feeding one fire. That breaks 'nothing is repeated over and over'. FIX: Give each vigil three small events drawn from a list: a shape at the light's edge to face with a lantern, a spirit's wish, a visitor at the fire. Save between them. No two nights alike.",
+  "cost": "",
+  "severity": "should",
+  "id": 152
+ },
+ {
+  "from": "audit",
+  "game": "",
+  "state": "weak",
+  "text": "Rules that must be heard: The dusk toll and the Belfry's order of bells are told by sound; only some have a sight to match. Phones are mostly played muted, and some players cannot hear. FIX: A rule: every sound that matters is also drawn, as the impact words are. A toll is a ring of light and a drawn DONG from its side of the screen. Check each floor played muted.",
+  "cost": "",
+  "severity": "should",
+  "id": 153
+ },
+ {
+  "from": "audit",
+  "game": "",
+  "state": "weak",
+  "text": "Skill levels after fifteen points: Number perks stop at fifteen points and ranks open the rows; the page never says what later levels and points buy. A level-up with nothing in it is a let-down. FIX: Say what a level gives after the cap, or stop counting. Proposed: levels end when the tree is full; from there rank deeds and the sketchbook carry his growth.",
+  "cost": "",
+  "severity": "should",
+  "id": 154
+ },
+ {
+  "from": "audit",
+  "game": "",
+  "state": "weak",
+  "text": "The ending at the yard bell: The top is earned by the floors or by five offerings on the stair; the page does not say what earns the yard bell. The Still Night is in Lowmarsh, so the home player gets no rehearsal. FIX: The yard bell asks the same five different offerings, hung on its frame. Before the choice he may wrap it for one night: no gloom, no book at dawn. The home player's Still Night.",
+  "cost": "",
+  "severity": "should",
+  "id": 155
+ },
+ {
+  "from": "audit",
+  "game": "",
+  "state": "weak",
+  "text": "After the last bell: Still it removes the gloom, cores, the books and Wick for good: a fighter or spirit-friend loses the nightly game, and nothing is named to replace it. Ring it back changes nothing. FIX: Give each branch its own after: star nights bring night-only creatures, blooms and fish, and calmed guardians to spar; ringing brings her later books, each three cards of things still unmade. Both keep the grave page filling.",
+  "cost": "",
+  "severity": "should",
+  "id": 156
+ }
+]

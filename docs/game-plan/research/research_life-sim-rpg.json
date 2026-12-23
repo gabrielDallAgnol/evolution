@@ -1,0 +1,403 @@
+{
+ "games": [
+  {
+   "name": "Rune Factory 4 and 5",
+   "made_by": "Rune Factory 4: Neverland Co., which filed for bankruptcy in November 2013 (checked). Rune Factory 5: Marvelous's own team. Team sizes and years of making unverified.",
+   "why_loved": "Farm, town and dungeon feed one another, and nearly anything he does raises some small skill, so no hour feels wasted.",
+   "mechanisms": [
+    {
+     "what": "Dozens of skills, one per act: each weapon, farming, logging, cooking, even walking, sleeping, eating and bathing. A level adds a little health or strength and makes that act cheaper.",
+     "why_it_works": "Every dull act pays something, so no hour feels wasted. It pays by repeating, though, and ends in a hero far too strong.",
+     "in_our_plan": "partly",
+     "where_in_plan": "What every life shares: six skills, by doing",
+     "refinement": "Say what counts as a first time: the same act with a new thing, place, hour or companion teaches again. Then have the hours ledger count the firsts each skill has, so none runs dry by its third hour.",
+     "cost": "S",
+     "lives": [
+      "all"
+     ]
+    },
+    {
+     "what": "A request box gives one small task at a time. The early ones each teach one system and pay with a tool, seeds or a recipe for the next.",
+     "why_it_works": "Teaching arrives as a favour with a prize, never as a lesson, and he takes it when he likes.",
+     "in_our_plan": "partly",
+     "where_in_plan": "Goals and morning cards; Tolly's want-cards (build step 1)",
+     "refinement": "Make each person's first want-card a door into a life the player has not tried: it asks for one easy thing of that life and pays with its first tool. Never more than one such card open.",
+     "cost": "S",
+     "lives": [
+      "all"
+     ]
+    },
+    {
+     "what": "Festivals fall on fixed dates, and most are small contests that judge what he grew, cooked, caught or tamed against the villagers' own.",
+     "why_it_works": "Each way of playing gets a day when its best work is seen by everyone.",
+     "in_our_plan": "partly",
+     "where_in_plan": "Lowmarsh's five raisings and festivals; the cut calendar",
+     "refinement": "Give each raising's festival a show table: he sets down one thing from any life, and three people answer it with a line or a gift. A festival called again wants a thing never shown before.",
+     "cost": "M",
+     "lives": [
+      "neighbour",
+      "grower",
+      "builder",
+      "wanderer"
+     ]
+    },
+    {
+     "what": "A befriended monster lives in his barn, waters and harvests the field by itself, gives milk or wool, and can be ridden or taken along.",
+     "why_it_works": "Growing takes the daily chore away instead of adding to it.",
+     "in_our_plan": "has",
+     "where_in_plan": "Builder rank 4 house-shrines; Old Tusk; the visiting friend",
+     "refinement": "",
+     "cost": "none",
+     "lives": [
+      "grower",
+      "spirit"
+     ]
+    }
+   ],
+   "do_not_take": "Levels and forged gear that make him many times stronger. Story events that start by chance, which players hated waiting on. Rune Factory 5 ran badly once several characters shared the screen: measure Lowmarsh's people first."
+  },
+  {
+   "name": "Story of Seasons and Harvest Moon",
+   "made_by": "The first Harvest Moon was led by Yasuhiro Wada, who has said it was nearly given up before release (his 2012 talk, checked through reports of it). Team size and years unverified.",
+   "why_loved": "A small farm and a village of people with habits. Each short day is planned, worked and closed, and the years show in the land and the people.",
+   "mechanisms": [
+    {
+     "what": "Each day's goods go in a shipping bin; at a fixed hour the shipper empties it and pays for the lot, so every day has one closing sum.",
+     "why_it_works": "The day gets an ending he can see, and tomorrow's plan forms while he looks at it.",
+     "in_our_plan": "partly",
+     "where_in_plan": "Goals and morning cards; the reader keeps his own book",
+     "refinement": "Open each morning with one pencil page of yesterday in three small pictures: what he made, where he went, who was with him. Keep the pages: his last book is then picked from them, not made up.",
+     "cost": "M",
+     "lives": [
+      "all"
+     ]
+    },
+    {
+     "what": "Each villager keeps a timetable by weekday, hour and weather, has a birthday, and loves a few things; shops shut on their own day of the week.",
+     "why_it_works": "He learns people as he learns a place: knowing where someone will be is a small skill.",
+     "in_our_plan": "partly",
+     "where_in_plan": "The people: they stand and work at their places",
+     "refinement": "Give each person three posts and no walking: a work post, an evening place, a rain place. They change between them unseen. It reads as a habit and needs no pathfinding.",
+     "cost": "S",
+     "lives": [
+      "neighbour"
+     ]
+    },
+    {
+     "what": "A tool used enough can be upgraded and then does more at a stroke: the watering can wets one square, then a row, then a block.",
+     "why_it_works": "Growth takes repetition away, so the farm can get bigger without the day getting longer.",
+     "in_our_plan": "partly",
+     "where_in_plan": "House-shrines, mist, Rill, a friend who waters the beds",
+     "refinement": "Write it as a rule: every chore that returns daily has a helper waiting. The hours ledger lists each daily chore beside the rank, spirit or friend that takes it over.",
+     "cost": "S",
+     "lives": [
+      "grower",
+      "builder",
+      "spirit"
+     ]
+    },
+    {
+     "what": "In A Wonderful Life the years pass in chapters; his child grows up, and what he showed the child steers who the child becomes.",
+     "why_it_works": "His ordinary days are answered by a person, not a score.",
+     "in_our_plan": "has",
+     "where_in_plan": "What a book is now; the last bell",
+     "refinement": "",
+     "cost": "none",
+     "lives": [
+      "all"
+     ]
+    }
+   ],
+   "do_not_take": "The calendar, and watering every single morning: both are the 'over and over' the owner ruled out. Gifts as the road to friendship. A Wonderful Life's middle years had little new: the plan's uncounted hours risk that."
+  },
+  {
+   "name": "My Time at Portia and My Time at Sandrock",
+   "made_by": "Pathea Games, Chongqing, founded 2010 (checked). A Pathea vice-president put the My Time team at 70 to 80 people plus about 50 testers (a sponsored interview). Years of making unverified.",
+   "why_loved": "He is the town's builder. The big public things he assembles piece by piece then stand in the town for good, and people use them and thank him.",
+   "mechanisms": [
+    {
+     "what": "Story jobs are public works (a bridge, bus stops, a water tower) assembled part by part on a stand in his yard, then set up in town before everyone.",
+     "why_it_works": "The town becomes a record of his work; he walks past his own hours every day.",
+     "in_our_plan": "has",
+     "where_in_plan": "Lowmarsh, raising by raising: what changes",
+     "refinement": "",
+     "cost": "none",
+     "lives": [
+      "builder",
+      "neighbour"
+     ]
+    },
+    {
+     "what": "Furnaces, saws and grinders in his yard take raw stuff and fuel and finish hours later, so he loads them in the morning and goes out.",
+     "why_it_works": "Waiting is what sends a builder to the ruins or the town: it makes the change between lives.",
+     "in_our_plan": "partly",
+     "where_in_plan": "Grower's crops and smoke rack; the Builder has nothing slow",
+     "refinement": "Give each home life one slow thing that ripens over days away: green planks seasoning in a stack, daub drying, the smoke rack. One of each, nothing to speed up, shown on the morning card.",
+     "cost": "M",
+     "lives": [
+      "builder",
+      "grower",
+      "wanderer"
+     ]
+    },
+    {
+     "what": "A board posts a few orders each morning, each with pay, a deadline and standing. A rival takes the best one if he is late; standing is ranked each month.",
+     "why_it_works": "A plain reason to make something every day, and a face to beat.",
+     "in_our_plan": "contradicts",
+     "where_in_plan": "Want-cards and trade; the rule slow, warm and free",
+     "refinement": "Keep want-cards without dates or ranking. Take only this: a card unanswered for some days is answered by another villager, seen done, and a new want takes its place. Nothing is lost.",
+     "cost": "S",
+     "lives": [
+      "neighbour"
+     ]
+    },
+    {
+     "what": "In Sandrock each kind of work (gathering, workshop, fighting, people) earns its own points, spent only in its own branch of one skill tree.",
+     "why_it_works": "What he does most is what he gets better at; no branch is fed by another's grind.",
+     "in_our_plan": "partly",
+     "where_in_plan": "The tree: two points a level; six skills",
+     "refinement": "If chapter one's tree lets points from one skill be spent anywhere, change it: a point is spent in the branch of the skill that earned it.",
+     "cost": "S",
+     "lives": [
+      "all"
+     ]
+    }
+   ],
+   "do_not_take": "Deadlines, rankings and a stamina bar that ends the day. Rows of timed machines: a Sandrock reviewer complained of filling his yard with hundreds. Late quests that send him back to the same ruins for the same stuff. Marriage."
+  },
+  {
+   "name": "Dragon Quest Builders 2",
+   "made_by": "Square Enix, with Koei Tecmo's Omega Force (unverified). Kazuya Niinou, who led it, called the first game an experiment with no sequel planned (checked through interviews). Team size and years unverified.",
+   "why_loved": "He builds a town with his hands; the villagers move in, use every room, thank him for it, then pick up tools and build beside him.",
+   "mechanisms": [
+    {
+     "what": "Villagers drop hearts when they use what he built: a bed slept in, a table eaten at. Hearts rung in at the town bell raise its level and open recipes.",
+     "why_it_works": "Building is paid by being used in front of him, so a room is never only decoration.",
+     "in_our_plan": "partly",
+     "where_in_plan": "Builder's pride; guest bed; house-shrines; furniture and comfort",
+     "refinement": "Give every made thing a user who is seen using it: a guest on the stool, a hen in the coop, a spirit at its shrine. The first use is the 'first time' that teaches Craft.",
+     "cost": "M",
+     "lives": [
+      "builder",
+      "neighbour",
+      "spirit",
+      "grower"
+     ]
+    },
+    {
+     "what": "A walled space becomes a named room by its contents: beds and a light make a bedroom, a fire and a chest a kitchen. Sets are found by trying.",
+     "why_it_works": "Free building gets something to find out, and each find is named and put to use by the villagers at once.",
+     "in_our_plan": "missing",
+     "where_in_plan": "The Builder: plans come from the book or look-outs",
+     "refinement": "Corners: two or three made things set close make a named place (stool, table and lantern: a reading corner), named in drawn lettering when first made, each drawing its own user. Ten to fifteen, like the crossings.",
+     "cost": "M",
+     "lives": [
+      "builder",
+      "neighbour",
+      "spirit"
+     ]
+    },
+    {
+     "what": "For the largest builds he lays out a plan and fills a chest with materials; the villagers then place every piece themselves while he helps or goes elsewhere.",
+     "why_it_works": "The big thing is still his without hours of placing, and the town is seen to want it.",
+     "in_our_plan": "partly",
+     "where_in_plan": "A raising: one evening with everyone; Builder rank 3",
+     "refinement": "Let the raising go on in sight once the three things are brought, with him free to join any job or just cook. Then a Grower's or Wanderer's raising does not turn into Builder work.",
+     "cost": "M",
+     "lives": [
+      "builder",
+      "neighbour",
+      "grower",
+      "wanderer"
+     ]
+    },
+    {
+     "what": "Each story island teaches one craft (farming, mining, castle-building); then some of its people sail home with him and do that work on his own island.",
+     "why_it_works": "Travel is paid in people and skills brought home, where he is free to use them his way.",
+     "in_our_plan": "has",
+     "where_in_plan": "The rule 'Everything comes home'; each region's 'sends home'",
+     "refinement": "",
+     "cost": "none",
+     "lives": [
+      "all"
+     ]
+    }
+   ],
+   "do_not_take": "Long talk between every step, and slow first hours, which reviewers named. Islands that take his things away and fix the order of play. Battles that must be won to go on. The block grid, against the owner's rule."
+  },
+  {
+   "name": "Harvestella",
+   "made_by": "Live Wire for Square Enix (checked), 2022. Team size and years of making unverified.",
+   "why_loved": "A farm kept to feed journeys: crops become meals and meals become distance. Reviewers felt the pull of one more day, though they found the farming thin.",
+   "mechanisms": [
+    {
+     "what": "The day ends at midnight wherever he is. A dungeon is crossed over several days, because ladders, bridges and blocked ways he opened with crafted kits stay open.",
+     "why_it_works": "Each trip gets further than the last, and home-made things are what push the road on.",
+     "in_our_plan": "has",
+     "where_in_plan": "Wanderer rank 2: cairns and ladders stay for ever",
+     "refinement": "",
+     "cost": "none",
+     "lives": [
+      "wanderer",
+      "builder"
+     ]
+    },
+    {
+     "what": "The clock keeps running, quickly, through walking, fighting and making. A Game Informer review named it the game's biggest nuisance; another called the day's limit a bit too tight.",
+     "why_it_works": "It does not work: a gentle game is played in a hurry. It is here as a warning.",
+     "in_our_plan": "partly",
+     "where_in_plan": "Day and night; the far bell at dusk",
+     "refinement": "Decide the day's length by measure: the minute check also prints, for each place, the walk from its far end to the nearest fire. Dusk must last longer than that, and nothing begun is cut off.",
+     "cost": "S",
+     "lives": [
+      "all"
+     ]
+    },
+    {
+     "what": "Cooked dishes are the main healing and stamina on the road, so the field is planted for the next journey, not for money.",
+     "why_it_works": "Farming has a purpose the player feels an hour later, far from the farm.",
+     "in_our_plan": "has",
+     "where_in_plan": "Grower rank 3: meals that keep; a dish for a floor",
+     "refinement": "",
+     "cost": "none",
+     "lives": [
+      "grower",
+      "wanderer",
+      "fighter"
+     ]
+    },
+    {
+     "what": "Each companion and town has a side story in chapters; a letter in his box at home says when the next chapter is ready and where.",
+     "why_it_works": "Nobody hunts for a trigger; the next step of a friendship comes to him.",
+     "in_our_plan": "partly",
+     "where_in_plan": "Neighbour rank 4: one person's story seen to its end",
+     "refinement": "Let the morning card carry a friend's next step: their portrait and the place, in one picture. A person's story then never waits on him guessing where to stand.",
+     "cost": "S",
+     "lives": [
+      "neighbour"
+     ]
+    }
+   ],
+   "do_not_take": "A clock that hurries a slow game. Farm upgrades opened by counted lists. A dozen fighting jobs with little weight. Reviewers found the farming only surface deep: many systems, each thin, is exactly the risk of six lives."
+  },
+  {
+   "name": "Fantasy Life (3DS) and Fantasy Life i",
+   "made_by": "Level-5. Fantasy Life i was announced in February 2023, delayed several times, reworked after its producer left in 2024, and released 21 May 2025 (checked). Team size unverified.",
+   "why_loved": "One hero can be all twelve workers. What one Life gathers another makes and a third uses, and every skill learned stays with him whichever Life he wears.",
+   "mechanisms": [
+    {
+     "what": "He changes Life at a guild desk whenever he likes, between twelve of them, and a skill learned in one Life still works in every other.",
+     "why_it_works": "Trying a new Life costs nothing and throws nothing away, so curiosity is never punished.",
+     "in_our_plan": "partly",
+     "where_in_plan": "The six lives: no Life is ever chosen or declared",
+     "refinement": "Keep it desk-free. Add one place to see all six at once: the cord at his belt, held up, shows each life's next deed as a small picture. Reviewers disliked Fantasy Life's trips back to report.",
+     "cost": "S",
+     "lives": [
+      "all"
+     ]
+    },
+    {
+     "what": "A Life's rank rises by stars from its own list of challenges: fell this named tree, forge that blade, beat this beast. Several are open at once.",
+     "why_it_works": "A rank is a handful of small stories, and a player stuck on one deed takes another.",
+     "in_our_plan": "partly",
+     "where_in_plan": "Five ranks a life: one deed for each rank",
+     "refinement": "Give each rank two or three deeds, any one of which will do, at least one doable without another life's gift. Today the Carpenter's plank floor seems to need the Neighbour's saw.",
+     "cost": "S",
+     "lives": [
+      "all"
+     ]
+    },
+    {
+     "what": "A maker's recipes want what a gatherer brings, and a fighter wants what the maker makes; but shops sell the basics, dearer and plainer.",
+     "why_it_works": "The chain pulls him toward another Life without ever stopping the one he is in.",
+     "in_our_plan": "partly",
+     "where_in_plan": "What each life gives the others; Tolly at the stair",
+     "refinement": "Let Tolly's barrow carry a plain, small form of every gift another life gives (a few planks, one meal that keeps, a lantern), for a want-card. The walk-alone check then passes; the gift stays the better road.",
+     "cost": "S",
+     "lives": [
+      "all"
+     ]
+    },
+    {
+     "what": "The same cave holds a beast for the fighter, a great ore for the miner and a rare fish for the angler; great trees and ores are fought like bosses.",
+     "why_it_works": "A new Life makes ground he has already walked new again, at no cost in places.",
+     "in_our_plan": "partly",
+     "where_in_plan": "The world's region tables; the Wanderer's three crossings",
+     "refinement": "Add a six-in-a-place check to the minute check: every place must hold at least one thing for each life (a timber, a wild plant, a den, a shrine, a look-out, a person or guest).",
+     "cost": "S",
+     "lives": [
+      "all"
+     ]
+    }
+   ],
+   "do_not_take": "Top ranks that turn into counts and repeats. Trips back to a desk to be told he ranked up. One making game reused for every craft. Twelve or more Lives: this plan's six are already many."
+  },
+  {
+   "name": "Atelier Ryza",
+   "made_by": "Gust, a Koei Tecmo studio; producer Junzo Hosoi (checked through his interviews). Released 2019; team size and years of making unverified.",
+   "why_loved": "Making is the game: a recipe is a drawn board he fills with whatever he gathered, and a good find in the field becomes a better thing at the pot.",
+   "mechanisms": [
+    {
+     "what": "A recipe slot asks for a kind (any wood, any water, any fuel), not one item. What he chooses changes how the made thing turns out.",
+     "why_it_works": "Whatever he happens to carry is useful, and choosing among them is the play.",
+     "in_our_plan": "partly",
+     "where_in_plan": "Want-cards (question 6); the stair's five kinds of offering",
+     "refinement": "Draw want-cards as kinds: something sweet, something that burns, something that holds water. Any life can then pay from its own goods, which answers the worry that he must hold the one thing wanted that day.",
+     "cost": "S",
+     "lives": [
+      "all"
+     ]
+    },
+    {
+     "what": "Most recipes are not bought: filling one marked ring of a known recipe with the right thing changes it into a new recipe, found at the pot.",
+     "why_it_works": "Discovery happens while making, so the maker has exploring of his own.",
+     "in_our_plan": "partly",
+     "where_in_plan": "Builder's twelve plans; Grower's crossings; Spirit-friend's meetings",
+     "refinement": "Let a plan grow into the next by one changed part: a stool given a back is a chair, a table given a roof a stall. Named when first made. Built of the same logs, so each is cheap.",
+     "cost": "M",
+     "lives": [
+      "builder"
+     ]
+    },
+    {
+     "what": "The same tree or rock gives different things to the staff, the axe, the sickle and the hammer, so each new tool re-opens every place he has been.",
+     "why_it_works": "New play from old ground with no new art.",
+     "in_our_plan": "partly",
+     "where_in_plan": "Builder's tools at the bench; the powers' uses at home",
+     "refinement": "Carry the Builder's rule outdoors: each new tool and spell draws one new thing from what already stands in the home woods (shingles from a fallen trunk, clay from the bank under a wave).",
+     "cost": "M",
+     "lives": [
+      "builder",
+      "grower",
+      "spirit",
+      "wanderer"
+     ]
+    }
+   ],
+   "do_not_take": "Traits, quality numbers and item copying that end in a hero who flattens everything: the opposite of 'nobody overpowered'. Its producer has said the making grew too hard for newcomers; later that players found a simpler one lacking depth."
+  }
+ ],
+ "top_lessons": [
+  "Every game here that grows skills by use ends in repetition and an overpowered hero. 'A first time is worth most' escapes both only if firsts are defined and counted, life by life.",
+  "Players change Lives for three reasons: a need another Life fills, a wait at home, old ground made new. The plan has the first. Add things that ripen, and Tolly's plain fallback for every gift.",
+  "Grower, Spirit-friend and Fighter each find things by trying; the Builder is handed twelve plans. Builders 2's room sets and Ryza's growing recipes show the cure: named corners, and plans that grow by one part.",
+  "Rune Factory 5 and Sandrock were both marked down for running badly once the screen filled. Lowmarsh on a phone is the same bet: run the people stage before drawing a single villager.",
+  "Harvestella's farming was called surface deep; Fantasy Life's crafts share one making game. Six lives built three at a step risk the same. Take one life to its fifth rank early, and count its hours."
+ ],
+ "facts_unverified": [
+  "How the checking went: ten web searches were run. No page could be opened afterwards (automaton-media.com, gamedeveloper.com, strategywiki.org and dragon-quest.org are outside this session's allowed network), so every 'checked' fact rests on search summaries, and no maker is quoted word for word. One search result (a Wikiwand page) carried text addressed to an AI; the search tool reported ignoring it, and nothing here comes from that page.",
+  "No memory notes existed for this session; nothing in this report comes from memory.",
+  "Team sizes and years of making for every game, except Pathea's figure, which is itself from a sponsored interview.",
+  "Release years given (Harvest Moon 1996, Fantasy Life 2012, Rune Factory 4 2012, Dragon Quest Builders 2 2018, Atelier Ryza 2019, Rune Factory 5 2021, Harvestella 2022) and Omega Force's part in Dragon Quest Builders 2: from my own knowledge, not searched.",
+  "Rune Factory 4: the list of skills (walking, sleeping, eating, bathing among them) and that each level adds a little to a stat; that early request-box tasks pay with tools; tamed monsters doing field work; festivals as judged contests; events that start by chance and players' dislike of that. All from my knowledge of the game; the search confirmed only that skills grow by doing each task.",
+  "Harvest Moon and Story of Seasons: the shipper's fixed hour, villagers' timetables, tool upgrades that widen a stroke, and A Wonderful Life's child and its thin middle years: from my knowledge of the games. Wada's remarks come from reports of his 2012 talk, not its text.",
+  "My Time at Portia and Sandrock: the commission board with deadlines, the rival who takes the best order, monthly ranking, timed machines, and Sandrock's four-branch knowledge tree: from my knowledge. Checked: reviewers' complaints of late repetition, yards full of machines and poor late-game performance.",
+  "Dragon Quest Builders 2: hearts and the town bell, rooms named by their contents, villagers building a blueprint from a chest of materials, islanders coming home with him: from my knowledge of the game. The search confirmed only that blueprints exist and that reviewers found the opening hours slow.",
+  "Harvestella: the midnight end of day, shortcuts opened with crafted kits, letters announcing each character-story chapter, and farm upgrades behind counted lists: from my knowledge. Checked: the reviews of the clock and of thin farming.",
+  "Fantasy Life: ranks by challenge stars, shops selling basic materials, great trees and ores fought like bosses, one making game shared by the crafting Lives: from my knowledge. Checked: twelve Lives, free change at the guild office, skills carried between Lives, complaints of repetition and trips back.",
+  "Fantasy Life i: its sales, and exactly what Level-5's head said was changed a year before release (only the headline of that interview was seen). Reports say a tool turning 2D art into 3D ground let the team build the open map in about two months: seen in a search summary only.",
+  "Atelier Ryza: the ring-board recipes, a recipe changing into a new one through a marked ring, tools changing what a tree or rock gives, and its sales: from my knowledge. Checked: Hosoi's remarks that the series' making had become hard for newcomers and that players found Yumia's simpler making lacking depth.",
+  "A reading of the plan, not a fact about a game: Builder rank 3 (lay a plank floor) appears to need planks from the saw that the Neighbour's rank 2 or a visit to Lowmarsh provides (build step 9 needs step 8). The proposed walk-alone check would confirm it.",
+  "Sources the searches returned and this report leans on: [Nintendo Life on Fantasy Life i's restructuring](https://www.nintendolife.com/news/2025/03/fantasy-life-i-development-was-restructured-in-2024-as-keiji-inafune-left-company); [Automaton on Hino's late design changes](https://automaton-media.com/en/news/fantasy-life-i-the-girl-who-steals-time-owes-its-success-to-critical-game-design-changes-made-only-1-year-before-launch-level-5-ceo-says/); [Fantasy Life wiki, Guild Office](https://fantasylife.wiki.gg/wiki/Guild_Office); [Cubed3 Fantasy Life review](https://www.cubed3.com/games/reviews/nintendo-3ds/fantasy-life); [Anime News Network on Neverland's bankruptcy](https://animenewsnetwork.com/news/2013-11-29/rune-factory-neverland-company-suspends-operations-files-for-bankruptcy); [RPGamer Rune Factory 5 review](https://rpgamer.com/review/rune-factory-5-review/); [Xbox Wire interview with Pathea](https://news.xbox.com/en-us/2019/04/11/talking-about-farming-pink-cats-and-relic-hunting-with-team-behind-my-time-at-portia/); [TouchArcade interview with Pathea (sponsored)](https://toucharcade.com/?p=283283); [Nintendo Life Sandrock review](https://www.nintendolife.com/reviews/switch-eshop/my-time-at-sandrock); [GameSkinny Sandrock early access review](https://www.gameskinny.com/culture/my-time-at-sandrock-early-access-review-grind-for-glory/); [RPG Site Dragon Quest Builders 2 interview](https://www.rpgsite.net/interview/8651-dragon-quest-builders-2-interview-at-e3-2019-we-talk-with-square-enix-about-the-expanding-world-of-dragon-quest); [Nintendo Life Dragon Quest Builders 2 review](https://www.nintendolife.com/reviews/nintendo-switch/dragon_quest_builders_2); [Game Informer Harvestella review](https://gameinformer.com/review/harvestella/so-much-for-so-little); [RPG Site Harvestella review](https://rpgsite.net/review/13779-harvestella-review); [Pro Game Guides Harvestella review](https://progameguides.com/harvestella/harvestella-review-flawed-fantasy-farming/); [Anime News Network interview with Junzo Hosoi](https://www.animenewsnetwork.com/feature/2021-01-29/interview-gust-brand-manager-and-atelier-ryza-producer-junzo-hosoi/.166879); [Automaton interview on Atelier after Yumia](https://automaton-media.com/en/interviews/atelier-karia-is-built-upon-the-lessons-gust-learned-from-atelier-yumia-we-talk-to-the-devs-about-the-revamped-synthesis-system-and-their-pursuit-of-a-more-flexible-gameplay-experience/); [Game Developer on Wada's 2012 talk](https://www.gamedeveloper.com/business/gdc-2012-how-i-harvest-moon-i-almost-didn-t-happen); [Nintendo Life on the same talk](https://www.nintendolife.com/news/2012/03/harvest_moon_creator_reflects_on_hellish_development)."
+ ]
+}

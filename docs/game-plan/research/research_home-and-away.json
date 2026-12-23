@@ -1,0 +1,392 @@
+{
+ "games": [
+  {
+   "name": "Valheim",
+   "made_by": "Five people at its early-access launch on 2 February 2021, grown from Richard Svensson's spare-time solo project; eight on it when it reached 1.0 about five years later (checked).",
+   "why_loved": "A hall built by hand to come home to, a wide land to sail from it, and one boss in each land whose leaving opens the next.",
+   "mechanisms": [
+    {
+     "what": "Each boss drops one thing that opens the next land's material (antler for a pickaxe, a key to the crypts' iron); its trophy, hung at home, lends one chosen power.",
+     "why_it_works": "The fight ends in something carried home and hung up, and the next trip is visibly different because of it.",
+     "in_our_plan": "partly",
+     "where_in_plan": "Regions table: guardians; rule 'Everything comes home'",
+     "refinement": "Add a column: what each answered guardian sends home, by fight or by peace, as Old Tusk already does (Mudjaw opens the sluice: trout reach the home pool). Never the only key to a road.",
+     "cost": "S",
+     "lives": [
+      "fighter",
+      "grower",
+      "builder"
+     ]
+    },
+    {
+     "what": "Furniture near his seat adds comfort; comfort lengthens a 'Rested' bonus he carries out the door. Unrested is the plain state, never a penalty.",
+     "why_it_works": "The home-maker's work is felt on the road, and it runs out, so there is a reason to come back.",
+     "in_our_plan": "partly",
+     "where_in_plan": "Comfort and morning rest; 'a bed is only a bed'",
+     "refinement": "Say what morning rest gives, and let the house's stage set how many nights away it lasts; a camp bed never renews it. Only its length grows, never its size.",
+     "cost": "S",
+     "lives": [
+      "builder",
+      "wanderer",
+      "fighter"
+     ]
+    },
+    {
+     "what": "Food only adds: three dishes eaten raise what he can do for a while. Nobody starves; an empty stomach is the plain state.",
+     "why_it_works": "Cooking becomes a wish, not a bill, so a player away from the kitchen is never punished.",
+     "in_our_plan": "contradicts",
+     "where_in_plan": "Agreed hunger (growl, slow, faint); Grower 3's road meals",
+     "refinement": "Keep the growl, but make sure each region has food to forage and any fire cooks it, or a Wanderer needs the Grower's road meals, against 'no life is required'. Add it to the walk-alone check.",
+     "cost": "S",
+     "lives": [
+      "wanderer",
+      "fighter",
+      "neighbour"
+     ]
+    },
+    {
+     "what": "Metal will not pass through a portal: ore goes home by boat or cart, so the loaded road back is its own adventure.",
+     "why_it_works": "The way home with a prize is a trip worth telling, the first time.",
+     "in_our_plan": "partly",
+     "where_in_plan": "The world: travel on one card after the first walk",
+     "refinement": "The first named piece from each region (first crystal, first slate) comes home in his arms, on foot, once. After that the barrow brings it. Never a second haul.",
+     "cost": "S",
+     "lives": [
+      "wanderer",
+      "builder"
+     ]
+    }
+   ],
+   "do_not_take": "Losing skill and dropping everything at a grave on death; raids that break what he built; the ore haul repeated dozens of times, which split players. Five years from launch to 1.0 shows what a wide world costs five people."
+  },
+  {
+   "name": "Hades",
+   "made_by": "Supergiant Games; about twenty people (size not checked here). Early access was chosen before anything else and ran about two years of player feedback (checked, from Greg Kasavin's interviews).",
+   "why_loved": "Each death sends him home to a house where somebody has something new to say about it, so losing moves the story on.",
+   "mechanisms": [
+    {
+     "what": "After every death he walks through the House; people's lines are picked by what just happened: who beat him, what he carried. The makers' aim: every run counts.",
+     "why_it_works": "Failing pays in story, so a loss feels like a visit, not a waste.",
+     "in_our_plan": "partly",
+     "where_in_plan": "The gentle way: 'A faint costs only the time'",
+     "refinement": "Make a faint give: on waking, one picture card of the tell that beat him (a still the game takes itself), and whoever is near (Sedge, Tolly, a spirit) has one two-line remark keyed to it.",
+     "cost": "M",
+     "lives": [
+      "fighter",
+      "neighbour",
+      "spirit"
+     ]
+    },
+    {
+     "what": "God Mode, a switch: he takes 20% less harm, and 2% less again after each death, up to 80%. Nothing else in the game changes.",
+     "why_it_works": "Help arrives quietly, only for who needs it, and nobody has to pick 'easy'.",
+     "in_our_plan": "partly",
+     "where_in_plan": "What the game lacks: comfort settings, timing windows",
+     "refinement": "In comfort settings: each faint to the same floor or guardian widens its tells a little, and resets once answered. It widens the read, never his blow, so nobody grows stronger.",
+     "cost": "S",
+     "lives": [
+      "fighter"
+     ]
+    },
+    {
+     "what": "A gift to a person brings back one keepsake; he wears one per run, chosen at home, and it changes that run in one way.",
+     "why_it_works": "Friendship reaches the fight through a single choice made at the door.",
+     "in_our_plan": "partly",
+     "where_in_plan": "Neighbour rank 4: tokens on the porch rail",
+     "refinement": "Let him lift one token off the rail when he sets out; it adds one sight or act to that trip (Marlo's float shows the wading line). One at a time, changed only at home.",
+     "cost": "M",
+     "lives": [
+      "neighbour",
+      "fighter",
+      "wanderer"
+     ]
+    },
+    {
+     "what": "After the first escape, the Pact: he picks extra rules himself, and each prize is paid once more per weapon at each step of hardness.",
+     "why_it_works": "The same rooms are replayed on terms he chose, with a fixed end to the paying.",
+     "in_our_plan": "has",
+     "where_in_plan": "Spire: a silenced bell hung again, two rules",
+     "refinement": "Let him choose the second rule. Lay a re-hung floor from a new seed. Pay each pair once, with a page of Ten Bells, never a material, so 45 pairs are a choice, not a chore.",
+     "cost": "M",
+     "lives": [
+      "fighter"
+     ]
+    },
+    {
+     "what": "The house's builder takes gems from runs for two lists: things for the House, and changes to the underworld itself, such as a fountain room.",
+     "why_it_works": "Home spending shows up on the next trip, so the two halves share one purse and one purpose.",
+     "in_our_plan": "partly",
+     "where_in_plan": "Dark's builder answer: lantern posts that stay",
+     "refinement": "State it as a rule: one made thing may be left for good on each floor and road place (a post, a plank, a brazier), so the tower shows the builder's hand.",
+     "cost": "S",
+     "lives": [
+      "builder",
+      "fighter"
+     ]
+    }
+   ],
+   "do_not_take": "Spoken lines and painted faces by the thousand are a studio's years. A run that starts again from the first room on each death breaks 'nothing repeated'. Nor copy lasting strength bought at home between runs (its Mirror)."
+  },
+  {
+   "name": "Cult of the Lamb",
+   "made_by": "Massive Monster: three leads (Julian Wilton, Jay Armstrong, James Pearmain) and a small team whose size the sources do not agree on; planned for three years, took four (checked).",
+   "why_loved": "A small flock he must keep fed and faithful, and short crusades whose spoils and rescued followers come straight back to it.",
+   "mechanisms": [
+    {
+     "what": "The base's clock runs while he crusades: followers grow hungry, ill and doubtful. A death leaves the base untouched, but the time away has still passed.",
+     "why_it_works": "Trips stay short and home stays on his mind; but players found home turning into chores.",
+     "in_our_plan": "missing",
+     "where_in_plan": "The world: travel 'on one card that counts the days'",
+     "refinement": "Write the opposite rule: home waits. While he is away no bed dies, no animal strays, nothing goes backwards; days away only add (a guest, a seedling up, a card at the gate).",
+     "cost": "S",
+     "lives": [
+      "grower",
+      "wanderer",
+      "fighter"
+     ]
+    },
+    {
+     "what": "Followers are the join, in the makers' words 'the glue': rescued on a crusade, they live and work at the base, and one can go back out as a helper.",
+     "why_it_works": "One kind of thing, a person, carries value both ways between the halves.",
+     "in_our_plan": "has",
+     "where_in_plan": "Fighter 4: freed climbers; Neighbour 5: lantern-bearers",
+     "refinement": "",
+     "cost": "none",
+     "lives": [
+      "fighter",
+      "neighbour"
+     ]
+    },
+    {
+     "what": "Daily upkeep (cooking, cleaning, burying) grows with the flock until late buildings take each job over.",
+     "why_it_works": "It gives the base a pulse early; later it is the main complaint, relieved only by automation.",
+     "in_our_plan": "partly",
+     "where_in_plan": "Builder 4: house-shrines take a chore; Grower's beds, animals",
+     "refinement": "Never add a chore so that a later rank can remove it. Cap the yard's morning round at about five minutes at every house stage, and have the minute check measure it.",
+     "cost": "S",
+     "lives": [
+      "grower",
+      "builder",
+      "spirit"
+     ]
+    }
+   ],
+   "do_not_take": "Doors to each new land that open only at a follower count: a lock on the away half, against 'no life is required'. Also loot lost on death, followers who age and die, and combat that reviewers called thin."
+  },
+  {
+   "name": "Dave the Diver",
+   "made_by": "Mintrocket, a small-games arm of the publisher Nexon; its makers say it is not an independent game. Begun for phones in 2018, restarted for PC in 2020, out in 2023 (checked). The game's own team size was not checked.",
+   "why_loved": "A day in two short halves: catch fish by day, serve them at night, and each half pays for and points at the other.",
+   "mechanisms": [
+    {
+     "what": "The clock splits every day: dives by day, one restaurant service at night. Air and a weight limit end a dive; closing time ends the service.",
+     "why_it_works": "Neither half can swallow the other, because the day itself hands him from one to the next.",
+     "in_our_plan": "partly",
+     "where_in_plan": "Day and night; rule 'Everything comes home'",
+     "refinement": "No clock may force him, so make coming home a moment: the first time a kind of thing comes through the gate, the picture stops, it goes to its place, and it decides tomorrow's morning card.",
+     "cost": "S",
+     "lives": [
+      "all"
+     ]
+    },
+    {
+     "what": "A fish killed by harpoon is worth one star; taken alive by net or sleep dart, three, and makes more servings.",
+     "why_it_works": "The gentle way is the skilled way and pays in kind, so it is never the lesser game.",
+     "in_our_plan": "partly",
+     "where_in_plan": "The gentle way table; cores by vigil",
+     "refinement": "Add a column to the gentle-way table: what each answer leaves. A beaten gloom creature leaves a core; a calmed one comes to the yard or shows a find. Different in kind, never better.",
+     "cost": "S",
+     "lives": [
+      "fighter",
+      "grower",
+      "spirit",
+      "neighbour"
+     ]
+    },
+    {
+     "what": "Special guests and cook-offs ask for one named dish, which sends him to a particular depth for a particular fish the next morning.",
+     "why_it_works": "Home hands the away trip a purpose, one request at a time.",
+     "in_our_plan": "has",
+     "where_in_plan": "Want-cards; Grower 3: a guest's own dish",
+     "refinement": "Let some want-cards show a place, not a thing (the Crystal Organ's outline): anything brought from there answers it, by any life.",
+     "cost": "S",
+     "lives": [
+      "neighbour",
+      "wanderer",
+      "grower"
+     ]
+    }
+   ],
+   "do_not_take": "New small games bolted on hour after hour (racing, stealth, rhythm): its makers said the scale grew and the date slipped. Keep to the verbs he has. Also: losing all but one item when air runs out."
+  },
+  {
+   "name": "Moonlighter",
+   "made_by": "Digital Sun, a Spanish contract-work studio making its first game of its own; funded on Kickstarter, published by 11 bit, out in 2018 (checked). Team size not checked.",
+   "why_loved": "A shopkeeper who goes into dungeons at night: what he carries out is the stock he prices and sells the next day.",
+   "mechanisms": [
+    {
+     "what": "The shop is one small read: he guesses a price, the buyer's face shows one of four answers, his notebook keeps it. It never gains a second verb.",
+     "why_it_works": "It charms for some hours; once prices are known it is rote, the common complaint.",
+     "in_our_plan": "partly",
+     "where_in_plan": "Neighbour rank 2: 'Work beside'",
+     "refinement": "Say what 'work beside' is for each villager, and make each one a verb from another life: mallet beats with Alder, a wave in Hob's ditches, strike timing at Bram's anvil. No new moves.",
+     "cost": "S",
+     "lives": [
+      "neighbour",
+      "builder",
+      "spirit",
+      "fighter"
+     ]
+    },
+    {
+     "what": "Four dungeons share one shape: three floors of rooms, then a boss who opens the next door. Only the look and the foes change.",
+     "why_it_works": "It is cheap to make, and it is why the later hours feel like the early ones.",
+     "in_our_plan": "partly",
+     "where_in_plan": "The Spire: ten floors, one rule each",
+     "refinement": "Sort the ten rules by the act they ask. Floors 1, 2, 4 and 6 all ask him to stand in the safe spot (light, stone, wet patch, crystal). Change two, so neighbours differ.",
+     "cost": "S",
+     "lives": [
+      "fighter"
+     ]
+    },
+    {
+     "what": "Leaving is a choice with a price: one charm takes him home with everything; a dearer one also leaves a door back to that floor.",
+     "why_it_works": "'One more room or home' is the dungeon's best question, asked every few minutes.",
+     "in_our_plan": "partly",
+     "where_in_plan": "Spire: a faint puts him out at the foot",
+     "refinement": "Say how he leaves a floor by choice and what stays done: what he lit or laid stays until the bell is silenced, so fetching a dish or a friend is a move, not a loss.",
+     "cost": "S",
+     "lives": [
+      "fighter",
+      "grower",
+      "neighbour"
+     ]
+    }
+   ],
+   "do_not_take": "Death that empties the bag but five slots; a bag of cursed slots (the plan's endless bag is the opposite choice); one coin tying both halves, which made both feel like one treadmill for gold."
+  },
+  {
+   "name": "Core Keeper",
+   "made_by": "Pugstorm, a small Swedish studio; early access from 8 March 2022, full release 27 August 2024 (dates checked). Team size not checked.",
+   "why_loved": "Digging outward in the dark from one glowing core, with a base that grows round it and bosses whose relics switch the core on.",
+   "mechanisms": [
+    {
+     "what": "The first three bosses each leave a relic. Set into three statues round the core, in the middle of his base, they wake it and the far wall falls.",
+     "why_it_works": "The key is turned at home, in sight of everything he built, not at the boss's door.",
+     "in_our_plan": "partly",
+     "where_in_plan": "Build step 6 and question 3: the yard bell",
+     "refinement": "Mend the dug-up yard bell in five pieces, each from a different kind of deed, by the stair's own rule; the Fighter's bronze is one piece, not the whole bell. The home ending is built in sight.",
+     "cost": "M",
+     "lives": [
+      "all"
+     ]
+    },
+    {
+     "what": "Any two ingredients in the pot make a dish that does what both do, named by rule. Rare golden plants make a stronger kind.",
+     "why_it_works": "A large cookbook from few plants, found by trying, with no recipe written by hand.",
+     "in_our_plan": "partly",
+     "where_in_plan": "Grower 3: 'about six dishes'; crossings by rule",
+     "refinement": "Make dishes by rule as crossings are: a dish is two crops and does each crop's one visible thing; its card is the two crop pictures on a plate. No golden kind.",
+     "cost": "M",
+     "lives": [
+      "grower",
+      "wanderer",
+      "fighter"
+     ]
+    },
+    {
+     "what": "A giant worm circles one ring tunnel for ever. He finds its track long before he meets it, and can lay traps along the path first.",
+     "why_it_works": "The fight is won the day before, by building, so a maker has his own way to face a boss.",
+     "in_our_plan": "partly",
+     "where_in_plan": "Regions table: each guardian's fight and peaceful answer",
+     "refinement": "Give each guardian a path he can see by day, and let made things count on it: a log wall Old Tusk stuns on, braziers on Greymane's flank. The builder's answer, built beforehand.",
+     "cost": "M",
+     "lives": [
+      "builder",
+      "fighter",
+      "wanderer"
+     ]
+    },
+    {
+     "what": "A trader moves in when he builds a closed room with a bed and sets in it the thing a boss left.",
+     "why_it_works": "A boss's leaving becomes a neighbour, so fighting fills the home with people.",
+     "in_our_plan": "has",
+     "where_in_plan": "Fighter 2: Old Tusk in the yard; Lantern House lean-tos",
+     "refinement": "",
+     "cost": "none",
+     "lives": [
+      "fighter",
+      "neighbour",
+      "builder"
+     ]
+    }
+   ],
+   "do_not_take": "Skills raised by sheer repeats (players stand hitting walls to level); the plan's 'a repeat teaches less' is better. Belts, drills and robot arms that play the late game for him. A world too wide to fill by hand."
+  },
+  {
+   "name": "Graveyard Keeper",
+   "made_by": "Lazy Bear Games, a small Russian studio, published by tinyBuild; out in 2018, reviews mixed (checked). Team size not checked.",
+   "why_loved": "A dark joke of a craft game in which every job feeds another: the graveyard feeds the church, the church the workshop, the workshop the garden.",
+   "mechanisms": [
+    {
+     "what": "Three colours of points, each earned by one kind of work (hand-craft, growing, study), are spent on one tree whose later steps need all three.",
+     "why_it_works": "It pushes him into every trade; the scarce colour then becomes a wall, the game's best-known grind.",
+     "in_our_plan": "contradicts",
+     "where_in_plan": "Builder 3's plank floor; Neighbour 2 gives the saw",
+     "refinement": "Run the walk-alone check before anything else. One slip already: Builder 3's deed is a plank floor, but planks seem to need the saw, which is Neighbour 2's gift. Give planks a home-made twin (boards split with wedges).",
+     "cost": "S",
+     "lives": [
+      "builder",
+      "neighbour"
+     ]
+    },
+    {
+     "what": "Each important person is at his place on one day of a six-day week. Miss him and the errand waits a week; errands chain through several people.",
+     "why_it_works": "It makes a small cast feel busy, and it is why players sleep through days.",
+     "in_our_plan": "partly",
+     "where_in_plan": "Rule 'Twins differ': a friend's works on the friend's hours",
+     "refinement": "Tie a person or an answer to an hour of the day at most, never a day. Sitting at any fire runs time to that hour on one card, so a wait is one press.",
+     "cost": "S",
+     "lives": [
+      "neighbour",
+      "wanderer",
+      "grower"
+     ]
+    },
+    {
+     "what": "Most made things need a chain of half-made parts from several benches; Kotaku's review said it adds too many steps to each task.",
+     "why_it_works": "Depth by chains is cheap to add and reads as busywork, not as making.",
+     "in_our_plan": "partly",
+     "where_in_plan": "Regions table: 'What it sends home'",
+     "refinement": "Hold the table to the critics' own fix: one building material a region with three uses, plus one seed and one animal. Lowmarsh now sends four materials, the Old Road and the Deep two each.",
+     "cost": "S",
+     "lives": [
+      "builder",
+      "grower"
+     ]
+    }
+   ],
+   "do_not_take": "An energy bar that ends the day's work; quests with no clear next step; waiting on a weekday. Reviews faulted its grind, thin guidance and pacing. Its humour is carried by long written talk, which this game may not use."
+  }
+ ],
+ "top_lessons": [
+  "Most games here join their halves with a lock (a clock, a follower count, a boss key). This plan forbids locks, so it needs lures: a homecoming moment, rest that runs out, one token carried.",
+  "A faint that costs only time must give something, or nothing seems to have happened. Hades pays each death with a remark; here, a card of the tell and one keyed line would do.",
+  "Home must wait. Cult of the Lamb's ticking base turned home into chores. Write that nothing at home goes backwards while he is away, and cap the yard's morning round.",
+  "Floors stay fresh when each asks a different act, not a different look. Four of the first six floors ask him to stand in the safe spot; and say what a re-hung bell pays, once.",
+  "Chains across trades become walls (Graveyard Keeper). Run the walk-alone check first: the Builder's plank floor seems to need the Neighbour's saw, and a Wanderer's hunger the Grower's road meals."
+ ],
+ "facts_unverified": [
+  "How the checking was done: ten web searches, read as the search tool's summaries of the pages; no page was opened in full. 'Checked' above means that and no more.",
+  "Valheim, from my own knowledge of the game and not checked: the particular boss items (antler, swamp key, wishbone), trophy powers, comfort lengthening Rested, three food slots and no starving, 5% skill loss and a grave on death, metals refused by portals and the later setting that allows them, and that the ore haul divided players.",
+  "Hades, not checked: the team of about twenty; early access running December 2018 to September 2020; keepsakes, the Pact, and the house builder's two lists as described; that the Mirror sells lasting strength. Checked: early access chosen first, the aim that every run counts, and God Mode's 20%, 2% and 80%.",
+  "Cult of the Lamb, not checked: team size at launch (sources gave 'small core team' and 'nine at one point'); doors that open at follower counts; loot lost on death; a follower sent out as a helper; followers ageing; that upkeep-as-chores and thin combat are the common complaints (from reviews and player talk I did not trace to a named source).",
+  "Dave the Diver, not checked: the size of the game's own team (about 25 is often quoted; the studio is about 60 now); star ratings by how a fish is caught; keeping one item when air runs out; the complaint about too many small games bolted on.",
+  "Moonlighter, not checked: team size; four dungeons of three floors and a boss; the two leaving charms; four buyer faces and the notebook; five safe bag slots on death; that reviewers called the loop repetitive (one unattributed fragment only).",
+  "Core Keeper, not checked: team size; the three relics, the statues and the wall; any-two-ingredient cooking and golden plants; traders moving in for a boss's item; the worm's ring tunnel; players hitting walls to raise skills.",
+  "Graveyard Keeper, not checked: team size; the three colours of points and study points as the wall; people present one day of a six-day week; the energy bar. Checked: Lazy Bear and tinyBuild, mixed reviews, complaints of grind, guidance and pacing, and Kotaku's point about extra steps (paraphrased, not quoted).",
+  "About the plan, not checked: docs/chapter-one.md is not in this branch, so what 'morning rest' gives and how hunger is built are taken from the digests (design-home.md, digest-story.md). The Builder-3 and saw reading is from the plan page's rank tables alone; a home-made source of planks may exist in chapter one.",
+  "Memory: no notes were found for this session, so nothing in this report comes from memory.",
+  "Sources the checked facts came from: [GamingBolt on Valheim's team of five](https://gamingbolt.com/valheim-was-made-by-a-team-of-just-5-people-developer-is-in-the-process-of-expanding), [GamesBeat on Valheim 1.0](https://gamesbeat.com/valheim-finally-hits-1-0-after-five-years-in-early-access-interview/), [Automaton on Valheim's eight](https://automaton-media.com/en/interviews/valheim-developers-continue-to-work-with-only-8-team-members-we-ask-them-why-they-stick-to-small-scale-development-amid-growing-competition/), [Inverse on Hades God Mode](https://inverse.com/gaming/hades-god-mode-interview), [GeekDad interview with Greg Kasavin](https://geekdad.com/2019/10/narrative-and-early-access-supergiants-greg-kasavin-discusses-hades-development/), [Game Developer on Hades' narrative rewards](https://gamedeveloper.com/design/how-supergiant-weaves-narrative-rewards-into-i-hades-i-cycle-of-perpetual-death), [PC Gamer, the making of Cult of the Lamb](https://pcgamer.com/games/action/the-making-of-cult-of-the-lamb-a-lot-of-the-design-was-trying-to-encourage-the-player-to-be-evil), [Unity on Cult of the Lamb](https://unity.com/en/blog/games/recipe-behind-smash-hit-cult-of-the-lamb), [Automaton interview with Mintrocket](https://automaton-media.com/en/interviews/dave-the-divers-developers-arent-indie-but-making-a-small-scale-game-under-a-corporation-came-with-its-own-set-of-challenges-we-talk-to-mintrocket/), [Software Engineering Daily on Dave the Diver](https://softwareengineeringdaily.com/2024/04/09/developing-dave-the-diver-with-jaeho-hwang-and-minsuk-cha), [MCV, When We Made Moonlighter](https://mcvuk.com/development-news/when-we-made-moonlighter/), [Game Developer on Moonlighter](https://gamedeveloper.com/design/launching-a-successful-indie-game-in-2018-the-i-moonlighter-i-story), [Gematsu on Core Keeper's 1.0 date](https://gematsu.com/2024/05/core-keeper-launches-august-27), [Kotaku's Graveyard Keeper review](https://kotaku.com/1828418147), [Game-Wisdom on Graveyard Keeper](https://game-wisdom.com/analysis/graveyard-keeper)."
+ ]
+}

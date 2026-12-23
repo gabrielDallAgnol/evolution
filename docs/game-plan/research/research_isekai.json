@@ -1,0 +1,260 @@
+{
+ "items": [
+  {
+   "name": "Death, then waking elsewhere",
+   "what": "The hero dies in the old world, often suddenly and for someone else, and opens his eyes somewhere impossible. That hard cut is the genre's signature.",
+   "seen_in": "Mushoku Tensei (a truck, saving teenagers); KonoSuba; Slime (stabbed, wakes in a cave); Farming Life.",
+   "in_our_plan": "has",
+   "where_in_plan": "Season 1: the rain card, the cave",
+   "how_here": "Horn, the yellow coat, white; then close on his face as the eyelids open, and the baked get-up move. Never show the car. He keeps the hoodie and trainers all season: the mark of elsewhere.",
+   "cost": "S",
+   "adds": 3
+  },
+  {
+   "name": "The other-world reveal",
+   "what": "A first wide look that proves it: a strange sky, a creature that cannot exist. He stops, the camera pulls back, the title lands.",
+   "seen_in": "Re:Zero (lizard-folk and a dragon-drawn cart in the street); KonoSuba (the town of Axel); Slime (the dragon Veldora).",
+   "in_our_plan": "partly",
+   "where_in_plan": "Home woods; owner's question 1 (far shapes)",
+   "how_here": "Out behind the falls, hold one placed wide shot: pool, woods, mountains, the chimney, and the painted Spire if question 1 is yes. A slime bounces past, a drawn '!?' pops over him, then the title card.",
+   "cost": "S",
+   "adds": 3
+  },
+  {
+   "name": "First words and inner voice",
+   "what": "Isekai is told from inside the hero's head: a first baffled line on waking, then a running commentary on everything strange.",
+   "seen_in": "So I'm a Spider (almost all monologue); KonoSuba (Kazuma's dry asides); Slime (Rimuru and the Great Sage).",
+   "in_our_plan": "partly",
+   "where_in_plan": "Rule: nothing has to be read",
+   "how_here": "One spoken line in the cave, two or three words. After that his thoughts are drawn signs over his head ('!?', '...', a sweat drop, a sparkle), as new kinds of impact word. Ember's face says the rest.",
+   "cost": "S",
+   "adds": 3
+  },
+  {
+   "name": "The odd gift from home",
+   "what": "One absurd, domestic thing crosses over with him and becomes his whole edge: a shop, a tool, a phone. Never a sword.",
+   "seen_in": "Campfire Cooking (a skill that buys groceries from home); Farming Life (the Almighty Farming Tool); Bookworm (only her memories).",
+   "in_our_plan": "has",
+   "where_in_plan": "What every life shares: the reader",
+   "how_here": "Give it a first-use moment in the cave: it lights his face, the yellow book opens, a chime. That chime then announces every gift. To everyone else it is a glowing slate they cannot read.",
+   "cost": "S",
+   "adds": 3
+  },
+  {
+   "name": "Home knowledge as power",
+   "what": "Ordinary know-how from the old life is a marvel here. He makes one humble thing, and it spreads until the whole village has it.",
+   "seen_in": "Ascendance of a Bookworm (paper, hairpins, shampoo); Dr. Stone (ramen, cola, glass); Farming Life (crops and tools).",
+   "in_our_plan": "partly",
+   "where_in_plan": "What a book is now; raising 4's kite",
+   "how_here": "Each of her books holds one thing this world has never seen: a kite, a swing, pancakes, a paper boat. Once he makes it near people, it turns up in Lowmarsh later, made by them.",
+   "cost": "M",
+   "adds": 3
+  },
+  {
+   "name": "The voice that names skills",
+   "what": "An impersonal voice or window announces each skill the moment it is earned, always in the same form, so every gain is an event.",
+   "seen_in": "Slime (the Voice of the World); So I'm a Spider (skill and title notices); BOFURI (skill pop-ups).",
+   "in_our_plan": "has",
+   "where_in_plan": "Rule: a power is a moment",
+   "how_here": "Keep one signature for every unlock: the picture stops, the reader's chime, the name lettered from the same corner. The reader is the voice. Never a number beside the name.",
+   "cost": "S",
+   "adds": 3
+  },
+  {
+   "name": "Titles for odd deeds",
+   "what": "Doing something strange once earns a named title nobody said existed. The world notices foolishness as well as skill.",
+   "seen_in": "BOFURI (Maple gains skills by eating monsters); So I'm a Spider (titles such as Foul Feeder, Kin Eater).",
+   "in_our_plan": "partly",
+   "where_in_plan": "Five ranks a life; six techniques",
+   "how_here": "Some twenty hidden titles, each for one odd first: slept in the rain, fed a slime, fainted from hunger, carried a log through the falls. Lettered once, kept as stamps on a reader page. They change no number.",
+   "cost": "M",
+   "adds": 2
+  },
+  {
+   "name": "Ranks, a card, a board",
+   "what": "A guild gives the newcomer a rank card and a board of requests. Someone reads the card and reacts; a new rank is public.",
+   "seen_in": "KonoSuba (the adventurer's card); Campfire Cooking and By the Grace of the Gods (adventurers' and merchants' guilds).",
+   "in_our_plan": "partly",
+   "where_in_plan": "Five ranks, the bead cord; want-cards",
+   "how_here": "No guild hall. The bead cord is the card: whoever greets him glances at it and their portrait reacts. The day's want-cards hang on a post in Lowmarsh's square, a request board in pictures.",
+   "cost": "S",
+   "adds": 2
+  },
+  {
+   "name": "The first village marvels",
+   "what": "He walks into his first settlement. People stare at his clothes and his gadget, one helps him, and what he makes astonishes them.",
+   "seen_in": "KonoSuba (Axel); Slime (the goblin village); Dr. Stone (Ishigami Village); Ascendance of a Bookworm (the merchant Benno).",
+   "in_our_plan": "partly",
+   "where_in_plan": "Tolly at the gate; Lowmarsh's people",
+   "how_here": "One marvel reaction shared by the whole cast: a second drawn portrait with wide eyes, and a sparkle lettering kind. It fires once each for the reader, his trainers, a dish, a thing from her books.",
+   "cost": "M",
+   "adds": 3
+  },
+  {
+   "name": "Food as wonder",
+   "what": "A plain dish from home is eaten by someone who has never tasted it. The show stops for the first bite: a pause, then delight.",
+   "seen_in": "Campfire Cooking (Fel the Fenrir, won by ginger pork); Restaurant to Another World (a Saturday door to a diner).",
+   "in_our_plan": "partly",
+   "where_in_plan": "The Grower's dishes; Old Tusk's pumpkin pie",
+   "how_here": "First time anyone eats a new dish (him, Ember, Tolly, Old Tusk): a placed close shot, eyelids shut, a beat, a 'delight' lettering kind, the dish's card. Once per eater and dish. Old Tusk's pie is this scene: keep it.",
+   "cost": "S",
+   "adds": 3
+  },
+  {
+   "name": "The small companion",
+   "what": "A small creature rides along from episode one and reacts to everything, so the quiet hero never has to say what he feels.",
+   "seen_in": "Campfire Cooking (Sui the slime); Natsume's Book of Friends (Nyanko-sensei); BOFURI (Syrup the turtle).",
+   "in_our_plan": "partly",
+   "where_in_plan": "Ember at his shoulder; cut list: moods",
+   "how_here": "Ember exists; give it the reaction job. Four drawn faces (glad, afraid, proud, hungry), and it reacts a beat before he does: it sees the slime first. Keep these four though spirit moods are cut.",
+   "cost": "S",
+   "adds": 3
+  },
+  {
+   "name": "Taming and naming",
+   "what": "A wild thing is befriended, then named. The name is the bond: the creature visibly changes, and the naming costs the hero something.",
+   "seen_in": "Slime (named goblins evolve; Rimuru is out three days); By the Grace of the Gods (slimes change by diet); Natsume.",
+   "in_our_plan": "partly",
+   "where_in_plan": "Grower rank 4; the gentle way",
+   "how_here": "On first trust, pick one of three drawn name tags: the name is lettered over it, it gains a mark of colour, he sleeps till morning. A kept slime also changes kind by diet: embers, a lantern slime; reeds, a mop slime.",
+   "cost": "M",
+   "adds": 3
+  },
+  {
+   "name": "A base becomes a village",
+   "what": "A shelter for one grows as each newcomer stays. The show keeps returning to the same wide view so the growth is seen.",
+   "seen_in": "Farming Life (Great Tree Village); Slime (the town of Tempest); Dr. Stone (the Kingdom of Science).",
+   "in_our_plan": "has",
+   "where_in_plan": "Two places that grow where seen",
+   "how_here": "Add only the repeated view: one fixed camera on the house, taken at each stage and kept in the reader as a row of pictures. The same for Lowmarsh after each raising.",
+   "cost": "S",
+   "adds": 2
+  },
+  {
+   "name": "Another who came across",
+   "what": "Someone else arrived the same way and made a different peace with it. The two know each other by a sign from home.",
+   "seen_in": "Mushoku Tensei (Nanahoshi); Slime (Shizu); Shield Hero (three other summoned heroes); Log Horizon (every player).",
+   "in_our_plan": "has",
+   "where_in_plan": "The people: Wren; owner's question 5",
+   "how_here": "Give Wren the recognition beat, wordless: she stares at the reader, then draws a street lamp in the dirt. Floor 10's street lamp then belongs to both of them.",
+   "cost": "S",
+   "adds": 2
+  },
+  {
+   "name": "The bath episode",
+   "what": "The hero misses hot water more than anything, builds a bath with his own hands, and the first soak is a whole scene.",
+   "seen_in": "Slime (Tempest's hot-spring baths); Farming Life (the village bath); Laid-Back Camp (hot springs between camps).",
+   "in_our_plan": "partly",
+   "where_in_plan": "Farmstead bath; High Pass spring (cut)",
+   "how_here": "Bring a barrel bath forward to the Cottage: hot stones dropped in water, the plan's own twin for steam. One shot to the shoulders, a drawn sigh, Rill bobbing. Washing swaps his dirty paint for clean.",
+   "cost": "M",
+   "adds": 2
+  },
+  {
+   "name": "The festival episode",
+   "what": "The village gathers at night: lanterns, food, fireworks, and one quiet talk with one person away from the crowd.",
+   "seen_in": "Frieren (a town's Liberation Festival for the hero's party); Slime (Tempest's founding festival); Farming Life.",
+   "in_our_plan": "partly",
+   "where_in_plan": "Lowmarsh: a festival with each raising",
+   "how_here": "With no music and few people: he lights the lanterns one by one (glow, not new lights), far lantern silhouettes, fireworks as drawn lettering over the lake, bells and clapping made in code, one two-line porch talk.",
+   "cost": "M",
+   "adds": 2
+  },
+  {
+   "name": "The camping episode",
+   "what": "A night out shown step by step with love: the ring, the fire, the pot; then a view and a hot meal in silence.",
+   "seen_in": "Laid-Back Camp (curry noodles facing Mount Fuji); Campfire Cooking; Frieren's roadside fires.",
+   "in_our_plan": "has",
+   "where_in_plan": "The Wanderer: Make camp; the Old Road",
+   "how_here": "Make camp four hand-made steps, then give the camera a placed view with the meal and let it hold. That quiet minute is the reward; her book landing by the fire is its best ending.",
+   "cost": "S",
+   "adds": 2
+  },
+  {
+   "name": "A training stretch",
+   "what": "A teacher sets one hard thing. Time passes in a montage of the same act in changing light; then it works.",
+   "seen_in": "Mushoku Tensei (Roxy teaches Rudeus magic); Frieren (Fern's years of practice); Dr. Stone (failed batches before success).",
+   "in_our_plan": "partly",
+   "where_in_plan": "The training post; Sedge; Old Yew",
+   "how_here": "At the training post, three presses across three placed shots in morning, noon and dusk light; then the picture stops and names the technique. It reads as weeks and takes a minute. Nothing repeats.",
+   "cost": "S",
+   "adds": 2
+  },
+  {
+   "name": "Wants quiet; the world calls",
+   "what": "He only wants his garden. Callers of growing importance keep turning up at his gate, and he answers them with a meal.",
+   "seen_in": "Farming Life (ever grander visitors to a forest farm); Campfire Cooking (he avoids the kingdom that summoned him).",
+   "in_our_plan": "has",
+   "where_in_plan": "Rule: no life is required; the far bell",
+   "how_here": "Stage every call at his own gate, one caller a season: Tolly, Pim, Sedge, Wren. Sitting them down to eat is always an answer, and the invitation stays pinned as a want-card, never a deadline.",
+   "cost": "S",
+   "adds": 3
+  },
+  {
+   "name": "Homesickness",
+   "what": "Quiet moments when the old life aches: a taste, rain, a child's drawing. The best isekai are about what was left behind.",
+   "seen_in": "Mushoku Tensei (regret for a wasted life); Ascendance of a Bookworm (her first mother); Re:Zero (Subaru's parents); Frieren.",
+   "in_our_plan": "has",
+   "where_in_plan": "The story in seasons; the last bell",
+   "how_here": "Put it in play as well as story: rare small acts nobody asks for. In rain he holds out a hand; at the dusk toll he stops and looks toward it. Two acts, made as his stretch and look-far are.",
+   "cost": "M",
+   "adds": 3
+  },
+  {
+   "name": "A faint is a return",
+   "what": "Defeat sends the hero back to a safe point, knowing what beat him. A loss is the start of the next try.",
+   "seen_in": "Re:Zero (Return by Death: back to a checkpoint, memories kept); KonoSuba (Kazuma's deaths played for laughs).",
+   "in_our_plan": "partly",
+   "where_in_plan": "Rule: he faints; the gentle way",
+   "how_here": "After a faint he wakes to Ember's worried face, and the reader holds one picture: the frame of the blow that felled him, kept by the game. The first faint of each kind gets a comic card.",
+   "cost": "S",
+   "adds": 2
+  },
+  {
+   "name": "Episodes, titles, next time",
+   "what": "Each sitting is an episode: a cold open, a title card, a named episode, an end card, and a glimpse of next time.",
+   "seen_in": "Every TV anime. Frieren's manga dates chapters in years since the hero Himmel's death.",
+   "in_our_plan": "partly",
+   "where_in_plan": "Goals and morning cards; season end cards",
+   "how_here": "The morning card becomes an episode card: 'Day 12' lettered, with a picture of yesterday's biggest first. At sleep, an end card of the day's best view, and the next goal faded in as 'next time'.",
+   "cost": "M",
+   "adds": 3
+  }
+ ],
+ "leave_out": [
+  "The overpowered cheat hero (Slime's later arcs, most power fantasies): it breaks 'wider, never stronger'. Let the might live in friends, as Fel's does: Old Tusk and the guardians.",
+  "Status windows and stat sheets (Spider, Shield Hero, BOFURI's point spending): screens of numbers that must be read. The bead cord and one page of stamps do the job.",
+  "The harem and bath-scene fan service (Farming Life's many wives): it sours the father-and-daughter story. Keep the bath as comfort only.",
+  "Cruelty as drama: Shield Hero's slavery and betrayal, Re:Zero's gruesome deaths. Not warm, and nothing here needs them. Keep only the waking wiser.",
+  "A god in a white room explaining the rules (KonoSuba, Farming Life): it needs talk and reading. The creation screen's 'Wake up' and the silent reader do it better.",
+  "The demon lord, kingdoms and war (Shield Hero's waves, Slime's politics): it needs armies, many bodies and long talk. The bell and one choice are stakes enough.",
+  "Grinding as plot (So I'm a Spider's climb through levels and skills): it breaks 'nothing repeated'. A first time is worth most; keep that in every system.",
+  "Opening and ending songs, voice acting, long narration and long comic titles: they need a composer, actors or reading. Use a silent title card, synthesised bells and drawn lettering."
+ ],
+ "the_feeling_in_one_paragraph": "The player must feel he fell out of his own life into a kinder one, and that this world keeps noticing him. In one evening: a death he half understands, a waking, a small friend who reacts to everything, one thing from home that works here and nowhere else, a first meal that tastes like a miracle, a named moment each time he grows, and a roof he raised himself as night comes. Then an end card, and a wish to see the next episode, which he will write.",
+ "first_ten_minutes": [
+  "Cold open, no words: black, a car horn, the rain card (a yellow raincoat, red boots), white. Then the creation screen as the in-between; its one button says Wake up.",
+  "Black; dripping water. Close on his face: the eyelids open. He gets up from the cave floor, dirty, in his hoodie. A drawn '...?' over his head.",
+  "The reader glows in his pocket: one book on it, The Little Yellow Coat. Deeper in, he breathes Ember awake. The picture stops and the first name is lettered.",
+  "Ember leads through the chambers to the roar of water. He steps out behind the falls into late-afternoon light: one held wide shot. The title card.",
+  "A slime bounces up, curious. '!?' Ember hides behind his head. The slime follows him: proof, without a word, that this is not his world.",
+  "GRRRMBLE: his stomach, in drawn lettering. Berries from the bush, a drink at the pool, and the first-bite beat. Through the trees, a smoke-blackened chimney.",
+  "The ruin: no roof, a cold hearth. The reader chimes and shows one picture plan. Ember lights the first fire: his first act of making a home.",
+  "Dusk. Gloom waits at the firelight's edge. He sits; Ember dozes on his shoulder. End card: his fire in the woods. Next time: a stool half built, a boar's shadow."
+ ],
+ "facts_unverified": [
+  "Campfire Cooking: search confirmed Fel the Fenrir, the ginger pork and the forced familiar contract. The skill's name (Online Supermarket) was not confirmed, so I describe it only as buying groceries from home. Sui the slime, the guild registrations and his avoiding the kingdom that summoned him are from memory.",
+  "BOFURI: search confirmed only that Maple gains skills by eating monsters. Which skill came from which deed (the hydra, the rabbit) was not confirmed and is not relied on. Skill pop-ups, point spending and Syrup the turtle are from memory.",
+  "So I'm a Spider: search confirmed the titles Foul Feeder, Kin Eater and Assassin, and that a title brings skills. The wording of the system's notices, and that the show is almost all monologue, are from memory.",
+  "Slime: search confirmed the Voice of the World, the Great Sage, waking in a cave, and that naming evolves monsters and left Rimuru out for three days. The stabbing, Veldora in the cave, Shizu, Tempest's hot-spring baths and founding festival are from memory.",
+  "Frieren: search confirmed chapters dated in years since Himmel's death and a town's Liberation Festival. That the festival honours the hero's party, and Fern's years of practice, are from memory. The flower-field spell was not confirmed and is not used.",
+  "By the Grace of the Gods: search confirmed cleaner slimes, the laundry business and one slime that became a medicine slime by drinking antidote. 'Slimes change by diet' as a general rule rests on that one example plus memory; the guilds are from memory.",
+  "Farming Life: search confirmed the Almighty Farming Tool, Kuro, Yuki, Zabuton and Great Tree Village. The many wives, the village bath, a village festival and the ever grander visitors are from memory.",
+  "Restaurant to Another World: the Saturday door was confirmed. That customers are known by their favourite dish was not confirmed and is not used. Log Horizon's rule about tasteless food was not confirmed and is not used.",
+  "Not searched at all, from memory: Mushoku Tensei (the truck, Roxy, Nanahoshi, the regret); KonoSuba (the adventurer's card, Axel, comic deaths, the goddess's room); Re:Zero (Return by Death, the first street scene, the parents episode); Ascendance of a Bookworm (paper, hairpins, shampoo, Benno, her first mother); Dr. Stone (ramen, cola, glass, Ishigami Village); Laid-Back Camp (curry noodles facing Mount Fuji, hot springs); Natsume (Nyanko-sensei, names given back); Shield Hero (three other heroes, slavery, waves).",
+  "About the game: docs/chapter-one.md is not in this branch, so when Ember is woken and what the first day builds rest on one line each in docs/game-plan.md and on docs/episodes-one-and-two.md. Whether ten minutes really reaches dusk depends on starting the first day in late afternoon, which I propose and did not test.",
+  "About the game: AGENTS.md still lists the cliff and its view of the valley and village as built; docs/game-plan/digest-story.md says they were removed on 19 December. I assumed removed, so the reveal shot uses only pool, woods, mountains and chimney unless the owner says yes to question 1.",
+  "About the game: I did not check whether animals and spirits can show the closed-eyes 'first bite' face (the hero's eyelids exist; the creature lab lists expressions). Costs are my estimates from digest-production.md; nothing was run or built. No memory notes existed, so nothing here comes from memory.",
+  "Pages the checks came from: https://en.wikipedia.org/wiki/Farming_Life_in_Another_World ; https://en.wikipedia.org/wiki/List_of_That_Time_I_Got_Reincarnated_as_a_Slime_characters ; https://looper.com/1122872/untangling-the-naming-of-monsters-in-that-time-i-got-reincarnated-as-a-slime ; https://www.animefeminist.com/campfire-cooking-in-another-world-with-my-absurd-skill-episode-1 ; https://kumodesu.fandom.com/wiki/Taboo ; https://www.wikiwand.com/en/articles/List_of_Frieren_chapters ; https://www.tvtropes.org/pmwiki/pmwiki.php/Literature/RestaurantToAnotherWorld ; https://www.tvtropes.org/pmwiki/pmwiki.php/Characters/BofuriIDontWantToGetHurtSoIllMaxOutMyDefense ; the Wikipedia pages for By the Grace of the Gods and Campfire Cooking in Another World with My Absurd Skill."
+ ]
+}

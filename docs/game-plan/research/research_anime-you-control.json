@@ -1,0 +1,259 @@
+{
+ "the_feeling_in_one_paragraph": "That tonight was an episode of a show about him. It opened where he left off, something happened that he chose, the picture stopped once to name it, a quiet scene came by a fire, and it ended on a picture he kept and a tomorrow he picked. The world noticed him: marks over heads, wonder at small things from his old life, a book from someone who misses him. Nothing played that his own press did not start: he was never the audience for more than two seconds.",
+ "first_ten_minutes": [
+  "Cold open, no title. Rain in the dark; the yellow-coat card; a light grows. One unprompted press and he steps out. White. The game's first act is his.",
+  "The white becomes the creation screen: the body he wakes in. Wake up: his eyelids open close to the camera, the reader glows beside him, his stomach goes GRRRMBLE.",
+  "He picks up the reader and steers out through the falls. At the cliff's edge the camera lifts over the valley; the title is drawn across it. Four seconds.",
+  "Three things in sight, no menu: a berry bush with a curious slime (a ? over it), the ruined house, the stream going down. His first walk chooses the scene.",
+  "Each gives one first: berries and the slime's happy note, a place card at the house, a far view downstream. Evening comes by minute five: the first day starts late.",
+  "Dusk: the first eyecatch, two seconds. Then cold and dark. A thought bubble shows fire; a faint glow shows from the cave, where a grey ember lies.",
+  "He holds the button to breathe on it. The picture stops: EMBER, in drawn lettering, his eyes large for a beat. The episode's one moment, made by his own breath.",
+  "By the fire the reader lights: a child's cover, The Little Yellow Coat; a flash of rain. He lies down. End card, 'Episode 1', then three pictures: he taps tomorrow."
+ ],
+ "items": [
+  {
+   "name": "One sitting, one episode",
+   "what": "The session is shaped like a TV episode: opening, first half, midpoint break, second half, ending, preview. The frame wraps free play; it never replaces it.",
+   "seen_in": "Asura's Wrath (episodes with credits, 'to be continued', recap); Alan Wake (six episodes); Persona 5 (one day at a time).",
+   "in_our_plan": "partly",
+   "where_in_plan": "Day and night; morning cards; the far bell; season end cards",
+   "how_here": "One game day is one episode: daytime.ts already makes a day about 21 minutes, six dark. Wake and morning card open it, the dusk toll is its midpoint, bed ends it. Sleeping at dusk gives a ten-minute episode.",
+   "cost": "M",
+   "adds": 3
+  },
+  {
+   "name": "Recap, then a cold open",
+   "what": "Returning, he sees two or three pictures of what he last did, then play starts before any title. The title comes later, earned.",
+   "seen_in": "Alan Wake ('Previously on'); Dragon Quest XI (recap on loading a save); Asura's Wrath (recap opens episodes).",
+   "in_our_plan": "missing",
+   "where_in_plan": "Nowhere; the rain card opens season one only",
+   "how_here": "Under the loading bar, three picture cards of last session's first-times, from a kept log. He wakes to the morning card and the thread he picked. Any press skips. If the tab was closed mid-episode, the recap stands in for the missed end card.",
+   "cost": "M",
+   "adds": 2
+  },
+  {
+   "name": "Title drawn over the world",
+   "what": "After the cold open, the game's title is lettered across a live view the player has just walked into, not on a menu.",
+   "seen_in": "The Legend of Zelda: Breath of the Wild (title at the cliff's edge); the title after a TV cold open.",
+   "in_our_plan": "partly",
+   "where_in_plan": "Season 1's rain card; the title after the ending",
+   "how_here": "He steers out of the cave through the falls; at the cliff's edge the placed camera lifts over the valley and THE SPIRE is drawn in the impact-word lettering. Four seconds, once. Later episodes show only a small episode number.",
+   "cost": "S",
+   "adds": 2
+  },
+  {
+   "name": "Episode titled by his deed",
+   "what": "Each episode gets a number and a short lettered title named for the biggest thing the player did in it, stamped on the end card.",
+   "seen_in": "Asura's Wrath and Alan Wake name every episode; Wildermyth builds its comic chapters from the party's own deeds.",
+   "in_our_plan": "partly",
+   "where_in_plan": "Season names; place title cards; thirty rank deeds",
+   "how_here": "A table of about sixty first-times (thirty rank deeds, techniques, meetings, guardians, places) each with a hand-written title: 'Old Tusk Eats Pie'. The session's rarest one wins. Fallbacks by place and hour: 'A Quiet Day at Home'. Never shown before it is earned.",
+   "cost": "M",
+   "adds": 3
+  },
+  {
+   "name": "Eyecatch at the dusk bell",
+   "what": "A two-second card with a short chime that cuts the episode in half, as the bumper round a commercial break does on TV.",
+   "seen_in": "TV anime bumpers; Asura's Wrath mid-episode (unverified here).",
+   "in_our_plan": "partly",
+   "where_in_plan": "The far bell at dusk; title cards behind loads",
+   "how_here": "The toll holds the picture one second, then a card: him as he stands now, posterised from the live frame, episode number, a two-note chime from foley.ts. It saves the game and is the honest place to stop. The same card hides place loads.",
+   "cost": "S",
+   "adds": 2
+  },
+  {
+   "name": "End card with a kept picture",
+   "what": "The episode ends on one still picture and its title, sometimes 'to be continued'. The picture is kept in an album.",
+   "seen_in": "Anime end cards; Final Fantasy XV (Prompto's photos reviewed at camp, saved ones in the credits); Asura's Wrath.",
+   "in_our_plan": "partly",
+   "where_in_plan": "Season end cards; the book he sends her",
+   "how_here": "The game quietly takes three stills at the session's first-times, from placed cameras. At bed he keeps one; it gets the title stamp. A faint ends on 'to be continued' instead. The album later fills the book he sends back.",
+   "cost": "M",
+   "adds": 2
+  },
+  {
+   "name": "Next time: he picks the thread",
+   "what": "After the end card, a preview of what could come next. Here it is two or three pictures and the player taps tomorrow's.",
+   "seen_in": "Anime next-episode previews; Life is Strange (end-of-episode summary of the player's choices); Persona 5 (choosing how to spend each day).",
+   "in_our_plan": "partly",
+   "where_in_plan": "Goals and morning cards: the next goal fades in",
+   "how_here": "Three picture cards at bed: the next deed in today's life, one from an untouched life, one story thread (a mote, Wren, a book coming). The tapped one opens the next session; the others stay open. None is a must.",
+   "cost": "M",
+   "adds": 3
+  },
+  {
+   "name": "A stinger after the card",
+   "what": "A five-second scene after the ending that shows something the hero has not seen, so the viewer knows more than he does.",
+   "seen_in": "Post-credits scenes in TV anime and film; Asura's Wrath's illustrated interludes between episodes.",
+   "in_our_plan": "partly",
+   "where_in_plan": "Season beats: the yellow mote, Wren at night",
+   "how_here": "The plan's story beats become stingers, picked by where he lives: a builder sees the mote land on his roof, a wanderer sees Wren pass his cold camp. A placed camera, no words, at most one per episode, each once.",
+   "cost": "S",
+   "adds": 2
+  },
+  {
+   "name": "An ending without a song",
+   "what": "A short closing sequence under the 'credits': the hero walking in profile while small pictures of the episode pass. No music is needed.",
+   "seen_in": "TV anime endings built on a walk cycle and stills; Asura's Wrath (credits on every episode).",
+   "in_our_plan": "missing",
+   "where_in_plan": "'What the game still lacks': music, unknown",
+   "how_here": "Only when the episode earned a rank, fifteen seconds, skippable: his real walk filmed from his side, the episode's first-times sliding past as picture cards, over fire, crickets and one far toll. An opening sequence waits until the owner chooses how music is made.",
+   "cost": "M",
+   "adds": 1
+  },
+  {
+   "name": "A named power stops the picture",
+   "what": "When a technique or spell is first done, time holds, the camera is placed, and its name is drawn across the frame.",
+   "seen_in": "Tales (arte names, cut-ins for mystic artes); Genshin Impact (burst cut-ins); Persona 5 (All-Out Attack splash).",
+   "in_our_plan": "has",
+   "where_in_plan": "Rule 'A power is a moment'; the six techniques",
+   "how_here": "",
+   "cost": "none",
+   "adds": 3
+  },
+  {
+   "name": "His face, large, for a beat",
+   "what": "A strip across the screen showing a character's eyes or face for half a second at the decisive moment.",
+   "seen_in": "Persona 5 (face cut-ins on criticals and All-Out Attacks); Genshin Impact (burst cut-ins); Tales (mystic arte portraits).",
+   "in_our_plan": "missing",
+   "where_in_plan": "Nowhere; drawn portraits only on talk cards",
+   "how_here": "Rendered live, so it wears the look the player chose: in a held frame a second camera frames his eyes into a slanted strip with speed lines. Cheap on a phone because the main picture is frozen. A guardian's eye the same way.",
+   "cost": "M",
+   "adds": 2
+  },
+  {
+   "name": "Entrance card for a guardian",
+   "what": "When a boss or new character first appears, the frame freezes and a card gives its name, and often a line about it.",
+   "seen_in": "Genshin Impact (character introduction cards); Borderlands (boss title cards); Naruto: Ultimate Ninja Storm (staged boss entrances).",
+   "in_our_plan": "partly",
+   "where_in_plan": "Greet names a person; guardians have no card",
+   "how_here": "Each guardian's first sight: a one-second hold, its name in drawn lettering, and under it one small picture of its wish (a pie, a nest), so the gentle answer is hinted from the start. The card differs if he arrives carrying that thing.",
+   "cost": "S",
+   "adds": 2
+  },
+  {
+   "name": "Marks over heads",
+   "what": "Small drawn signs above a head that say what someone feels: !, ?, a sweat drop, sparkles, a note, an anger vein, zzz.",
+   "seen_in": "Metal Gear Solid ('!'); Pokemon trainers; Animal Crossing and Stardew Valley emotes; comedy anime everywhere.",
+   "in_our_plan": "partly",
+   "where_in_plan": "Impact words' anger and growl kinds only",
+   "how_here": "A new kind on the impact-words canvas, pinned above heads. Animals show what they will do (! before the boar's charge), people show wants, spirits show moods, and the hero answers the player: ? at a locked thing, sparkles at a find.",
+   "cost": "S",
+   "adds": 3
+  },
+  {
+   "name": "Thoughts as small pictures",
+   "what": "The hero's own thoughts shown as a bubble holding a picture, never a sentence: what he wants, misses or has noticed.",
+   "seen_in": "The Sims (pictogram thought bubbles); Machinarium (wordless animated thought bubbles); Life is Strange (Max thinks aloud at things).",
+   "in_our_plan": "missing",
+   "where_in_plan": "Nowhere in the plan",
+   "how_here": "A bubble over him with one icon from the picture cards the game already has: a berry when hungry, a plank at an unfinished frame, the thread he picked last night when he idles. It is the goal reminder, said by him.",
+   "cost": "S",
+   "adds": 2
+  },
+  {
+   "name": "Flashes of the old world",
+   "what": "A one-second remembered image from his first life cuts in when something here resembles it. The other world keeps intruding.",
+   "seen_in": "Isekai anime as a genre (the first life recalled in flashes); Life is Strange (Max's recurring vision of the storm).",
+   "in_our_plan": "partly",
+   "where_in_plan": "The rain card; her books; floor 10, The Crossing",
+   "how_here": "Six drawn cards, each shown once, set off by his own acts: the first rain he stands in, the first child's drawing, a street-lamp shape, the first bell he touches. Each adds a piece in the plan's order of reveals; none uses a word.",
+   "cost": "S",
+   "adds": 3
+  },
+  {
+   "name": "The world marvels at his things",
+   "what": "People of the other world are amazed by ordinary things he brings or makes from his old life. Small wonders, not power.",
+   "seen_in": "Slow-life isekai (Campfire Cooking in Another World, Ascendance of a Bookworm); Dragon Quest Builders 2 (residents drop hearts at builds).",
+   "in_our_plan": "partly",
+   "where_in_plan": "Her books give things to make; want-cards",
+   "how_here": "The first time a person sees a thing made from her books (a stool, a pie, a jar lantern): sparkles, a drawn OOOH, and next day a want-card asking for one. Which wonders the village gets depends on which books his life brought.",
+   "cost": "S",
+   "adds": 3
+  },
+  {
+   "name": "The gift from the old world",
+   "what": "One thing from his old world works here and sets him apart, giving knowledge, not strength; what it brings follows how he lives.",
+   "seen_in": "In Another World with My Smartphone; Campfire Cooking (online supermarket skill); Ni no Kuni (the Wizard's Companion book).",
+   "in_our_plan": "has",
+   "where_in_plan": "The reader; a book on waking after each rank",
+   "how_here": "",
+   "cost": "none",
+   "adds": 3
+  },
+  {
+   "name": "Speed lines and impact frames",
+   "what": "Drawn lines streaming from a fast move, and one or two frames of flat, high-contrast picture at the instant of a great blow.",
+   "seen_in": "Hi-Fi Rush (comic flashes, a splash-page redraw on a boss's last blow); Naruto: Ultimate Ninja Storm; Guilty Gear Xrd.",
+   "in_our_plan": "partly",
+   "where_in_plan": "Impact words: lines, burst, flash, shake, hit stop",
+   "how_here": "Add lines on the same canvas for the roll, the Running Cut and a boar's charge, and one two-tone frame through picture.ts on a 'crit' only. Both under the comfort settings the plan already lists, with flashes off as a choice.",
+   "cost": "S",
+   "adds": 2
+  },
+  {
+   "name": "The still that ends a fight",
+   "what": "The deciding blow, or kindness, ends on a held, drawn-looking frame of the hero, like a splash page.",
+   "seen_in": "Persona 5 (All-Out Attack finishing splash); Hi-Fi Rush (splash-page final blows); Naruto Storm (finishers staged like the show).",
+   "in_our_plan": "partly",
+   "where_in_plan": "The 'crit' word; each guardian's two answers",
+   "how_here": "Guardians only. His own last press triggers it: one second, a placed low camera, the frame flattened to two tones, the technique's name or, for the gentle answer, the gift he gave. That frame becomes the episode's picture. No button prompts, ever.",
+   "cost": "M",
+   "adds": 2
+  },
+  {
+   "name": "Colour says the element",
+   "what": "Each element has one colour everywhere, and when two meet, the reaction's name pops up at the spot.",
+   "seen_in": "Genshin Impact (colour-coded elements; reaction names float at the hit).",
+   "in_our_plan": "partly",
+   "where_in_plan": "Meetings named on a card; colours not stated",
+   "how_here": "After the first-time card, later meetings pop as a small two-colour word at the place (STEAM, MUD) through a new impact-word kind. Give each spirit one colour used on its mote, its spell, its shrine lamp and its bead.",
+   "cost": "S",
+   "adds": 2
+  },
+  {
+   "name": "Quiet talks, bonds that show",
+   "what": "Short optional scenes with a friend, offered by a mark at a place; friendship rises in visible steps, each leaving a sign.",
+   "seen_in": "Tales (portrait skits); Xenoblade (Heart-to-Hearts at marked spots); Persona 5 (Confidant ranks); Sakuna (talk over dinner); Rune Factory.",
+   "in_our_plan": "partly",
+   "where_in_plan": "Shared meals at fires; the Long Table; porch-rail tokens",
+   "how_here": "A note mark over a fire, porch or table when a friend has something new. He sits; a fixed two-shot; two lines, marks over heads, one picture card. The second half of an episode is where these live. A spirit at the hearth counts too.",
+   "cost": "S",
+   "adds": 2
+  },
+  {
+   "name": "One look on every card",
+   "what": "Every menu, card and transition is drawn in one hand, so even a pause screen looks like the show.",
+   "seen_in": "Persona 5 (styled menus and transitions throughout); Ni no Kuni and Dragon Quest XI (one storybook look); Hi-Fi Rush.",
+   "in_our_plan": "partly",
+   "where_in_plan": "'One recognisable look'; storybook grade; quiet HUD card",
+   "how_here": "One lettering family, one paper, one border for title, eyecatch, end, morning and name cards. Add a card sheet (a ?cards page and a run that prints every card kind on one contact sheet) so a new card is checked against the rest.",
+   "cost": "M",
+   "adds": 2
+  }
+ ],
+ "leave_out": [
+  "The overpowered hero and the status window (screens of skills and numbers): it breaks 'wider, never stronger' and 'nothing has to be read'. Growth shows as beads and things made.",
+  "Harems, fan service and romance routes (Persona's dating, much isekai): bonds here grow by work done together, and everyone shares one body and face.",
+  "Cutscenes run by button prompts (Asura's Wrath, Naruto Storm finishers): the show plays, the player only confirms. Keep held frames under two seconds, set off by his own press.",
+  "A deadline calendar (Persona 5): days that run out and events that can be missed for good break 'slow, warm and free'. Count days; never spend them.",
+  "Animated cutscenes, voices, lip-sync and a sung opening (Ni no Kuni's studio-made scenes): studio work. Placed cameras, held frames, drawn cards and sounds made in code carry it.",
+  "Cruelty isekai: betrayal and revenge plots, slavery, death loops. He faints, he does not die, and the car is never shown striking: rain, a light, white.",
+  "Playing to a beat (Hi-Fi Rush): it needs composed music the game does not have. Borrow its lettering and splash frames only.",
+  "Any card that repeats or cannot be skipped. Seen thirty times, the episode frame must stay short and show something new, or it becomes the thing repeated over and over."
+ ],
+ "facts_unverified": [
+  "Asura's Wrath: mid-episode eyecatch bumpers and narrated next-episode previews were NOT confirmed in three searches. Confirmed (from search summaries of Wikipedia, Giant Bomb and TV Tropes pages, which I did not open): credits at the start and end of each episode, 'to be continued', a recap opening the next episode, illustrated interludes with text between episodes; 18 episodes on disc and 4 more as DLC.",
+  "Life is Strange: the 'previously on' recap and a next-episode preview were not confirmed by two searches. Confirmed: each episode ends by showing the player's choices beside other players' (life-is-strange.fandom.com/wiki/Choices_and_Consequences).",
+  "Dragon Quest XI's recap on loading a save rests on one fan wiki only (tvtropes.org/pmwiki/pmwiki.php/VideoGame/DragonQuestXI).",
+  "Final Fantasy XV: confirmed that Prompto's photos are reviewed at camp or lodging and saved, and that saved ones appear in the credits (gamerguides.com/final-fantasy-xv/guide/the-basics/skills/photography; breezewiki.discard.no/finalfantasy/wiki/Photos). That the player picks one photo for the last scene is from memory.",
+  "From memory, not searched (the ten searches were used up): Alan Wake's six named episodes and 'Previously on Alan Wake'; Persona 5's All-Out Attack splash, face cut-ins, Confidant ranks and day structure; Genshin Impact's character introduction cards, burst cut-ins and floating reaction names; Tales skits and mystic arte cut-ins; Xenoblade's Heart-to-Hearts; Naruto Storm's staged boss finishers; Breath of the Wild's title at the cliff; Borderlands' boss title cards; The Sims' and Machinarium's picture thought bubbles; Max's storm vision in Life is Strange; Wildermyth's comics made from the party's deeds; Guilty Gear Xrd; Ni no Kuni's Wizard's Companion; emotes in Animal Crossing and Stardew Valley; the isekai series named.",
+  "For contrast, confirmed by search summaries: Hi-Fi Rush's onomatopoeia and splash-page redraw on a boss's final blow (news.xbox.com/en-us/2023/01/25/hi-fi-rush-preview-out-now-hands-on/; nme.com/reviews/hi-fi-rush-review-3389232); Sakuna's dinner conversations and next-day meal effects (en.wikipedia.org/wiki/Sakuna:_Of_Rice_and_Ruin; rpgfan.com/review/sakuna-of-rice-and-ruin/); Dragon Quest Builders 2 residents dropping hearts for what is built (attackofthefanboy.com/guides/dragon-quest-builders-2-what-hearts-do/; twinfinite.net/guides/dragon-quest-builders-2-gratitude-fast-get-how/).",
+  "About this project, read but not run: a game day is about 21 minutes of play, six of them dark, and a new game starts at 9:30 (/home/user/evolution/src/game/world/daytime.ts: DAY_SECONDS, NIGHT_PACE, START_HOUR). My own sums from that file, not measured in play: evening light begins about nine minutes after waking; starting the first day near 14:00 would bring dusk near minute five.",
+  "Assumed, not checked: that the reader's 'happenings' hook can be kept as a log of first-times for the recap, the titles, the end card and the album (docs/reader.md was not read); and that stills can be stored at all. The save is the browser's local storage, which is small, so kept pictures likely need another store or re-drawing from saved camera places.",
+  "That a second camera view during a held frame is cheap on a phone is reasoned from the frame budget in digest-production.md, not measured.",
+  "docs/chapter-one.md is not in this branch, so the first ten minutes proposed here may differ from what the other session is building: where and when Ember is first woken, when the reader is first opened, and what the saved opening card actually shows (I wrote 'a light grows' without seeing the picture) should be checked against it.",
+  "Nothing in this report came from memory notes: the memory index showed none for this session.",
+  "A judgement, not a fact, on order: marks over heads, the title at the cliff and the eyecatch are each S and stand alone; the recap, episode titles, end card and next-time choice all read one kept log of first-times, so that log is the thing to build first. The card sheet in the last item is the one new tool proposed."
+ ]
+}

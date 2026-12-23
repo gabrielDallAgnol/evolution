@@ -1,0 +1,413 @@
+{
+ "games": [
+  {
+   "name": "Stardew Valley",
+   "made_by": "One maker, Eric Barone (code, art, music, writing). Begun 2012 to learn C#; over four years; released 26 February 2016 with no early access. Checked by search.",
+   "why_loved": "A farm that is his own, a short day that always ends on a reason to play the next, and a small town whose people have routines and stories.",
+   "mechanisms": [
+    {
+     "what": "The Community Center: six rooms of bundles, each asking for things from several activities; each finished room mends one thing in the valley (a bridge, the mine carts, the greenhouse).",
+     "why_it_works": "One list in one place gives weeks of aim, and every finish changes the world where he can see it.",
+     "in_our_plan": "partly",
+     "where_in_plan": "Raisings; the stair's landings; step 6, the yard bell",
+     "refinement": "Give home the same shape early: hanging the yard bell takes three unlike things, from any lives, shown as pictures on its frame. The raising is then learned at home, before Lowmarsh.",
+     "cost": "S",
+     "lives": [
+      "all"
+     ]
+    },
+    {
+     "what": "Every waking shows change: crops a stage on, post in the box, new stock, a forecast. A day is about fourteen real minutes, and sleeping saves.",
+     "why_it_works": "The place to stop is also the hook: he sleeps to see what morning brings.",
+     "in_our_plan": "partly",
+     "where_in_plan": "Day and night; goals and morning cards",
+     "refinement": "State how long a day is. Promise one change he can see in the yard every morning, with no card needed, and count, beside the minute check, the mornings with nothing new.",
+     "cost": "S",
+     "lives": [
+      "all"
+     ]
+    },
+    {
+     "what": "The first week adds one system a day: seeds and an errand to meet everyone, then the rod on day two, the mine on day five, each by letter.",
+     "why_it_works": "Nothing is explained before it can be used, and no morning brings two new things.",
+     "in_our_plan": "missing",
+     "where_in_plan": "The start of season 2; each life's first rank",
+     "refinement": "After chapter one, offer the six lives' first deeds one a morning, never two new cards on one morning. Show six empty places on the belt cord from the first day.",
+     "cost": "S",
+     "lives": [
+      "all"
+     ]
+    },
+    {
+     "what": "About thirty villagers with weekly routines, loved gifts, birthdays and a scene at each friendship step, in text and portraits. Barone later wished he had fleshed them out more.",
+     "why_it_works": "Routines make a small town feel lived in; a scene at each step gives a friendship somewhere to go.",
+     "in_our_plan": "contradicts",
+     "where_in_plan": "The Neighbour: bonds 'never by gifts'; no calendar",
+     "refinement": "Keep 'never by gifts'. Give each person two posts (day and dusk) and three picture beats at bond steps, the last changing their post for good. Fewer people, each finished.",
+     "cost": "M",
+     "lives": [
+      "neighbour"
+     ]
+    },
+    {
+     "what": "The mine: 120 floors laid out by rule from a few rocks and monsters, a lift stop every five floors, a fixed reward every ten.",
+     "why_it_works": "Hours come from rules, not hand-made rooms, and no floor cleared has to be cleared again.",
+     "in_our_plan": "partly",
+     "where_in_plan": "The Spire's floors; a bell hung again",
+     "refinement": "When a bell is hung again, lay the floor out afresh by rule (pillars, puddles, braziers moved by a seed), so the second visit is read anew, not remembered.",
+     "cost": "M",
+     "lives": [
+      "fighter"
+     ]
+    }
+   ],
+   "do_not_take": "A clock and an energy bar that hurry him, crops lost when the season turns, gifts as the road to friendship, dated festivals, thirty people. One man needed over four years of long weeks."
+  },
+  {
+   "name": "Littlewood",
+   "made_by": "One maker, Sean Young. Full release on PC 4 August 2020 after a spell in early access; Switch in February 2021. Solo status and release dates checked by search; the Kickstarter year not checked.",
+   "why_loved": "The adventure is already won, so all that is left is the pleasant part: rebuilding one town exactly as he likes, with no clock and nothing to lose.",
+   "mechanisms": [
+    {
+     "what": "The day moves only when he does a deed (chop, catch, dig); walking and looking are free. When the day's deeds are spent, it is night.",
+     "why_it_works": "Nobody is hurried: a day is a budget to plan, not a race to run.",
+     "in_our_plan": "partly",
+     "where_in_plan": "Day and night; want-cards (question 6: 'that day')",
+     "refinement": "Keep the clock, but let it take nothing away: no crop wilts, no dish spoils, and a want-card stays up until answered or swapped, never for one day only.",
+     "cost": "none",
+     "lives": [
+      "all"
+     ]
+    },
+    {
+     "what": "He places every house himself, and each townsperson has wishes for theirs (near water, high ground, a certain thing inside) that raise the bond when met.",
+     "why_it_works": "Placing becomes a small puzzle about people, and the town is his own work.",
+     "in_our_plan": "missing",
+     "where_in_plan": "Friends' lean-tos; the guest bed; his Lowmarsh plot",
+     "refinement": "Each friend who comes to stay shows one picture-wish for their place at home (by the pool, in sight of the hive, under the home tree). Met, they sit there at dusk.",
+     "cost": "S",
+     "lives": [
+      "builder",
+      "neighbour"
+     ]
+    },
+    {
+     "what": "He can ask a townsperson to walk with him for the day, and work done beside them raises the bond. Under it is a meter also fed by daily talk.",
+     "why_it_works": "Company turns plain work into time with a friend; the meter is the part that wears.",
+     "in_our_plan": "has",
+     "where_in_plan": "The Neighbour: work beside; people and bonds",
+     "refinement": "Say it for bonds as for ranks: each step is a different deed (a shared meal, a morning's work, a thing carried, their story's end), never the same morning repeated.",
+     "cost": "none",
+     "lives": [
+      "neighbour"
+     ]
+    },
+    {
+     "what": "A journal page for each hobby shows every fish, insect, crop and dish as a blank until he has found it.",
+     "why_it_works": "Blanks say what is left without a word, and filling a page is its own aim.",
+     "in_our_plan": "partly",
+     "where_in_plan": "Each life's pride: workshop wall, keepsake shelf, map",
+     "refinement": "Show what is missing in the world itself: an outline on the wall for each tool not yet made, an empty place on the shelf, a blank edge on the map.",
+     "cost": "S",
+     "lives": [
+      "all"
+     ]
+    },
+    {
+     "what": "Far places are small single scenes reached by balloon, and with the adventure over there is no fighting to make at all.",
+     "why_it_works": "The one maker's time went on the town, which is where players spend theirs.",
+     "in_our_plan": "partly",
+     "where_in_plan": "The world: nine places of 300 to 700 m",
+     "refinement": "Open each far place at the smallest size that holds its far shape, one trouble and one find (150 m or so), and widen it only when the minute check finds it full.",
+     "cost": "none",
+     "lives": [
+      "wanderer"
+     ]
+    }
+   ],
+   "do_not_take": "A grid and cursor for placing, hobby levels up to 99, and a friendship meter fed by daily talk. Its late hours are meters being filled, the repetition the owner's rules forbid."
+  },
+  {
+   "name": "Dinkum",
+   "made_by": "One maker, James Bendon. Begun late 2017; early access July 2022; finished 23 April 2025; over a million sold. He had planned one year. Checked by search summaries; the interviews themselves could not be opened.",
+   "why_loved": "A bare island becomes a town he laid out himself, one resident at a time, and he takes up its trades in whatever order he pleases.",
+   "mechanisms": [
+    {
+     "what": "The town begins as one tent. Visitors come singly for a few days; dealt with enough, one moves in where he chooses. Each resident is one shop.",
+     "why_it_works": "Each arrival is an event, and the cost of a town is spread over the whole game.",
+     "in_our_plan": "partly",
+     "where_in_plan": "Tolly at the gate; Lowmarsh's three people; cut list",
+     "refinement": "Make the cut the design: Lowmarsh opens with three people, and each raising brings one more home to the post it made. Before Lowmarsh, visitors reach his gate one at a time.",
+     "cost": "none",
+     "lives": [
+      "neighbour",
+      "builder"
+     ]
+    },
+    {
+     "what": "Anything he does earns permit points; points buy licences, and a licence opens a whole trade or a tool's next tier, in the order he likes.",
+     "why_it_works": "He sets the order of the game himself, and no trade is forced on him.",
+     "in_our_plan": "has",
+     "where_in_plan": "The tree; six skills by doing; ranks",
+     "refinement": "",
+     "cost": "none",
+     "lives": [
+      "all"
+     ]
+    },
+    {
+     "what": "Milestones count lifetime deeds (so many fish caught, trees felled), and a few small daily tasks pay points.",
+     "why_it_works": "Something is always nearly done; but it is counting, and late play becomes grinding for totals.",
+     "in_our_plan": "contradicts",
+     "where_in_plan": "Ranks: 'each a deed, never a count'",
+     "refinement": "None: the plan's rule is the better one. Hold to it when the hours ledger comes up short; add a new thing to do, never a larger number.",
+     "cost": "none",
+     "lives": [
+      "all"
+     ]
+    },
+    {
+     "what": "Sold unfinished for nearly three years: players lived on the island long before it had an ending, and updates followed what they did.",
+     "why_it_works": "A life game is worth playing before its story is done, and players show what to deepen.",
+     "in_our_plan": "missing",
+     "where_in_plan": "The build order: 'played and judged in one sitting'",
+     "refinement": "Name the step after which someone other than the owner plays it from a link (proposed: step 1), and write down where each stops. A browser game makes this nearly free.",
+     "cost": "S",
+     "lives": [
+      "all"
+     ]
+    }
+   ],
+   "do_not_take": "Lifetime milestone counts, tiles dug and placed on a grid, tools that wear out, play with others online. The maker meant to take one year; early access came after four and the finish after seven."
+  },
+  {
+   "name": "Kynseed",
+   "made_by": "PixelCount Studios, a small team founded by ex-Lionhead makers Charlton Edwards and Neal Whitehead; headcount not found. Early access 2018, full release 6 December 2022. Checked by search.",
+   "why_loved": "A storybook countryside with a great many trades to try, a family that passes down the generations, and the humour of people who once made Fable.",
+   "mechanisms": [
+    {
+     "what": "Many trades, each with its own small game: smithing, mixing remedies, keeping a shop, farming, fighting, raising heirs. All offered early.",
+     "why_it_works": "Variety drew people in; but no one trade carries many hours, and reviews called it overwhelming.",
+     "in_our_plan": "has",
+     "where_in_plan": "Six lives; the build order's 'at least three lives'",
+     "refinement": "Before step 5, take home (Builder and Grower) to ten counted hours on the ledger. Add to each step's test: it takes one named life an hour deeper.",
+     "cost": "none",
+     "lives": [
+      "builder",
+      "grower"
+     ]
+    },
+    {
+     "what": "The first hours: a long childhood prologue stacked with tutorials, then little direction. Reviewers called the start wonky and long and the systems under-explained.",
+     "why_it_works": "It did not work: everything was taught before any of it was wanted.",
+     "in_our_plan": "partly",
+     "where_in_plan": "A power is a moment; goals and morning cards",
+     "refinement": "Have the walk-alone check also print each life's first ten minutes: what he is shown, and the one next thing he can do. A life with no next thing is not opened.",
+     "cost": "S",
+     "lives": [
+      "all"
+     ]
+    },
+    {
+     "what": "Breadth was built before depth: four years of early access added trades and regions, and at release reviewers still found the villagers shallow.",
+     "why_it_works": "It did not work for them: wide tables are cheap to write and dear to make good.",
+     "in_our_plan": "has",
+     "where_in_plan": "Five troubles, six answers: thirty to build",
+     "refinement": "For each trouble, name the plain answer needing no rank and no far person, and build it first. Check one now: the Neighbour's bridge answer needs Alder, who lives beyond the bridge.",
+     "cost": "S",
+     "lives": [
+      "all"
+     ]
+    }
+   ],
+   "do_not_take": "Ageing, death and heirs; a small game for every craft; keeping a shop. It widened for four years in early access and still drew complaints of a long start and thin people."
+  },
+  {
+   "name": "Sakuna: Of Rice and Ruin",
+   "made_by": "Two makers, Edelweiss: Nal (director, code) and Koichi (art). Begun 2015, about five and a half years, released November 2020; over a million sold by June 2021 against a hoped-for 30,000. Checked by search.",
+   "why_loved": "Rice growing done step by step with real care, joined to fast fighting so that each needs the other, and a small household that eats together each night.",
+   "mechanisms": [
+    {
+     "what": "Fights give no experience. Each harvest raises her strength for good, by the rice's amount and quality: farming is the levelling.",
+     "why_it_works": "Each half needs the other, so neither feels like a side game.",
+     "in_our_plan": "contradicts",
+     "where_in_plan": "'No life is required'; 'wider, never stronger'",
+     "refinement": "None. The gifts table joins the lives without making one a must; strength that comes from a crop would break two of the plan's rules.",
+     "cost": "none",
+     "lives": [
+      "grower",
+      "fighter"
+     ]
+    },
+    {
+     "what": "Supper: each evening the household eats what was brought home; the dishes chosen set the next day's benefits, and the story comes out in talk at the table.",
+     "why_it_works": "One fixed scene, made once, ends every day and carries the story in small pieces.",
+     "in_our_plan": "partly",
+     "where_in_plan": "The long table; kitchen and dishes; Cook, Kin ranks",
+     "refinement": "Make supper at his own table the day's hinge at home: whoever is there (a spirit, a guest, Old Tusk at the gate) joins, and one small picture of the story may come. Never required.",
+     "cost": "M",
+     "lives": [
+      "grower",
+      "neighbour",
+      "spirit",
+      "builder"
+     ]
+    },
+    {
+     "what": "Every step of rice is done by hand (till, plant each seedling, set the water, thresh, hull); over the years tools and helpers take steps over.",
+     "why_it_works": "The work is felt before it is handed on, and handing it on is the reward.",
+     "in_our_plan": "has",
+     "where_in_plan": "House-shrines; a friend who waters; Rill at the beds",
+     "refinement": "Time each hand-over by the ledger: a helper for a chore should be within reach while the chore is still liked, not as late as Builder rank 4.",
+     "cost": "none",
+     "lives": [
+      "grower",
+      "builder",
+      "spirit"
+     ]
+    },
+    {
+     "what": "Order of making: of five and a half years, the first three went mostly on making rice growing feel right. The makers studied old tools at farming colleges.",
+     "why_it_works": "The unusual half was made deep first, and it is what the game is known for.",
+     "in_our_plan": "has",
+     "where_in_plan": "Build order, step 1: the froe; the Builder",
+     "refinement": "The Spire's unusual half is building by hand with no cursor. Let step 1 last until split-wood building is a pleasure for hours, before any far place is begun.",
+     "cost": "none",
+     "lives": [
+      "builder"
+     ]
+    },
+    {
+     "what": "Enemies are far stronger after dark, so a day goes out in the morning and comes home at evening.",
+     "why_it_works": "The risk gives the day a shape without a rule that forbids anything.",
+     "in_our_plan": "has",
+     "where_in_plan": "Day and night: calm days, risky nights",
+     "refinement": "",
+     "cost": "none",
+     "lives": [
+      "fighter",
+      "wanderer"
+     ]
+    }
+   ],
+   "do_not_take": "Strength that comes from the crop (farming becomes a must, and he grows stronger), a bad year that punishes, long talk at table, fights built on climbing and a grapple. Two people needed five and a half years."
+  },
+  {
+   "name": "Ooblets",
+   "made_by": "Two makers, Glumberland: Rebecca Cordingley (art, code) and Ben Wasser (design, writing). About six years; two of them in early access; full release 1 September 2022. Checked by search.",
+   "why_loved": "A farming and creature game with no violence at all: creatures are grown from seeds, follow him about town, and settle everything by dancing.",
+   "mechanisms": [
+    {
+     "what": "Dance contests replace fights: each creature with him adds its cards to his hand, and first to the points wins. The loser gives a seed, and he grows his own.",
+     "why_it_works": "Nobody is hurt, and a friend is grown in his own garden, not caught.",
+     "in_our_plan": "has",
+     "where_in_plan": "The gentle way; gloom-taken animals; the Keeper rank",
+     "refinement": "Keep each peaceful answer a different act, as planned. One contest for every meeting is Ooblets' weak point; do not fold the answers into one small game.",
+     "cost": "none",
+     "lives": [
+      "spirit",
+      "grower"
+     ]
+    },
+    {
+     "what": "The mayor's town tasks and many requests ask for piles of made things (so many planks, so many of one crop), each taking days to grow or craft.",
+     "why_it_works": "It stretches the hours cheaply, and it is the part players tire of.",
+     "in_our_plan": "partly",
+     "where_in_plan": "Want-cards; a raising: 'three things brought'",
+     "refinement": "Add a rule: a want or a raising asks for one thing or one armful, never a number to fill. A raising's three things are three kinds.",
+     "cost": "none",
+     "lives": [
+      "all"
+     ]
+    },
+    {
+     "what": "Each creature kind comes in three colourings, common, unusual and rare, and those with him trail behind in a line.",
+     "why_it_works": "Three times the finds from one model, and his company is always in sight.",
+     "in_our_plan": "has",
+     "where_in_plan": "The regions' creatures: rime boars, white hares, glow slimes",
+     "refinement": "",
+     "cost": "none",
+     "lives": [
+      "wanderer",
+      "grower"
+     ]
+    }
+   ],
+   "do_not_take": "Requests for piles, a daily limit on meetings with creatures, one contest standing in for every fight. A maker called it too big for so small a team; it took about six years."
+  },
+  {
+   "name": "Fields of Mistria",
+   "made_by": "NPC Studio, Chicago, founded 2019: about fifteen people by one review's count, so a studio, not this project's scale. Early access 5 August 2024; their first game. Headcount from one source only.",
+   "why_loved": "The genre's comforts with the rough edges taken off: a warmly drawn cast with lively talk, and small conveniences that mean no wiki is needed.",
+   "mechanisms": [
+    {
+     "what": "Town rank: nearly everything he does (goods sent, museum gifts, requests, skills, friends) adds renown, and each rank visibly mends the town and opens shops.",
+     "why_it_works": "Any way of playing moves the town on; nobody is sent to a trade they dislike.",
+     "in_our_plan": "has",
+     "where_in_plan": "Raisings from any lives; Lowmarsh's lights",
+     "refinement": "",
+     "cost": "none",
+     "lives": [
+      "all"
+     ]
+    },
+    {
+     "what": "He can pin a recipe or request so its parts stay on screen and tick off; a thing's label says whether the museum still lacks it.",
+     "why_it_works": "The game holds the list, so nothing is memorised or looked up.",
+     "in_our_plan": "partly",
+     "where_in_plan": "Goals and morning cards; picture cards",
+     "refinement": "Let him pin one card (a plan, a want, a raising): its pictures sit small at the screen's edge and tick as he picks each thing up. One pin at a time.",
+     "cost": "S",
+     "lives": [
+      "all"
+     ]
+    },
+    {
+     "what": "Every Friday night the whole town gathers at the inn, and Saturday is a market on the square.",
+     "why_it_works": "One gathering shows the town as a town, and gives the week a beat.",
+     "in_our_plan": "partly",
+     "where_in_plan": "The Hearth raising: 'people have evenings'; calendar cut",
+     "refinement": "No dates needed: after the Hearth, dusk at the Long Table is the gathering. Measure it on the people stage first; a full table on a phone needs far versions of people.",
+     "cost": "M",
+     "lives": [
+      "neighbour"
+     ]
+    },
+    {
+     "what": "A large cast with expressive portraits and much talk that answers the day's events, the thing reviewers praise most.",
+     "why_it_works": "People who notice what happened are what players stay for.",
+     "in_our_plan": "contradicts",
+     "where_in_plan": "The people: two short lines, one body",
+     "refinement": "Do not compete on talk. Spend the two lines on what changed: each person keeps a few pairs keyed to the last raising, the weather and what he carries.",
+     "cost": "M",
+     "lives": [
+      "neighbour"
+     ]
+    }
+   ],
+   "do_not_take": "Courtship, pages of talk, a calendar of festivals and a studio's finish: some fifteen people made it. It shows players stay for people, which is where one shared body is weakest."
+  }
+ ],
+ "top_lessons": [
+  "One loop deep before six wide. Stardew's farm, Sakuna's rice (three of its five years) and Littlewood's town each carried a game alone; Kynseed and Ooblets went wide and were called overwhelming or too big.",
+  "The morning is the hook in all of them. Say how long a day is, promise one change he can see at every waking, and let the clock give shape without taking anything away.",
+  "A town is afforded one person at a time, each one post and one service, arriving as an event. Few people finished beat many begun: Stardew's own maker wished his were fuller.",
+  "The hundred hours came from the player's own place and from blanks to fill, not from story. Show the empty pegs, shelf and map edge; never stretch hours by asking for piles or totals.",
+  "These took long: four years for Stardew, seven for Dinkum against a plan of one, five to six for the two-person games. Most let players in early. Put an outsider in after step 1."
+ ],
+ "facts_unverified": [
+  "No maker's interview could be read in full: automaton-media.com, siliconera.com, gamedeveloper.com and gamesradar.com are outside this session's allowed network hosts (they would have to be allowed in the session's network settings). Every fact marked 'checked' rests on search-result summaries of those and other pages, and no maker is quoted word for word for that reason.",
+  "Stardew Valley, from memory and not checked this session: a day of about fourteen real minutes; the rod on day two and the mine on day five; 120 mine floors with a lift stop every five; about thirty villagers; six Community Center rooms and what each mends.",
+  "Stardew Valley: Barone's wish that he had fleshed the characters out more is from a PC Gamer piece as summarised by search. 'Long weeks' rests on one secondary source that says 70-hour weeks.",
+  "Littlewood: the Kickstarter year and early access dates; each townsperson's wishes for a house; asking someone to walk with him for a day; hobby levels to 99; the journal of blanks; balloon trips to small far places: all from memory. That the day runs on deeds and not a clock is from one 2026 review (it says roughly sixty actions a day); whether talking is free was not checked.",
+  "Dinkum: visitors who move in, permit points, licences, milestones, daily tasks and tools that wear out are from memory, not checked. The start date (November 2017) is from a mirror of Wikipedia; the early access month (July 2022) is from memory and agrees with 'nearly three years in early access' found by search.",
+  "Kynseed: the team's headcount was not found; the generations system and the list of trades are from memory. The complaints (long wonky prologue, piled tutorials, dry talk, shallow villagers, overwhelming systems) are from Well Played's review and a summary of Steam reviews; PC Gamer scored it 89, so opinion was not one-sided. 'Four years of early access added trades and regions' is my reading of the dates, not a maker's statement.",
+  "Sakuna: that the dishes at supper set the next day's benefits, that the story is told at table, and that tools and helpers take over rice steps as years pass are from memory. Release month (November 2020) from memory.",
+  "Ooblets: card-based dance contests, seeds given by the loser, three colourings of each creature, the mayor's tasks asking for quantities, the daily limit on contests, and that players find the contests and requests repetitive are from memory of the game and its reviews; the search found no source for the repetition complaint. 'Too big for such a small team' is a search summary of a GamesRadar interview that could not be opened.",
+  "Fields of Mistria: the headcount of fifteen is one review's figure. Town rank, pinning, Friday nights at the inn, the Saturday market and the size of the cast are from memory. Whether it has left early access was not checked.",
+  "How long people play any of these (a hundred hours and more) was not checked; no figure is given anywhere above.",
+  "A reading of the plan, not a fact about a game: that Alder lives beyond the broken bridge is inferred from the regions table (Alder in Lowmarsh, the bridge in the Gorge on the Old Road). The walk-alone check would settle whether a Neighbour-only player is stopped there.",
+  "Memory: no notes exist for this project, so nothing above came from stored memory.",
+  "Pages the search results came from: npr.org (Stardew's legacy, January 2025), pcgamer.com (Barone on fleshing out characters; Kynseed review; Fields of Mistria early access), en.wikipedia.org (Stardew Valley; Sakuna; Ooblets), premortem.games and automaton-media.com (Dinkum interviews), well-played.com.au (Kynseed review), siliconera.com and nintendoeverything.com (Edelweiss interviews), gematsu.com (Sakuna one million), gamesradar.com (Ooblets makers), shacknews.com (Ooblets review), punishedbacklog.com (Fields of Mistria team size), spawningpoint.com (Littlewood review)."
+ ]
+}

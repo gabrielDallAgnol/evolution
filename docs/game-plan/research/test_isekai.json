@@ -1,0 +1,424 @@
+{
+ "verdicts": [
+  {
+   "id": 1,
+   "verdict": "keep_smaller",
+   "reason": "One moment with 17, once a save. The camera draws back while he still walks: no hold. The Spire only if question 1 allows."
+  },
+  {
+   "id": 2,
+   "verdict": "owner_decides",
+   "reason": "A voiced line needs a voice: drop that. One lettered line fixes his character, which is taste. The signs are proposal 26."
+  },
+  {
+   "id": 3,
+   "verdict": "keep_smaller",
+   "reason": "Thirty books would mean thirty props twice. Six things, one a life; the first copy hangs on Tolly's barrow, before Lowmarsh exists."
+  },
+  {
+   "id": 4,
+   "verdict": "keep_smaller",
+   "reason": "Twenty detectors and a page for no play. Ten, as rows of 18's first-times table: a stamp on the end card, no pop-up in play."
+  },
+  {
+   "id": 5,
+   "verdict": "already_in_plan",
+   "reason": "'What every life shares' has the bead cord; Neighbour rank 1 has want-cards. Only a glance at a new bead is new: see 26."
+  },
+  {
+   "id": 6,
+   "verdict": "keep_smaller",
+   "reason": "No second portrait for thirteen people: a sparkle mark and a popped portrait. Each marvel once in the game, for whoever sees it first."
+  },
+  {
+   "id": 7,
+   "verdict": "keep_smaller",
+   "reason": "Per eater and dish is two dozen camera cuts. Once a dish, one second, no cut; the close shot is for Old Tusk's pie alone."
+  },
+  {
+   "id": 8,
+   "verdict": "keep",
+   "reason": "Cheap, takes no control, and gives the silent hero a co-star. Four faces are expressions, not the mood system the plan cut."
+  },
+  {
+   "id": 9,
+   "verdict": "keep_smaller",
+   "reason": "Naming at first trust is the promise. Cut the forced sleep, which takes his day, and diet kinds, a new system: one lantern slime later."
+  },
+  {
+   "id": 10,
+   "verdict": "keep_smaller",
+   "reason": "Bath and washing clean are in the Farmstead; moving them into chapter one disturbs agreed work. Keep the place; stage the first bath only."
+  },
+  {
+   "id": 11,
+   "verdict": "keep",
+   "reason": "It is the plan's festival made possible: no music, no crowd, no new light, and he lights the lanterns himself. Each must change one thing."
+  },
+  {
+   "id": 12,
+   "verdict": "keep_smaller",
+   "reason": "Three placed shots take the controls, and six techniques would repeat it. Once, for the first learned at the post; one honest day passes."
+  },
+  {
+   "id": 13,
+   "verdict": "keep_smaller",
+   "reason": "Ember's worried face and the kept frame teach what felled him. No drawn comic cards: more art, and they laugh at the player."
+  },
+  {
+   "id": 14,
+   "verdict": "keep_smaller",
+   "reason": "Two cards every 21 minutes. Inside the fade sleep already has, under two seconds, any press skips; a quiet day shows its number only."
+  },
+  {
+   "id": 15,
+   "verdict": "keep",
+   "reason": "Costs a name: the day is already 21 minutes with a dusk toll. Sleeping at dusk gives nearer fifteen than ten. Dawn ends one too."
+  },
+  {
+   "id": 16,
+   "verdict": "keep",
+   "reason": "Uses the wait the loading bar already imposes, so it takes nothing. Use picture cards the game has, not stored screenshots; never lengthen the load."
+  },
+  {
+   "id": 17,
+   "verdict": "keep_smaller",
+   "reason": "The cliff and valley were removed on 19 December: do it at the falls' mouth, as one moment with 1. Four seconds, once."
+  },
+  {
+   "id": 18,
+   "verdict": "keep_smaller",
+   "reason": "The plainest sign that he steers. But a fallback title repeats: a quiet day gets its number only. Write titles as content is built."
+  },
+  {
+   "id": 19,
+   "verdict": "keep_smaller",
+   "reason": "A hold every dusk can land mid-fight and tires by day ten. The toll and a corner stamp only; the posterised card covers place loads."
+  },
+  {
+   "id": 20,
+   "verdict": "keep_smaller",
+   "reason": "The ending's book needs kept pictures anyway. Take stills inside stops the plan already has; one is kept unless he taps another; cap the album."
+  },
+  {
+   "id": 21,
+   "verdict": "keep_smaller",
+   "reason": "The control half of the owner's sentence. On the end card itself, not a second screen; no tap keeps today's thread. Nothing nags."
+  },
+  {
+   "id": 22,
+   "verdict": "keep_smaller",
+   "reason": "Brings the story to a player who stays home, after he has put the controls down. One scene a beat, placed where he slept; skippable."
+  },
+  {
+   "id": 23,
+   "verdict": "drop",
+   "reason": "An ending is its song, and there is no composer. A walk over crickets is skipped by the third rank, a fourth thing at bedtime."
+  },
+  {
+   "id": 24,
+   "verdict": "keep_smaller",
+   "reason": "No trigger is named, so it could fire on every crit. Only inside stops the plan has. First prove his painted eyes hold up close."
+  },
+  {
+   "id": 25,
+   "verdict": "keep",
+   "reason": "Nine at most in the whole game, one second each, and the wish picture tells the gentle player there is another answer."
+  },
+  {
+   "id": 26,
+   "verdict": "keep_smaller",
+   "reason": "The wordless language every other proposal leans on. Six marks, on a change only, one a head. Spirit moods are on the cut list."
+  },
+  {
+   "id": 27,
+   "verdict": "keep_smaller",
+   "reason": "Hunger already has the growl lettering. Keep the bubble for his think act when left alone, showing the thread he picked."
+  },
+  {
+   "id": 28,
+   "verdict": "keep_smaller",
+   "reason": "A full card at first rain can land mid-fight. Four, under a second, when he stands safe; warm fragments of home, never the crossing again."
+  },
+  {
+   "id": 29,
+   "verdict": "keep_smaller",
+   "reason": "A stool is no marvel, and per person it repeats. Only the six things from home, once each, with one want-card."
+  },
+  {
+   "id": 30,
+   "verdict": "keep_smaller",
+   "reason": "He rolls hundreds of times: lines only for the Running Cut, a charge, a roll through a blow. The two-tone frame is 31's alone."
+  },
+  {
+   "id": 31,
+   "verdict": "keep",
+   "reason": "Guardians only, set off by his own press, and the gentle answer gets the same still. Rare, earned, and it takes one second."
+  },
+  {
+   "id": 32,
+   "verdict": "keep",
+   "reason": "Small, at the place, no hold: it says which meeting fired, as WHAM does for a blow. One colour a spirit ties four systems together."
+  },
+  {
+   "id": 33,
+   "verdict": "keep_smaller",
+   "reason": "He chooses to sit, so nothing is taken. But each talk is written: three a friend at most, only for people already built, Tolly first."
+  },
+  {
+   "id": 34,
+   "verdict": "keep",
+   "reason": "A rule and a tool in the project's own habit. Add to the sheet a count of seconds the picture is held in a day."
+  }
+ ],
+ "merged": [
+  {
+   "title": "The other world, then the title",
+   "promise": "The first step outside shows a world that is not his; then the show's name.",
+   "how": "He steers out through the falls. The camera draws back while he still walks: pool, woods, chimney, the Spire if painted. A slime bounces past, '!?' over him, THE SPIRE in drawn lettering for four seconds. Once a save.",
+   "ids": [
+    1,
+    17
+   ],
+   "seen_in": "Re:Zero, KonoSuba, Breath of the Wild",
+   "state": "partly in the plan",
+   "cost": "S",
+   "priority": 1
+  },
+  {
+   "title": "A day is an episode",
+   "promise": "Each sitting is one episode, with a number, an opening and an end.",
+   "how": "One game day, about 21 minutes, is one episode. Waking opens it, the dusk toll turns it, bed or dawn ends it. Its card sits inside the fade sleep already has: 'Day 12', under two seconds, any press skips.",
+   "ids": [
+    14,
+    15
+   ],
+   "seen_in": "TV anime, Asura's Wrath, Persona 5",
+   "state": "partly in the plan",
+   "cost": "S",
+   "priority": 1
+  },
+  {
+   "title": "Titled by his own deed",
+   "promise": "The episode is named for what he did, and odd deeds earn odd titles.",
+   "how": "One table of first-times, each with a short lettered title ('Old Tusk Eats Pie'), written as its content is built. The day's rarest names the end card. Ten odd firsts are rows too and leave a stamp. A quiet day shows its number only.",
+   "ids": [
+    18,
+    4
+   ],
+   "seen_in": "Asura's Wrath, Wildermyth, BOFURI, So I'm a Spider",
+   "state": "new",
+   "cost": "M",
+   "priority": 1
+  },
+  {
+   "title": "End card: picture and next time",
+   "promise": "An end card he keeps, and a next-episode preview he chooses.",
+   "how": "On a first-time day, bed shows one screen: a still taken inside a stop the plan already has, its title, three next-time cards. A tap picks the thread; none keeps today's. A faint ends 'to be continued'. Kept stills fill his book.",
+   "ids": [
+    20,
+    21
+   ],
+   "seen_in": "Final Fantasy XV, Life is Strange, Persona 5",
+   "state": "partly in the plan",
+   "cost": "M",
+   "priority": 1
+  },
+  {
+   "title": "Previously, under the loading bar",
+   "promise": "A recap reminds him where his story stood.",
+   "how": "While the game loads, three picture cards of last session's first-times, from a kept log and the cards the game already has. It never lengthens the load. He then wakes to the thread he picked.",
+   "ids": [
+    16
+   ],
+   "seen_in": "Alan Wake, Dragon Quest XI",
+   "state": "new",
+   "cost": "S",
+   "priority": 2
+  },
+  {
+   "title": "Stingers and flashes, no words",
+   "promise": "After the card, a scene he does not see; in play, flashes of home.",
+   "how": "After the end card, a placed camera where he slept shows one story beat: no words, under eight seconds, skippable, each once; the yellow mote first. Four drawn flashes of home, under a second, only when he stands safe, in fixed order.",
+   "ids": [
+    22,
+    28
+   ],
+   "seen_in": "TV anime stingers, Asura's Wrath, Life is Strange",
+   "state": "partly in the plan",
+   "cost": "M",
+   "priority": 2
+  },
+  {
+   "title": "Marks over heads, thoughts as pictures",
+   "promise": "Feelings are drawn over heads, never explained.",
+   "how": "Six marks on the impact-words canvas (! ? ... a sweat drop, a sparkle, a note), shown on a change only, one a head. His think act shows last night's thread as a picture. A new bead draws one glance at the next greeting.",
+   "ids": [
+    26,
+    27,
+    5,
+    2
+   ],
+   "seen_in": "Metal Gear Solid, Animal Crossing, The Sims, KonoSuba",
+   "state": "partly in the plan",
+   "cost": "S",
+   "priority": 1
+  },
+  {
+   "title": "Ember and the animals he names",
+   "promise": "A small companion reacts for him; a named animal is his.",
+   "how": "Ember gets four drawn faces and looks at a new thing a beat before he does. After a faint he wakes to its worried face, the blow's frame kept on the reader. An animal that trusts him takes one of three name tags.",
+   "ids": [
+    8,
+    13,
+    9
+   ],
+   "seen_in": "Campfire Cooking, Natsume, Slime, Re:Zero",
+   "state": "partly in the plan",
+   "cost": "M",
+   "priority": 1
+  },
+  {
+   "title": "Small things from home, marvelled at",
+   "promise": "What is ordinary at home is a wonder here, and the world takes it up.",
+   "how": "Six of her books each hold one thing this world never saw: a kite, a swing, pancakes, a paper boat. The first person to see it sparkles, once. Later it hangs on Tolly's barrow or in Lowmarsh, and one want-card asks for it.",
+   "ids": [
+    3,
+    6,
+    29
+   ],
+   "seen_in": "Ascendance of a Bookworm, Dr. Stone, Dragon Quest Builders 2",
+   "state": "partly in the plan",
+   "cost": "M",
+   "priority": 2
+  },
+  {
+   "title": "Food as wonder",
+   "promise": "A good meal can stop the show for a beat.",
+   "how": "The first time each dish is eaten, by whoever eats it first: eyes shut, a beat, a 'delight' word, the dish's card. One second, no camera cut. Only Old Tusk's pie at the gate gets a placed close shot.",
+   "ids": [
+    7
+   ],
+   "seen_in": "Campfire Cooking, Restaurant to Another World",
+   "state": "partly in the plan",
+   "cost": "S",
+   "priority": 2
+  },
+  {
+   "title": "Guardians: entrance card, last still",
+   "promise": "A great meeting opens with a name and ends on one drawn frame.",
+   "how": "First sight: a one-second hold, its name lettered, a small picture of its wish. His own last press, a blow or a gift, makes one second in two tones from a low camera, and that frame is the day's picture. No prompts.",
+   "ids": [
+    25,
+    31
+   ],
+   "seen_in": "Genshin Impact, Persona 5, Hi-Fi Rush, Naruto Storm",
+   "state": "partly in the plan",
+   "cost": "M",
+   "priority": 2
+  },
+  {
+   "title": "Speed lines and a face, rarely",
+   "promise": "Speed and resolve are drawn on the screen itself.",
+   "how": "Lines only for the Running Cut, a charge, and a roll through a blow. His eyes in a slanted strip only inside stops the plan already has, once a still proves his painted face holds up close. Flashes can be turned off.",
+   "ids": [
+    30,
+    24
+   ],
+   "seen_in": "Persona 5, Genshin Impact, Hi-Fi Rush, Guilty Gear",
+   "state": "new",
+   "cost": "M",
+   "priority": 3
+  },
+  {
+   "title": "One training day",
+   "promise": "Practice passes as a montage and ends in a named technique.",
+   "how": "Only for the first technique learned at the training post: his three real presses fall in morning, noon and dusk light, one honest day passes, then the picture stops and names it. Later techniques get the stop alone.",
+   "ids": [
+    12
+   ],
+   "seen_in": "Mushoku Tensei, Frieren, Dr. Stone",
+   "state": "partly in the plan",
+   "cost": "S",
+   "priority": 3
+  },
+  {
+   "title": "The bath and the festival",
+   "promise": "Between adventures there is a bath episode and a festival episode.",
+   "how": "The bath stays at the Farmstead: the first time, one shot to the shoulders, a drawn sigh, clean paint. A festival: he lights the lanterns himself, fireworks are drawn lettering over the lake, bells and clapping in code; each changes one thing.",
+   "ids": [
+    10,
+    11
+   ],
+   "seen_in": "Slime, Farming Life, Frieren, Laid-Back Camp",
+   "state": "partly in the plan",
+   "cost": "M",
+   "priority": 3
+  },
+  {
+   "title": "Quiet talks on a seat",
+   "promise": "Bonds grow in small quiet scenes between the events.",
+   "how": "A note mark over a fire, porch or table when a friend has something new. He chooses to sit: a fixed two-shot, two lines, marks over heads, one picture card. Three a friend at most; Tolly first. A spirit at the hearth counts.",
+   "ids": [
+    33
+   ],
+   "seen_in": "Tales, Xenoblade, Persona 5, Sakuna",
+   "state": "partly in the plan",
+   "cost": "M",
+   "priority": 2
+  },
+  {
+   "title": "One look, and a card sheet",
+   "promise": "Every card and colour belongs to one show.",
+   "how": "One lettering family, paper and border on every card. Each spirit one colour on mote, spell, lamp and bead; later meetings pop as a small word. The posterised eyecatch covers place loads. A ?cards sheet prints every card and counts seconds held a day.",
+   "ids": [
+    34,
+    32,
+    19
+   ],
+   "seen_in": "Persona 5, Ni no Kuni, Genshin Impact",
+   "state": "partly in the plan",
+   "cost": "M",
+   "priority": 1
+  }
+ ],
+ "pillars": [
+  "The game holds the picture only at sleep, at a load, or at a first-time his own press caused, and for a few seconds a day at most.",
+  "Every staged moment comes once: a first-time is drawn large, and the same thing done again is only play.",
+  "A day is an episode he writes: its number, title, picture and 'next time' all come from what he did and what he chose.",
+  "Feelings and story are drawn, never told: marks, faces, lettering and picture cards, two short lines at most, no voice, no song the project cannot make.",
+  "He is a stranger whose small things from home delight this world, and nothing he brings or learns makes him stronger than it."
+ ],
+ "owner_decides": [
+  {
+   "question": "With no composer, how is music made: none, notes in code, or free tracks?",
+   "recommend": "No songs yet. A five-note bell theme made in code marks every card; choose free or generated tracks later, for one opening and one ending.",
+   "for": "Costs nothing, suits slow and warm, and the bell is already the story's sound.",
+   "against": "An anime without an opening song lacks its best-known signature; the owner must listen."
+  },
+  {
+   "question": "Does the hero ever speak or think in words?",
+   "recommend": "One lettered line of two or three words in the cave, unvoiced; after it only marks, picture thoughts and Ember's face.",
+   "for": "Isekai heroes are known by their inner voice; one line gives him one.",
+   "against": "Any line fixes who he is; a silent hero lets the player be him."
+  },
+  {
+   "question": "Who does the player name: the hero, his animals, the house?",
+   "recommend": "Animals he keeps, from three drawn tags. The hero stays unnamed, so nothing is typed and no card or book must print a name.",
+   "for": "A named animal is his; tags need no keyboard on a phone.",
+   "against": "Isekai heroes take a new name here; an unnamed one is less a person."
+  },
+  {
+   "question": "Does he choose a gift on arriving, as isekai heroes do?",
+   "recommend": "No power. The reader is his one gift; let him choose only its first free book, from three covers, at the pool.",
+   "for": "Keeps nobody overpowered, and still gives the genre's moment of choosing.",
+   "against": "A choice made before he knows the game can read as picking a class."
+  },
+  {
+   "question": "Do lettered episode titles fit 'nothing has to be read', and in which language?",
+   "recommend": "Yes: a title is a reward, never an instruction. One short line, English first, kept in one table so it can be translated.",
+   "for": "A day named by his deed is the plainest sign that he steers.",
+   "against": "Some sixty lines to write and translate; words on a card most nights."
+  }
+ ]
+}

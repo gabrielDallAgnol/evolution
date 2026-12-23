@@ -1,0 +1,189 @@
+{
+ "the_core": "Fire, water, wind and stone rule the world: two meet and make a third, light keeps off the gloom, and whatever he sees or does once becomes a picture card in his reader.",
+ "why": "Both halves are already chapter one, so nothing agreed moves. One table of pairs replaces three, one card replaces fifteen, and a rule learned in the garden holds in a fight and in the tower. The reader is his isekai status window. No life, house or village is lost.",
+ "life_by_life": [
+  {
+   "life": "builder",
+   "as_the_core": "He makes things that keep an element in one place for good: a hearth holds fire, a barrel water, a lantern light. His deeds stay wood and tools, and the house shows them."
+  },
+  {
+   "life": "grower",
+   "as_the_core": "He grows the elements and eats them. Each spirit has its plant; a dish carries that sign inside him; two such crops side by side cross as their spells meet. A turnip stays a turnip."
+  },
+  {
+   "life": "fighter",
+   "as_the_core": "He brings an element on the right beat. A gloom creature or Spire floor wears at most one sign, saying what opens it: soaked, it bursts in steam. His six techniques stay his body alone."
+  },
+  {
+   "life": "spirit",
+   "as_the_core": "He studies the elements bare: one called anywhere, leaving nothing behind. The spirits grow on his cores, meetings are sought and named here, and his pride is friends with tempers."
+  },
+  {
+   "life": "wanderer",
+   "as_the_core": "He finds each element where it is largest and carries a piece home: the Deep's crystal, the marsh's reed, the pass's warm stone. His map marks places by sign, and a far shape becomes ground."
+  },
+  {
+   "life": "neighbour",
+   "as_the_core": "Where a neighbour's trouble is an element (Bram's cold forge, Hob's flooded fields), he brings it and works beside them; their want-card shows the sign. Other bonds stay plain work. Nothing is fought."
+  }
+ ],
+ "merges": [
+  {
+   "title": "One table of pairs",
+   "before": "Spell meetings (ten claimed, five drawn), fifteen crop crossings and forty-five floor-rule pairs: three tables, each found by trying.",
+   "after": "One table: fire, water, wind and stone meet in six ways (fire with wind is still unnamed). Crops crossed, dishes, and a bell hung with two rules all follow it: fire with water is steam wherever they meet.",
+   "where_in_plan": "Powers he unlocks; Grower rank 1; Fighter rank 4"
+  },
+  {
+   "title": "One card, one way in",
+   "before": "Some fifteen kinds of card (plan, dish, technique, meeting, want, rank, guest's) reach him through seven doors, a Store among them.",
+   "after": "One picture card: what goes in on the left, what comes out on the right. It comes when he has seen the thing or done it once, and a meeting or technique works before its card exists.",
+   "where_in_plan": "Powers; Six techniques; Want-cards; What a book is"
+  },
+  {
+   "title": "One ladder a life",
+   "before": "A skill to ten, five ranks, tree rows, a bead on a cord, a rank card and a book for every rank.",
+   "after": "Each life keeps its skill number, grown by doing, and one five-page book drawn by her, on the reader. A deed turns a page; points pick one choice on it. These pages are the tree; rank is the page's name.",
+   "where_in_plan": "What every life shares; each life's rank table"
+  },
+  {
+   "title": "One thing, two uses",
+   "before": "Each rank opens one thing for its own life and gives a different one to another: sixty things, thirty reaching only other lives.",
+   "after": "Each page brings one thing with two uses drawn on its card, as a spell has: one in its own life, one in another. Lash finishes the twelve plans and ties the ladder left at a ledge.",
+   "where_in_plan": "The six lives; What each life gives the others"
+  },
+  {
+   "title": "One page at dawn",
+   "before": "Every unlock stops the picture, some ninety times; rank, gift, book and guest cards can stack at one waking, and only for a sleeper.",
+   "after": "Dawn pays, asleep or on a vigil: one turned page, and a second waits its own morning. In play the picture stops only for a spirit's new power; a technique or meeting is named in impact lettering, play unstopped.",
+   "where_in_plan": "The rules it keeps: A power is a moment"
+  },
+  {
+   "title": "Light makes a safe room",
+   "before": "'Light moves the gloom': unlit ground grows thicker gloom and richer cores, so every lantern worsens the dark beside it.",
+   "after": "Chapter one's line, whole: light keeps the gloom off and changes nothing outside its ring. Cores lie only where he stood in the dark or kept a vigil. The night stays a choice because the unlit world is large.",
+   "where_in_plan": "The rules it keeps; Fighter rank 1; the gentle way"
+  },
+  {
+   "title": "One page for any friend",
+   "before": "Spirits' steps, awakenings and wishes; people's three bonds, tokens and great favours; animals' trust; guardians calmed: four meters and eight kinds of help.",
+   "after": "Any friend has one page: their face, three steps as chapter one's spirits have, and the one thing they do for him, on their own hours. Their trouble ended (awakening, story, wish) earns a place at the house.",
+   "where_in_plan": "The people; Spirit-friend, Neighbour and Grower ranks"
+  },
+  {
+   "title": "A raising for every big build",
+   "before": "Four later house stages, five Lowmarsh raisings, a bridge laid, a room raised: four ways for a place to grow.",
+   "after": "One act everywhere: a frame shows a want-card of three things; he brings them, whoever is his friend comes, and he strikes three to five mallet beats. After the Cottage the house grows room by room this way.",
+   "where_in_plan": "Two places that grow; Builder rank 3; a gap"
+  },
+  {
+   "title": "Shown where earned, kept at home",
+   "before": "'Everything comes home; elsewhere a bed is only a bed': a tower-only or village-only player's rewards lie days away.",
+   "after": "A reward shows first where it was earned: a quiet bell, a lit porch, his plot in Lowmarsh. The house keeps a copy on that life's wall. Home stays the one place with comfort; other beds only rest.",
+   "where_in_plan": "The rules it keeps: Everything comes home"
+  },
+  {
+   "title": "Her story rides the pages",
+   "before": "Reveals sit at places: a book by a road fire, My Family in Lowmarsh. A player who stays home never learns whose stone it is.",
+   "after": "Her four paper books come in order by pages turned in any life, wherever he wakes: The Rainy Day after five pages, My Family after ten. A place adds its own picture, never the news.",
+   "where_in_plan": "The story, in seasons; What a book is"
+  },
+  {
+   "title": "One body measure",
+   "before": "Cold slows him, a vigil costs 'morning rest', some meals 'keep', a bath washes clean: body states with nothing on screen to show them.",
+   "after": "Only health and magic, shown as chapter one shows them. Cold, wet and an empty stomach slow their return; a meal, a fire and a comfortable bed speed it. He looks worn or fresh. Nothing else to watch.",
+   "where_in_plan": "Trouble: cold; the gentle way; Grower rank 3"
+  },
+  {
+   "title": "The Spire wears the signs",
+   "before": "The landing of fire stands beside the Mud Hall and the Reed Floor; landings and floors carry unlike signs.",
+   "after": "A landing wears the sign of its two floors: water first, by the Mud Hall and Reed Floor. Floors 4 to 10, not yet built, are ordered to fit. The Rope Yard, where no spirit answers, wears none.",
+   "where_in_plan": "The Spire: floors and landings"
+  }
+ ],
+ "removed": [
+  "The cord at his belt and its thirty beads.",
+  "Rank cards and gift cards; the gift table becomes a view of second uses.",
+  "A book for every rank: thirty become six life books and four story books.",
+  "'Unlit ground grows thicker gloom and richer cores', and the Fighter's night-cores gift.",
+  "Crop crossings and floor pairs as tables of their own, apart from the meetings.",
+  "Stopped pictures for techniques, meetings, ranks and gifts: only a spirit's power stops play.",
+  "Wishes, last wishes, moods, animals' trust and great favours as tracks of their own.",
+  "The Call's hand bell, and the yard bell's second origin: bronze only mends it.",
+  "A map screen and button: the sheets are a book in the reader.",
+  "Separate hint cards (Pim's corners, a guest's card): each becomes a mark on his sheet.",
+  "Ways as a trouble's answer: the plain spell answers; a way only shortens a road.",
+  "Count deeds and far-only deeds: each becomes one moment with a home form.",
+  "Travel and Bonds counted by distance or visits: they grow only by firsts.",
+  "The saw given twice: it is Alder's, and Tolly carries one to the gate.",
+  "Morning rest as a sleeper's prize, and meals that spoil.",
+  "House stage names after the Cottage as a ladder.",
+  "The name 'comfort settings': the pause screen's become Ease; comfort is the home's."
+ ],
+ "kept_apart": [
+  "Troubles and elements: a trouble is a lock, an element a key. Matched one to one, each trouble has one right answer, not six.",
+  "A spell and its hand-made twin: the bridge stays in one place for ever, crystal steps leave nothing. Merged, the Builder or the Spirit-friend disappears.",
+  "Cores and points: cores come from the night and feed spirits; points come from levels and fill the tree. One purse ends the night's reason.",
+  "Skill and page: the number says how well, by doing; the page says what, by a deed. Chapter one agreed both.",
+  "What moves a friend: cores for spirits, food for animals, work beside for people. One gift rule would make the Neighbour a gift round.",
+  "His yard bell and Lowmarsh's answering bell: his calls his friends; hers is Ilse's rope to hand on and the Still Night's rehearsal.",
+  "Her four paper story books and the six life books: the paper ones are rare and carry the reveals; the life books are his tree.",
+  "A fight and its gentle answer: both read one sign, but one is beats and the other care. A single answer deletes never fighting.",
+  "Techniques and spells: six techniques are his body alone, wear no sign, and work where no spirit answers. They are the Fighter's own depth.",
+  "The pride shelves (workshop wall, keepsake shelf, porch rail, trophies): not six trophy cases but the house filling up; they ask no remembering.",
+  "Lowmarsh's five raisings and the five signs: Hearth and Forge both want fire. One sign a raising bends a village to a chart.",
+  "The goal that fades in and the dawn page: one says what next, the other what was done. The goal is chapter one's."
+ ],
+ "budget": [
+  "Ten marks for the whole game: four elements, their six meetings, and light against gloom. Only what holds an element wears a sign; a turnip wears none.",
+  "One new rule an hour at most, shown first by day in a calm place. Cards may come faster: a card is a rule he knows, somewhere new.",
+  "A day is one episode: dusk asks one question, dawn turns one page. Never two stopped pictures in one waking, and no date or deadline ever.",
+  "No new button and no new meter after chapter one: a new power changes what a button he already has does.",
+  "Every rule must fit one picture card, in on the left, out on the right. A rule that cannot be drawn so leaves the plan.",
+  "The reader shows only what he holds: no empty places, no counts of what is missing. One goal fades in at a time, as chapter one has it.",
+  "A script over plan_data.py lists rules with no card and pages with one use, and counts what a player holds; today's counts are by hand."
+ ],
+ "owner_decides": [
+  {
+   "question": "Does the Spirit-friend stay a life of its own, or become the grammar of the other five?",
+   "recommend": "Keep it a life: Magic is one of chapter one's four skills. Its ranks are the spirits' friendship and sought meetings; the spells themselves already belong to every life.",
+   "for": "Magic keeps a home, the spirits stay characters, and finding powers stays a path.",
+   "against": "Its first two ranks are chapter one for everybody; five lives are fewer to hold."
+  },
+  {
+   "question": "Does the tree stay a screen of its own, or become the pages of six life books?",
+   "recommend": "Keep tree, levels and points exactly as chapter one builds them (its page is not in this branch). From season two, draw each branch as that life's book.",
+   "for": "One ladder a life in place of four; the reader then holds only books.",
+   "against": "A classic tree is read at a glance, and chapter one's is being built now."
+  },
+  {
+   "question": "Is light a fifth element with four more meetings, or only what keeps the gloom off?",
+   "recommend": "Only that, as in chapter one: six meetings, not ten. Wick stays her spirit, outside the wheel; shine is the one thing Wick does, needing no fifth button.",
+   "for": "Ten marks, not fifteen; a lantern is never 'fire or light?'; nothing waits on the Spire.",
+   "against": "The Spirit-friend's late hours lose four meetings, and the stair's fifth landing stands apart."
+  },
+  {
+   "question": "Do points still buy books in the reader's Store, or go only to the tree?",
+   "recommend": "Only the tree. Books are given: the Store tab becomes the shelf where arrived books stand, and building books come as cards for things he has seen.",
+   "for": "Points get one job; 'given, never bought' holds; her books stay gifts.",
+   "against": "The Store is built and working, and saving points for a book is a classic pleasure."
+  }
+ ],
+ "what_the_player_holds": [
+  {
+   "when": "after the first hour",
+   "before": 24,
+   "after": 23
+  },
+  {
+   "when": "after five hours",
+   "before": 72,
+   "after": 46
+  },
+  {
+   "when": "after twenty hours",
+   "before": 124,
+   "after": 69
+  }
+ ]
+}

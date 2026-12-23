@@ -1,0 +1,223 @@
+{
+ "missing": [
+  {
+   "point": "Something far to want before chapter one ends",
+   "why": "Chapter one has no person, no toll and no far shape. The wider world is first wanted hours in, in season two.",
+   "seen_in": "Breath of the Wild shows castle and volcano in minute two; A Short Hike shows its peak at once; Stardew shows the broken Community Center in week one.",
+   "severity": "must",
+   "refinement": "On day one, from the yard: one painted far shape (owner's question 1), a lantern far south at dusk, barrow ruts at the gate, a glint down the Deep's crack. Signs only; no person.",
+   "cost": "S"
+  },
+  {
+   "point": "The first ten minutes, hour and evening written as beats",
+   "why": "This page never says what minute ten, hour one and the first night give; chapter one's page (not in this branch) may, but not for the two new lives.",
+   "seen_in": "Breath of the Wild's Great Plateau teaches every rune before the glider; Animal Crossing's first day ends by the campfire; Stardew's first week opens one thing a day.",
+   "severity": "must",
+   "refinement": "Add a beat table to plan_data.py: by minute ten one thing made; by hour one a taste of four lives and a sign of the other two; first night, the choice. Check it by a played run.",
+   "cost": "S"
+  },
+  {
+   "point": "A save that survives a phone: leaving, backup, a file",
+   "why": "The save is one browser's localStorage, with no export; the hour and where he stands are not kept. Forty hours can vanish with cleared site data.",
+   "seen_in": "Stardew saves each night and keeps a backup; Animal Crossing autosaves constantly; Townscaper turns a whole town into a string to copy.",
+   "severity": "must",
+   "refinement": "Save on every sleep, card and on leaving the page (place, hour, carried thing). Ask the browser to keep storage. Keep three dated copies. Pause screen: save to a file, load from a file.",
+   "cost": "M"
+  },
+  {
+   "point": "A 'where was I' card on coming back",
+   "why": "A phone player returns after days. One faded goal cannot recall six lives' open threads, a half-built frame or a friend waiting.",
+   "seen_in": "Dragon Quest XI recaps the story on loading; Pokemon FireRed shows 'previously on your quest'; Animal Crossing greets a returning player with what changed.",
+   "severity": "must",
+   "refinement": "After a day or more away, one card of three pictures from the game's own frames: the last thing done, the thing left half done, who or what waits. Then the morning card.",
+   "cost": "S"
+  },
+  {
+   "point": "A sound plan: a game about bells has no music",
+   "why": "The dusk toll, ten bells and the last choice are sounds. Music is named once, cost unknown, with no idea of what plays when.",
+   "seen_in": "Breath of the Wild's sparse piano by day and night; Animal Crossing's hourly themes and a town tune the player writes; Proteus's music made by the land.",
+   "severity": "must",
+   "refinement": "Music made in code, as the sounds are: sparse bell and plucked notes by rule of hour, place, weather and danger. Six short stingers. Home gains a voice with each house stage; Lowmarsh with each raising.",
+   "cost": "M"
+  },
+  {
+   "point": "A ledger of sources and sinks, with sinks that last",
+   "why": "The bag has no end and there is no coin. Cores, logs, crops and experience keep coming after spirits, plans and the fifteen points are done.",
+   "seen_in": "Stardew's Community Center and shipping bin eat any surplus; Animal Crossing's museum and loan; Breath of the Wild's Tarrey Town asks for early wood late.",
+   "severity": "must",
+   "refinement": "In plan_data.py give every good its sources, uses and one sink that never ends: fires and lamps burn, spirits and animals eat, Lowmarsh takes surplus and shows it. Fail the check on any good without one.",
+   "cost": "S"
+  },
+  {
+   "point": "The day named as one sitting, with a close",
+   "why": "The code's day is about 21 minutes, but the plan never says what fits in one, nor ends the evening on a promise for tomorrow.",
+   "seen_in": "Stardew's fourteen-minute day ends on a tally, then mail and grown crops; Animal Crossing's day is a short list of things that renew; Hades comes home between runs.",
+   "severity": "should",
+   "refinement": "State it: one day is one sitting; three errands fit. At bed, three pictures of what today made and one of what ripens, arrives or opens tomorrow. Any day can be left midway and resumed.",
+   "cost": "S"
+  },
+  {
+   "point": "What the hands do, named for each life",
+   "why": "Fighting and raising have a press worth repeating. Work beside, tending a bed, offering to a spirit and plain walking have none stated.",
+   "seen_in": "A Short Hike makes climbing and gliding the whole toy; Stardew's hoe, can and rod each feel different; Spiritfarer gives every craft station its own small hand game.",
+   "severity": "should",
+   "refinement": "One row a life in plan_data.py: the press, what makes it good or poor, what it sounds like. Reuse the mallet beat for work beside; bake the downloaded climbing moves for the Wanderer.",
+   "cost": "M"
+  },
+  {
+   "point": "Empty places that show what is not yet his",
+   "why": "Each pride is shown only once earned. A bare peg, a dust ring on a shelf or a face-down card makes the player want the next thing.",
+   "seen_in": "Animal Crossing's Critterpedia silhouettes and empty museum halls; Stardew's bundle slots; Hades's keepsake cabinet with locked places.",
+   "severity": "should",
+   "refinement": "Each pride gets its outline from day one: tool pegs with painted shapes, a keepsake shelf with rings, porch-rail hooks, thirty knots on the cord, technique and meeting cards face down.",
+   "cost": "S"
+  },
+  {
+   "point": "A sketchbook that fills, and pays for filling",
+   "why": "Crossings, meetings, finds and map sheets are separate small lists. Creatures, fish, plants and people met are kept nowhere, and filling gives nothing.",
+   "seen_in": "Breath of the Wild's Compendium; Alba's wildlife book filled by spotting; Animal Crossing's museum, where each gift goes on show; Hades's list of small prophecies that pay.",
+   "severity": "should",
+   "refinement": "His own pencil book on the reader: a page a kind, drawn by code from the model with a pencil filter, grey outlines for the unmet. A full page gives a keepsake or a plan.",
+   "cost": "M"
+  },
+  {
+   "point": "Fishing as a quiet pastime",
+   "why": "Nearly every loved game of this kind has it: a calm thing to do with no goal. A trout and a pool are built; Marlo's rod has no play.",
+   "seen_in": "Stardew and Animal Crossing: a fish list by place, hour and weather. A Short Hike and Spiritfarer: a short, soft hand game.",
+   "severity": "should",
+   "refinement": "One read-and-answer press, as in a fight: the float dips, he lifts. Eight fish, colour variants of the trout, over pool, stream, marsh, Black Lake and ice, by hour and rain.",
+   "cost": "M"
+  },
+  {
+   "point": "Something different every morning at home",
+   "why": "Morning cards come only with ranks. On other mornings the stay-home player wakes to the same yard, with nothing to go and look at.",
+   "seen_in": "Animal Crossing's daily fossils, bottle on the beach and visitor; Stardew's travelling cart and daily luck; Breath of the Wild's blood moon bringing things back.",
+   "severity": "should",
+   "refinement": "Each dawn one draw from a short list, shown and never told: an animal come to the yard, something washed down the stream, a windfall, a rare bloom, Tolly's want. Never the same twice running.",
+   "cost": "S"
+  },
+  {
+   "point": "A mark that stays for how he answered",
+   "why": "Points come back for nothing and every life can be maxed in one save. Two players end with much the same world, so a second play differs little.",
+   "seen_in": "Undertale remembers every mercy and blow; Sable's badges become the mask you choose; Stardew's Community Center or Joja changes the town for good.",
+   "severity": "should",
+   "refinement": "Keep the first answer to each trouble and guardian for good: the bridge that stands, a scar or a ribbon on the guardian, a mark on the map sheet. Bead order on the cord tells his story.",
+   "cost": "M"
+  },
+  {
+   "point": "A sight and sound for every small success",
+   "why": "Ranks and unlocks stop the picture, but a peg driven, a crop pulled or a find picked up has no stated answer, and those happen a thousand times.",
+   "seen_in": "Zelda's held-up find and jingle; Animal Crossing's catch pose; Stardew's pop and chime for each crop; Genshin's chest glow and ring.",
+   "severity": "should",
+   "refinement": "Three sizes, as a rule: every success gets a sound, a small pop and, where the phone allows, a buzz; a first of its kind is held up and named; a rank stops the picture.",
+   "cost": "M"
+  },
+  {
+   "point": "A pin on a far shape, and a way home",
+   "why": "The map is blank until walked and there is no compass or marker. Look far names a shape but gives no way to hold on to it.",
+   "seen_in": "Breath of the Wild's scope pins that stand as beams of light; Elden Ring's map beacons; A Short Hike's peak always in sight.",
+   "severity": "should",
+   "refinement": "While looking far, one press pins a shape, and a bird circles over it until he arrives. Home's chimney smoke, lit by his own fire, is always the way back.",
+   "cost": "S"
+  },
+  {
+   "point": "One finishing picture, seen all along",
+   "why": "Thirty ranks, ten meetings and fifteen crossings share no measure of done. After the ending nothing says what is left, or that anything is.",
+   "seen_in": "Stardew's perfection tracker and Grandpa's shrine candles; Hades's epilogue earned through bonds; Breath of the Wild's completion count on the map after the ending.",
+   "severity": "should",
+   "refinement": "The stone under the tree already gathers signs of his life. Make it thirty signs, one a rank, viewable at any time on the reader, grey until earned. The full page is the last picture.",
+   "cost": "S"
+  },
+  {
+   "point": "A postcard: house, map and book as pictures to send",
+   "why": "A browser game spreads by a link and a picture. The house built by hand and the self-drawn map are made to be shown, and cannot be.",
+   "seen_in": "Animal Crossing's camera and dream addresses; Dragon Quest Builders 2's photo board; Genshin's photo mode; Townscaper towns shared as a line of text.",
+   "severity": "should",
+   "refinement": "A postcard press in the pause screen: stop time, turn the camera, drawn title, save or share as a picture. The same for a map sheet and for the book he sends.",
+   "cost": "M"
+  },
+  {
+   "point": "A soft rhythm of time: a moon, a turning year",
+   "why": "Cutting the calendar was right, but now no night differs from the last and the woods never change. Weeks of play look the same.",
+   "seen_in": "Terraria's moon phases and Breath of the Wild's blood moon change the night; Stardew's and Animal Crossing's seasons change the look and what is ripe.",
+   "severity": "could",
+   "refinement": "An eight-night moon: thick gloom at the dark of it, a quiet bright night at the full. A slow year as colour grade, leaf tint and what grows wild. Nothing is ever missed or dated.",
+   "cost": "M"
+  },
+  {
+   "point": "Walking in a friend's house, opened from a file",
+   "why": "The house is placed by hand, so no two are alike. Seeing a friend's is the strongest reason to tell someone about a game like this.",
+   "seen_in": "Animal Crossing's dream islands; Genshin's teapot visits; Dragon Quest Builders 2's island visits. All of them look, do not touch.",
+   "severity": "could",
+   "refinement": "The save file from the pause screen opens read-only with ?visit: his house and yard at one chosen hour, nothing to take or break. No server and no accounts.",
+   "cost": "M"
+  },
+  {
+   "point": "The rival seen moving ahead of him",
+   "why": "Wren appears only at set story beats. A rival is felt when her progress shows between meetings, without a word.",
+   "seen_in": "Pokemon's rival is always one town ahead; Hades's Thanatos counts kills beside you; Hollow Knight's Hornet is glimpsed leaving ahead of you.",
+   "severity": "could",
+   "refinement": "Traces, not scenes: her cold fire ring a day ahead on the road, a bell-hook scratch on the next floor's door, her bedroll at the Spire's foot. Later, a first book beside it.",
+   "cost": "S"
+  }
+ ],
+ "weak": [
+  {
+   "part": "Goals: 'the next goal fades in'",
+   "problem": "One goal at a time cannot hold six lives. The plan does not say whether the next rank's deed is shown, so a deed 'never a count' may be a guess.",
+   "fix": "One screen of the cord: six strands, five knots each, the next knot's deed as a single picture card. Beside it, the want-cards he holds. That is the journal, with no words."
+  },
+  {
+   "part": "Morning cards",
+   "problem": "Thirty gifts, a book a rank and the goals all arrive at waking. Some mornings will stack several; gifts for a life never tried land where he never goes.",
+   "fix": "One card a morning; the rest wait on a hook by the door. A gift for an untried life comes as an invitation: the thing itself set in the yard, its first step pictured."
+  },
+  {
+   "part": "The people: one post, two lines",
+   "problem": "Thirteen people sharing one body, each at one post with two lines, read as stalls. Nothing says they notice what he did or have a day of their own. Romance is rightly left out.",
+   "fix": "Two posts each (work by day, the table at evening). One line chosen by his latest deed, the weather or what he carries. Bond shown in the greeting: a nod, a wave, a walk to meet him."
+  },
+  {
+   "part": "The Neighbour's start",
+   "problem": "Four lives can be tasted in chapter one; Travel opens above the falls; Bonds waits for Tolly, after Old Tusk. A player who came for people spends chapter one alone.",
+   "fix": "Without changing chapter one: count what he already does with animals and spirits (the rabbit fed, the young slime carried) toward Bonds when that skill opens, so he starts with something. Tolly's ruts promise people."
+  },
+  {
+   "part": "Festivals",
+   "problem": "'A festival comes with each raising', but nothing says what the player does at one. Five happen once each and none returns, so the village goes quiet after the last.",
+   "fix": "Each festival is one small play on a verb he has: the mallet beat as a contest, lanterns set on the water, a dish for the long table. After the five, Gather holds any again."
+  },
+  {
+   "part": "The vigil",
+   "problem": "The gentle player's only source of cores, so it repeats most of all, yet it is about six minutes of feeding one fire. That breaks 'nothing is repeated over and over'.",
+   "fix": "Give each vigil three small events drawn from a list: a shape at the light's edge to face with a lantern, a spirit's wish, a visitor at the fire. Save between them. No two nights alike."
+  },
+  {
+   "part": "Rules that must be heard",
+   "problem": "The dusk toll and the Belfry's order of bells are told by sound; only some have a sight to match. Phones are mostly played muted, and some players cannot hear.",
+   "fix": "A rule: every sound that matters is also drawn, as the impact words are. A toll is a ring of light and a drawn DONG from its side of the screen. Check each floor played muted."
+  },
+  {
+   "part": "Skill levels after fifteen points",
+   "problem": "Number perks stop at fifteen points and ranks open the rows; the page never says what later levels and points buy. A level-up with nothing in it is a let-down.",
+   "fix": "Say what a level gives after the cap, or stop counting. Proposed: levels end when the tree is full; from there rank deeds and the sketchbook carry his growth."
+  },
+  {
+   "part": "The ending at the yard bell",
+   "problem": "The top is earned by the floors or by five offerings on the stair; the page does not say what earns the yard bell. The Still Night is in Lowmarsh, so the home player gets no rehearsal.",
+   "fix": "The yard bell asks the same five different offerings, hung on its frame. Before the choice he may wrap it for one night: no gloom, no book at dawn. The home player's Still Night."
+  },
+  {
+   "part": "After the last bell",
+   "problem": "Still it removes the gloom, cores, the books and Wick for good: a fighter or spirit-friend loses the nightly game, and nothing is named to replace it. Ring it back changes nothing.",
+   "fix": "Give each branch its own after: star nights bring night-only creatures, blooms and fish, and calmed guardians to spar; ringing brings her later books, each three cards of things still unmade. Both keep the grave page filling."
+  }
+ ],
+ "strong": [
+  "Look far, then walk there, and every gate has six answers: Breath of the Wild's towers and many-answer world. A peaceful answer to every fight: Undertale's mercy.",
+  "Wider, never stronger: growth is new verbs, each named in a stopped picture, as Breath of the Wild's runes and A Short Hike's feathers are.",
+  "A house in seven visible stages and a village raised five times, with everything coming home: Stardew's Community Center, Dragon Quest Builders 2's town, Spiritfarer's boat.",
+  "Gifts as cards on waking: Stardew's pull of one more day, where sleep pays out mail, grown crops and new skills.",
+  "The Still Night tries the last choice for one night, and the book sent back is made from the player's own play: Spiritfarer's goodbyes, Stardew's Grandpa judging the farm."
+ ]
+}
