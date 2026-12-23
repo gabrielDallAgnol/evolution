@@ -1,0 +1,226 @@
+// DRAFT, NOT YET RUN: nothing in the game uses this, and docs/acts.md is not written yet.
+// His small acts made from curves (scripts/motion/acts.js), fitted to what his body does, and baked (docs/acts.md):
+//   npm run play -- "?pose&body=hero_base&acts=stretch" run=scripts/runs/author-acts.js size=160x100     (to look at the numbers)
+//   ... "&save=1"    writes public/assets/hero/moves/hero_base/<act>.json and its line in index.json
+// Each frame: the channels put on the way he stands; the hips stood so that his weight is where the act has it and the
+// legs reach; then **fitted**: neck, back, each arm and each leg taken back toward standing by the least that brings
+// every joint of it under the act's cap, the share eased in time so that nothing snaps. What was taken back is printed.
+for (let i = 0; i < 100 && !window.__POSE__; i++) await new Promise((r) => setTimeout(r, 100));
+const P = window.__POSE__, rig = P.rig;
+const q = new URLSearchParams(location.search);
+const { ACTS } = await import('/scripts/motion/acts.js?' + Math.random());
+const { clonePose, SEARCH_AXES } = await import('/src/game/labs/poseRig.ts');
+const V3 = rig.root.position.constructor, Q4 = rig.root.quaternion.constructor;
+const D = Math.PI / 180, FPS = 30, SIDES = ['Left', 'Right'], OUT = [1, -1];
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const dir = '/assets/hero/moves/hero_base';
+const idle = await (await fetch(`${dir}/idle_upright.json`)).json();
+rig.ranges = 'person';
+rig.cap = 1;
+
+// ----- How he stands: the act begins and ends there -----
+rig.putFrame(idle.bones, idle.frames[0]);
+const base = rig.readPose();
+rig.solve(base);
+const bones = idle.bones;
+const readBones = () => {
+  const h = rig.bone('Hips').position;
+  return [h.x, h.y, h.z, ...bones.flatMap((b) => { const o = rig.bone(b.replace(/^mixamorig:?/, '')); return o ? o.quaternion.toArray() : [0, 0, 0, 1]; })];
+};
+const chestQ = () => rig.bone('Spine2').getWorldQuaternion(new Q4());
+const L = [0, 1].map((k) => [rig.arms[k].l1, rig.arms[k].l2]);
+const legLong = [0, 1].map((k) => rig.legs[k].l1 + rig.legs[k].l2);
+/** An arm as he stands, said as a channel says it: the upper arm's way from hanging (out, ahead) and the elbow's bend. */
+const armOf = (k) => {
+  const back = chestQ().invert();
+  const [s, e, w] = ['Arm', 'ForeArm', 'Hand'].map((b) => rig.at(SIDES[k] + b));
+  const u = w.clone().sub(s).normalize().applyQuaternion(back);
+  const a = Math.acos(clamp(-u.y, -1, 1)) / D, f = Math.hypot(u.x, u.z) || 1;
+  const bend = 180 - e.clone().sub(s).negate().angleTo(w.clone().sub(e)) / D;
+  return [(a * u.x * OUT[k]) / f, (a * u.z) / f, Math.abs(180 - bend) < 90 ? 180 - bend : bend];
+};
+const baseArm = [armOf(0), armOf(1)];
+for (const a of baseArm) a[2] = Math.min(a[2], 180 - a[2]) || a[2];
+const baseHip = base.hips.y;
+const hipJoint = (k) => rig.at(`${SIDES[k]}UpLeg`);
+const baseLeg = [0, 1].map((k) => hipJoint(k).distanceTo(rig.at(`${SIDES[k]}Foot`)) / legLong[k]);
+const baseCom = rig.measure(base).com.clone();
+
+// ----- Curves -----
+/** Keys to a curve with no corners: slopes as a person's (none at a turn), never past a key; then smoothed over a few frames. */
+const curve = (keys, get = (v) => v) => {
+  const T = keys.map((k) => k[0]), Y = keys.map((k) => get(k[1])), n = T.length;
+  const d = [], m = new Array(n).fill(0);
+  for (let i = 0; i < n - 1; i++) d.push((Y[i + 1] - Y[i]) / (T[i + 1] - T[i]));
+  for (let i = 1; i < n - 1; i++) if (d[i - 1] * d[i] > 0) { const a = T[i] - T[i - 1], b = T[i + 1] - T[i], w1 = 2 * b + a, w2 = b + 2 * a; m[i] = (w1 + w2) / (w1 / d[i - 1] + w2 / d[i]); }
+  return (t) => {
+    if (t <= T[0]) return Y[0];
+    if (t >= T[n - 1]) return Y[n - 1];
+    let i = 0; while (t > T[i + 1]) i++;
+    const h = T[i + 1] - T[i], u = (t - T[i]) / h, u2 = u * u, u3 = u2 * u;
+    return (2 * u3 - 3 * u2 + 1) * Y[i] + (u3 - 2 * u2 + u) * h * m[i] + (3 * u2 - 2 * u3) * Y[i + 1] + (u3 - u2) * h * m[i + 1];
+  };
+};
+const smooth = (row, sigma) => {
+  const r = Math.ceil(sigma * 3), w = [];
+  for (let i = -r; i <= r; i++) w.push(Math.exp(-(i * i) / (2 * sigma * sigma)));
+  return row.map((_, i) => { let s = 0, sum = 0; for (let j = -r; j <= r; j++) { const v = row[clamp(i + j, 0, row.length - 1)]; s += v * w[j + r]; sum += w[j + r]; } return s / sum; });
+};
+const SINGLE = ['lean', 'side', 'twist', 'curl', 'sideCurl', 'nod', 'tilt', 'turn', 'weight', 'dip', 'heelL', 'heelR', 'shrugL', 'shrugR', 'foreL', 'foreR', 'swivelL', 'swivelR', 'rollL', 'rollR', 'flexL', 'flexR', 'fistL', 'fistR'];
+const sampled = (act, count, blur) => {
+  const c = {};
+  const row = (f) => smooth(Array.from({ length: count }, (_, i) => f(i / FPS)), blur);
+  for (const n of SINGLE) c[n] = act[n] ? row(curve(act[n])) : new Array(count).fill(0);
+  for (const [k, n] of [[0, 'armL'], [1, 'armR']]) c[n] = [0, 1, 2].map((j) => (act[n] ? row(curve(act[n], (v) => (v ?? baseArm[k])[j])) : new Array(count).fill(baseArm[k][j])));
+  return c;
+};
+
+// ----- A frame -----
+/** `share` of each group's way from standing that is kept: { neck, back, armL, armR, legs }. */
+const poseAt = (c, i, share) => {
+  const p = clonePose(base);
+  const B = share.back * D, N = share.neck * D;
+  p.lean += c.lean[i] * B; p.side += c.side[i] * B; p.twist += c.twist[i] * B; p.curl += c.curl[i] * B; p.sideCurl = (p.sideCurl ?? 0) + c.sideCurl[i] * B;
+  p.nod += c.nod[i] * N; p.tilt += c.tilt[i] * N; p.turn += c.turn[i] * N;
+  p.collar = (p.collar ?? [new V3(), new V3()]).map((v, k) => {
+    const s = share[k ? 'armR' : 'armL'];
+    const lift = c[k ? 'shrugR' : 'shrugL'][i] * D * s, fore = c[k ? 'foreR' : 'foreL'][i] * D * s;
+    // In the chest's frame: lifted about the line ahead, brought forward about the upright.
+    return v.clone().add(new V3(0, -fore * OUT[k], lift * OUT[k]));
+  });
+  p.heel = [c.heelL[i] * D * share.legs, c.heelR[i] * D * share.legs];
+  p.rests = null; p.rests = [['Hips', 'LeftUpLeg'], ['Hips', 'RightUpLeg']];
+  // The arms are put on last; for now as he stands, in the chest's frame.
+  p.aim = [false, false]; p.hang = [false, false]; p.pinned = false;
+  // The hips: his weight where the act has it, and no leg longer than it is standing.
+  const mids = [0, 1].map((k) => p.foot[k].x), wantX = baseCom.x + (c.weight[i] * share.legs * (mids[0] - mids[1])) / 2;
+  const onToes = Math.max(p.heel[0], p.heel[1]) > 0.02 ? Math.min(1, Math.min(p.heel[0], p.heel[1]) / (12 * D)) : 0;
+  for (let n = 0; n < 5; n++) {
+    arms(p, c, i, share);
+    rig.solve(p);
+    const com = rig.measure(p).com;
+    p.hips.x += (wantX - com.x) * 0.9;
+    p.hips.z += (baseCom.z + 0.05 * onToes - com.z) * 0.9;
+    rig.solve(p);
+    let low = Infinity;
+    for (let k = 0; k < 2; k++) {
+      const h = hipJoint(k), yaw = new Q4().setFromAxisAngle(new V3(0, 1, 0), p.footTurn[k]);
+      const lift = yaw.clone().multiply(new Q4().setFromAxisAngle(new V3(1, 0, 0), p.heel[k]));
+      const ankle = p.foot[k].clone().add(rig.toeFrom[k].clone().applyQuaternion(yaw)).sub(rig.toeFrom[k].clone().applyQuaternion(lift));
+      const far = legLong[k] * Math.max(baseLeg[k], onToes ? 0.994 : 0), flat = Math.hypot(h.x - ankle.x, h.z - ankle.z);
+      low = Math.min(low, ankle.y + Math.sqrt(Math.max(0, far * far - flat * flat)) - h.y);
+    }
+    p.hips.y += low - (c.dip[i] / 100) * share.legs;
+  }
+  arms(p, c, i, share);
+  rig.solve(p);
+  hands(p, c, i, share);
+  rig.solve(p);
+  return p;
+};
+/** The arms, from the chest: the line from shoulder to wrist, as long as the elbow's bend leaves it. */
+const arms = (p, c, i, share) => {
+  rig.solve(p);
+  const cq = chestQ(), chest = rig.bone('Spine2');
+  for (let k = 0; k < 2; k++) {
+    const s = share[k ? 'armR' : 'armL'], a = c[k ? 'armR' : 'armL'];
+    const [out, ahead, bend] = [0, 1, 2].map((j) => baseArm[k][j] + (a[j][i] - baseArm[k][j]) * s);
+    const turn = Math.hypot(out, ahead) * D, f = turn > 1e-6 ? Math.sin(turn) / Math.hypot(out, ahead) : 0;
+    const way = new V3(out * f * OUT[k], -Math.cos(turn), ahead * f);
+    const [l1, l2] = L[k], reach = Math.sqrt(l1 * l1 + l2 * l2 + 2 * l1 * l2 * Math.cos(Math.max(3, bend) * D));
+    const at = rig.at(`${SIDES[k]}Arm`).add(way.clone().multiplyScalar(reach).applyQuaternion(cq));
+    p.hand[k].copy(chest.worldToLocal(at));
+    // The elbow where it falls by itself: behind with the arm down, below and out with it ahead, out and ahead overhead.
+    const up = clamp((Math.hypot(out, ahead) - 60) / 90, 0, 1), low = clamp(Math.hypot(out, ahead) / 60, 0, 1);
+    const own = base.elbow[k].clone().lerp(new V3(0.6 * OUT[k], -0.7, -0.4), low).lerp(new V3(1 * OUT[k], 0.1, 0.25), up).normalize();
+    p.elbow[k].copy(own.applyQuaternion(new Q4().setFromAxisAngle(way, -c[k ? 'swivelR' : 'swivelL'][i] * D * s * OUT[k])));
+  }
+};
+/** The hands: from how each lies at the end of its forearm, turned over and bent; and the fingers. */
+const natural = [0, 1].map((k) => ({ roll: 0 }));
+const hands = (p, c, i, share) => {
+  for (let k = 0; k < 2; k++) {
+    const s = share[k ? 'armR' : 'armL'];
+    const palm = rig.palm(k), wrist = rig.at(`${SIDES[k]}Hand`);
+    const line = wrist.clone().sub(rig.at(`${SIDES[k]}ForeArm`)).normalize();
+    const over = new Q4().setFromAxisAngle(line, (natural[k].roll + c[k ? 'rollR' : 'rollL'][i] * D * s) * OUT[k]);
+    const f = palm.fingers.clone().applyQuaternion(over), n = palm.facing.clone().applyQuaternion(over);
+    const hinge = new V3().crossVectors(f, n).normalize();
+    const bend = new Q4().setFromAxisAngle(hinge, c[k ? 'flexR' : 'flexL'][i] * D * s);
+    f.applyQuaternion(bend); n.applyQuaternion(bend);
+    const at = palm.at.clone().sub(wrist).applyQuaternion(over).applyQuaternion(bend).add(wrist);
+    p.aim[k] = true;
+    p.palmAt[k].copy(at); p.palmF[k].copy(f); p.palmN[k].copy(n);
+    const fist = c[k ? 'fistR' : 'fistL'][i] * s;
+    p.fingers[k] = base.fingers[k].map((x, j) => (fist >= 0 ? x + (CLOSED[j] - x) * fist : x * (1 + fist)));
+    p.thumbRound[k] = base.thumbRound[k] + (fist > 0 ? (0.7 - base.thumbRound[k]) * fist : 0);
+  }
+};
+const CLOSED = [0.35, 0.5, 0.5, 1.15, 1.4, 0.8, 1.2, 1.45, 0.85, 1.25, 1.45, 0.85, 1.25, 1.4, 0.8];
+// How the hand is turned on its forearm as he stands (the solver's own is a hand with no roll).
+{
+  const was = base.palmN.map((v) => v.clone());
+  const flat = sampled({}, 1, 1), all = { neck: 1, back: 1, armL: 1, armR: 1, legs: 1 };
+  for (let k = 0; k < 2; k++) {
+    let best = [Infinity, 0];
+    for (let a = -180; a < 180; a += 4) { natural[k].roll = a * D; poseAt(flat, 0, all); const e = rig.palm(k).facing.angleTo(was[k]); if (e < best[0]) best = [e, a]; }
+    natural[k].roll = best[1] * D;
+  }
+}
+if (q.has('probe')) {
+  const flat = sampled({}, 1, 1); poseAt(flat, 0, { neck: 1, back: 1, armL: 1, armR: 1, legs: 1 });
+  const now = ['Hips', 'Head', 'LeftHand', 'RightHand', 'LeftForeArm', 'LeftFoot', 'RightFoot', 'LeftHandMiddle3'].map((b) => [b, rig.at(b)]);
+  rig.putFrame(idle.bones, idle.frames[0]);
+  return JSON.stringify({ baseArm, roll: natural.map((n) => n.roll / D), baseLeg, off: now.map(([b, v]) => [b, +(v.distanceTo(rig.at(b)) * 100).toFixed(2)]) });
+}
+
+const GROUPS = { neck: /neck/, back: /back/, armL: /left (shoulder|elbow|wrist)/, armR: /right (shoulder|elbow|wrist)/, legs: /(hip|knee|ankle)/ };
+const said = [];
+const index = await (await fetch(`${dir}/index.json`, { cache: 'no-store' })).json();
+for (const name of (q.get('acts') ?? Object.keys(ACTS).join(',')).split(',')) {
+  const act = ACTS[name], cap = act.cap ?? 0.8, count = Math.round(act.seconds * FPS) + 1;
+  const c = sampled(act, count, act.blur ?? 2);
+  const keep = Object.fromEntries(Object.keys(GROUPS).map((g) => [g, new Array(count).fill(1)]));
+  const at = (i) => Object.fromEntries(Object.keys(GROUPS).map((g) => [g, keep[g][i]]));
+  const over = (i) => { const r = rig.measure(poseAt(c, i, at(i))); return Object.fromEntries(Object.entries(GROUPS).map(([g, re]) => [g, Math.max(...r.joints.filter((j) => re.test(j.name)).map((j) => j.used))])); };
+  const asked = Object.fromEntries(Object.keys(GROUPS).map((g) => [g, 0]));
+  for (let round = 0; round < 4; round++) {
+    let bad = false;
+    const need = Object.fromEntries(Object.keys(GROUPS).map((g) => [g, keep[g].slice()]));
+    for (let i = 0; i < count; i++) {
+      const o = over(i);
+      for (const g in GROUPS) { if (!round) asked[g] = Math.max(asked[g], o[g]); if (o[g] > cap + 0.005) { bad = true; need[g][i] = keep[g][i] * Math.max(0.6, 1 - (o[g] - cap) * 0.6); } }
+    }
+    if (!bad) break;
+    for (const g in GROUPS) {
+      // The least over half a second round each frame, then smoothed: the way back is begun before it is wanted.
+      const wide = need[g].map((_, i) => Math.min(...need[g].slice(Math.max(0, i - 8), i + 9)));
+      keep[g] = smooth(wide, 4);
+    }
+  }
+  const frames = [];
+  for (let i = 0; i < count; i++) { poseAt(c, i, at(i)); frames.push(readBones()); }
+  // The first and last third of a second are drawn onto the way he stands, bone by bone: what a pose cannot say comes back.
+  const still = idle.frames[0], n = 10;
+  for (let i = 0; i < count; i++) {
+    const u = Math.min(1, Math.min(i, count - 1 - i) / n), w = u * u * (3 - 2 * u);
+    if (w === 1) continue;
+    for (let j = 0; j < 3; j++) frames[i][j] = still[j] + (frames[i][j] - still[j]) * w;
+    for (let b = 0; b < bones.length; b++) new Q4().fromArray(still, 3 + b * 4).slerp(new Q4().fromArray(frames[i], 3 + b * 4), w).toArray(frames[i], 3 + b * 4);
+  }
+  // One turn, one sign: no bone goes the long way round between two frames.
+  for (let i = 1; i < count; i++) for (let b = 0; b < bones.length; b++) { const o = 3 + b * 4; let dot = 0; for (let j = 0; j < 4; j++) dot += frames[i][o + j] * frames[i - 1][o + j]; if (dot < 0) for (let j = 0; j < 4; j++) frames[i][o + j] *= -1; }
+  const out = frames.map((r) => r.map((v) => +v.toFixed(5)));
+  const b = P.bakeFrom(name, { bones, frames: out, duration: (count - 1) / FPS, speed: 0, cap, loop: false, skip: [] });
+  b.bones = bones; b.frames = out;
+  const k = b.check;
+  said.push(`${name}: ${b.duration.toFixed(2)} s; asked ${Object.entries(asked).map(([g, v]) => `${g} ${Math.round(v * 100)}%`).join(', ')}; kept at least ${Object.entries(keep).map(([g, v]) => `${g} ${Math.round(Math.min(...v) * 100)}%`).join(', ')}\n  cap ${cap * 100}%, most ${Math.round(k.mostStress * 100)}% (${k.mostAt}); broken ${k.brokeIn}/${k.frames} ${JSON.stringify(k.byRule)} ${k.first ?? ''}; skin ${k.skinCm} cm`);
+  if (k.kinds?.length) said.push('  ' + k.kinds.slice(0, 6).join(' | '));
+  if (q.get('save') === '1') {
+    const file = `${name.replace(/ /g, '_')}.json`;
+    index[name] = { file, duration: +b.duration.toFixed(3), loop: false, speed: 0, cap, framesBroken: k.brokeIn, frames: k.frames, mostStress: k.mostStress, mostAt: k.mostAt, skinCm: k.skinCm, thingCm: 0, thingIn: '', rules: k.byRule, source: 'written: scripts/motion/acts.js' };
+    saves[`public${dir}/${file}`] = JSON.stringify(b);
+    saves[`public${dir}/index.json`] = JSON.stringify(index, null, 1);
+  }
+}
+return said.join('\n');
