@@ -77,6 +77,12 @@ call another feature, so neither depends on the other.
   is given every frame's keys, whoever has a screen open. (`step.playing` is false on the title; paused, no feature
   is updated at all.) The gift of size does: `playing && !controlsHeld(feature) && !typing()`.
 
+## Something of the gift that others could see: `wonders`
+
+`wonders.tell({ kind: 'grow' | 'shrink' | 'snap' | 'refuse', klass, x, y, z })` in `features.ts`: the gift tells it
+each time a thing is grown, shrunk, snaps back or refuses (`gift/sizeGift.ts`), and anybody who might be watching
+hears it (`wonders.hear(fn)`: the peddler, `people/visitor.ts`). The gift does not know who watches.
+
 ## Checking one
 
 `npm run build`, then `npm run play -- "?fair" run=<script>` with a script that reads
@@ -105,6 +111,7 @@ feature that keeps a list in step every frame: three of the gift's did, and none
 | `houseGift` (the whole house folded up by the gift at REACH 6, carried at his shoulder and set down elsewhere) | `src/game/gift/houseGift.ts` |
 | `roomGift` (grown furniture standing together folded up as one room at REACH 5, carried at his other shoulder and set down) | `src/game/gift/roomGift.ts` |
 | `journey` (the seven steps of the gift: a card drawn large the first time each is reached, and a page of them on V) | `src/game/gift/journey.ts` |
+| `visitor` (one person, the peddler, by the track: he watches the hero, steps out of his way, and reacts to the gift; [people.md](people.md)) | `src/game/people/visitor.ts` |
 
 The camera moved out of `game.ts` too, into `src/game/hero/followCamera.ts`, but it is not a feature: the hero's
 movement needs it every frame.

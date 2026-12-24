@@ -162,6 +162,30 @@ export const drawnWords = {
 };
 
 /**
+ * Something of the gift that anybody standing near could see: a thing grown, shrunk, snapped back or refused, and
+ * where. Told by whoever does it (gift/sizeGift.ts), heard by whoever might be watching (people/visitor.ts), so
+ * that neither knows the other. `klass` is the thing's class (pebble, hand ... house: gift/sizing.ts).
+ */
+export type Wonder = { kind: 'grow' | 'shrink' | 'snap' | 'refuse'; klass: string; x: number; y: number; z: number };
+const watchers = new Set<(w: Wonder) => void>();
+export const wonders = {
+  tell(w: Wonder): void {
+    for (const see of watchers) {
+      try {
+        see(w);
+      } catch (e) {
+        console.error('a watcher of the gift failed:', e);
+      }
+    }
+  },
+  /** Watch; returns how to stop. */
+  hear(fn: (w: Wonder) => void): () => void {
+    watchers.add(fn);
+    return () => watchers.delete(fn);
+  },
+};
+
+/**
  * Has another part of the game the controls: a feature with a screen of its own open (`holdsControls`, the reader),
  * or the book? A feature that reads keys of its own (the gift's Z, X and C) asks this first, since every feature is
  * given every frame's keys. `but`: the feature asking, which does not count against itself.

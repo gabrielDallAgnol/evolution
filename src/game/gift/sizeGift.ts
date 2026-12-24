@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { hitHero } from '../combat/animalCombat';
 import type { Critter } from '../creatures/herd';
-import { controlsHeld, drawnWords, happenings, type Feature, type FeatureDef, type World } from '../features';
+import { controlsHeld, drawnWords, happenings, wonders, type Feature, type FeatureDef, type World } from '../features';
 import { landHeight } from '../world/land';
 import type { Usable } from '../world/level';
 import { heldGift } from './gift';
@@ -325,6 +325,8 @@ function create(world: World) {
   /** The drawn word over a thing and the sound with it: `grow`, `shrink`, `snap` (back by itself) or `refuse`. */
   const tell = (o: Offered, kind: keyof typeof SOUNDS) => {
     const p = o.at();
+    // (Whoever stands near may have seen it: features.ts `wonders`.)
+    wonders.tell({ kind, klass: o.thing.klass, x: p.x, y: landHeight(p.x, p.z) + (o.top?.() ?? 0), z: p.z });
     const near = nearTo(p);
     if (near <= 0) return;
     world.audio[SOUNDS[kind]](near);

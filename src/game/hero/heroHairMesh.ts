@@ -535,41 +535,74 @@ function bodyShapes(body: THREE.SkinnedMesh): { shapes: Array<{ name: string; bo
   return { shapes, bind, cap };
 }
 
-export async function hairMeshFor(body: string, head: THREE.Bone, place: THREE.Matrix4, bodyMesh: THREE.SkinnedMesh | null = null): Promise<HeroHairMesh | null> {
-  if (!/^\w+$/.test(STYLE)) return null;
-  const base = `${import.meta.env.BASE_URL}assets/hero/hair/${body}_${STYLE}`;
+/** A person's own hair (people/person.ts): a style and its three colours, not the hero's. */
+export interface OwnHair {
+  style: string;
+  root: THREE.ColorRepresentation;
+  tip: THREE.ColorRepresentation;
+  shine: THREE.ColorRepresentation;
+}
+interface HairFile {
+  source: THREE.Mesh;
+  fit: Fit;
+}
+/** The hair files read for other people, by address: twenty people of one style share its points and its picture. */
+const keptHair = new Map<string, Promise<HairFile | null>>();
+
+/** A style's file read and its points made ready. */
+async function readHair(base: string): Promise<HairFile | null> {
+  // (Asked for once, in the ordinary way: a question about a file only (HEAD) is not answered by what an installed
+  // game keeps on the phone, and he had no hair with no network. A server that has no such file sends the page.)
+  const res = await fetch(`${base}.glb`);
+  if (!res.ok || !(res.headers.get('content-type') ?? '').includes('gltf')) return null;
+  const bytes = await res.arrayBuffer();
+  const fitRes = await fetch(`${base}.json`);
+  const fit: Fit = fitRes.ok ? await fitRes.json() : { centre: [0, 1.5, 0], axes: [0.1, 0.12, 0.12] };
+  const gltf = await createGlbLoader().parseAsync(bytes, `${base.slice(0, base.lastIndexOf('/') + 1)}`);
+  let source: THREE.Mesh | null = null;
+  gltf.scene.traverse((o) => {
+    if (!source && (o as THREE.Mesh).isMesh) source = o as THREE.Mesh;
+  });
+  if (!source) return null;
+  const geometry = (source as THREE.Mesh).geometry;
+  // The per-point data comes as the file's colour; it is data, not paint.
+  const data = geometry.getAttribute('color');
+  if (data) {
+    geometry.setAttribute('hairData', data);
+    geometry.deleteAttribute('color');
+  } else {
+    geometry.setAttribute('hairData', new THREE.Float32BufferAttribute(new Float32Array(geometry.getAttribute('position').count * 3), 3));
+  }
+  // The hair grown to other lengths (glTF's _G075 .. _G300, offsets from as made; zero, so no growth, for hair made
+  // before them).
+  for (const k of GROWN) {
+    const a = geometry.getAttribute(`_g${k}`);
+    if (a) geometry.deleteAttribute(`_g${k}`);
+    geometry.setAttribute(`hairG${k}`, a ?? new THREE.Float32BufferAttribute(new Float32Array(geometry.getAttribute('position').count * 3), 3));
+  }
+  return { source, fit };
+}
+
+/**
+ * The modelled hair of a body, on its head. `own`: another person's (a style and colours of their own; the file is
+ * read once for all who wear that style). Left out, the hero's: `?hair=` and the colour of his look.
+ */
+export async function hairMeshFor(body: string, head: THREE.Bone, place: THREE.Matrix4, bodyMesh: THREE.SkinnedMesh | null = null, own: OwnHair | null = null): Promise<HeroHairMesh | null> {
+  const style = own?.style ?? STYLE;
+  if (!/^\w+$/.test(style)) return null;
+  const base = `${import.meta.env.BASE_URL}assets/hero/hair/${body}_${style}`;
   try {
-    // (Asked for once, in the ordinary way: a question about a file only (HEAD) is not answered by what an installed
-    // game keeps on the phone, and he had no hair with no network. A server that has no such file sends the page.)
-    const res = await fetch(`${base}.glb`);
-    if (!res.ok || !(res.headers.get('content-type') ?? '').includes('gltf')) return null;
-    const bytes = await res.arrayBuffer();
-    const fitRes = await fetch(`${base}.json`);
-    const fit: Fit = fitRes.ok ? await fitRes.json() : { centre: [0, 1.5, 0], axes: [0.1, 0.12, 0.12] };
-    const gltf = await createGlbLoader().parseAsync(bytes, `${base.slice(0, base.lastIndexOf('/') + 1)}`);
-    let source: THREE.Mesh | null = null;
-    gltf.scene.traverse((o) => {
-      if (!source && (o as THREE.Mesh).isMesh) source = o as THREE.Mesh;
-    });
-    if (!source) return null;
-    const geometry = (source as THREE.Mesh).geometry;
-    // The per-point data comes as the file's colour; it is data, not paint.
-    const data = geometry.getAttribute('color');
-    if (data) {
-      geometry.setAttribute('hairData', data);
-      geometry.deleteAttribute('color');
-    } else {
-      geometry.setAttribute('hairData', new THREE.Float32BufferAttribute(new Float32Array(geometry.getAttribute('position').count * 3), 3));
+    let reading = own ? keptHair.get(base) : undefined;
+    if (!reading) {
+      reading = readHair(base);
+      if (own) keptHair.set(base, reading);
     }
-    // The hair grown to other lengths (glTF's _G075 .. _G300, offsets from as made; zero, so no growth, for hair made
-    // before them).
-    for (const k of GROWN) {
-      const a = geometry.getAttribute(`_g${k}`);
-      if (a) geometry.deleteAttribute(`_g${k}`);
-      geometry.setAttribute(`hairG${k}`, a ?? new THREE.Float32BufferAttribute(new Float32Array(geometry.getAttribute('position').count * 3), 3));
-    }
+    const file = await reading;
+    if (!file) return null;
+    const { source, fit } = file;
+    const geometry = source.geometry;
     // Hair with its own texture keeps its own normals (VRoid's are smoothed over each lock for the toon light).
-    const srcMat = (source as THREE.Mesh).material as THREE.MeshStandardMaterial;
+    const srcMat = source.material as THREE.MeshStandardMaterial;
     const pattern = srcMat.map ?? null;
     if (!pattern || !geometry.getAttribute('normal')) geometry.computeVertexNormals();
     const shapeSet = bodyMesh ? bodyShapes(bodyMesh) : { shapes: [], bind: BODY_SHAPES.map(() => new THREE.Matrix4().makeTranslation(1000, 0, 0)), cap: BODY_SHAPES.map(() => 1) };
@@ -600,7 +633,11 @@ export async function hairMeshFor(body: string, head: THREE.Bone, place: THREE.M
       uShineMap: { value: srcMat.emissiveMap ?? null },
       uPatternMean: { value: pattern ? meanBrightness(pattern) : 1 },
     };
-    if (COLOUR_ASKED === null) await wearHairColour(u);
+    if (own) {
+      u.uRoot.value.set(own.root);
+      u.uTip.value.set(own.tip);
+      u.uShine.value.set(own.shine);
+    } else if (COLOUR_ASKED === null) await wearHairColour(u);
     // The upper and lower chest's middles at rest, in the hair's frame: where long hair goes over from one to the other.
     const mid = (i: number) => new THREE.Vector3().applyMatrix4(u.uShapeBind.value[i].clone().invert()).y;
     const y2 = mid(BODY_SHAPES.indexOf('Spine2')), y1 = mid(BODY_SHAPES.indexOf('Spine1'));
@@ -633,7 +670,7 @@ export async function hairMeshFor(body: string, head: THREE.Bone, place: THREE.M
     outline.geometry.setAttribute('hairData', geometry.getAttribute('hairData'));
     for (const k of GROWN) outline.geometry.setAttribute(`hairG${k}`, geometry.getAttribute(`hairG${k}`));
     addSwing(outline.material as THREE.Material, u, false);
-    return new HeroHairMesh(mesh, outline, u, STYLE, shapeSet.shapes);
+    return new HeroHairMesh(mesh, outline, u, style, shapeSet.shapes);
   } catch (e) {
     console.warn('hair mesh', e);
     return null;

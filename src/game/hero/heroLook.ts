@@ -168,7 +168,7 @@ const recolour = (lid: ReturnType<typeof lidShader>) => /* glsl */ `
   #endif`;
 
 /** Give a body's material the recolouring (once): its uniforms start off, with no mask. */
-function recolourable(material: THREE.MeshToonMaterial): BodyUniforms {
+function recolourable(material: THREE.MeshToonMaterial, lidOf: { value: number } = LID): BodyUniforms {
   const had = material.userData.look as BodyUniforms | undefined;
   if (had) return had;
   const u: BodyUniforms = {
@@ -185,7 +185,7 @@ function recolourable(material: THREE.MeshToonMaterial): BodyUniforms {
   const inner = material.onBeforeCompile;
   material.onBeforeCompile = (shader, renderer) => {
     inner.call(material, shader, renderer);
-    Object.assign(shader.uniforms, u, { uLid: LID });
+    Object.assign(shader.uniforms, u, { uLid: lidOf });
     const lid = lidShader(OUTFIT_BODY);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\n${lid.vertexPars}`)
@@ -283,6 +283,15 @@ export async function wearLook(material: THREE.MeshToonMaterial): Promise<void> 
   } catch (err) {
     console.warn('The hero\'s look could not be laid on; the body shows as painted', err);
   }
+}
+
+/**
+ * Lay a look of its own on a body's toon material: another person (people/person.ts), who wears the same body with
+ * another outfit and colours. It is not the hero's look and does not change with his (`showLook`). `lid`: that
+ * person's own eyelids, 0 open to 1 shut, so that nobody blinks with the hero.
+ */
+export async function wearOwnLook(material: THREE.MeshToonMaterial, look: HeroLook, lid: { value: number }): Promise<void> {
+  await dress({ material, u: recolourable(material, lid) }, look);
 }
 
 /** Colour a hair's uniforms as the look has it, now and whenever it changes. */

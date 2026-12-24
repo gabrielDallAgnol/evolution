@@ -24,6 +24,8 @@ room, made real. It is under [The journey, shown](#the-journey-shown), with the 
 owner. Round 3, step 1 (still 24 December 2026) measured what the gift costs a frame and mended it, and mended what
 the second review had left: the house set down turned, with what stands in it and bare ground under it. It is under
 [Round 3: the cost of the gift unused, and what the second review left](#round-3-the-cost-of-the-gift-unused-and-what-the-second-review-left).
+Round 3, step 2 (the same day) put a second person in the world, the peddler by the track, who is startled by the gift: see
+[Somebody sees it](#somebody-sees-it) and [people.md](people.md).
 Where an older part of this page says otherwise, the newer section is right.
 
 ## What was agreed
@@ -1887,6 +1889,22 @@ one draw, and none while nothing is folded.
 - **The room's kept places are round**, each as wide as its piece: two pieces close together leave a gap a rabbit
   can stand in.
 - **`sizeGift` still costs 24 microseconds a frame unused**, here.
+
+## Somebody sees it
+
+Round 3, step 2 (24 December 2026). The gift is what makes him special in that world, and until now nobody in that
+world saw it. Now one person does: the peddler by the track ([people.md](people.md), `src/game/people/visitor.ts`).
+
+- **The gift tells what it did.** `wonders` in `features.ts`: `{ kind: 'grow' | 'shrink' | 'snap' | 'refuse', klass,
+  x, y, z }`. `sizeGift.ts` tells it in `tell`, the one place where the drawn word and the sound are made, before
+  the check of how near the hero is. So a thing that snaps back far from the hero is told too. That is the one line
+  this step added to the gift.
+- **The house** goes through the same `tell` with the class `house`, folded up (`shrink`) and set down (`grow`).
+- **Who hears** is not the gift's business. The peddler is startled the first time (!), peers the second (?),
+  winces at a refusal (a sweat drop), and is astonished at the house (a larger mark, held 4.5 s). The numbers and
+  the check (`scripts/runs/visitor.js`) are in [people.md](people.md).
+- Not told: a thing built small and grown (`smallBuild.ts`), unless it goes through `tell` as any offered thing
+  does; a room folded up is told with the class `room`, and he takes it as any other wonder, not as the house.
 
 ## What is not done
 
