@@ -49,6 +49,13 @@ export interface Forest {
    * for a thing the woods do not draw.
    */
   sized: (thing: TreeInstance | Boulder | BushPlace, k: number) => boolean;
+  /**
+   * The low growth (grass, ferns, clover, flowers, leaf litter, and the bushes and saplings that stop nobody) is not
+   * drawn where `under` says, until this is called again: what was cleared last time for the same `name` comes back
+   * first. `under` null only brings it back. For a thing set down on the ground for a while (the house: gift/houseGift.ts).
+   * Returns how many pieces it cleared, and how many came back.
+   */
+  clearGround: (name: string, under: ((x: number, z: number) => boolean) | null) => { cleared: number; back: number };
   /** Bushes that bear fruit, which food.ts hangs on them. */
   fruitBushes: BushPlace[];
   /** What the water does not mirror: grass, leaf litter, ink and the ground, which cost much and would hardly be missed. */
@@ -632,7 +639,14 @@ export function createForest(level: Level): Forest {
   };
   const greens = [0xffffff, 0xf2f0d0, 0xdcecc8, 0xfff0c4];
   // (Light quality draws the ground's small things less far: quality.ts.)
-  const soft = (geometry: THREE.BufferGeometry, sway: number, range: number, items: Item[], into = undergrowth, tall = false) => batches.push(new Batch(into, leafy(geometry, sway, tall), items, { range: range * QUALITY.groundReach }));
+  /** The batches of low growth, and the bushes and saplings that stop nobody: what `clearGround` may take away. */
+  const lowBatches = new Set<Batch>();
+  const lowItems = new Set<Item>();
+  const soft = (geometry: THREE.BufferGeometry, sway: number, range: number, items: Item[], into = undergrowth, tall = false) => {
+    const batch = new Batch(into, leafy(geometry, sway, tall), items, { range: range * QUALITY.groundReach });
+    lowBatches.add(batch);
+    batches.push(batch);
+  };
   for (let i = 0; i < 3; i++) {
     soft(grassGeometry(rand), 0.4, 25, spots(11000, (x, z) => !trodden(x, z)).map(([x, z]) => item(x, z, rand() * 6.3, 0.75 + rand() * 0.75, tinted(greens))));
   }
@@ -848,6 +862,7 @@ export function createForest(level: Level): Forest {
   };
   const saplings = spots(150, (x, z) => !open(x, z, 1.2), 0.7).map(([x, z]) => item(x, z, rand() * 6.3, 0.6 + rand() * 0.8));
   for (const [x, z, s] of [[-4.5, 3.3, 1.2], [3.5, -2.9, 1.35], [-3.9, -3.3, 1.0], [4.3, 3.4, 0.9], [-1.7, -3.2, 1.5]]) saplings.push(item(HOUSE.x + x, HOUSE.z + z, rand() * 6.3, s));
+  for (const it of [...bushes, ...saplings]) lowItems.add(it);
   const solids: Array<[number, number]> = [];
   const solidSpots = (count: number, gap: number) =>
     spots(count, (x, z) => {
@@ -975,6 +990,29 @@ export function createForest(level: Level): Forest {
     for (const batch of batches) batch.update(focus.x, focus.z, view);
   };
 
+  const clearedBy = new Map<string, Array<[Item, Batch]>>();
+  const clearGround: Forest['clearGround'] = (name, under) => {
+    const was = clearedBy.get(name) ?? [];
+    for (const [it, batch] of was) {
+      it.gone = false;
+      batch.dirty = true;
+    }
+    const now: Array<[Item, Batch]> = [];
+    if (under) {
+      for (const batch of batches) {
+        const low = lowBatches.has(batch);
+        for (const it of batch.items) {
+          if (it.gone || !(low || lowItems.has(it)) || !under(it.x, it.z)) continue;
+          it.gone = true;
+          batch.dirty = true;
+          now.push([it, batch]);
+        }
+      }
+    }
+    clearedBy.set(name, now);
+    return { cleared: now.length, back: was.length };
+  };
+
   const clearFor: Forest['clearFor'] = (small) =>
     uniforms.uForestSmall.value.forEach((at, i) => {
       const one = small[i];
@@ -987,6 +1025,7 @@ export function createForest(level: Level): Forest {
     standAlone,
     boulders,
     sized,
+    clearGround,
     update,
     ready,
     treeModels,

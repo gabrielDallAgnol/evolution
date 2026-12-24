@@ -36,6 +36,8 @@ export interface Sizeable {
   setScale(k: number): void;
   /** Called when it has reached a size, and when it is normal again. */
   onSize?: (size: Size, scale: number) => void;
+  /** It takes no place among the things he holds (sizing.ts `Change.apart`): the house, a room. */
+  readonly apart?: boolean;
 }
 
 export interface Shape {
@@ -209,6 +211,7 @@ export class Sizeables {
   remove(id: string): void {
     this.things.get(id)?.setScale(1);
     this.things.delete(id);
+    this.active.delete(id);
     this.gift.release(id);
   }
   get(id: string): Sizeable | null {
@@ -221,14 +224,30 @@ export class Sizeables {
   /** He asks a thing to be a size: the gift's answer (sizing.ts `ask`), or null when there is no such thing. */
   ask(id: string, size: Size) {
     const thing = this.things.get(id);
-    return thing ? this.gift.ask(id, thing.klass, size, thing.living, thing.strength) : null;
+    return thing ? this.gift.ask(id, thing.klass, size, thing.living, thing.strength, thing.apart === true) : null;
   }
+
+  /** The things the gift has changed, and those it has just let go of that are still to be made normal: the only ones looked at each frame. */
+  private readonly active = new Set<string>();
+  /** How many times a thing's size was set, since the start: for a check of what a frame costs (scripts/runs/size-cost.js). */
+  sized = 0;
 
   update(dt: number) {
     const events = this.gift.update(dt);
-    for (const thing of this.things.values()) {
-      const k = this.gift.scaleOf(thing.id);
-      if (k !== thing.scale) thing.setScale(k);
+    // (Nothing changed, which is nearly every frame of play: no thing is asked anything, however many are offered.
+    // Until round 3 every thing was asked its scale every frame: 550 look-ups with the land.)
+    if (this.gift.changing > 0) for (const id of this.gift.changed()) this.active.add(id);
+    if (this.active.size > 0) {
+      for (const id of this.active) {
+        const thing = this.things.get(id);
+        const k = this.gift.scaleOf(id);
+        if (thing && k !== thing.scale) {
+          thing.setScale(k);
+          this.sized++;
+        }
+        // (Let go of: it was told to be normal just now, once. One that will not be, a felled tree, is left as it is.)
+        if (!thing || !this.gift.changeOf(id)) this.active.delete(id);
+      }
     }
     for (const e of events) {
       const thing = this.things.get(e.id);

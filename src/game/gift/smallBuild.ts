@@ -4,7 +4,7 @@ import { BENCH } from '../home/house';
 import { ghostShape, makePart, needsOf, partTurn, PLANS, SEAT_PLANS, type PlanDef, type PlanId, type Seat } from '../home/builds';
 import { makeStick, STICK } from '../home/sticks';
 import { landHeight, restHeight } from '../world/land';
-import { blocked, HOUSE_AT, type Blocker, type Material, type Usable } from '../world/level';
+import { blocked, HOUSE_AT, turnedBy, type Blocker, type Material, type Usable } from '../world/level';
 import { heldGift } from './gift';
 import type { Sizeable } from './sizeable';
 import { giftOffers } from './sizeGift';
@@ -136,12 +136,15 @@ export interface SmallBuildApi {
  * with a room folded up finds its furniture where it was taken from.
  */
 export interface MadeRooms {
-  grown(): Array<{ id: string; plan: PlanId; x: number; z: number; radius: number; height: number }>;
+  grown(): Array<{ id: string; plan: PlanId; x: number; z: number; yaw: number; radius: number; height: number }>;
+  /** How many stand grown now, with nothing made to count them: asked every frame. */
+  grownCount(): number;
   lift(id: string): THREE.Object3D | null;
   /** The object of one that stands (to shudder it where it is). */
   object(id: string): THREE.Object3D | null;
   roomAt(id: string, x: number, z: number): boolean;
-  setDown(id: string, x: number, z: number): boolean;
+  /** `yaw`: turned this way from here on (left out: as it stood). */
+  setDown(id: string, x: number, z: number, yaw?: number): boolean;
 }
 let rooms: MadeRooms | null = null;
 /** Those of the game now running; null where nothing is built small. */
@@ -464,7 +467,12 @@ function create(world: World) {
 
   // ----- The flat place it is built on -----
   // (Where the house stands now: the gift can take the house, and its bench with it, elsewhere. gift/houseGift.ts)
-  const benchNow = () => ({ x: HOUSE_AT.x + BENCH.x, z: HOUSE_AT.z + BENCH.z });
+  // (And as it is turned now: `benchAt` is a place in the house's own space, in the world.)
+  const benchAt = (lx: number, lz: number) => {
+    const [x, z] = turnedBy(HOUSE_AT.turn, lx, lz);
+    return { x: HOUSE_AT.x + x, z: HOUSE_AT.z + z };
+  };
+  const benchNow = () => benchAt(BENCH.x, BENCH.z);
   const freeAt = (x: number, z: number) => made.every((m) => Math.hypot(m.x - x, m.z - z) > 0.3);
   const flatPlace = (): { x: number; z: number; foot: number; yaw: number; on: 'bench' | 'table' | 'ground' } => {
     const face = world.facing();
@@ -472,9 +480,9 @@ function create(world: World) {
     const bench = benchNow();
     if (!HOUSE_AT.away && Math.hypot(hero.x - bench.x, hero.z - bench.z) < 1.9) {
       // (Three places along the bench's length, the nearest free one to him.)
-      const spots = [-0.45, 0, 0.45].map((dz) => ({ x: bench.x + 0.04, z: bench.z + dz })).filter((p) => freeAt(p.x, p.z));
+      const spots = [-0.45, 0, 0.45].map((dz) => benchAt(BENCH.x + 0.04, BENCH.z + dz)).filter((p) => freeAt(p.x, p.z));
       spots.sort((a, b) => Math.hypot(a.x - hero.x, a.z - hero.z) - Math.hypot(b.x - hero.x, b.z - hero.z));
-      if (spots[0]) return { ...spots[0], foot: landHeight(bench.x, bench.z) + BENCH.top, yaw: Math.PI / 2, on: 'bench' };
+      if (spots[0]) return { ...spots[0], foot: landHeight(bench.x, bench.z) + BENCH.top, yaw: Math.PI / 2 + (HOUSE_AT.turn * Math.PI) / 2, on: 'bench' };
     }
     const table = made.find((m) => m.set && !m.away && m.k === 1 && TABLES.includes(m.plan.id) && Math.hypot(hero.x - m.x, hero.z - m.z) < 1.8 && freeAtTop(m));
     if (table) return { x: table.x, z: table.z, foot: table.foot + table.plan.height, yaw: table.yaw, on: 'table' };
@@ -552,7 +560,12 @@ function create(world: World) {
   // ----- For the room (roomGift.ts): grown things lifted out of the level and set down elsewhere -----
   const standing = (m: Made) => m.set && !m.away && m.k === 1 && !gift.changeOf(m.id);
   rooms = {
-    grown: () => made.filter(standing).map((m) => ({ id: m.id, plan: m.plan.id, x: m.x, z: m.z, radius: Math.max(m.plan.half.x, m.plan.half.z), height: m.plan.height })),
+    grownCount: () => {
+      let n = 0;
+      for (const m of made) if (standing(m)) n++;
+      return n;
+    },
+    grown: () => made.filter(standing).map((m) => ({ id: m.id, plan: m.plan.id, x: m.x, z: m.z, yaw: m.yaw, radius: Math.max(m.plan.half.x, m.plan.half.z), height: m.plan.height })),
     lift: (id) => {
       const m = made.find((o) => o.id === id);
       if (!m || !standing(m)) return null;
@@ -576,10 +589,11 @@ function create(world: World) {
       if (Math.hypot(x - hero.x, z - hero.z) < radius + hero.radius + 0.1) return false; // (not onto him)
       return !made.some((o) => o !== m && !o.away && Math.hypot(o.x - x, o.z - z) < radius + o.thing.radius + 0.1);
     },
-    setDown: (id, x, z) => {
+    setDown: (id, x, z, yaw) => {
       const m = made.find((o) => o.id === id);
       if (!m || !m.away) return false;
       [m.x, m.z, m.foot, m.k, m.away] = [x, z, landHeight(x, z), 1, false];
+      if (yaw !== undefined && Number.isFinite(yaw)) m.yaw = yaw;
       level.group.attach(m.root);
       m.root.position.set(x, m.foot + REST, z);
       m.root.rotation.set(0, m.yaw, 0);

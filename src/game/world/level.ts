@@ -101,6 +101,11 @@ export interface TreeInstance {
   sized?: number;
   /** It has been felled (woodcutting.ts): what stands is its stump, and it keeps the size it fell at. */
   felled?: boolean;
+  /**
+   * Asked by woodcutting.ts just before it falls: whoever is changing its size (gift/landGift.ts) gives it, at once, the
+   * size it was on its way to, so that a tree felled in the middle of a pop is not left at a size between two for good.
+   */
+  settle?: () => void;
 }
 
 export interface Level {
@@ -130,8 +135,28 @@ export const HOUSE = { x: HOME_X, z: -6, halfX: 2.21, halfZ: 1.64, door: 0.49 };
  * Where the house stands now: the middle of its floor. It starts on HOUSE, and the hero's gift can fold it up and set it
  * down elsewhere (gift/houseGift.ts, home/house.ts). `away`: folded up, standing nowhere. What goes with the house reads
  * this; what belongs to the yard it was first built in (the clearing, the old fence, the animals' homes) keeps to HOUSE.
+ * `turn`: quarter turns from how it was built (`turnedBy`): only a house whose repairs are all done is ever turned.
  */
-export const HOUSE_AT = { x: HOUSE.x, z: HOUSE.z, away: false };
+export const HOUSE_AT = { x: HOUSE.x, z: HOUSE.z, away: false, turn: 0 };
+/**
+ * A place in the house's own space (x east, z south, as it was first built) turned by `q` quarter turns about its
+ * middle, as `rotation.y = q * PI / 2` turns it: with 1 its door, to the south as built, is to the east; 2, the north;
+ * 3, the west. `HOUSE_AT.turn` is how the house stands now. To undo a turn, turn by `4 - q`.
+ */
+export const turnedBy = (q: number, x: number, z: number): [number, number] => {
+  switch (((Math.round(q) % 4) + 4) % 4) {
+    case 1:
+      return [z, -x];
+    case 2:
+      return [-x, -z];
+    case 3:
+      return [-z, x];
+    default:
+      return [x, z];
+  }
+};
+/** A place of the world in the house's own space, as it stands now (`HOUSE_AT`). */
+export const inHouse = (x: number, z: number): [number, number] => turnedBy(4 - HOUSE_AT.turn, x - HOUSE_AT.x, z - HOUSE_AT.z);
 /** The thick woods around home: a circle centred on the yard. */
 export const FOREST = { x: HOME_X, z: -4, radius: 60 };
 /** How far from the middle of the woods the hero can go: up to the thicket, not through it. */

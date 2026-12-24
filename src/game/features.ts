@@ -102,6 +102,26 @@ export interface FeatureDef {
   create(world: World): Feature;
 }
 
+/**
+ * What each feature's `update` costs the processor, under `?cost` only: milliseconds in all and frames counted, by
+ * name. A check sets both to 0, plays some hundreds of frames and divides (scripts/runs/size-cost.js). The clock of a
+ * page is coarse (some 0.1 ms), so one frame says nothing and a thousand say it well.
+ */
+export const featureCost = new Map<string, { ms: number; frames: number }>();
+function timed(name: string, feature: Feature, world: World): Feature {
+  const update = feature.update;
+  if (!update || !world.modes.has('cost')) return feature;
+  const cost = { ms: 0, frames: 0 };
+  featureCost.set(name, cost);
+  feature.update = (step) => {
+    const from = performance.now();
+    update.call(feature, step);
+    cost.ms += performance.now() - from;
+    cost.frames++;
+  };
+  return feature;
+}
+
 /** Makes every feature in the list that wants to be made, in order. A feature that fails to make is reported and left out. */
 export function makeFeatures(defs: readonly FeatureDef[], world: World): Map<string, Feature> {
   const made = new Map<string, Feature>();
@@ -109,7 +129,7 @@ export function makeFeatures(defs: readonly FeatureDef[], world: World): Map<str
     if (made.has(def.name)) throw new Error(`two features are called "${def.name}"`);
     if (def.when && !def.when(world)) continue;
     try {
-      made.set(def.name, def.create(world));
+      made.set(def.name, timed(def.name, def.create(world), world));
     } catch (e) {
       console.error(`feature "${def.name}" failed to start:`, e);
     }

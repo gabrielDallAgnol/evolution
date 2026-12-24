@@ -21,7 +21,10 @@ day) is the end of the journey: the whole house folded up, carried and set down 
 [The house in his pocket](#the-house-in-his-pocket). Round 2, step 4 (the same day) shows the journey: a card
 drawn large the first time each of its seven steps is reached, a quiet page of the seven, and the sixth step, a
 room, made real. It is under [The journey, shown](#the-journey-shown), with the pictures and films made for the
-owner. Where an older part of this page says otherwise, the newer section is right.
+owner. Round 3, step 1 (still 24 December 2026) measured what the gift costs a frame and mended it, and mended what
+the second review had left: the house set down turned, with what stands in it and bare ground under it. It is under
+[Round 3: the cost of the gift unused, and what the second review left](#round-3-the-cost-of-the-gift-unused-and-what-the-second-review-left).
+Where an older part of this page says otherwise, the newer section is right.
 
 ## What was agreed
 
@@ -65,6 +68,9 @@ owner. Where an older part of this page says otherwise, the newer section is rig
 | `src/game/gift/roomGift.ts` | The feature `roomGift` (left out when `world.alone`): grown furniture that stands together offered as the class `room`, folded into a bundle at his left shoulder and set down. Scripts: `__GAME__.features.roomGift`. |
 | `scripts/runs/size-journey.js` | The whole journey by script, from untrained to the house released in a new place with the room set down in it. |
 | `scripts/runs/film.js` (`gift_pebble`, `gift_slime`, `gift_stool`, `gift_house`) | Four scenes of the gift for `npm run film`. |
+| `src/game/gift/pocketGlow.ts` | The ring of light round a thing carried folded up at his shoulder (round 3). |
+| `scripts/runs/size-cost.js` | What each feature of the gift costs the processor a frame, in six states (`?cost`). |
+| `scripts/runs/size-round3.js` | The check of round 3: COUNT and the house, walls kept through a shudder, a room never lost, a tree felled in a pop, the house turned. |
 
 Step 1 touched neither `game.ts` nor `features.ts`. Step 2 added two fields to `World` (`facing`, `herds`) and
 the two lines in `game.ts` that fill them. Step 3 left `World` alone and changed three lines of `game.ts`
@@ -1173,7 +1179,8 @@ Stays:
 
 - The old fence (`yard.glb`). It was a child of the house's object. It is now the level's, at `HOUSE`.
 - Loose things lying in the room (a log on the floor). A door or ladder he dropped outside the plot.
-- **Things built small and grown (`smallBuild.ts`).** A stool grown in the room stays on the bare earth. Not done.
+- **Things built small and grown (`smallBuild.ts`).** A stool grown in the room stayed on the bare earth until
+  round 3. Now it goes with the house; a toy not yet grown still stays.
 
 ### How it is done
 
@@ -1220,7 +1227,8 @@ the house's own:
 - No blocker of the level touches the plot (trees, stumps, boulders, the fence, made things, the test things).
 - No tree, no fruit bush, no animal on it.
 
-Its near edge is laid 1 m ahead of him. **The house is not turned.** Its door is to the south wherever it stands.
+Its near edge is laid 1 m ahead of him. **The house is not turned** (until round 3: a house whose repairs are all
+done is now set down by quarter turns, its door toward him). Its door is to the south wherever it stands.
 "Facing him" is true only when he faces north. The walls are boxes along x and z, and so are the camera's cut-away
 and every step's place. Turning by quarter turns would touch all of them.
 
@@ -1239,7 +1247,7 @@ and every step's place. Turning by quarter turns would touch all of them.
 | `smallBuild.ts` things | toys and grown things in the room | **No.** They stay. |
 | `game.ts` `surfaceAt` | footsteps sound of earth indoors | **No**, and left so: `game.ts` was not touched. At its first place the bare earth still sounds of earth, which is right. In a new place his steps indoors sound of grass, which the floor there is. |
 | `game.ts` creatures | `createSlimes(level, HOUSE, ...)`: where herds live | Stays, on purpose: they live round the yard. |
-| `forest.ts` `trodden`, dabs, yard bushes and saplings | bare painted ground and no undergrowth under the house | **No.** In a new place grass and ferns stand in the room and through the walls. |
+| `forest.ts` `trodden`, dabs, yard bushes and saplings | bare painted ground and no undergrowth under the house | **No**, until round 3: the low growth is now cleared under it where it stands and comes back where it stood (`forest.clearGround`). The painted earth stays in the yard. |
 | `groundCover.ts` `indoors` | no small cover indoors | **No.** The same. |
 | `outcropPlace.ts` `HOUSE_DOOR` | which way he looks coming out of the cave | Stays. |
 | `level.ts` `placeName`, `spawn` | "Home" is the yard; he starts in the yard | Stays. |
@@ -1611,7 +1619,8 @@ timbers, and adds 0 across; the taper of a trunk's timbers is `0.14 * i * n / n`
 in the last binary place. The old fence is put in the level at `HOUSE` and no longer in the house's group: the
 same place while the house has not moved.
 
-What it found and did not mend:
+What it found and did not mend (all of these were mended in round 3, step 1, but the room set down, which now keeps
+its places; see [Round 3](#round-3-the-cost-of-the-gift-unused-and-what-the-second-review-left)):
 
 - **Asked past his reach, the house leaves the level for the moment it shrinks** (up to 4 s at REACH 5, and he
   staggers only 0.5 s). He, or an animal, can walk onto its floor, and the walls come back round or onto them.
@@ -1629,6 +1638,255 @@ What it found and did not mend:
 - **A room set down** is asked for room when X is pressed, and stands 0.9 s later: he can have walked there.
 - Also still true from the steps' own lists: a tree nearly cut through and then made big gives 16 logs for one
   stroke; `check:frame` was not run whole after the pebbles were hidden far from home.
+
+## Round 3: the cost of the gift unused, and what the second review left
+
+Round 3, step 1, 24 December 2026. Every number of feel is still a guess: nobody has played any of this.
+
+```bash
+npm run play -- "?fair&blind&cost" run=scripts/runs/size-cost.js size=160x100
+```
+
+```bash
+npm run play -- "?fair&blind" run=scripts/runs/size-round3.js size=160x100
+```
+
+The first takes some 20 seconds and prints microseconds a frame. The second takes about a minute
+(`&only=count,solid,room,tree,turn`; `&pics` with `size=960x540` takes three pictures) and ends with `faults` and
+`notANumber`, which must both be `none`.
+
+### The cost of the gift unused
+
+**How it is measured.** `?cost` makes `makeFeatures` (`features.ts`) time every feature's `update`:
+`featureCost` holds milliseconds and frames by name. Nothing is timed without the switch. `size-cost.js` sets the
+counters to 0, plays 1,200 frames of standing still, and divides. A page's clock is coarse (0.1 ms), so one frame
+says nothing; 1,200 agree to some 2 microseconds from run to run. It is the processor of this container, with no
+graphics chip and nothing drawn (`?blind`): a whole frame of the game is about 950 microseconds here. A phone is
+several times slower. The numbers are for setting two versions side by side, not for a budget.
+
+Microseconds a frame in the `update` of the gift's seven features together, before and after, the same run on the
+same machine with nothing else running (before: the files of commit 1b30797 with only the timer added):
+
+| State | Before | After | What was costing |
+|---|---|---|---|
+| untrained, at home, nothing sized | 58.7 | 36.8 | `gift`: 19.2 to 1.3 |
+| REACH 6 at home, nothing sized | 137.2 | 40.8 | `sizeGift`: 103.5 to 29.4 |
+| REACH 6 in the woods, a tree aimed at | 138.6 | 37.9 | the same |
+| REACH 6 beside two grown stools (a room aimed at) | 137.0 | 52.2 | and `roomGift`: 8.3 to 3.9 |
+| REACH 6, a pebble, a turnip, a boulder and a tree held big | 152.0 | 56.6 | |
+| REACH 6, the house folded, its outline ahead | 238.6 | 60.9 | `houseGift`: 110.2 to 12.9 |
+
+By feature, untrained at home, after: `gift` 1.3, `sizeGift` 23.8, `smallBuild` 5.9, `landGift` 0.3, `houseGift` 3.1,
+`roomGift` 1.8, `journey` 0.5.
+
+What was mended:
+
+- **`Sizeables.update` asked every thing its scale every frame**: 550 look-ups with the land. It now keeps a set
+  of the things the gift has changed, and looks at those alone. With nothing changed it does nothing. A thing let
+  go of is told to be normal once, and then forgotten (a felled tree, which will not be, was told sixty times a
+  second for ever). `Gift.changing` and `Gift.changed()` say what is changed with nothing made.
+- **The aim weighed every thing offered**: 550 a frame, 530 of them trees, boulders and bushes that never move.
+  A thing offered as `still` (`GiftOffers.offer`, `more.still`) is now kept by the square of ground it stands on
+  (5 m squares, `CELL`). The aim weighs the things that roam (17 at home: pebbles, turnips, the log, the animals,
+  the house, the room) and the still things of the few squares within his aim. **Weighed a frame: 550 before; 20
+  at home, 29 in the woods, 46 by a boulder made big.** `sizeGift.counts()` says so.
+- **Solid parts were looked for among all 550.** Those with one (some 20) are a list of their own.
+- **Whether a thing of the level is still there** was asked by looking through the level's list for each; a set is
+  filled once a frame.
+- **`fits()` was asked 60 times a second while the house was carried and aimed at** (once a frame for the outline's
+  colour: 195 heights of the land, every blocker, every tree). The answer is now kept while the place ahead has not
+  moved, for a quarter of a second at most (`FITS_FOR`: an animal can walk on). **Asked 3.9 times a second.** X asks
+  afresh. (The second review said twice a frame. It was once: the aim asks only where the place is.)
+- **The room's lists** (`grown`, filter, sort) were made every frame from REACH 4 with two grown things. They are
+  made when he has moved 3 cm, when the count of grown things changes, or after 0.3 s. `MadeRooms.grownCount()`
+  counts with nothing made.
+
+What is left: `sizeGift` at 24 microseconds with the gift unused. By reading, it is the keeping in step with the
+level's things and every animal (some 30 look-ups a frame), the 20 things weighed, and the ring and the dots. It
+could be done four times a second and not sixty; a log cut from a tree would then be offered a quarter of a
+second late. Not done.
+
+**What a frame draws** (`npm run check:frame`, the whole of it, before any change of this step): light quality
+kept, home 486 draws of 500 and 1,785k triangles of 1,970k, the pool 289, the woods 179, the cave 342. Full quality
+kept too: home 528 draws of 700, the pool 509 and 3,993k triangles of 4,400k, the woods 296, the cave 673. This is
+the first time the whole check has finished since the gift was begun. It took over an hour here, with other runs
+beside it. The step adds two sprites (the lights round the toys), drawn only while something is folded up.
+
+Run whole again after the step (38 minutes, with a film and three checks beside it): **both kept, and the same to
+the draw** at home, the pool and the cave in both qualities (486, 289, 342; 528, 509, 673). The woods drew 179 and
+303 (296 before: the animals there are not where they were).
+
+### Past his reach, the house keeps its walls
+
+Asked at REACH 4 or 5 the house shrinks for a moment or shudders, and stands again where it stood. Until now it
+left the level for that time (up to 4 s), and he or an animal could walk onto its floor and be walled in.
+
+`house.takeAway(solid)` and `builds.lift(inside, solid)`: with `solid`, nothing that stops a body leaves the level.
+The house is still gathered into one object, so that all of it shrinks together. The things built small and grown
+that stand in it shudder with it and are put back exactly.
+
+Printed (REACH 5, Z from behind the back wall, then W held at the wall until it stood again): `overreach`; smallest
+0.34 of its size; 4.67 s; **979 blockers before, never fewer meanwhile, 979 after**; he came no nearer than 0.34 m
+short of the wall's line.
+
+### A folded room is never lost
+
+A folded room was not kept in the browser, so a reload put the furniture back. But in one sitting, a room folded
+and his REACH then under 5 (training lost or lowered) could never be set down: X was refused every time, as it was
+for the house. Now a folded room that he can no longer set down **goes back by itself to where it was taken from**.
+
+Printed: folded at REACH 6, REACH set to 3, standing again 0.92 s later, both stools 0.000 m from where they stood,
+seats as before.
+
+**Its places are kept while it comes down.** Room was asked when X was pressed and the furniture stood 0.9 s later.
+A round thing is now put in the level at each piece's place for those 0.9 s, which eases out any body that walks in
+(`moveBody`). Printed: 2 places kept at the press, 0 after; he was put on the first place a tenth of a second
+after X and held W: he ended 0.68 m from the nearest stool.
+
+### The house and the room take no place among the things he holds
+
+`Sizeable.apart` and `Change.apart` (`sizing.ts`): the house and a room are their own. COUNT is not asked for
+them, nothing is let go of for them, and they do not train it. Printed (COUNT 2, a pebble and a turnip held big):
+the room folded, `letGoOf: []`; the house folded, `letGoOf: []`; both still held after; COUNT 2.083 before and after.
+
+### A tree felled while its size is changing
+
+- **It takes the size it was going to.** `TreeInstance.settle` (`level.ts`), set by `landGift.ts` and asked by
+  `woodcutting.ts` just before a tree falls: growing, it falls big; shrinking, small; on its way back, or only
+  swelling past his reach, its planted size. Until now it kept the size of that frame (1.6, say) for good.
+- **Wood by the share still uncut.** Each blow at a standing tree adds its share of the cutting, times the logs a
+  tree of the size it then was gives (`WoodTarget.gives`). The trunk breaks into timbers by its length, but never
+  into more than half its logs, and the logs are shared out along them (`timbersOf`): a timber gives 1 to 4 logs.
+  A tree at one size from first blow to last gives what it always gave (`size-land.js` prints the same).
+
+| An oak (4 blows, 4 logs; big: 20 strokes, 16 logs) | Scale when struck | Fell at | Timbers, logs of each | Logs |
+|---|---|---|---|---|
+| Three blows of four as planted, then made big, felled 0.1 s into the pop | 2.01 | **2.2** (its trunk 5.41 m) | 3: 2, 2, 3 | **7** (was 16) |
+| Three blows, made big, held 2.4 s, felled 0.08 s into its way back | 0.98 | **its planted size** | 2: 2, 2 | 4 |
+| One blow of four as planted, then big to the end (15 more strokes) | 2.2 | 2.2 | 4: 3, 3, 3, 4 | **13** |
+
+A tree cut big and shrunk for the last stroke gives 4 logs at most: one small timber. That loses wood. Left so.
+
+### The house, set down turned
+
+**By quarter turns, and only a house whose repairs are all done.** The level's boxes are square to the land, so
+the house can stand four ways and no other. Folded, it is set down **with its door toward him**: he faces north,
+it stands as built; west, its door is to the east; south, to the north; east, to the west. The outline ahead shows
+the turn (the sill before the door is on his side). It keeps to a turn until he has plainly turned to another (the
+larger part of the way he faces 1.2 times the smaller), so that it does not flick at a diagonal.
+
+**Why only a whole house.** The places of its repairs, where he stands to put a log in, how a log lies in the
+wall, and the climb to the roof in `game.ts` (the ladder leans north there, in eight lines) all go by a house whose
+door is to the south. Once every repair is done none of them is used again. So `house.turns` is true only then,
+and a house still being repaired is set down as built, as before. `game.ts` was not touched.
+
+How it is done:
+
+- `HOUSE_AT.turn` (`level.ts`): quarter turns from how it was built, 0 to 3. `turnedBy(q, x, z)` turns a place of
+  the house's own space; `inHouse(x, z)` gives a place of the world in the house's own space.
+- `house.ts`: each of its blockers keeps its box as built and is seated again by `seatBlockers`. The things to use
+  (the books, the axe) and `LADDER` are turned about its middle. `within`, `warmth`, `status` and the cut-away for
+  the camera work in its own space. The model is turned by `rotation.y`, and its loose parts with it.
+  `setDown(x, z, quarters)`.
+- `builds.ts`: things made from a book on its ground are turned about the house's middle (`setDown(..., about)`):
+  place, turn, the places of their parts, and the box in the level. The doorway nothing may be built in follows.
+- `smallBuild.ts`: the workbench's three places follow the turn.
+- Kept in the browser: `spire.house.place.v1` is now `{ x, z, away, turn }`. Read at the start, a house kept turned
+  is made as built and turned where it stands once its model has come, if it is whole.
+
+**What stands in it goes with it.** Things built small and grown (`smallBuild.ts`) whose middle is on its ground
+are lifted with it, ride in its model, and are set down where they stood in the house, turned with it
+(`MadeRooms.setDown(id, x, z, yaw)`). A toy not yet grown, and loose things on the floor, still stay.
+
+**The ground under it.** `forest.clearGround(name, under)` (`forest.ts`): the low growth (grass, ferns, clover,
+flowers, leaf litter, and the bushes and saplings that stop nobody) is not drawn under its ground where it stands,
+and **comes back where it stood** when it is folded up again. Where it was first built nothing is cleared: nothing
+grows indoors there, and the ferns by its walls are left. The bare painted earth of the yard stays in the yard.
+
+Printed (every repair done by the script through `house.place`; a stool built small and grown in the room):
+
+| He faces | Turn | Its door looks | Moved | Back wall stops him, in by the door, front wall stops him | Books by the bed | The stool in the house's own space | Low growth cleared | Level's counts |
+|---|---|---|---|---|---|---|---|---|
+| (as built) | 0 | south | | yes, yes, yes | 3 | 0.9, 0.376 | 0 | 0, 0, 0 |
+| west | 1 | east, toward him | 17.1 m | yes, yes, yes | 3 | the same to 0.000 m, turned with it | 233 pieces | as before the fold |
+| east | 3 | west, toward him | 19.0 m | yes, yes, yes | 3 | the same | 232 (the 233 came back) | as before |
+| south | 2 | north, toward him | 22.8 m | yes, yes, yes | 3 | the same | 190 (the 232 came back) | as before |
+| north, at its first place | 0 | south | 0 | yes, yes, yes | 3 | the same | 0 | as before |
+
+The fire warms him indoors each time (1). The stool stops a body each time, and is a seat. Kept:
+`{"x":-163.12...,"z":-17,"away":false,"turn":1}`. Before its repairs were done: `turns: false`, and
+`size-house.js` and `size-journey.js` print what they printed (their house is not whole).
+
+One still from above of the house standing turned, its roof whole and bare earth under it:
+`scratch/shots/pocket_house_turned.jpg`.
+
+### Toys that can be seen
+
+| | Until round 3 | Now |
+|---|---|---|
+| The house at his right shoulder | 23 cm across (0.05 of its size) | **40 cm** (0.085), 0.6 m out from him and 1.46 m up |
+| A stool of the room at his left | 6 cm high (0.14) | **12 cm** (0.28), pieces 0.11 of their true distance apart |
+| Light | none | a ring of light round each, clear in the middle (`pocketGlow.ts`): warm round the house, 0.63 m across; pale blue round the room, 0.65 m |
+
+Looked at in two stills from the game's own camera at its own distance, from behind him and from before
+(`scratch/shots/pocket_toys.jpg`, `pocket_toys_front.jpg`): a small roofed house in a ring by one shoulder and a
+stool in a ring by the other, both plain against dark trees and against bright grass. The light is one sprite each,
+one draw, and none while nothing is folded.
+
+### What was touched outside `src/game/gift/`
+
+| File | What |
+|---|---|
+| `game.ts` | **Nothing.** |
+| `features.ts` | `featureCost`, and the timing of each feature's `update` under `?cost`. `World` was not changed. |
+| `world/level.ts` | `HOUSE_AT.turn`, `turnedBy`, `inHouse`; `TreeInstance.settle`. |
+| `home/house.ts` | `turn`, `turns`, `takeAway(solid)`, `setDown(x, z, quarters)`; its blockers seated from their boxes as built; `within`, `warmth`, `status`, the cut-away and the door in its own space; the kept place has a `turn`. |
+| `home/builds.ts` | `lift(inside, solid)`, `setDown(lifted, dx, dz, about)`; the doorway in the house's own space. |
+| `home/woodcutting.ts` | `gives` on a tree, a trunk and a timber; `timbersOf`; `tree.settle` asked before a tree falls; a timber gives 1 to 4 logs. |
+| `world/forest.ts` | `clearGround`. |
+
+### The checks at the end
+
+`npm run build` passes. `size-round3.js`: `faults: none`, `notANumber: none`. `size-gift`, `size-does`, `size-ends`,
+`size-review`, `size-recheck`, `size-build`, `size-lab`, `size-house` (also with `&houseat=-150,-6,away`),
+`size-journey`, `size-land`: all `none`. `npm run check:creatures`: all creatures move as they should.
+`whole-body.js`: `whole` for all twelve acts.
+
+### What was learned
+
+- **`check:frame` takes 40 minutes to over an hour here**, and so nobody had finished it. A check that long is not run. See the
+  ideas.
+- **A thing kept in step every frame "just in case" is the usual cost.** All three large costs were of that kind:
+  every thing asked its scale, every thing weighed for the aim, the house asked whether it fits. None showed in any
+  check, because every check asked what happened and none asked what it cost.
+- **Nearly all of the house turns for nothing.** Its model is one object, and `attach` carries the loose parts.
+  What does not turn is what was written as "x greater than the east wall": the repairs.
+- **A felled tree was being told to be normal sixty times a second**, and refusing. Found by counting how often a
+  size is set (`Sizeables.sized`).
+- **The first try at standing him before a turned place failed** by 35 cm of the script's own, and the house was
+  refused there. A place asked for with half a metre to spare each way is found every time.
+
+### What does not work yet
+
+- **Nobody has seen it move.** `npm run film -- gift_house` was made again (`scratch/films/gift_house.mp4`, two
+  minutes here): in a frame of it the toy can now be made out by his shoulder from 10 m, where it could not be seen
+  at all. No film was made of the turn: three stills.
+- **A house still being repaired is not turned.** That is most houses a player will have when he first reaches
+  REACH 6, unless he has finished it. Turning one would need the repairs' places, `siteFor`, `loosePose` and the
+  climb in `game.ts` to work in the house's own space.
+- **A house kept turned was not tried as a reload.** `play` cannot reload a page, and `?houseat` has no turn. The
+  path is written (`turnKept` in `house.ts`) and uses the same `setDown` the release uses.
+- **Footsteps indoors** in a new place still sound of grass (`surfaceAt` in `game.ts`).
+- **Toys not yet grown and loose things** in the room stay behind. A toy on the bench is left in the air where the
+  bench was.
+- **The camera's cut-away for a turned house** is written in its own space and was not looked at in a picture from
+  indoors.
+- **The yard's painted earth** stays in the yard, and no earth is painted in a new place: the patch drawn there is
+  a flat picture 3 cm over the land.
+- **A tree cut big and felled small** gives 4 logs at most.
+- **The room's kept places are round**, each as wide as its piece: two pieces close together leave a gap a rabbit
+  can stand in.
+- **`sizeGift` still costs 24 microseconds a frame unused**, here.
 
 ## What is not done
 
@@ -1694,6 +1952,20 @@ From the steps before:
   measured and not seen moving.
 
 ## Ideas this work turned up
+
+From round 3, step 1:
+
+- **A quick `check:frame`.** Urgent, made so by this step: the whole check took 40 minutes to over an hour with no graphics chip,
+  so for three rounds nobody finished it, and 34 draws a frame went unseen. It counts draws and triangles, which
+  need no picture: `renderer.info` after one frame drawn into a 16 by 16 target at each place would give the same
+  counts in a minute. An hour or two in `frame-parts.js`; then it can be run with every step.
+- **`?cost` for everything, with a budget.** The timer in `features.ts` times features only. The same few lines
+  round the hero, the animals and the woods in `game.ts` would give a table of the processor's whole frame by part,
+  and a check that fails when a part grows. This step found three costs nobody had looked for. An hour, when
+  `game.ts` is free.
+- **The repairs in the house's own space.** `siteFor`, `loosePose`, `pose` and the roof's climb written against the
+  house's middle and turn (`inHouse`, `turnedBy` are there now) would let any house be turned, not only a whole
+  one. Half a day in `house.ts`, and eight lines of the climb in `game.ts`.
 
 From round 2, step 4 (the journey):
 

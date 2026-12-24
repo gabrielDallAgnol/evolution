@@ -137,6 +137,8 @@ export interface Change {
   ended: null | 'time' | 'let go' | 'crowded' | 'refused';
   /** How far this change's hold counted towards HOLD has been told. */
   order: number;
+  /** It takes no place among the things he holds (the house, a room: folded, they are their own): COUNT is not asked, and nothing is let go of for it. */
+  apart?: boolean;
 }
 
 export interface Asked {
@@ -223,6 +225,13 @@ export class Gift {
   changeOf(id: string): Change | null {
     return this.changes.get(id) ?? null;
   }
+  /** How many things are changed now, on their way back included, and their ids: for whoever keeps things in step, with nothing made. */
+  get changing(): number {
+    return this.changes.size;
+  }
+  changed(): IterableIterator<string> {
+    return this.changes.keys();
+  }
 
   /** The largest class he changes with no trouble. */
   get reachClass(): SizeClass {
@@ -255,10 +264,11 @@ export class Gift {
   }
 
   /**
-   * He asks a thing to be a size. `klass` is what it is; `living` and `strength` make it resist.
+   * He asks a thing to be a size. `klass` is what it is; `living` and `strength` make it resist. `apart`: it is not
+   * one of the things he holds (the house, a room), so COUNT is neither asked nor trained by it.
    * Nothing here moves him: the caller staggers him for `stagger` seconds.
    */
-  ask(id: string, klass: SizeClass, size: Size, living = false, strength = 0): Asked {
+  ask(id: string, klass: SizeClass, size: Size, living = false, strength = 0, apart = false): Asked {
     const now = this.changes.get(id);
     const at = this.scaleOf(id);
     if (size === 'normal') {
@@ -273,7 +283,7 @@ export class Gift {
     // An honest use: this thing has not taught him since its last hold would have run out.
     const fresh = this.teaches(id);
     if (fresh) this.rests.set(id, this.clock + POP_SECONDS + Math.min(REST_MOST, Math.max(SHORTEST, base)));
-    const change: Change = { id, size, phase: 'out', from: at, to: SCALE[size], time: 0, holds: base, left: base, overreach: over > 0, living, ended: null, order: this.order++ };
+    const change: Change = { id, size, phase: 'out', from: at, to: SCALE[size], time: 0, holds: base, left: base, overreach: over > 0, living, ended: null, order: this.order++, ...(apart ? { apart } : {}) };
     let kind: Asked['kind'] = 'done';
     let stagger = 0;
     if (over >= 2) {
@@ -298,8 +308,9 @@ export class Gift {
 
     // Room for it: a thing changed again keeps its place; a new one past his count drops the oldest.
     const dropped: string[] = [];
-    if (kind !== 'refused') {
-      const others = this.held.filter((c) => c.id !== id);
+    // (A thing that is `apart` asks for no room, and takes none from the others.)
+    if (kind !== 'refused' && !apart) {
+      const others = this.held.filter((c) => c.id !== id && !c.apart);
       // COUNT is trained by holding one thing beside another: a change made while something else is held, at his limit.
       if (fresh && others.length >= 1 && others.length + 1 >= this.most) this.gain('count', (others.length + 1 > this.most ? 1.5 : 1) / countNeeds(this.training.count));
       while (others.length + 1 > this.most) {

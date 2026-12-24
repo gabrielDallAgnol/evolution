@@ -5,7 +5,9 @@ import { heldGift } from './gift';
 import { aimedNow, giftOffers } from './sizeGift';
 import type { Sizeable } from './sizeable';
 import { madeRooms } from './smallBuild';
-import type { Change, Size } from './sizing';
+import { pocketGlow } from './pocketGlow';
+import type { Blocker } from '../world/level';
+import { classRank, type Change, type Size } from './sizing';
 
 /**
  * A room in his pocket: the sixth step of the gift's journey (docs/size-gift.md, "A room in his pocket").
@@ -30,14 +32,17 @@ const FROM_REACH = 4;
 /** Pieces within this of him are of the room; at most `MOST` of them, the nearest. */
 const NEAR = 3.5;
 const MOST = 8;
-/** How small the pieces ride (a stool of 43 cm is 6 cm), and how near one another beside how they stood. */
-const TOY = 0.14;
-const HUDDLE = 0.07;
+/**
+ * How small the pieces ride (a stool of 43 cm is 12 cm; until round 3 it was 6, and could not be seen), and how near one
+ * another beside how they stood.
+ */
+const TOY = 0.28;
+const HUDDLE = 0.11;
 /** Seconds of folding up, and of setting down. */
 export const ROOM_SECONDS = 0.9;
 /** How far before him the nearest edge of the room is laid. */
 const AHEAD = 0.9;
-const SHOULDER = { side: -0.4, up: 1.3, back: 0.06 };
+const SHOULDER = { side: -0.5, up: 1.42, back: 0.06 };
 const COLOUR = { fits: 0xf4f1e4, not: 0xd9523c };
 
 interface Piece {
@@ -70,14 +75,32 @@ function create(world: World) {
   const target = { x: 0, z: 0 };
   let folds = 0;
   let releases = 0;
+  /** Where its middle was when it was folded up: it goes back there if he can no longer set it down (see `update`). */
+  const home = { x: 0, z: 0 };
+  let cameHome = 0;
+  /** The last look round for the room: where he stood, when, and how many grown things there were. */
+  const looked = { x: NaN, z: NaN, at: -1, grown: -1 };
+  let looks = 0;
 
   const reach = () => Math.floor(gift.training.reach + 1e-9);
   const look = () => {
     // (Asked every frame he stands free. Short of the REACH, which is nearly all of play, nothing is made.)
     if (reach() < FROM_REACH) {
       if (near.length) near = [];
+      looked.grown = -1;
       return;
     }
+    // (Nor with fewer than two grown things, which is counted with nothing made; nor while he stands where he stood
+    // and the same things stand: the lists below are then made three times a second and not sixty.)
+    const grown = rooms.grownCount();
+    if (grown < 2) {
+      if (near.length) near = [];
+      looked.grown = grown;
+      return;
+    }
+    if (grown === looked.grown && Math.abs(hero.x - looked.x) + Math.abs(hero.z - looked.z) < 0.03 && clock - looked.at < 0.3) return;
+    Object.assign(looked, { x: hero.x, z: hero.z, at: clock, grown });
+    looks++;
     near = [];
     const all = rooms.grown();
     if (all.length < 2) return;
@@ -112,6 +135,8 @@ function create(world: World) {
     height: 1,
     pace: 1,
     tough: 1,
+    // (Folded, it is its own: it takes no place among the things he holds, and lets go of none of them.)
+    apart: true,
     setScale(to: number) {
       if (to > 0 && Number.isFinite(to)) k = to;
     },
@@ -163,11 +188,42 @@ function create(world: World) {
   };
   let clock = 0;
   let seen: Change | null = null;
+  const glow = pocketGlow(world.scene, 'Room_Glow', 0xe6f4ff);
+  let glowing = 0;
+  const _mid = new THREE.Vector3();
+  /**
+   * While the pieces are on their way down, their places are kept for them: a round thing in the level at each, which
+   * eases out any body that would walk in during the 0.9 s (level.ts `moveBody`). Until round 3 room was asked when
+   * X was pressed and the furniture stood 0.9 s later, on whoever had come.
+   */
+  let keptPlaces: Blocker[] = [];
+  const keepPlaces = (x: number, z: number) => {
+    for (const p of pieces) {
+      const [px, pz] = [x + p.dx, z + p.dz];
+      const y = landHeight(px, pz);
+      keptPlaces.push({ x0: px - p.radius, x1: px + p.radius, z0: pz - p.radius, z1: pz + p.radius, y0: y, y1: y + 0.6, round: p.radius });
+    }
+    world.level.blockers.push(...keptPlaces);
+  };
+  const freePlaces = () => {
+    for (const b of keptPlaces) {
+      const i = world.level.blockers.indexOf(b);
+      if (i >= 0) world.level.blockers.splice(i, 1);
+    }
+    keptPlaces = [];
+  };
+  const setDownAt = (x: number, z: number) => {
+    Object.assign(target, { x, z });
+    for (const p of pieces) p.from.set(x + p.dx, landHeight(x + p.dx, z + p.dz) + REST, z + p.dz);
+    keepPlaces(x, z);
+    state = 'growing';
+    t = 0;
+  };
   /** The pieces' own heights while the room shudders (asked past his reach). */
   let rest: Array<{ root: THREE.Object3D; y: number }> = [];
 
   const feature: Feature = {
-    hideInMirror: [round, ...spots],
+    hideInMirror: [round, ...spots, glow.sprite],
     update: ({ dt, hitstop }) => {
       clock += dt;
       const step = hitstop ? 0 : dt;
@@ -185,6 +241,8 @@ function create(world: World) {
             if (root) pieces.push({ id: p.id, root, dx: p.x - middle.x, dz: p.z - middle.z, radius: p.radius, from: root.position.clone() });
           }
           near = [];
+          looked.grown = -1;
+          Object.assign(home, middle);
           folds++;
           state = 'folding';
           t = 0;
@@ -198,11 +256,7 @@ function create(world: World) {
           state = 'shudder';
         } else if (state === 'folded') {
           gift.keep(ID);
-          if (whole && c.size === 'big') {
-            for (const p of pieces) p.from.set(target.x + p.dx, landHeight(target.x + p.dx, target.z + p.dz) + REST, target.z + p.dz);
-            state = 'growing';
-            t = 0;
-          }
+          if (whole && c.size === 'big') setDownAt(target.x, target.z);
         }
         seen = gift.changeOf(ID);
         if (state !== 'shudder') k = 1;
@@ -232,6 +286,11 @@ function create(world: World) {
           rides.copy(shoulder);
           spread = Math.max(...pieces.map((p) => Math.hypot(p.dx, p.dz) + p.radius), 0.3);
         }
+      } else if (state === 'folded' && reach() < classRank('room')) {
+        // Folded up, and he can no longer set it down (what he trained is lost from this browser, or a check lowered
+        // it): X would be refused for ever. So it is never lost: it goes back to where it was taken from, by itself.
+        cameHome++;
+        setDownAt(home.x, home.z);
       } else if (state === 'folded') {
         shoulderNow(shoulder);
         rides.lerp(shoulder, 1 - Math.exp(-12 * dt));
@@ -243,6 +302,7 @@ function create(world: World) {
         const u = Math.min(1, t / ROOM_SECONDS);
         place(1 - u, (p) => p.from, rides);
         if (u >= 1) {
+          freePlaces();
           for (const p of pieces) rooms.setDown(p.id, target.x + p.dx, target.z + p.dz);
           pieces = [];
           releases++;
@@ -251,6 +311,16 @@ function create(world: World) {
           state = 'standing';
         }
       }
+
+      // The light round the bundle while it rides, so that it reads from the game's own camera.
+      glowing = Math.min(1, Math.max(0, glowing + (state === 'folded' ? dt : -dt) / 0.3));
+      if (glowing > 0 && pieces.length) {
+        _mid.set(0, 0, 0);
+        for (const p of pieces) _mid.add(p.root.position);
+        _mid.multiplyScalar(1 / pieces.length);
+        _mid.y += 0.02;
+        glow.set(_mid, Math.max(0.42, spread * HUDDLE * 2 + 0.36), glowing, clock);
+      } else glow.set(_mid, 0, 0, clock);
 
       // The marks, while it is what he aims at.
       const aimed = aimedNow() === ID && (state === 'standing' || state === 'folded');
@@ -285,6 +355,10 @@ function create(world: World) {
       offered: here(),
       folds,
       releases,
+      cameHome,
+      looks,
+      keptPlaces: keptPlaces.length,
+      glow: glow.sprite.visible ? { across: glow.sprite.scale.x, x: glow.sprite.position.x, y: glow.sprite.position.y, z: glow.sprite.position.z } : null,
       ahead: state === 'folded' ? { ...ahead(), ok: fitsAt(ahead().x, ahead().z) } : null,
       marks: { round: round.visible, spots: spots.filter((s) => s.visible).length, colour: material.color.getHex() },
     }),

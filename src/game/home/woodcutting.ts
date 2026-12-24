@@ -56,6 +56,12 @@ export interface WoodTarget {
   scale: number;
   /** A trunk or a timber of a tree the gift had changed when it fell: times its planted size (1 or left out: as planted). */
   sized?: number;
+  /**
+   * Logs it will give in all (a standing tree as cut so far, a trunk), or that this timber gives: each blow at a
+   * standing tree adds its share of the cutting times the logs a tree of the size it then was gives (`woodOf`). So a
+   * tree cut nearly through and only then made big gives little more than it would have. Left out: by `sized` alone.
+   */
+  gives?: number;
 }
 
 /**
@@ -71,6 +77,17 @@ export const SIZED_WOOD = {
   logs: (sized: number) => (sized > 1.5 ? 4 : 2),
 };
 /** What a tree of this kind gives at a size, by those rules: strokes of an axe to fell it, timbers, and logs. */
+/**
+ * How many timbers a trunk breaks into: by its length (`sized`), but never more than the logs it gives; and how many
+ * logs each of them then gives, the logs shared out along it.
+ */
+export function timbersOf(kind: TreeKind, sized: number, gives?: number): number[] {
+  const byLength = SIZED_WOOD.timbers(WOOD[kind].timbers, sized);
+  if (gives === undefined) return Array<number>(byLength).fill(SIZED_WOOD.logs(sized));
+  const logs = Math.max(1, Math.round(gives - 1e-6));
+  const timbers = Math.max(1, Math.min(byLength, Math.floor(logs / 2) || 1));
+  return Array.from({ length: timbers }, (_, i) => Math.floor(((i + 1) * logs) / timbers) - Math.floor((i * logs) / timbers));
+}
 export function woodOf(kind: TreeKind, sized = 1): { strokes: number; timbers: number; logs: number } {
   const timbers = SIZED_WOOD.timbers(WOOD[kind].timbers, sized);
   return { strokes: Math.ceil(WOOD[kind].blows * SIZED_WOOD.strokes(sized) - 1e-3), timbers, logs: timbers * SIZED_WOOD.logs(sized) };
@@ -117,6 +134,8 @@ interface Falling {
   /** Its size when it fell, and how many times its planted size that was: it keeps both, whatever becomes of the tree. */
   scale: number;
   sized: number;
+  /** Logs it will give (`WoodTarget.gives`). */
+  gives?: number;
 }
 
 interface Wobble {
@@ -388,6 +407,7 @@ export function createWoodcutting(level: Level, forest: Forest, effects: WoodEff
       bounced: false,
       scale: tree.scale,
       sized: tree.sized ?? 1,
+      gives: target.gives,
     });
     effects.crack();
   };
@@ -398,11 +418,11 @@ export function createWoodcutting(level: Level, forest: Forest, effects: WoodEff
     const a = new THREE.Vector2(f.to.x, f.to.z);
     const b = a.clone().addScaledVector(f.direction, wood.length * scale);
     const radius = wood.radius * scale;
-    targets.push({ kind: 'trunk', species: wood.species, hp: SIZED_WOOD.timbers(wood.timbers, f.sized), a, b, radius, height: radius * 1.3, object: f.upper, blockers: blockAlong(a, b, radius), scale, tree: f.tree, sized: f.sized });
+    targets.push({ kind: 'trunk', species: wood.species, hp: timbersOf(f.tree.kind, f.sized, f.gives).length, a, b, radius, height: radius * 1.3, object: f.upper, blockers: blockAlong(a, b, radius), scale, tree: f.tree, sized: f.sized, gives: f.gives });
   };
 
   /** Put down a length of trunk, lying level, as something that can be split. */
-  const layTimber = (species: Species, center: THREE.Vector2, yaw: number, length: number, radius: number, sized = 1) => {
+  const layTimber = (species: Species, center: THREE.Vector2, yaw: number, length: number, radius: number, sized = 1, gives?: number) => {
     const object = newLog(species);
     object.scale.set(length / LOG.length, radius / LOG.radius, radius / LOG.radius);
     object.position.set(center.x, restHeight(center.x, center.y, radius), center.y);
@@ -411,7 +431,7 @@ export function createWoodcutting(level: Level, forest: Forest, effects: WoodEff
     const reach = new THREE.Vector2(Math.cos(yaw), -Math.sin(yaw)).multiplyScalar(length / 2);
     const a = center.clone().sub(reach);
     const b = center.clone().add(reach);
-    targets.push({ kind: 'timber', species, hp: 1.5, a, b, radius, height: radius * 1.5, object, blockers: blockAlong(a, b, radius), scale: 1, sized });
+    targets.push({ kind: 'timber', species, hp: 1.5, a, b, radius, height: radius * 1.5, object, blockers: blockAlong(a, b, radius), scale: 1, sized, gives });
   };
   void Promise.all(loading).then(() => {
     for (const f of forest.fallen) layTimber(f.species, new THREE.Vector2(f.x, f.z), f.yaw, f.length, f.radius);
@@ -462,13 +482,15 @@ export function createWoodcutting(level: Level, forest: Forest, effects: WoodEff
       }
     }
     // (A tree the gift had changed when it fell gives timbers by its length: woodOf.)
-    const timbers = SIZED_WOOD.timbers(wood.timbers, target.sized ?? 1);
+    // (And logs by how much of it was cut at which size: `gives`. An old fallen trunk has no tree: as it always was.)
+    const shares = target.tree ? timbersOf(target.tree.kind, target.sized ?? 1, target.gives) : null;
+    const timbers = shares?.length ?? SIZED_WOOD.timbers(wood.timbers, target.sized ?? 1);
     const piece = target.a.distanceTo(target.b) / timbers;
     for (let i = 0; i < timbers; i++) {
       const center = target.a.clone().addScaledVector(direction, piece * (i + 0.5));
       const yaw = Math.atan2(-direction.y, direction.x) + (i % 2 ? 1 : -1) * 0.05;
       // (Thinner toward the top, by as much over its whole length however many pieces it is in.)
-      layTimber(target.species, center, yaw, piece * 0.92, target.radius * (0.92 - (0.14 * i * wood.timbers) / timbers), target.sized);
+      layTimber(target.species, center, yaw, piece * 0.92, target.radius * (0.92 - (0.14 * i * wood.timbers) / timbers), target.sized, shares?.[i]);
     }
   };
 
@@ -480,8 +502,10 @@ export function createWoodcutting(level: Level, forest: Forest, effects: WoodEff
     const direction = along.subVectors(target.b, target.a).normalize();
     const yaw = Math.atan2(-direction.y, direction.x);
     // (A thick timber, of a tree felled big, is quartered: two logs to each side of where it lay.)
-    const four = SIZED_WOOD.logs(target.sized ?? 1) === 4;
-    for (const [side, across] of four ? [[-1, -1], [1, -1], [-1, 1], [1, 1]] : [[-1, 0], [1, 0]]) {
+    // (One, two, three or four logs, by what the tree was when it was cut: `gives`.)
+    const logs = Math.min(4, Math.max(1, target.gives ?? SIZED_WOOD.logs(target.sized ?? 1)));
+    const LAID = [[[0, 0]], [[-1, 0], [1, 0]], [[-1, -1], [1, -1], [0, 1]], [[-1, -1], [1, -1], [-1, 1], [1, 1]]];
+    for (const [side, across] of LAID[logs - 1]) {
       const object = newLog(target.species);
       const reach = Math.max(0.4, target.a.distanceTo(target.b) * 0.26);
       const off = across * Math.max(0.2, target.radius * 0.6);
@@ -499,9 +523,17 @@ export function createWoodcutting(level: Level, forest: Forest, effects: WoodEff
     const power = POWER[tool ?? 'empty'] ?? 0.34;
     // (A standing tree the gift has changed takes strokes by its trunk's cross-section; what was cut stays cut.)
     const bite = target.kind === 'tree' ? power / SIZED_WOOD.strokes(target.tree!.sized ?? 1) : power;
+    const had = target.hp;
     target.hp -= bite;
     effects.chips(point, 3 + Math.round(8 * power));
     const broke = target.hp <= 1e-3;
+    if (target.kind === 'tree') {
+      const tree = target.tree!;
+      // About to fall while its size is changing: it takes the size it was going to (level.ts `settle`).
+      if (broke) tree.settle?.();
+      // What it will give: this blow's share of the cutting, at the size it is.
+      target.gives = (target.gives ?? 0) + ((had - Math.max(0, target.hp)) / WOOD[tree.kind].blows) * woodOf(tree.kind, tree.sized ?? 1).logs;
+    }
     if (target.kind === 'tree') {
       const { root, upper } = forest.standAlone(target.tree!);
       const colors = LEAF_COLORS[target.species];

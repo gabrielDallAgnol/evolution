@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { HOUSE, HOUSE_AT, type Blocker, type Level, type LogSpecies, type Material, type Usable } from '../world/level';
+import { HOUSE, HOUSE_AT, inHouse, turnedBy, type Blocker, type Level, type LogSpecies, type Material, type Usable } from '../world/level';
 import type { Site, Slot } from './house';
 import { landHeight, shoreAt } from '../world/land';
 import { makeStick, STICK } from './sticks';
@@ -545,9 +545,13 @@ export interface Builds {
    * made or being made whose middle `inside` says is on it leaves the level, and is returned with its objects for whoever
    * carries them. They are still kept in the browser, where they stood.
    */
-  lift: (inside: (x: number, z: number) => boolean) => Lifted;
-  /** Sets them down again, `dx` and `dz` from where they stood. (Their objects are the caller's to bring: `level.group.attach`.) */
-  setDown: (lifted: Lifted, dx: number, dz: number) => void;
+  /**
+   * Sets them down again, `dx` and `dz` from where they stood, and, with `about`, first turned `quarters` quarter turns
+   * about that place (the middle of the house they stood by, as it was). (Their objects are the caller's to bring:
+   * `level.group.attach`.) `solid`: their solid parts stay in the level meanwhile (a house that is only shuddering).
+   */
+  lift: (inside: (x: number, z: number) => boolean, solid?: boolean) => Lifted;
+  setDown: (lifted: Lifted, dx: number, dz: number, about?: { x: number; z: number; quarters: number }) => void;
   update: (dt: number, focus: THREE.Vector3, carrying: Material | null) => void;
 }
 
@@ -678,13 +682,14 @@ export function createBuilds(level: Level, options: BuildsOptions): Builds {
   /** Does a thing of this plan fit here: on dry ground on the top, clear of everything solid, of the doorway and of other things being made? */
   const fits = (plan: PlanDef, x: number, z: number, yaw: number) => {
     const [c, s] = [Math.cos(yaw), Math.sin(yaw)];
-    const doorZ = HOUSE_AT.z + HOUSE.halfZ;
     for (let u = -plan.half.x; u <= plan.half.x + 1e-6; u += plan.half.x / 3) {
       for (let v = -plan.half.z; v <= plan.half.z + 1e-6; v += plan.half.z / 3) {
         const px = x + c * u + s * v;
         const pz = z - s * u + c * v;
         if (shoreAt(px, pz) < 0.4) return false;
-        if (!HOUSE_AT.away && Math.abs(px - HOUSE_AT.x) < HOUSE.door + 0.35 && Math.abs(pz - doorZ) < 0.9) return false;
+        // (The doorway, wherever the house stands and whichever way it is turned.)
+        const [hx, hz] = inHouse(px, pz);
+        if (!HOUSE_AT.away && Math.abs(hx) < HOUSE.door + 0.35 && Math.abs(hz - HOUSE.halfZ) < 0.9) return false;
         for (const b of level.blockers) {
           if (b.y1 <= 0.05) continue;
           if (b.round !== undefined) {
@@ -868,13 +873,13 @@ export function createBuilds(level: Level, options: BuildsOptions): Builds {
 
   /** Sites lifted out of the level (`lift`): kept in the browser still, where they stood. */
   const gone: BuildSite[] = [];
-  const lift: Builds['lift'] = (inside) => {
+  const lift: Builds['lift'] = (inside, solid = false) => {
     const lifted: Lifted = { sites: [], objects: [], blockers: 0 };
     for (const site of sites.filter((s) => inside(s.x, s.z))) {
       sites.splice(sites.indexOf(site), 1);
       gone.push(site);
       lifted.sites.push(site);
-      const i = site.blocker ? level.blockers.indexOf(site.blocker) : -1;
+      const i = site.blocker && !solid ? level.blockers.indexOf(site.blocker) : -1;
       if (i >= 0) {
         level.blockers.splice(i, 1);
         lifted.blockers++;
@@ -887,25 +892,33 @@ export function createBuilds(level: Level, options: BuildsOptions): Builds {
     }
     return lifted;
   };
-  const setDown: Builds['setDown'] = (lifted, dx, dz) => {
+  const setDown: Builds['setDown'] = (lifted, dx, dz, about) => {
+    const q = about ? about.quarters : 0;
+    const move = (p: { x: number; z: number }) => {
+      const [x, z] = about ? turnedBy(q, p.x - about.x, p.z - about.z) : [p.x, p.z];
+      p.x = x + (about?.x ?? 0) + dx;
+      p.z = z + (about?.z ?? 0) + dz;
+    };
+    _q.setFromAxisAngle(UP, (q * Math.PI) / 2);
     for (const site of lifted.sites as BuildSite[]) {
       const i = gone.indexOf(site);
       if (i < 0) continue;
       gone.splice(i, 1);
-      site.x += dx;
-      site.z += dz;
+      move(site);
+      site.yaw += (q * Math.PI) / 2;
       for (const slot of site.slots) {
-        for (const p of [slot.at, slot.home]) {
-          p.x += dx;
-          p.z += dz;
-        }
+        for (const p of [slot.at, slot.home]) move(p);
+        slot.turn.premultiply(_q);
       }
       if (site.blocker) {
-        site.blocker.x0 += dx;
-        site.blocker.x1 += dx;
-        site.blocker.z0 += dz;
-        site.blocker.z1 += dz;
-        level.blockers.push(site.blocker);
+        // (Its box again where it stands now, as `stand` makes it; put back unless it never left.)
+        const was = site.blocker;
+        site.blocker = null;
+        stand(site);
+        Object.assign(was, site.blocker);
+        level.blockers.splice(level.blockers.indexOf(site.blocker!), 1);
+        site.blocker = was;
+        if (!level.blockers.includes(was)) level.blockers.push(was);
       }
       sites.push(site);
     }

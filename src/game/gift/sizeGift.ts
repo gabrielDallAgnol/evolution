@@ -38,6 +38,9 @@ export const SHRINK_KEY = 'KeyZ';
 
 /** How far ahead he can aim (to the thing's edge), and how far to the side: the cosine of the half angle of what counts as ahead. */
 const AIM = { far: 4, ahead: Math.cos((55 * Math.PI) / 180) };
+/** The side of a square of the grid that things which stand still are kept by, in metres, and the most such a thing reaches from its middle (a boulder made big: 1.9 m). */
+const CELL = 5;
+const STILL_REACH = 2.2;
 /** Metres from where he starts within which the pebbles and turnips laid there are drawn. */
 const LAID_SEEN = 40;
 /** Seconds the dots stay after a use, and the last of them in which they fade. */
@@ -76,6 +79,8 @@ export interface Aimed {
 }
 
 export interface SizeGiftApi {
+  /** What the aim has cost so far: things weighed, and how many are offered that roam, stand still, and have a solid part. */
+  counts(): { looked: number; roaming: number; still: number; solids: number };
   /** What he aims at now, or null. */
   readonly aimed: Aimed | null;
   /** Ask as the key does: one size bigger or smaller for what is aimed at. The gift's answer, or null when nothing was asked. */
@@ -94,9 +99,11 @@ export interface SizeGiftApi {
  * `here`: it can be aimed at now. `top`: how high over the land it stands (on a bench). `solid`, `yaw`: solid.ts.
  * `before`: asked just before the gift is, with the size wanted: the thing may make ready (a toy hops down from a
  * bench), or say `false`: there is no room for it, the gift is not asked, and he is told by the word and the sound.
+ * `still`: it never moves (a tree, a boulder, a bush): it is then looked at by the aim only while he is near it, and
+ * the hundreds of its kind cost a frame nothing (a grid of `CELL` metres; docs/size-gift.md, "The cost of the gift unused").
  */
 export interface GiftOffers {
-  offer(thing: Sizeable, ring: number, at: () => { x: number; z: number }, here?: () => boolean, more?: { solid?: Solid; yaw?: () => number; top?: () => number; before?: (to: Size) => boolean }): void;
+  offer(thing: Sizeable, ring: number, at: () => { x: number; z: number }, here?: () => boolean, more?: { solid?: Solid; yaw?: () => number; top?: () => number; before?: (to: Size) => boolean; still?: boolean }): void;
   withdraw(id: string): void;
 }
 let offers: GiftOffers | null = null;
@@ -119,12 +126,37 @@ function create(world: World) {
   /** `solid`: its part in the level's blockers while it stands high enough to be in the way (solid.ts); `yaw`: which way it lies. */
   type Offered = { thing: Sizeable; ring: number; at: () => { x: number; z: number }; here: () => boolean; solid?: Solid; yaw?: () => number; top?: () => number; before?: (to: Size) => boolean };
   const offered = new Map<string, Offered>();
-  const offer = (thing: Sizeable, ring: number, at: Offered['at'], here: Offered['here'] = () => true, more: Pick<Offered, 'solid' | 'yaw' | 'top' | 'before'> = {}) =>
-    offered.set(sizeables.add(thing).id, { thing, ring, at, here, ...more });
+  /** Those that move about or come and go (loose things, creatures, the house, a room): each is looked at by the aim every frame. */
+  const roaming = new Map<string, Offered>();
+  /** Those that stand still for good (the land), by the square of ground they stand on: only the squares near him are looked at. */
+  const squares = new Map<number, Offered[]>();
+  const squareOf = (x: number, z: number) => (Math.floor(x / CELL) + 4096) * 8192 + Math.floor(z / CELL) + 4096;
+  /** Those with a solid part to keep in the level (solid.ts). */
+  const solids: Offered[] = [];
+  const offer = (thing: Sizeable, ring: number, at: Offered['at'], here: Offered['here'] = () => true, { still, ...more }: Pick<Offered, 'solid' | 'yaw' | 'top' | 'before'> & { still?: boolean } = {}) => {
+    const o: Offered = { thing, ring, at, here, ...more };
+    offered.set(sizeables.add(thing).id, o);
+    if (still) {
+      const p = at();
+      const key = squareOf(p.x, p.z);
+      const list = squares.get(key);
+      if (list) list.push(o);
+      else squares.set(key, [o]);
+    } else roaming.set(thing.id, o);
+    if (o.solid) solids.push(o);
+  };
   const withdraw = (id: string) => {
-    offered.get(id)?.solid?.remove();
+    const o = offered.get(id);
+    if (!o) return;
+    o.solid?.remove();
     sizeables.remove(id);
     offered.delete(id);
+    if (!roaming.delete(id)) {
+      const p = o.at();
+      const list = squares.get(squareOf(p.x, p.z));
+      if (list?.includes(o)) list.splice(list.indexOf(o), 1);
+    }
+    if (o.solid) solids.splice(solids.indexOf(o), 1);
   };
   offers = { offer: (thing, ring, at, here, more) => void offer(thing, ring, at, here, more), withdraw };
   const _axis = new THREE.Vector3();
@@ -157,8 +189,11 @@ function create(world: World) {
   let made = 0;
   /** (Kept from frame to frame, so that none is made each frame.) */
   const about = new Set<Critter>();
+  const lying = new Set<Usable>();
   const sync = () => {
+    lying.clear();
     for (const u of world.level.usables) {
+      lying.add(u);
       if (usables.has(u) || u.kind !== 'carry' || !u.object) continue;
       const shape = USABLE_SHAPES[u.material ?? 'log'];
       if (!shape) continue; // (the door, the ladder: they lean on the house, and nothing says where they stand)
@@ -172,7 +207,7 @@ function create(world: World) {
     for (const [u, id] of usables) {
       const thing = offered.get(id)?.thing as (Sizeable & { grounded: boolean }) | undefined;
       if (thing) thing.grounded = !u.taken;
-      if (!world.level.usables.includes(u)) {
+      if (!lying.has(u)) {
         withdraw(id);
         usables.delete(u);
       }
@@ -243,25 +278,38 @@ function create(world: World) {
     const reach = Math.floor(gift.training.reach + 1e-9);
     let best: Aimed | null = null;
     let bestScore = Infinity;
-    for (const [id, o] of offered) {
-      if (!o.here()) continue;
+    const weigh = (o: Offered) => {
+      looked++;
+      if (!o.here()) return;
       const p = o.at();
       const [dx, dz] = [p.x - hero.x, p.z - hero.z];
       const far = Math.hypot(dx, dz);
       const edge = far - o.thing.radius - hero.radius;
-      if (edge > AIM.far) continue;
+      if (edge > AIM.far) return;
       // (Something he stands against is ahead of him whichever way he is turned a little.)
       const ahead = far < 0.05 ? 1 : (dx * face.x + dz * face.y) / far;
-      if (ahead < (edge < 0.25 ? 0 : AIM.ahead)) continue;
+      if (ahead < (edge < 0.25 ? 0 : AIM.ahead)) return;
       // Nearest first; a thing off to the side counts as up to 1.5 m further than one straight ahead.
       const score = Math.max(0, edge) + (1 - ahead) * 3.3;
       if (score < bestScore) {
         bestScore = score;
-        best = { id, klass: o.thing.klass, living: o.thing.living, far, past: classRank(o.thing.klass) - reach };
+        best = { id: o.thing.id, klass: o.thing.klass, living: o.thing.living, far, past: classRank(o.thing.klass) - reach };
+      }
+    };
+    for (const o of roaming.values()) weigh(o);
+    // What stands still: only the squares of ground within his aim. (Until round 3 every tree of the woods was weighed every frame.)
+    const out = AIM.far + STILL_REACH + hero.radius;
+    const [x0, x1, z0, z1] = [Math.floor((hero.x - out) / CELL), Math.floor((hero.x + out) / CELL), Math.floor((hero.z - out) / CELL), Math.floor((hero.z + out) / CELL)];
+    for (let ix = x0; ix <= x1; ix++) {
+      for (let iz = z0; iz <= z1; iz++) {
+        const list = squares.get((ix + 4096) * 8192 + iz + 4096);
+        if (list) for (let i = 0; i < list.length; i++) weigh(list[i]);
       }
     }
     return best;
   };
+  /** How many things the aim has weighed since the start: for a check of what a frame costs. */
+  let looked = 0;
 
   // ----- Asking -----
   /** Seconds the gift is still gone from him, after an overreach. */
@@ -331,6 +379,7 @@ function create(world: World) {
   };
 
   const api: SizeGiftApi = {
+    counts: () => ({ looked, roaming: roaming.size, still: offered.size - roaming.size, solids: solids.length }),
     get aimed() {
       return aimed;
     },
@@ -384,7 +433,7 @@ function create(world: World) {
       }
 
       // What stands high enough is in the way, as wide as it is now (solid.ts).
-      for (const s of offered.values()) {
+      for (const s of solids) {
         if (!s.solid) continue;
         // (Low enough to step over, which is every thing nobody has made big: nothing to place, and nothing is asked
         // of the land or of the thing's matrices. So a frame with the gift unused costs a comparison a thing.)

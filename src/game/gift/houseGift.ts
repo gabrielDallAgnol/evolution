@@ -2,11 +2,13 @@ import * as THREE from 'three';
 import type { Feature, FeatureDef, World } from '../features';
 import { PLOT } from '../home/house';
 import { landHeight, shoreAt } from '../world/land';
-import { FOREST, HOUSE, HOUSE_AT } from '../world/level';
+import { FOREST, HOUSE, HOUSE_AT, inHouse, turnedBy } from '../world/level';
 import { inOutcrop } from '../world/outcropPlace';
 import { heldGift } from './gift';
+import { pocketGlow } from './pocketGlow';
 import { aimedNow, giftOffers } from './sizeGift';
 import type { Sizeable } from './sizeable';
+import { madeRooms } from './smallBuild';
 import { classRank, type Change, type Size } from './sizing';
 
 /**
@@ -17,8 +19,11 @@ import { classRank, type Change, type Size } from './sizing';
  *   chopping block, the books on their shelf, the ladder, and what was made from a book on its ground (home/house.ts
  *   `takeAway`). Where it stood is bare earth.
  * - Carrying it, a faint outline of its ground lies ahead of him: pale where it would fit, red where it would not (a
- *   slope, water, a tree, a boulder, an animal, the thicket). **X** there sets it down full size. Its door is to the
- *   south, as it always was: the house is not turned.
+ *   slope, water, a tree, a boulder, an animal, the thicket). **X** there sets it down full size. A house whose repairs
+ *   are all done is set down facing him, its door toward where he stands, by quarter turns (the level's boxes are
+ *   square to the land); one still being repaired keeps its door to the south (house.ts `turns` says why).
+ * - With it go the things built small and grown that stand on its ground (smallBuild.ts), and where it stands the low
+ *   growth of the woods is cleared (forest.ts `clearGround`) and comes back where it stood.
  * - Where it stands, or that it is folded up, is kept in the browser (house.ts `PLACE_KEY`).
  * - Short of that REACH it is as every overreach: one class short it shrinks for a moment and snaps back, two short it
  *   shudders, and he staggers. Under `FROM_REACH` it is not offered at all, so nobody new to the gift is troubled by it.
@@ -31,8 +36,8 @@ import { classRank, type Change, type Size } from './sizing';
  */
 
 const ID = 'house';
-/** The toy's size beside the house: its 4.7 m of wall are 23 cm. */
-const TOY = 0.05;
+/** The toy's size beside the house: its 4.7 m of wall are 40 cm. (Until round 3 they were 23 cm, a speck at the game's camera distance.) */
+const TOY = 0.085;
 /** Seconds of folding up, and of growing again. */
 export const HOUSE_SECONDS = 1.2;
 /** The REACH from which the house can be aimed at (two classes short: it shudders and refuses). */
@@ -44,11 +49,20 @@ const AHEAD = 1;
 const HOME_SNAP = 0.9;
 /** How far from level, in metres, the ground under it may be: it stands at the height of the woods' floor. */
 const LEVEL = 0.06;
-const SHOULDER = { side: 0.42, up: 1.34, back: 0.08 };
+const SHOULDER = { side: 0.6, up: 1.46, back: 0.1 };
+/** How long an answer to "does it fit ahead" is good for while he stands still, in seconds: an animal can walk onto the place. */
+const FITS_FOR = 0.25;
 const COLOUR = { fits: 0xf4f1e4, not: 0xd9523c };
 
 const PLOT_MID = { x: (PLOT.x0 + PLOT.x1) / 2, z: (PLOT.z0 + PLOT.z1) / 2 };
 const PLOT_HALF = { x: (PLOT.x1 - PLOT.x0) / 2, z: (PLOT.z1 - PLOT.z0) / 2 };
+/** Its ground about the middle of its floor, turned by `q` quarter turns: still square to the land. */
+const plotOf = (q: number) => {
+  const [ax, az] = turnedBy(q, PLOT.x0, PLOT.z0);
+  const [bx, bz] = turnedBy(q, PLOT.x1, PLOT.z1);
+  return { x0: Math.min(ax, bx), x1: Math.max(ax, bx), z0: Math.min(az, bz), z1: Math.max(az, bz) };
+};
+const QUARTER = Math.PI / 2;
 
 /**
  * Its scale through folding and through growing, `u` from 0 to 1. Not the gift's own pop (sizing.ts `popBetween`), which
@@ -63,10 +77,10 @@ export const growScale = (u: number): number => TOY ** ((1 - Math.min(1, u / 0.7
 export interface HouseGiftApi {
   /** `standing`, `folding`, `folded`, `growing`, or `shudder` (asked past his reach); where it stands; the counts of the last fold and release; and the way he faces. */
   state(): Record<string, unknown>;
-  /** Would the house fit with the middle of its floor here? And if not, why not. */
-  fits(x: number, z: number): { ok: boolean; why: string | null };
-  /** Where the middle of its floor would go if released now, and whether it fits. */
-  ahead(): { x: number; z: number; ok: boolean; why: string | null };
+  /** Would the house fit with the middle of its floor here, turned `q` quarter turns (left out: as built)? And if not, why not. */
+  fits(x: number, z: number, q?: number): { ok: boolean; why: string | null };
+  /** Where the middle of its floor would go if released now, how it would be turned, and whether it fits. */
+  ahead(): { x: number; z: number; q: number; ok: boolean; why: string | null };
   /** For a check: the nearest place it fits at least `far` metres from where it stands (or stood), searched on a grid. */
   find(far: number): { x: number; z: number } | null;
 }
@@ -100,6 +114,7 @@ function create(world: World) {
   const { gift } = held;
   const { house, level, hero } = world;
   const model = house.model;
+  const rooms = madeRooms();
 
   type State = 'standing' | 'folding' | 'folded' | 'growing' | 'shudder';
   let state: State = 'standing';
@@ -109,15 +124,18 @@ function create(world: World) {
   let k = 1;
   /** Where it was taken from, and where it is being set down. */
   const from = { x: HOUSE_AT.x, z: HOUSE_AT.z };
-  const target = { x: HOUSE_AT.x, z: HOUSE_AT.z };
+  const target = { x: HOUSE_AT.x, z: HOUSE_AT.z, q: 0 };
   let started = false;
   let lastFold: unknown = null;
   let lastRelease: unknown = null;
   let foldSeconds = 0;
 
   // ----- Where it fits -----
-  const fits: HouseGiftApi['fits'] = (x, z) => {
-    const [x0, x1, z0, z1] = [x + PLOT.x0, x + PLOT.x1, z + PLOT.z0, z + PLOT.z1];
+  let fitsAsked = 0;
+  const fits: HouseGiftApi['fits'] = (x, z, q = 0) => {
+    fitsAsked++;
+    const plot = plotOf(q);
+    const [x0, x1, z0, z1] = [x + plot.x0, x + plot.x1, z + plot.z0, z + plot.z1];
     const inside = (px: number, pz: number, margin: number) => px > x0 - margin && px < x1 + margin && pz > z0 - margin && pz < z1 + margin;
     if (inside(hero.x, hero.z, 0.3)) return { ok: false, why: 'he stands there' };
     for (let px = x0; px <= x1 + 1e-6; px += (x1 - x0) / 14) {
@@ -141,13 +159,38 @@ function create(world: World) {
     for (const herd of world.herds) for (const one of herd.list) if (one.object.visible && inside(one.body.x, one.body.z, one.body.radius + 0.2)) return { ok: false, why: 'an animal' };
     return { ok: true, why: null };
   };
-  /** The middle of its floor, were it released now: its ground's near edge a metre before him. */
-  const ahead = (): { x: number; z: number } => {
+  /**
+   * How it would be turned, set down now: its door toward him, to the nearest quarter turn. (He faces north: as built,
+   * 0. West: its door to the east, 1. South: 2. East: 3.) It keeps to a turn until he has plainly turned to another,
+   * so that the outline does not flick between two at a diagonal. A house not yet whole is not turned.
+   */
+  let quarter = 0;
+  const quarterNow = (): number => {
+    if (!house.turns) return (quarter = house.turn);
     const f = world.facing();
-    const far = Math.abs(f.x) * PLOT_HALF.x + Math.abs(f.y) * PLOT_HALF.z + AHEAD + hero.radius;
-    const [x, z] = [hero.x + f.x * far - PLOT_MID.x, hero.z + f.y * far - PLOT_MID.z];
-    // (Near enough to where it was first built, it goes back onto its own old ground exactly.)
-    return Math.hypot(x - HOUSE.x, z - HOUSE.z) < HOME_SNAP ? { x: HOUSE.x, z: HOUSE.z } : { x, z };
+    const want = Math.abs(f.y) >= Math.abs(f.x) ? (f.y < 0 ? 0 : 2) : f.x < 0 ? 1 : 3;
+    if (want !== quarter && Math.max(Math.abs(f.x), Math.abs(f.y)) > 1.2 * Math.min(Math.abs(f.x), Math.abs(f.y))) quarter = want;
+    return quarter;
+  };
+  /** The middle of its floor, were it released now: its ground's near edge a metre before him. */
+  const ahead = (): { x: number; z: number; q: number } => {
+    const f = world.facing();
+    const q = quarterNow();
+    const plot = plotOf(q);
+    const far = (Math.abs(f.x) * (plot.x1 - plot.x0)) / 2 + (Math.abs(f.y) * (plot.z1 - plot.z0)) / 2 + AHEAD + hero.radius;
+    const [x, z] = [hero.x + f.x * far - (plot.x0 + plot.x1) / 2, hero.z + f.y * far - (plot.z0 + plot.z1) / 2];
+    // (Near enough to where it was first built, and turned as it was built, it goes back onto its own old ground exactly.)
+    return q === 0 && Math.hypot(x - HOUSE.x, z - HOUSE.z) < HOME_SNAP ? { x: HOUSE.x, z: HOUSE.z, q } : { x, z, q };
+  };
+  /**
+   * Whether it fits ahead, for the outline's colour: asked again only when the place ahead has moved, or after
+   * `FITS_FOR` seconds. (Until round 3 it was asked every frame he carried it: 195 heights of the land, every blocker
+   * and every tree, 140 microseconds a frame.) X asks afresh.
+   */
+  const lastFit = { x: NaN, z: NaN, q: -1, at: -1, ok: false, why: null as string | null };
+  const fitsAhead = (a: { x: number; z: number; q: number }) => {
+    if (a.q !== lastFit.q || Math.abs(a.x - lastFit.x) + Math.abs(a.z - lastFit.z) > 0.02 || clock - lastFit.at > FITS_FOR) Object.assign(lastFit, a, fits(a.x, a.z, a.q), { at: clock });
+    return lastFit;
   };
   const find: HouseGiftApi['find'] = (far) => {
     let best: { x: number; z: number } | null = null;
@@ -155,7 +198,7 @@ function create(world: World) {
     for (let x = FOREST.x - 46; x <= FOREST.x + 46; x += 0.5) {
       for (let z = FOREST.z - 46; z <= FOREST.z + 46; z += 0.5) {
         const way = Math.hypot(x - from.x, z - from.z);
-        if (way < far || way >= bestWay || !fits(x, z).ok) continue;
+        if (way < far || way >= bestWay || !fits(x, z, house.turn).ok) continue;
         [best, bestWay] = [{ x, z }, way];
       }
     }
@@ -199,11 +242,63 @@ function create(world: World) {
   const yardPatch = patch('House_YardPatch');
   const underPatch = patch('House_UnderPatch');
   yardPatch.position.set(HOUSE.x + PLOT_MID.x, 0.03, HOUSE.z + PLOT_MID.z);
+  const asBuilt = () => HOUSE_AT.turn === 0 && Math.abs(HOUSE_AT.x - HOUSE.x) + Math.abs(HOUSE_AT.z - HOUSE.z) < 0.01;
   const patches = () => {
-    const atHome = Math.abs(HOUSE_AT.x - HOUSE.x) + Math.abs(HOUSE_AT.z - HOUSE.z) < 0.01;
+    const atHome = asBuilt();
     yardPatch.visible = !atHome || HOUSE_AT.away;
     underPatch.visible = !atHome;
-    underPatch.position.set(HOUSE_AT.x + PLOT_MID.x, 0.03, HOUSE_AT.z + PLOT_MID.z);
+    const [mx, mz] = turnedBy(HOUSE_AT.turn, PLOT_MID.x, PLOT_MID.z);
+    underPatch.position.set(HOUSE_AT.x + mx, 0.03, HOUSE_AT.z + mz);
+    underPatch.rotation.y = HOUSE_AT.turn * QUARTER;
+  };
+
+  // ----- The low growth under it: cleared where it stands, and back where it stood -----
+  let cleared = { cleared: 0, back: 0 };
+  /** (Where it was first built nothing grows indoors, and what grows by its walls there is left as it always was.) */
+  const clearUnder = (x: number, z: number, q: number) => {
+    const plot = plotOf(q);
+    const m = 0.2;
+    cleared = world.forest.clearGround('house', asBuiltAt(x, z, q) ? null : (px, pz) => px > x + plot.x0 - m && px < x + plot.x1 + m && pz > z + plot.z0 - m && pz < z + plot.z1 + m);
+  };
+  const asBuiltAt = (x: number, z: number, q: number) => q === 0 && Math.abs(x - HOUSE.x) + Math.abs(z - HOUSE.z) < 0.01;
+
+  // ----- What rides with it: the things built small and grown that stand on its ground (smallBuild.ts) -----
+  interface Rider {
+    id: string;
+    root: THREE.Object3D;
+    /** Where it stands and how it is turned, in the house's own space. */
+    lx: number;
+    lz: number;
+    yaw: number;
+    /** Out of the level (a true fold), or only shuddering where it stands, to be put back exactly. */
+    lifted: boolean;
+    was: { position: THREE.Vector3; turn: THREE.Quaternion; scale: THREE.Vector3 };
+  }
+  let riders: Rider[] = [];
+  const takeRiders = (lifting: boolean) => {
+    riders = [];
+    for (const p of rooms?.grown() ?? []) {
+      const [lx, lz] = inHouse(p.x, p.z);
+      if (!(lx > PLOT.x0 && lx < PLOT.x1 && lz > PLOT.z0 && lz < PLOT.z1)) continue;
+      const root = lifting ? rooms!.lift(p.id) : rooms!.object(p.id);
+      if (!root) continue;
+      riders.push({ id: p.id, root, lx, lz, yaw: p.yaw - HOUSE_AT.turn * QUARTER, lifted: lifting, was: { position: root.position.clone(), turn: root.quaternion.clone(), scale: root.scale.clone() } });
+      model.attach(root);
+    }
+  };
+  const landRiders = () => {
+    for (const r of riders) {
+      if (r.lifted) {
+        const [x, z] = turnedBy(HOUSE_AT.turn, r.lx, r.lz);
+        rooms!.setDown(r.id, HOUSE_AT.x + x, HOUSE_AT.z + z, r.yaw + HOUSE_AT.turn * QUARTER);
+      } else {
+        level.group.attach(r.root);
+        r.root.position.copy(r.was.position);
+        r.root.quaternion.copy(r.was.turn);
+        r.root.scale.copy(r.was.scale);
+      }
+    }
+    riders = [];
   };
 
   // ----- What it is to the gift -----
@@ -221,36 +316,45 @@ function create(world: World) {
     },
     // (For the aim: to its walls where it stands; folded up, the half of its ground that lies toward him.)
     get radius() {
-      return state === 'folded' ? PLOT_HALF.z : 2.3;
+      return state === 'folded' ? Math.min(PLOT_HALF.x, PLOT_HALF.z) : 2.3;
     },
     get height() {
       return state === 'folded' ? 1.7 : 3.1;
     },
     pace: 1,
     tough: 1,
+    // (Folded, it is its own: it takes no place among the things he holds, and lets go of none of them.)
+    apart: true,
     setScale(to: number) {
       if (to > 0 && Number.isFinite(to)) k = to;
     },
   };
   const reach = () => Math.floor(gift.training.reach + 1e-9);
-  const outside = (margin: number) => Math.abs(hero.x - HOUSE_AT.x) > HOUSE.halfX + margin || Math.abs(hero.z - HOUSE_AT.z) > HOUSE.halfZ + margin;
+  const outside = (margin: number) => {
+    const [lx, lz] = inHouse(hero.x, hero.z);
+    return Math.abs(lx) > HOUSE.halfX + margin || Math.abs(lz) > HOUSE.halfZ + margin;
+  };
   const here = () => {
     if (!house.loaded) return false;
     if (state === 'folded') return true;
     // Standing: aimed at from outside and close by, and only by one who is near to it in training. (Indoors he aims at what is in the room.)
     return state === 'standing' && reach() >= FROM_REACH && !house.busy && hero.y < 0.05 && outside(0.2) && !outside(NEAR);
   };
+  const _at = { x: 0, z: 0 };
   const at = () => {
     if (state !== 'folded') return HOUSE_AT;
     const a = ahead();
-    return { x: a.x + PLOT_MID.x, z: a.z + PLOT_MID.z };
+    const [mx, mz] = turnedBy(a.q, PLOT_MID.x, PLOT_MID.z);
+    _at.x = a.x + mx;
+    _at.z = a.z + mz;
+    return _at;
   };
   /** Asked just before the gift is: smaller only where it stands, bigger only folded up and where it fits. */
   const before = (to: Size): boolean => {
     if (state === 'standing') return to === 'small' && here();
     if (state !== 'folded' || to !== 'big') return false;
     const a = ahead();
-    if (!fits(a.x, a.z).ok) return false;
+    if (!fits(a.x, a.z, a.q).ok) return false;
     Object.assign(target, a);
     return true;
   };
@@ -266,18 +370,29 @@ function create(world: World) {
   const smooth = (u: number, a: number, b: number) => THREE.MathUtils.smoothstep(u, a, b);
   let clock = 0;
 
-  const fold = () => {
-    const moved = house.takeAway();
+  /**
+   * Out of the level and into one object. `solid`: only for a moment (asked past his reach): its walls and what else
+   * stops a body stay in the level, so that nobody comes to stand where they will be again; and what rides with it is
+   * not lifted either.
+   */
+  const fold = (solid = false) => {
+    const moved = house.takeAway(solid);
     if (!moved) return false;
     Object.assign(from, { x: HOUSE_AT.x, z: HOUSE_AT.z });
-    lastFold = moved;
+    takeRiders(!solid);
+    lastFold = { ...moved, grown: riders.length, solid };
     return true;
   };
+  const glow = pocketGlow(world.scene, 'House_Glow');
+  let glowing = 0;
+  const _glowAt = new THREE.Vector3();
+  let turnFrom = 0;
+  let turnBy = 0;
   /** A change of the gift's that is not a true fold or release (asked past his reach): seen once. */
   let seen: Change | null = null;
 
   const feature: Feature = {
-    hideInMirror: [frame],
+    hideInMirror: [frame, glow.sprite],
     update: ({ dt, hitstop }) => {
       if (!house.loaded) return;
       if (!started) {
@@ -293,6 +408,9 @@ function create(world: World) {
             model.position.copy(shoulderNow(rides));
           } else house.keepPlace();
         }
+        // Standing somewhere other than as it was built: the low growth there is cleared from under it.
+        if (state === 'standing') clearUnder(HOUSE_AT.x, HOUSE_AT.z, HOUSE_AT.turn);
+        quarter = house.turn;
       }
       clock += dt;
       const step = hitstop ? 0 : dt;
@@ -306,17 +424,24 @@ function create(world: World) {
             // Within his reach: it is folded up, and stays so. (It does not run on HOLD: the change is the house's own from here.)
             gift.keep(ID);
             house.keepPlace();
+            // (What grew where it stood comes back.)
+            cleared = world.forest.clearGround('house', null);
             state = 'folding';
             t = 0;
-          } else if (fold()) {
+          } else if (fold(true)) {
             // Past his reach: it shrinks a moment or shudders, by the gift's own scale, and is set down where it was.
             state = 'shudder';
           }
         } else if (state === 'folded') {
           gift.keep(ID);
           if (whole && c.size === 'big') {
-            lastRelease = house.setDown(target.x, target.z);
+            const moved = house.setDown(target.x, target.z, target.q);
+            lastRelease = moved && { ...moved, grown: riders.length, turn: HOUSE_AT.turn };
             house.keepPlace();
+            clearUnder(HOUSE_AT.x, HOUSE_AT.z, HOUSE_AT.turn);
+            // (It turns the short way round from however it was turned at his shoulder.)
+            turnFrom = model.rotation.y;
+            turnBy = Math.atan2(Math.sin(HOUSE_AT.turn * QUARTER - turnFrom), Math.cos(HOUSE_AT.turn * QUARTER - turnFrom));
             state = 'growing';
             t = 0;
           }
@@ -330,6 +455,7 @@ function create(world: World) {
         if (!gift.changeOf(ID)) {
           house.setDown(from.x, from.z);
           house.settle();
+          landRiders();
           seen = null;
           state = 'standing';
         }
@@ -357,9 +483,10 @@ function create(world: World) {
         const u = Math.min(1, t / HOUSE_SECONDS);
         model.scale.setScalar(growScale(u));
         model.position.copy(rides).lerp(shoulder.set(target.x, 0, target.z), smooth(u, 0, 0.4));
-        model.rotation.y *= 1 - smooth(u, 0, 0.4);
+        model.rotation.y = turnFrom + turnBy * smooth(u, 0, 0.4);
         if (u >= 1) {
           house.settle();
+          landRiders();
           world.audio.liftOrDrop(false);
           state = 'standing';
         }
@@ -372,23 +499,33 @@ function create(world: World) {
       if (shown) {
         const a = ahead();
         frame.position.set(a.x, 0.05, a.z);
-        (frame.material as THREE.MeshBasicMaterial).color.setHex(fits(a.x, a.z).ok ? COLOUR.fits : COLOUR.not);
+        frame.rotation.y = a.q * QUARTER;
+        (frame.material as THREE.MeshBasicMaterial).color.setHex(fitsAhead(a).ok ? COLOUR.fits : COLOUR.not);
       }
       (frame.material as THREE.MeshBasicMaterial).opacity = frameShown * 0.5;
       frame.visible = frameShown > 0;
+
+      // The light round the toy while it rides, so that it reads from the game's own camera.
+      glowing = Math.min(1, Math.max(0, glowing + (state === 'folded' ? dt : -dt) / 0.3));
+      glow.set(_glowAt.copy(model.position).setY(model.position.y + 1.3 * TOY), 7.4 * TOY, glowing, clock);
     },
   };
   const api: HouseGiftApi = {
     state: () => ({
       state,
-      at: { x: HOUSE_AT.x, z: HOUSE_AT.z, away: HOUSE_AT.away },
+      at: { x: HOUSE_AT.x, z: HOUSE_AT.z, away: HOUSE_AT.away, turn: HOUSE_AT.turn },
+      turns: house.turns,
+      fitsAsked,
+      riders: riders.map((r) => r.id),
+      cleared,
+      toy: { across: 4.7 * TOY, glow: glow.sprite.visible ? glow.sprite.scale.x : 0 },
       from: { ...from },
       scale: model.scale.x,
       model: { x: model.position.x, y: model.position.y, z: model.position.z },
       foldSeconds,
       lastFold,
       lastRelease,
-      outline: frame.visible ? { x: frame.position.x, z: frame.position.z, colour: (frame.material as THREE.MeshBasicMaterial).color.getHex() } : null,
+      outline: frame.visible ? { x: frame.position.x, z: frame.position.z, q: Math.round(frame.rotation.y / QUARTER), colour: (frame.material as THREE.MeshBasicMaterial).color.getHex() } : null,
       patches: { yard: yardPatch.visible, under: underPatch.visible },
       offered: here(),
       facing: { x: world.facing().x, z: world.facing().y },
@@ -396,7 +533,7 @@ function create(world: World) {
     fits,
     ahead: () => {
       const a = ahead();
-      return { ...a, ...fits(a.x, a.z) };
+      return { ...a, ...fits(a.x, a.z, a.q) };
     },
     find,
   };

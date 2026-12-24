@@ -83,6 +83,10 @@ call another feature, so neither depends on the other.
 `g.features.<name>`. A feature that throws while it is made is reported in the console and left out; the
 rest of the game goes on.
 
+What a feature costs the processor each frame: `?cost` times every feature's `update` (`featureCost` in
+`features.ts`: milliseconds and frames, by name). `scripts/runs/size-cost.js` shows how to read it. Ask it of any
+feature that keeps a list in step every frame: three of the gift's did, and none showed in any other check.
+
 ## What is a feature now
 
 | Feature | File |

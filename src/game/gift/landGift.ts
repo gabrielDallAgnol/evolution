@@ -97,6 +97,8 @@ function create(world: World) {
     tend?: () => void;
   }
   const kept = new Map<string, Kept>();
+  /** Trees felled while their size was changing, and the size each took: for a check. */
+  const settled: Array<{ id: string; was: string; to: number }> = [];
   /** Those not at their planted size now: the only ones looked at each frame. */
   const changed = new Set<Kept>();
   const shown = () => gift.training.reach + 1e-9 >= LAND_SHOWN_FROM;
@@ -169,7 +171,7 @@ function create(world: World) {
       at: b,
       read: () => ({ id, kind: 'boulder', x: b.x, z: b.z, scale: k, radius: b.blocker.round ?? 0, stops: Math.max(0, b.blocker.y1 - b.blocker.y0), camera: level.cameraSolids.includes(solid) }),
     });
-    offers.offer(thing, 0.62 * s, () => b, shown);
+    offers.offer(thing, 0.62 * s, () => b, shown, { still: true });
   });
 
   // ----- Standing trees -----
@@ -216,7 +218,19 @@ function create(world: World) {
       },
     };
     kept.set(id, mine);
-    offers.offer(thing, planted.radius * ROOTS * 1.15, () => tree, () => !tree.felled && shown());
+    // Felled in the middle of a pop, it takes the size it was going to, at once: big if it was growing, small if it
+    // was shrinking, its own size if it was on its way back or was only swelling past his reach (woodcutting.ts asks,
+    // just before it falls). Until round 3 it kept whatever size that frame had, 1.6 say, for good.
+    tree.settle = () => {
+      const c = gift.changeOf(id);
+      if (!c || tree.felled) return;
+      const to = c.phase === 'back' || c.holds === 0 ? 1 : c.to;
+      thing.setScale(to);
+      gift.keep(id);
+      settled.push({ id, was: c.phase, to });
+      if (settled.length > 20) settled.shift();
+    };
+    offers.offer(thing, planted.radius * ROOTS * 1.15, () => tree, () => !tree.felled && shown(), { still: true });
   });
 
   // ----- Bushes that bear fruit -----
@@ -251,7 +265,7 @@ function create(world: World) {
       },
     );
     kept.set(id, { kind: 'bush', thing, at: bush, read: () => ({ id, kind: 'bush', x: bush.x, z: bush.z, scale: k, radius: 0.62 * bush.scale * k, stops: 0, camera: false }) });
-    offers.offer(thing, 0.7 * bush.scale, () => bush, shown);
+    offers.offer(thing, 0.7 * bush.scale, () => bush, shown, { still: true });
   });
 
   const api = {
@@ -273,7 +287,7 @@ function create(world: World) {
     },
     /** The tree, boulder or bush itself, for a check. */
     of: (id: string): object | null => kept.get(id)?.at ?? null,
-    state: () => ({ shown: shown(), shownFrom: LAND_SHOWN_FROM, changed: [...changed].map((m) => m.thing.id), day, borne: borne.slice(), smallBears: `1 in ${SMALL_BEARS}`, cameraSolids: level.cameraSolids.filter((o) => o.name === 'Gift_Land_Solid').length }),
+    state: () => ({ shown: shown(), shownFrom: LAND_SHOWN_FROM, changed: [...changed].map((m) => m.thing.id), settled: settled.slice(), day, borne: borne.slice(), smallBears: `1 in ${SMALL_BEARS}`, cameraSolids: level.cameraSolids.filter((o) => o.name === 'Gift_Land_Solid').length }),
   };
 
   return {
