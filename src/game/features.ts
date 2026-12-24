@@ -9,6 +9,7 @@ import type { Water } from './world/water';
 import type { Weather } from './world/weather';
 import type { Wetness } from './world/wetness';
 import type { House } from './home/house';
+import type { Herd } from './creatures/herd';
 
 /**
  * A feature: one part of the game that adds itself to it (the horizon, small life, and the cave, the
@@ -43,6 +44,10 @@ export interface World {
   alone: boolean;
   /** Where the hero is and how fast they go. Read it; never move it. */
   hero: Readonly<Body>;
+  /** The way the hero faces on the ground: a unit vector, `x` east and `y` along z. Read it; never turn it. */
+  facing(): { readonly x: number; readonly y: number };
+  /** Every kind of creature about (herd.ts), for a part that acts on animals (the gift of size). Empty when `alone`. */
+  herds: readonly Herd[];
   /** A line in the place line at the top of the screen, for `seconds`. */
   say(text: string, seconds?: number): void;
 }

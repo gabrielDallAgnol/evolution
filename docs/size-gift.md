@@ -5,7 +5,9 @@ gift is size.** He can make a thing bigger or smaller. It is what makes him spec
 training: he starts with one small thing, and at the end he can do the whole house.
 
 This page says what was agreed, what is built, what the numbers are and where they came from, and what is not
-done. Step 1 (24 December 2026) built the rules and a lab. Nothing in play uses the gift yet.
+done. Step 1 (24 December 2026) built the rules and a lab. Step 2 (the same day) put the gift in play: an aim,
+two keys, a mark, a sound, training that shows, and an overreach that staggers him. It is below, under
+[The gift in play](#the-gift-in-play).
 
 ## What was agreed
 
@@ -29,11 +31,15 @@ done. Step 1 (24 December 2026) built the rules and a lab. Nothing in play uses 
 |---|---|
 | `src/game/gift/sizing.ts` | The rules, with no game in them: sizes, classes, training, overreach, holds, the pop, saving. `Gift` is the gift as he has it now. |
 | `src/game/gift/sizeable.ts` | What a thing offers to be sized (`Sizeable`), three ready-made kinds (a plain object, a level `Usable`, a creature), and `Sizeables`, which keeps every thing in step with the gift. |
-| `src/game/gift/gift.ts` | The feature (`giftFeature` in `featureList.ts`): the player's own `Gift`, kept under `spire.gift.v1`, and an empty `Sizeables`. Scripts reach it as `__GAME__.features.gift`. Nothing is offered to it yet and no key asks for a change. |
+| `src/game/gift/gift.ts` | The feature `gift`: the player's own `Gift`, kept under `spire.gift.v1`, and its `Sizeables`. It moves them each frame. Scripts reach it as `__GAME__.features.gift`. `heldGift()` gives it to the feature below. |
+| `src/game/gift/sizeGift.ts` | The feature `sizeGift` (left out when `world.alone`): the aim, the keys, the ring, the dots, the sound, the stagger, and what of the world is offered. Scripts: `__GAME__.features.sizeGift`. |
+| `src/game/gift/giftThings.ts` | The pebble and the turnip, made in code, for the lab and for the game. |
+| `scripts/runs/size-gift.js` | The check of the gift in play. |
 | `src/game/labs/sizeLab.ts` | The size lab, `?size`. |
 | `scripts/runs/size-lab.js` | The lab's check. |
 
-`game.ts` and `features.ts` were not touched.
+Step 1 touched neither `game.ts` nor `features.ts`. Step 2 added two fields to `World` (`facing`, `herds`) and
+the two lines in `game.ts` that fill them.
 
 ## The rules, and their numbers
 
@@ -210,10 +216,128 @@ The two pictures are `scratch/shots/size_big.jpg` and `size_small.jpg`.
 `npm run build` passed, and `npm run play -- "?fair&blind" run=scripts/runs/whole-body.js size=160x100` said
 `whole` for all twelve acts.
 
+## The gift in play
+
+Built 24 December 2026 (`src/game/gift/sizeGift.ts`). Every number here is a first guess. None was played by a
+person: an agent cannot feel a key.
+
+### What the player does
+
+- He walks near a thing. A thin ring lies on the ground under the thing he aims at. Nothing is written.
+  - Pale ring: within his reach. It will change and hold.
+  - Amber ring: one class past his reach. It will change for a moment, snap back, and stagger him.
+  - Red ring: further past. It will refuse.
+- **X** makes it one size bigger. **Z** makes it one size smaller. Small, normal, big: Z on a big thing brings
+  it back to normal, and Z again makes it small. X on a big thing does nothing.
+- On a touch screen two buttons, **－** and **＋**, sit left of the pause. They press Z and X
+  (`KEY_BUTTONS` in `touchControls.ts`, which was empty and waiting for this).
+- For 3.2 seconds after a use, three rows of dots show at the bottom of the screen: REACH (pale, 6 dots), HOLD
+  (blue, 10), COUNT (yellow, 5). A dot is a level. The one he is on fills from below as he trains.
+
+Z and X were free: not in `input.ts`, not in `TRY_KEYS` (`bakedMoves.ts`), not in any feature. C, V and F are
+free too.
+
+### The aim
+
+The nearest thing ahead of him. "Ahead" is within 55 degrees of the way he faces. "Near" is 4 m to its edge. A
+thing off to the side counts as up to 1.5 m further than one straight ahead. A thing he stands against (under
+25 cm) is aimed at through a half turn. A thing in his arms is not aimed at.
+
+### What is offered
+
+| Thing | From | Class | Mass | How |
+|---|---|---|---|---|
+| 5 pebbles, 3 turnips | Laid by the feature within 4 m of where he starts | pebble, hand | 0.25, 0.2 kg | `sizeableObject` |
+| Logs, sticks, spruce branches | `level.usables` of kind `carry`, as they come and go | hand | 8, 0.4, 3 kg | `sizeableUsable` |
+| Slimes | `world.herds`, by the object's name | creature, strength 1 | 30 kg | `sizeableCritter`, `all` |
+| Boars | the same | creature, strength 4 | 90 kg | `sizeableCritter`, `steps` |
+
+The list is kept in step every frame: a log cut from a tree is offered when it falls, and withdrawn (at normal
+size) when it leaves `level.usables`.
+
+### Asking past his reach
+
+The thing does what sizing.ts says. Then:
+
+- He is struck through `hitHero` (`animalCombat.ts`) with `harm: 0` and `throws: false`, away from the thing.
+  He reels with the recorded reaction for that side. His health does not change (measured: 0 lost).
+- The gift is gone from him for the stagger's time: 0.5 s for an overreach, 0.9 s refused, 0.4 s for one thing
+  too many (that one with no blow). A key pressed meanwhile does nothing. The ring is dim.
+
+**What that blow also does, unasked:** the game's own answer to any blow. The screen's edges flash red, the
+word WHAM is drawn over him, the blow's sound plays, the camera shakes a little, and his health waits before it
+mends. The red and the WHAM say "hurt", which is not quite true. See the ideas at the end.
+
+### Sound and the drawn word
+
+- Bigger: the rising note of picking a thing up (`audio.pickup`). Smaller: the falling thud of setting one down
+  (`audio.liftOrDrop(false)`). Both are stand-ins from what was there.
+- **No drawn word yet.** The impact words have no way in for another feature: `game.ts` reaches them through
+  its own map of features. The gift tells `happenings` and leaves the word for later.
+- The first time a class is sized (and it did change): `happenings.tell({ kind: 'first', what: 'sized a pebble' })`,
+  and so for `hand`, `creature`. The reader gives its 15 experience for each, once.
+
+### What `World` gained
+
+Two fields in `features.ts`, and the two lines in `game.ts` that fill them, side by side where `world` is built:
+
+- `facing()`: the way the hero faces on the ground. The aim needs it, and `hero` is only his body.
+- `herds`: every kind of creature about.
+
+The step was given one field. The aim could not be built without the other. Both are read only.
+
+### The check
+
+```bash
+npm run play -- "?fair&trials&blind" run=scripts/runs/size-gift.js size=160x100
+```
+
+About 15 seconds. `?trials` lays the log. `&touch` presses the two touch buttons too. `&pics` with
+`size=640x400` takes two pictures. He is walked at each thing by the W key, and Z and X go through the window as
+a keyboard's do. It puts back what was trained in that browser when it ends. What it printed:
+
+| Step | What | Result |
+|---|---|---|
+| Offered | at the start | 5 pebbles, 3 turnips, 1 log, 4 slimes, 1 boar |
+| Pebble, untrained | aimed from 1.37 m, pale ring 0.22 m | X: `done`, big 2.2, holds 6 s, dots shown. X again: nothing. Z: 1. Z: 0.4, back to 1 after 6.13 s. Dots gone 3.5 s later. |
+| | trained by those two uses | REACH 0 to 0.333, HOLD 0 to 0.258, COUNT 1 to 1.25. `first`: pebble |
+| Nine pebbles in all | each left to its hold | REACH 1.042, HOLD 1.185, COUNT 1.875 |
+| Log, REACH 1 | within reach | big 2.2: hand point 0.11 to 0.242 m, its middle 0.244 m up. Small 0.4: 0.044 and 0.043 m. Normal: 0.11 again. Holds 9.32 s. |
+| Slime, REACH 1 | red ring, two past | `refused`: swelled to 1.204, normal after 0.63 s. He: `hit`, 0 health lost, gift gone 0.9 s. X meanwhile: nothing asked. |
+| Slime, REACH 3 | within reach | big: its own scale 1.12 to 2.464, body 0.30 to 0.665 m. Held 2.5 s. Back to 1.12. |
+| Boar, REACH 2 | amber ring, one past | `overreach`: 2.53 at the peak, held 0.9 s, normal after 1.6 s. He: `hit`, 0 health lost, gone 0.5 s. REACH 2.098 after. |
+| Boar, REACH 0 | Z | `refused`: down to 0.806, normal after 0.65 s. He: `hit`, 0 health lost. Its own scale, body and drawing back at 1, 0.36 m, 1. |
+| Touch | ＋ then － twice | 2.2, then 0.4 |
+| Kept | 1.5, 2.25, 2 trained | stored as `{"reach":1.5,"hold":2.25,"count":2}`; a new `Gift` read from the store had the same |
+| `notANumber` | every scale, every drawn thing, his bones, the ring | none |
+
+The store is read again by a new `Gift`, as a reload reads it. The page itself was not reloaded: `play` cannot.
+
+`npm run build` passed. `whole-body.js` said `whole` for all twelve acts. `size-lab.js` still ends with
+`notANumber: none`.
+
+Seen in three stills only (`scratch/shots/gift_boar.jpg` and two taken from above him): the ring under a pebble,
+the pebble big inside a wider ring, and a boar taller than him while he reels.
+
+### What was learned
+
+- **The pebbles cannot be told from the ground's own.** The ground already draws grey pebbles everywhere near
+  home. The gift's five look the same. Only the ring says which can be sized. The turnips stand out.
+- **The ring is thin and lies 3.5 cm over the land.** In long grass it will be hidden. Seen on short grass only.
+- **A slime with the most room round it had to be chosen for the check.** Walked at the nearest slime, he aimed
+  at a pebble that lay nearer. That is the aim doing what it says, and in play it will happen: near home there
+  is often a pebble between him and what he means.
+
 ## What is not done
 
-- **Nothing in play.** No key, no aim, no hero's move, no sound, no drawn word. The feature holds his training and
-  an empty list.
+- **No move of his own.** He does not raise a hand. The thing just changes.
+- **No drawn word, and no sound of its own.** See above.
+- **Built furniture is not offered.** `house.builds` says what was made and where a seat is, and not the object
+  that was drawn. Nor the door, the ladder, the axe: they lean on things, and nothing says where they stand.
+- **Typing.** The keys are ignored while a text box has the cursor (the reader's search). With the reader open
+  and no box chosen, Z and X still reach the gift.
+- **A big creature is not slower.** `pace` is offered. The herds are updated in `game.ts` with the plain `dt`.
+- **Nothing keeps a saved change.** Leave the page and every thing is normal again. Only training is kept.
 - **The solid part in the level.** A `Sizeable` says its radius and height. Nothing yet makes a blocker in the
   level follow it, so in play a big stool would be walked through at its edges. The lab has no hero to walk.
 - **Taking and carrying.** They are in `game.ts`, which another session is changing. A log made big can still be
@@ -228,6 +352,20 @@ The two pictures are `scratch/shots/size_big.jpg` and `size_small.jpg`.
   measured and not seen moving.
 
 ## Ideas this work turned up
+
+From step 2:
+
+- **A stagger that is not a hurt.** `hitHero` with no harm still flashes red and draws WHAM. One more field on
+  `Blow` (say `quiet: true`), read in `takeBlow` to leave out the red, the word and the wait before mending,
+  would make the overreach read as "the gift bit back". Four lines in `game.ts`, when that file is free. Urgent
+  before the owner plays it: the red will look like a bug.
+- **Features that can draw a word.** `World` could carry `word(text, at, kind)`, filled by `game.ts` from the
+  impact words. Then the gift draws POP and SNAP, and any later feature can too. One field and one line, and a
+  `size` kind in `impactWords.ts` with its own look.
+- **`step.holding`.** A feature cannot know that another has the controls (the reader open). One boolean on
+  `Step` would stop keys leaking between features. One line in `game.ts`.
+
+From step 1:
 
 - **A `resize(k)` on `Critter`.** The gift writes Slime's and Boar's `readonly scale` through a cast. It works
   because neither keeps a copy, and nothing checks that. A method on the creature (three lines each) would make it

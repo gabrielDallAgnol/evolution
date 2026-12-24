@@ -34,8 +34,8 @@ Then add `waterfallFeature,` to the list in `featureList.ts`.
 
 The scene, renderer and camera; the level (land, solid things, `level.usables`), forest, water, weather,
 daytime, wetness and rain map, the house, the sound (`audio`); the page's switches (`modes`); `alone` (a
-check or lab that wants the world quiet); the hero's body to read (never to move); and `say(text, seconds)`
-for the place line.
+check or lab that wants the world quiet); the hero's body to read (never to move), and the way he faces
+(`facing()`); every kind of creature about (`herds`); and `say(text, seconds)` for the place line.
 
 ## What it can do (`Feature`)
 
@@ -84,6 +84,7 @@ rest of the game goes on.
 | `impactWords` (drawn manga sound effects over hits; [impact-words.md](impact-words.md)) | `src/game/combat/impactWords.ts` |
 | `reader` (the e-reader, experience, levels, points: [reader.md](reader.md)) | `src/game/reader/reader.ts` |
 | `gift` (the hero's gift of size: what he has trained, and the things that can be sized; [size-gift.md](size-gift.md)) | `src/game/gift/gift.ts` |
+| `sizeGift` (the gift in play: the aim, the keys Z and X, the ring, the dots, the stagger) | `src/game/gift/sizeGift.ts` |
 
 The camera moved out of `game.ts` too, into `src/game/hero/followCamera.ts`, but it is not a feature: the hero's
 movement needs it every frame.

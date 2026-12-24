@@ -46,7 +46,11 @@ const BUTTONS: Array<{ label: string; action: 'attack' | 'use' | 'roll' | 'tool'
  * Keys that features read (features.ts: `step.input.keysPressed`), given a button: the button presses the key as the
  * keyboard does, so the feature needs nothing for touch. Shown top right, left of the pause.
  */
-const KEY_BUTTONS: Array<{ label: string; code: string; title: string }> = [];
+const KEY_BUTTONS: Array<{ label: string; code: string; title: string }> = [
+  // The gift of size (gift/sizeGift.ts): what he aims at, one size smaller, one size bigger.
+  { label: '－', code: 'KeyZ', title: 'Smaller' },
+  { label: '＋', code: 'KeyX', title: 'Bigger' },
+];
 
 /**
  * The ring of actions that are keys on the keyboard (game.ts TRY_KEYS and features' keys), in order round the ring

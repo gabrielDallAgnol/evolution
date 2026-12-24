@@ -1,0 +1,331 @@
+import * as THREE from 'three';
+import { hitHero } from '../combat/animalCombat';
+import type { Critter } from '../creatures/herd';
+import { happenings, type FeatureDef, type World } from '../features';
+import { landHeight } from '../world/land';
+import type { Usable } from '../world/level';
+import { heldGift } from './gift';
+import { makePebble, makeTurnip, PEBBLE, TURNIP } from './giftThings';
+import { sizeableCritter, sizeableObject, sizeableUsable, type OwnScale, type Shape, type Sizeable } from './sizeable';
+import { classRank, COUNT_TOP, HOLD_TOP, REACH_TOP, type Asked, type Size, type SizeClass } from './sizing';
+
+/**
+ * The gift of size in play (docs/size-gift.md): what he aims at, the two keys, the marks, the sound, what an
+ * overreach does to him, and the things of the world offered to the gift.
+ *
+ * - **Aim**: the nearest thing that can be sized ahead of him, within `AIM.far` metres. A soft ring lies on
+ *   the ground under it: pale when it is within his reach, amber one class past (it will not hold and will
+ *   stagger him), red further past (it will refuse).
+ * - **Keys**: X makes it one size bigger, Z one size smaller (small, normal, big). On a touch screen, two
+ *   buttons that press the same keys (touchControls.ts `KEY_BUTTONS`).
+ * - **Offered**: logs, sticks and branches of the level (`level.usables`), slimes and boars (`world.herds`),
+ *   and a few pebbles and turnips it lays near home.
+ * - **Overreach**: the thing changes for a moment or part of the way (sizing.ts), he is struck a blow that
+ *   takes no health (`hitHero`, harm 0: he reels away from the thing), and the gift is gone from him for as
+ *   long as he staggers.
+ * - **Training** shows as three rows of dots for a few seconds after a use: REACH, HOLD, COUNT.
+ *
+ * Scripts: `__GAME__.features.sizeGift` (`state()`, `aimed`, `press('grow' | 'shrink')`, `things`).
+ */
+
+/** The keys. Z and X were free in input.ts, bakedMoves.ts `TRY_KEYS` and every feature (24 December 2026). */
+export const GROW_KEY = 'KeyX';
+export const SHRINK_KEY = 'KeyZ';
+
+/** How far ahead he can aim (to the thing's edge), and how far to the side: the cosine of the half angle of what counts as ahead. */
+const AIM = { far: 4, ahead: Math.cos((55 * Math.PI) / 180) };
+/** Seconds the dots stay after a use, and the last of them in which they fade. */
+const HUD = { shown: 3.2, fade: 0.8 };
+const RING = { reach: 0xf4f1e4, over: 0xf2b441, refuse: 0xd9523c };
+
+/** What a thing of the level is to the gift, by what it is made of. Its hand point lies `rest` above the ground. */
+const USABLE_SHAPES: Record<string, Shape & { ring: number }> = {
+  log: { klass: 'hand', mass: 8, radius: 0.33, height: 0.224, rest: 0.112, ring: 0.42 },
+  stick: { klass: 'hand', mass: 0.4, radius: 0.3, height: 0.056, rest: 0.028, ring: 0.3 },
+  branch: { klass: 'hand', mass: 3, radius: 0.5, height: 0.3, rest: 0, ring: 0.5 },
+};
+/** Creatures that take a size, by the name of their object. (The rabbit, fish and bird have not been tried: docs/size-gift.md.) */
+const CRITTERS: Record<string, { strength: number; mass: number; own: OwnScale }> = {
+  Slime: { strength: 1, mass: 30, own: 'all' },
+  Boar: { strength: 4, mass: 90, own: 'steps' },
+};
+/** Pebbles and turnips laid near home, in metres from where he starts (east, south). */
+const SCATTER: Array<['pebble' | 'turnip', number, number]> = [
+  ['pebble', -1.6, 1.4], ['pebble', -2.3, 2.1], ['pebble', -0.6, 2.9], ['pebble', 1.7, 1.9], ['pebble', 2.6, -1.2],
+  ['turnip', -1.9, 3.2], ['turnip', 0.8, 3.6], ['turnip', 2.9, 2.6],
+];
+
+export interface Aimed {
+  id: string;
+  klass: SizeClass;
+  living: boolean;
+  /** Metres from him to its middle. */
+  far: number;
+  /** Classes past his reach: 0 or less is within it, 1 an overreach, 2 or more refused. */
+  past: number;
+}
+
+export interface SizeGiftApi {
+  /** What he aims at now, or null. */
+  readonly aimed: Aimed | null;
+  /** Ask as the key does: one size bigger or smaller for what is aimed at. The gift's answer, or null when nothing was asked. */
+  press(way: 'grow' | 'shrink'): Asked | null;
+  /** Every thing offered now: its id, class, size and scale. */
+  readonly things: Array<{ id: string; klass: SizeClass; living: boolean; size: Size; scale: number; x: number; z: number }>;
+  /** Aim, training, the last answer, seconds the gift is still gone, whether the dots show, and the classes sized so far. */
+  state(): Record<string, unknown>;
+  /** The last answer, and how many blows of overreach met him. */
+  readonly last: (Asked & { id: string; size: Size }) | null;
+}
+
+const NEXT: Record<'grow' | 'shrink', Record<Size, Size | null>> = {
+  grow: { small: 'normal', normal: 'big', big: null },
+  shrink: { big: 'normal', normal: 'small', small: null },
+};
+
+function create(world: World) {
+  const held = heldGift();
+  if (!held) throw new Error('the gift feature must come before sizeGift in featureList.ts');
+  const { gift, sizeables } = held;
+
+  type Offered = { thing: Sizeable; ring: number; at: () => { x: number; z: number }; here: () => boolean };
+  const offered = new Map<string, Offered>();
+  const offer = (thing: Sizeable, ring: number, at: Offered['at'], here: Offered['here'] = () => true) => offered.set(sizeables.add(thing).id, { thing, ring, at, here });
+  const withdraw = (id: string) => {
+    sizeables.remove(id);
+    offered.delete(id);
+  };
+
+  // ----- Pebbles and turnips near home -----
+  const laid = new THREE.Group();
+  laid.name = 'Gift_Laid';
+  world.scene.add(laid);
+  SCATTER.forEach(([kind, dx, dz], i) => {
+    const [x, z] = [world.level.spawn.x + dx, world.level.spawn.z + dz];
+    const shape = kind === 'pebble' ? PEBBLE : TURNIP;
+    const object = kind === 'pebble' ? makePebble() : makeTurnip();
+    object.position.set(x, landHeight(x, z) + (shape.rest ?? 0), z);
+    object.rotation.y = i * 2.4;
+    object.traverse((o) => (o.castShadow = true));
+    laid.add(object);
+    offer(sizeableObject(`${kind} ${i + 1}`, object, shape), 0.16, () => object.position);
+  });
+
+  // ----- Things of the level and creatures, kept in step with what is there -----
+  const usables = new Map<Usable, string>();
+  const critters = new Map<Critter, string>();
+  let made = 0;
+  const sync = () => {
+    for (const u of world.level.usables) {
+      if (usables.has(u) || u.kind !== 'carry' || !u.object) continue;
+      const shape = USABLE_SHAPES[u.material ?? 'log'];
+      if (!shape) continue; // (the door, the ladder: they lean on the house, and nothing says where they stand)
+      const id = `${u.material ?? 'log'} ${++made}`;
+      const thing = sizeableUsable(id, u, shape);
+      usables.set(u, id);
+      // (In his arms the game places it: it is not stood on the ground, and not aimed at.)
+      offer(thing, shape.ring, () => u.object!.position, () => !u.taken && u.object!.visible);
+    }
+    for (const [u, id] of usables) {
+      const thing = offered.get(id)?.thing as (Sizeable & { grounded: boolean }) | undefined;
+      if (thing) thing.grounded = !u.taken;
+      if (!world.level.usables.includes(u)) {
+        withdraw(id);
+        usables.delete(u);
+      }
+    }
+    const about = new Set<Critter>();
+    for (const herd of world.herds) {
+      for (const one of herd.list) {
+        about.add(one);
+        const kind = CRITTERS[one.object.name];
+        if (!kind || critters.has(one)) continue;
+        const id = `${one.object.name.toLowerCase()} ${++made}`;
+        critters.set(one, id);
+        offer(sizeableCritter(id, one, { klass: 'creature', ...kind }), 0, () => one.body, () => one.object.visible);
+      }
+    }
+    for (const [one, id] of critters) {
+      if (about.has(one)) continue;
+      withdraw(id);
+      critters.delete(one);
+    }
+  };
+
+  // ----- The mark: a soft ring on the ground under what he aims at -----
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.82, 1, 48).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ color: RING.reach, transparent: true, opacity: 0, depthWrite: false, fog: true }),
+  );
+  ring.name = 'Gift_Aim';
+  ring.renderOrder = 2;
+  ring.visible = false;
+  world.scene.add(ring);
+  let ringShown = 0;
+
+  // ----- The dots: REACH, HOLD, COUNT, for a few seconds after a use -----
+  const dots = document.createElement('div');
+  dots.id = 'gift-dots';
+  Object.assign(dots.style, { position: 'fixed', left: '50%', bottom: 'calc(18px + env(safe-area-inset-bottom))', transform: 'translateX(-50%)', pointerEvents: 'none', zIndex: '3', opacity: '0', display: 'grid', gap: '5px', justifyItems: 'center' });
+  document.body.appendChild(dots);
+  const ROWS: Array<{ key: 'reach' | 'hold' | 'count'; from: number; top: number; colour: string }> = [
+    { key: 'reach', from: 0, top: REACH_TOP, colour: '#f4f1e4' },
+    { key: 'hold', from: 0, top: HOLD_TOP, colour: '#9fd0e8' },
+    { key: 'count', from: 1, top: COUNT_TOP, colour: '#f2c46b' },
+  ];
+  let dotsFor = 0;
+  let dotsDrawn = '';
+  const drawDots = () => {
+    const t = gift.training;
+    // (Drawn again only when a dot would change: a twentieth of a level.)
+    const key = ROWS.map((r) => Math.round(t[r.key] * 20)).join();
+    if (key === dotsDrawn) return;
+    dotsDrawn = key;
+    dots.innerHTML = ROWS.map((r) => {
+      let row = '';
+      for (let i = r.from; i < r.top; i++) {
+        // A dot is a level gained; the one he is on fills as he trains.
+        const fill = Math.min(1, Math.max(0, t[r.key] - i));
+        row += `<i style="width:7px;height:7px;border-radius:50%;box-shadow:0 0 0 1px ${r.colour}99;background:linear-gradient(to top, ${r.colour} ${Math.round(fill * 100)}%, transparent ${Math.round(fill * 100)}%)"></i>`;
+      }
+      return `<div style="display:flex;gap:5px">${row}</div>`;
+    }).join('');
+  };
+
+  // ----- Aiming -----
+  let aimed: Aimed | null = null;
+  const aim = (): Aimed | null => {
+    const hero = world.hero;
+    const face = world.facing();
+    const reach = Math.floor(gift.training.reach + 1e-9);
+    let best: Aimed | null = null;
+    let bestScore = Infinity;
+    for (const [id, o] of offered) {
+      if (!o.here()) continue;
+      const p = o.at();
+      const [dx, dz] = [p.x - hero.x, p.z - hero.z];
+      const far = Math.hypot(dx, dz);
+      const edge = far - o.thing.radius - hero.radius;
+      if (edge > AIM.far) continue;
+      // (Something he stands against is ahead of him whichever way he is turned a little.)
+      const ahead = far < 0.05 ? 1 : (dx * face.x + dz * face.y) / far;
+      if (ahead < (edge < 0.25 ? 0 : AIM.ahead)) continue;
+      // Nearest first; a thing off to the side counts as up to 1.5 m further than one straight ahead.
+      const score = Math.max(0, edge) + (1 - ahead) * 3.3;
+      if (score < bestScore) {
+        bestScore = score;
+        best = { id, klass: o.thing.klass, living: o.thing.living, far, past: classRank(o.thing.klass) - reach };
+      }
+    }
+    return best;
+  };
+
+  // ----- Asking -----
+  /** Seconds the gift is still gone from him, after an overreach. */
+  let lost = 0;
+  let last: SizeGiftApi['last'] = null;
+  let blows = 0;
+  const firsts = new Set<SizeClass>();
+  const press = (way: 'grow' | 'shrink'): Asked | null => {
+    if (lost > 0 || !aimed) return null;
+    const o = offered.get(aimed.id);
+    if (!o) return null;
+    const to = NEXT[way][gift.sizeOf(aimed.id)];
+    if (!to) return null; // (as big, or as small, as a thing gets)
+    const answer = sizeables.ask(aimed.id, to);
+    if (!answer) return null;
+    last = { ...answer, id: aimed.id, size: to };
+    dotsFor = HUD.shown;
+    // The sound: a rising note for bigger, a falling thud for smaller. (An overreach has the blow's own.)
+    if (way === 'grow') world.audio.pickup();
+    else world.audio.liftOrDrop(false);
+    if ((answer.kind === 'done' || answer.kind === 'overreach') && !firsts.has(o.thing.klass)) {
+      firsts.add(o.thing.klass);
+      happenings.tell({ kind: 'first', what: `sized a ${o.thing.klass}` });
+    }
+    if (answer.stagger > 0) {
+      lost = answer.stagger;
+      if (answer.kind === 'overreach' || answer.kind === 'refused') {
+        // He reels away from the thing. No health is taken: it is the gift that struck back, not the thing.
+        const p = o.at();
+        const [dx, dz] = [world.hero.x - p.x, world.hero.z - p.z];
+        const far = Math.hypot(dx, dz) || 1;
+        const landed = hitHero({ from: 'gift', x: world.hero.x, y: world.hero.y + 1.1, z: world.hero.z, dx: dx / far, dz: dz / far, harm: 0, throws: false });
+        if (landed === 'hit') blows++;
+      }
+    }
+    return answer;
+  };
+
+  const typing = () => {
+    const el = document.activeElement;
+    return el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement;
+  };
+
+  const api: SizeGiftApi = {
+    get aimed() {
+      return aimed;
+    },
+    press: (way) => {
+      aimed = aim();
+      return press(way);
+    },
+    get things() {
+      return [...offered].map(([id, o]) => ({ id, klass: o.thing.klass, living: o.thing.living, size: gift.sizeOf(id), scale: o.thing.scale, x: o.at().x, z: o.at().z }));
+    },
+    get last() {
+      return last;
+    },
+    state: () => ({
+      aimed,
+      training: { ...gift.training },
+      last,
+      lost,
+      blows,
+      dots: dotsFor > 0,
+      ring: ring.visible ? { x: ring.position.x, y: ring.position.y, z: ring.position.z, radius: ring.scale.x, colour: (ring.material as THREE.MeshBasicMaterial).color.getHex() } : null,
+      firsts: [...firsts],
+      held: gift.held.map((c) => ({ id: c.id, size: c.size, left: c.left })),
+    }),
+  };
+
+  return {
+    api,
+    hideInMirror: [ring],
+    update: ({ dt, playing, hitstop, input }: { dt: number; playing: boolean; hitstop: boolean; input: { keysPressed: ReadonlySet<string> } }) => {
+      sync();
+      if (!hitstop) lost = Math.max(0, lost - dt);
+      aimed = playing ? aim() : null;
+      if (playing && !typing()) {
+        if (input.keysPressed.has(GROW_KEY)) press('grow');
+        else if (input.keysPressed.has(SHRINK_KEY)) press('shrink');
+      }
+
+      // The ring: under the thing, as wide as it is now, fading in and out; dim while the gift is gone from him.
+      const o = aimed ? offered.get(aimed.id) : null;
+      ringShown = Math.min(1, Math.max(0, ringShown + (o ? dt : -dt) / 0.18));
+      if (o && aimed) {
+        const p = o.at();
+        const r = (o.ring || o.thing.radius * 1.25) * (o.ring ? o.thing.scale : 1) + 0.06;
+        ring.position.set(p.x, landHeight(p.x, p.z) + 0.035, p.z);
+        ring.scale.set(r, 1, r);
+        (ring.material as THREE.MeshBasicMaterial).color.setHex(aimed.past <= 0 ? RING.reach : aimed.past === 1 ? RING.over : RING.refuse);
+      }
+      (ring.material as THREE.MeshBasicMaterial).opacity = ringShown * (lost > 0 ? 0.14 : 0.42);
+      ring.visible = ringShown > 0;
+
+      // The dots, while a use is fresh; they follow the training as a hold runs out.
+      if (dotsFor > 0) {
+        dotsFor = Math.max(0, dotsFor - dt);
+        drawDots();
+        dots.style.opacity = String(Math.min(1, dotsFor / HUD.fade) * 0.85);
+      }
+    },
+  };
+}
+
+export const sizeGiftFeature: FeatureDef = {
+  name: 'sizeGift',
+  when: (world) => !world.alone,
+  create,
+};

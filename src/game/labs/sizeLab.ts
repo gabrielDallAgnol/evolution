@@ -16,6 +16,7 @@ import * as THREE from 'three';
 import { createToonMaterial } from '../../engine3d/toonMaterial';
 import { loadStaticGlb } from '../assets';
 import { CREATURES, type Subject } from '../creatures/creatures';
+import { makePebble, makeTurnip, PEBBLE, TURNIP } from '../gift/giftThings';
 import { sizeableCritter, sizeableObject, sizeableUsable, Sizeables, type Sizeable } from '../gift/sizeable';
 import { CLASSES, COUNT_TOP, Gift, HOLD_TOP, holdSeconds, REACH_TOP, SCALE, type Asked, type Size, type Training } from '../gift/sizing';
 import { PLANS, partLength, WOOD, type PartDef } from '../home/builds';
@@ -32,48 +33,6 @@ const LAB_KEY = 'spire.gift.lab.v1';
 const PLACES = { pebble: -5.5, turnip: -4.5, log: -3.0, stool: -0.9, slime: 1.3, boar: 4.2 } as const;
 export type ThingName = keyof typeof PLACES;
 const NAMES = Object.keys(PLACES) as ThingName[];
-
-/** A pebble: a lump of stone 9 cm across, lying on its flat side. */
-function makePebble(): THREE.Mesh {
-  const shape = new THREE.IcosahedronGeometry(0.045, 2);
-  const at = shape.getAttribute('position');
-  for (let i = 0; i < at.count; i++) {
-    const [x, y, z] = [at.getX(i), at.getY(i), at.getZ(i)];
-    const lump = 1 + 0.16 * Math.sin(x * 70 + 1) * Math.sin(y * 55 + 2) + 0.1 * Math.sin(z * 90);
-    at.setXYZ(i, x * lump * 1.15, y * lump * 0.62, z * lump * 0.9);
-  }
-  shape.computeVertexNormals();
-  const pebble = new THREE.Mesh(shape, createToonMaterial({ color: 0x8d8a84 }));
-  pebble.name = 'Pebble';
-  return pebble;
-}
-
-/** A turnip: a white root with a purple shoulder, and three leaves. 9 cm across, 21 cm with its leaves. Its origin is under it. */
-function makeTurnip(): THREE.Group {
-  const turnip = new THREE.Group();
-  turnip.name = 'Turnip';
-  const outline = [[0, 0], [0.012, 0.004], [0.03, 0.03], [0.043, 0.06], [0.045, 0.078], [0.036, 0.098], [0.016, 0.108], [0, 0.11]].map(([r, y]) => new THREE.Vector2(r, y));
-  const root = new THREE.LatheGeometry(outline, 16);
-  const colours = new Float32Array(root.getAttribute('position').count * 3);
-  const [white, purple, c] = [new THREE.Color(0xf1ead8), new THREE.Color(0x8d4a8a), new THREE.Color()];
-  for (let i = 0; i < colours.length / 3; i++) {
-    const y = root.getAttribute('position').getY(i);
-    c.lerpColors(white, purple, THREE.MathUtils.smoothstep(y, 0.055, 0.09)).toArray(colours, i * 3);
-  }
-  root.setAttribute('color', new THREE.BufferAttribute(colours, 3));
-  const skin = createToonMaterial({ color: 0xffffff });
-  skin.vertexColors = true;
-  turnip.add(new THREE.Mesh(root, skin));
-  const green = createToonMaterial({ color: 0x4f8a3c });
-  green.side = THREE.DoubleSide;
-  for (let i = 0; i < 3; i++) {
-    const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6).scale(0.55, 1.9, 0.18).translate(0, 0.055, 0), green);
-    leaf.position.y = 0.1;
-    leaf.rotation.set(0.5, (i * Math.PI * 2) / 3 + 0.4, 0, 'YXZ');
-    turnip.add(leaf);
-  }
-  return turnip;
-}
 
 /**
  * The stool of the first book (builds.ts `PLANS.stool`), finished: each part where the plan has it, drawn
@@ -169,8 +128,8 @@ export async function startSizeLab(): Promise<void> {
     return object;
   };
   // A pebble of 0.25 kg (stone, 2,600 kg/m³) and a turnip of 0.2 kg.
-  things.pebble = sizeables.add(sizeableObject('pebble', stand(makePebble(), 'pebble', 0.028), { klass: 'pebble', mass: 0.25, radius: 0.05, height: 0.056, rest: 0.028 }));
-  things.turnip = sizeables.add(sizeableObject('turnip', stand(makeTurnip(), 'turnip'), { klass: 'hand', mass: 0.2, radius: 0.045, height: 0.21 }));
+  things.pebble = sizeables.add(sizeableObject('pebble', stand(makePebble(), 'pebble', 0.028), PEBBLE));
+  things.turnip = sizeables.add(sizeableObject('turnip', stand(makeTurnip(), 'turnip'), TURNIP));
   // The game's own log (woodcutting.ts `makeLog`: hung from its middle), as the level has it: something to carry.
   const logModel = await loadStaticGlb('land/log_oak.glb');
   const log = logModel ? makeLog(logModel) : new THREE.Mesh(new THREE.CylinderGeometry(0.112, 0.112, 0.66, 18).rotateZ(Math.PI / 2), createToonMaterial({ color: 0x6e5236 }));

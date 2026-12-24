@@ -1046,6 +1046,8 @@ export function startGame(options: { awake?: boolean } = {}): void {
     modes,
     alone,
     hero: body,
+    facing: () => facing,
+    herds: herds.map((h) => h.herd),
     say: (text, seconds = 5) => (news = { text, time: seconds }),
   };
   const features = makeFeatures(FEATURES, world);
