@@ -7,7 +7,7 @@ import { inOutcrop } from '../world/outcropPlace';
 import { heldGift } from './gift';
 import { aimedNow, giftOffers } from './sizeGift';
 import type { Sizeable } from './sizeable';
-import type { Change, Size } from './sizing';
+import { classRank, type Change, type Size } from './sizing';
 
 /**
  * The house in his pocket: the last step of the gift's journey (docs/size-gift.md, "The house in his pocket").
@@ -282,11 +282,16 @@ function create(world: World) {
       if (!house.loaded) return;
       if (!started) {
         started = true;
-        // Folded up when this browser was last left: it is with him still.
-        if (house.keptAway && fold()) {
-          state = 'folded';
-          model.scale.setScalar(TOY);
-          model.position.copy(shoulderNow(rides));
+        // Folded up when this browser was last left: it is with him still. But only if the gift he has now could set it
+        // down: with what he trained lost from this browser and the house's place kept, X would be refused for ever and
+        // the house never stand again (scripts/runs/size-recheck.js found it so). It then stands where it was taken
+        // from, and that is what is kept. (`?houseat=x,z,away` is a trial, and folds it whatever he has trained.)
+        if (house.keptAway) {
+          if ((reach() >= classRank('house') || world.modes.has('houseat')) && fold()) {
+            state = 'folded';
+            model.scale.setScalar(TOY);
+            model.position.copy(shoulderNow(rides));
+          } else house.keepPlace();
         }
       }
       clock += dt;

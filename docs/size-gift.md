@@ -1253,7 +1253,8 @@ what is lower.
 
 `spire.house.place.v1`: `{ x, z, away }`. Written when a fold begins and when a release begins. Read by
 `createHouse` before anything is built, so the house is made where it stands. `away: true`: it is made where it
-was taken from and folded at once on the first frame, with no pop. A place that is no number, or over 50 m from the
+was taken from and folded at once on the first frame, with no pop, if his REACH still covers the house (with the
+training lost from the browser it stands where it was taken from: "The second review"). A place that is no number, or over 50 m from the
 woods' middle, is read as never moved. `forgetHouse` (`?fresh`) removes the key. Things made on the plot are kept
 by `builds.ts` as before, where they stand, also while lifted.
 
@@ -1565,6 +1566,69 @@ After it: `npm run build` passed. `whole-body.js`: `whole` for all twelve acts. 
   Whether seven cards over seven hours is the right pace is the owner's to feel.
 - **Not run:** `npm run check:frame` (the room adds nine ring meshes, hidden unless aimed at, and the page and card
   are HTML), `?verify` whole, the touch button on a real phone.
+
+## The second review
+
+24 December 2026, after the loose ends, the land, the house and the journey: the diff since the first review read
+whole (`git diff 0c3afa1 -- src scripts`), and every check run again.
+
+```bash
+npm run play -- "?fair&trials&blind" run=scripts/runs/size-recheck.js size=160x100
+```
+
+About fifteen seconds. It ends with `faults` and `notANumber`, which must be `none`. It asks two things:
+
+- **A refusal is no first use.** Untrained, a boulder (four classes past him) is asked to be big: `refused`. The
+  journey must count no step and draw no card. Then a pebble: step 0, one card.
+- **Saves that cannot be read**, every key the gift keeps: 8 kinds of rubbish under `spire.gift.v1` (each reads
+  as the start; all 99 reads as 6, 10, 6), 8 under `spire.house.place.v1` (each reads as never moved), 4 under
+  `spire.journey.v1` (only whole steps 0 to 6 are kept), 5 under `spire.smallbuilds.v1` (nothing made).
+
+What it found, and what was mended:
+
+- **The first card was drawn for a refusal.** `journey.ts` took any change that reached its size for the first
+  use. A refused change also "reaches its size": a fifth of the way, for no time. So a new player who first
+  pressed X at a stool got PEBBLE! and the picture held still, with nothing sized. Before: 1 step, 1 card after
+  the refusal. Now: 0 and 0, and the card comes with the first thing that holds.
+- **A house kept folded could be lost for good.** Folded, X asks the gift for a thing of class `house`. With
+  REACH under 6 that is refused, every time (tried three times: `refused`, still `folded`). REACH never goes down
+  in play, but the training and the house's place are two keys: with `spire.gift.v1` lost or unwritten and
+  `spire.house.place.v1` saying `away`, the house would be folded on the first frame and never stand again.
+  Now it is folded at the start only if his REACH covers it. If not, it stands where it was taken from and that
+  is what is kept. `?houseat=x,z,away` still folds it whatever he has trained: it is a trial.
+  **Not tried as a reload** (`play` cannot reload a page): the build passes, and `size-house.js` with
+  `&houseat=-150,-6,away` answers as before.
+- **A list was made every frame with the gift unused**: `roomGift.ts` emptied its list of pieces by making a new
+  one, each frame he stood free. Short of REACH 4 nothing is made now.
+
+Run again after the mending, all `none`: `size-gift`, `size-does`, `size-ends`, `size-review`, `size-build`,
+`size-house` (also with `&houseat=-150,-6,away`), `size-journey`, `size-land`, `size-lab`. `npm run build` and
+`npm run check:creatures` pass. `whole-body.js`: 12 of 12 whole.
+
+At normal size, by reading: a creature's `scale` is now `made * grown` with `grown` 1, exact. `locomotionFor` times
+1. `takeBlow` is as before for a blow that is not `quiet`. Woodcutting divides a bite by 1, rounds a whole number of
+timbers, and adds 0 across; the taper of a trunk's timbers is `0.14 * i * n / n`, which can differ from `0.14 * i`
+in the last binary place. The old fence is put in the level at `HOUSE` and no longer in the house's group: the
+same place while the house has not moved.
+
+What it found and did not mend:
+
+- **Asked past his reach, the house leaves the level for the moment it shrinks** (up to 4 s at REACH 5, and he
+  staggers only 0.5 s). He, or an animal, can walk onto its floor, and the walls come back round or onto them.
+  `fits` is not asked for the way back.
+- **A folded room has the same lock as the house had**, but is not kept: a reload puts the furniture back.
+- **With REACH 3 or more, every frame costs more with the gift unused**: the aim goes through some 530 parts of the land
+  (a distance each), and from REACH 4 `roomGift.ts` makes four or five small lists a frame (`grown`, filter, sort)
+  when two grown things exist. Carrying the folded house, `fits` is asked twice a frame while it is aimed at: 195
+  places of land, every blocker and every tree. None was measured on a phone.
+- **`Sizeables.update` asks the gift for every thing every frame**: 17 things in the first review, about 570 now
+  with the land. A look-up each. Not measured; a list of the things changed would end it.
+- **The house counts against COUNT for one frame** when it is folded: with as many things held as he can hold, the
+  oldest is let go.
+- **A tree felled while it pops back** keeps the size it had that frame (1.6, say), for good.
+- **A room set down** is asked for room when X is pressed, and stands 0.9 s later: he can have walked there.
+- Also still true from the steps' own lists: a tree nearly cut through and then made big gives 16 logs for one
+  stroke; `check:frame` was not run whole after the pebbles were hidden far from home.
 
 ## What is not done
 

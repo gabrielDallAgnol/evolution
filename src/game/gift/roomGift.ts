@@ -73,8 +73,12 @@ function create(world: World) {
 
   const reach = () => Math.floor(gift.training.reach + 1e-9);
   const look = () => {
+    // (Asked every frame he stands free. Short of the REACH, which is nearly all of play, nothing is made.)
+    if (reach() < FROM_REACH) {
+      if (near.length) near = [];
+      return;
+    }
     near = [];
-    if (reach() < FROM_REACH) return;
     const all = rooms.grown();
     if (all.length < 2) return;
     near = all.filter((p) => Math.hypot(p.x - hero.x, p.z - hero.z) < NEAR).sort((a, b) => Math.hypot(a.x - hero.x, a.z - hero.z) - Math.hypot(b.x - hero.x, b.z - hero.z)).slice(0, MOST);

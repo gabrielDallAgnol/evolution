@@ -563,9 +563,10 @@ function create(world: World) {
         for (let i = 1; i <= level; i++) reach(i, true);
         if (level >= 1 || gift.training.reach > 0) reach(0, true);
       }
-      // (Or seen here: a change of the gift's that reached its size.)
+      // (Or seen here: a change of the gift's that reached its size. One refused, which only swells a little and snaps
+      // back, holds no time and is no use of the gift: a first try at a thing far past him draws no card.)
       if (!quiet) {
-        if (!done.has(0)) for (const e of held.events) if (e.what === 'out') used = true;
+        if (!done.has(0)) for (const e of held.events) if (e.what === 'out' && (gift.changeOf(e.id)?.holds ?? 0) > 0) used = true;
         if (used) reach(0, false);
         if (done.has(0) || level >= 1) for (let i = 0; i <= level; i++) reach(i, false);
       }
