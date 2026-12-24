@@ -601,7 +601,7 @@ function bootstrap3D() {
 // The game is the default; the character studio (for checking assets) lives at ?studio.
 // Only the game waits behind the loading screen (game.ts takes it away); the studio and the labs take it away now.
 const route = new URLSearchParams(location.search);
-if (['studio', 'book', 'sounds', 'stage', 'pose', 'creature', 'rock'].some((k) => route.has(k))) document.getElementById('loading')?.remove();
+if (['studio', 'book', 'sounds', 'stage', 'pose', 'creature', 'rock', 'size'].some((k) => route.has(k))) document.getElementById('loading')?.remove();
 
 if (new URLSearchParams(location.search).has('studio')) {
   document.body.classList.add('studio');
@@ -616,6 +616,8 @@ if (new URLSearchParams(location.search).has('studio')) {
   void import('./game/labs/poseLab').then((m) => m.startPoseLab());
 } else if (new URLSearchParams(location.search).has('rock')) {
   void import('./game/labs/rockLab').then((m) => m.startRockLab(new URLSearchParams(location.search).get('rock') || null));
+} else if (new URLSearchParams(location.search).has('size')) {
+  void import('./game/labs/sizeLab').then((m) => m.startSizeLab());
 } else if (new URLSearchParams(location.search).has('creature')) {
   void import('./game/labs/creatureLab').then((m) => m.startCreatureLab(new URLSearchParams(location.search).get('creature') || 'slime'));
 } else if (makingHero()) {

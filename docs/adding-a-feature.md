@@ -83,6 +83,7 @@ rest of the game goes on.
 | `outcrop` (the rock, falls and upper pool at the head of the stream; [outcrop.md](outcrop.md)) | `src/game/world/outcrop.ts` |
 | `impactWords` (drawn manga sound effects over hits; [impact-words.md](impact-words.md)) | `src/game/combat/impactWords.ts` |
 | `reader` (the e-reader, experience, levels, points: [reader.md](reader.md)) | `src/game/reader/reader.ts` |
+| `gift` (the hero's gift of size: what he has trained, and the things that can be sized; [size-gift.md](size-gift.md)) | `src/game/gift/gift.ts` |
 
 The camera moved out of `game.ts` too, into `src/game/hero/followCamera.ts`, but it is not a feature: the hero's
 movement needs it every frame.
