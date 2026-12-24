@@ -173,8 +173,9 @@ function create(world: World) {
     m.x = m.usable.x;
     m.z = m.usable.z;
     m.foot = m.root.position.y - REST;
-    m.yaw = new THREE.Euler().setFromQuaternion(m.root.quaternion, 'YXZ').y;
+    m.yaw = _turn.setFromQuaternion(m.root.quaternion, 'YXZ').y;
   };
+  const _turn = new THREE.Euler();
 
   const pieceCount = (m: Made) => m.inner.children.length;
   const newMade = (plan: PlanDef, x: number, z: number, foot: number, yaw: number, set: boolean): Made => {
@@ -312,10 +313,12 @@ function create(world: World) {
     if (!saving) return;
     try {
       const kept = JSON.parse(localStorage.getItem(SAVE_KEY) ?? 'null') as Saved | null;
-      if (kept?.version !== 1) return;
+      if (kept?.version !== 1 || !Array.isArray(kept.things)) return;
       for (const t of kept.things) {
+        // (Each number asked by itself: `null + 1` is 1, and a stool kept at `x: null` stood nowhere.)
+        if (!t || typeof t !== 'object' || ![t.x, t.z, t.foot, t.yaw].every((n) => typeof n === 'number' && Number.isFinite(n))) continue;
         const plan = PLANS[t.plan];
-        if (!plan || !SMALL_PLANS.includes(plan) || !Number.isFinite(t.x + t.z + t.foot + t.yaw)) continue;
+        if (!plan || !SMALL_PLANS.includes(plan)) continue;
         const m = newMade(plan, t.x, t.z, t.foot, t.yaw, !!t.set);
         fill(m);
         if (m.set) {
@@ -331,6 +334,10 @@ function create(world: World) {
   // ----- What is ready: the plan whose parts lie near him -----
   let ready: { plan: PlanDef; parts: Usable[]; x: number; z: number } | null = null;
   const findReady = (): typeof ready => {
+    // (First with nothing made: no plan has fewer than two parts that are not whole logs, and most frames none lie near.)
+    let near = 0;
+    for (const u of level.usables) if (u.kind === 'carry' && u.material !== undefined && u.material !== 'made' && !u.taken && Math.hypot(u.x - hero.x, u.z - hero.z) < GATHER) near++;
+    if (near < 2) return null;
     const loose = level.usables
       .filter((u) => u.kind === 'carry' && !u.taken && u.object?.visible && u.material !== undefined && u.material !== 'made' && u.scale === undefined && Math.hypot(u.x - hero.x, u.z - hero.z) < GATHER)
       .sort((a, b) => Math.hypot(a.x - hero.x, a.z - hero.z) - Math.hypot(b.x - hero.x, b.z - hero.z));
@@ -375,7 +382,10 @@ function create(world: World) {
     }
   };
   /** On a touch screen the key's button shows only while there is something to build. */
-  const button = () => document.querySelector<HTMLElement>(`#touch-keys [data-code="${BUILD_KEY}"]`);
+  let found: HTMLElement | null = null;
+  let shown: boolean | null = null;
+  /** (Looked for until it is there, and not each frame after.) */
+  const button = () => (found?.isConnected ? found : (found = document.querySelector<HTMLElement>(`#touch-keys [data-code="${BUILD_KEY}"]`)));
 
   // ----- The flat place it is built on -----
   const bench = { x: HOUSE.x + BENCH.x, z: HOUSE.z + BENCH.z };
@@ -568,7 +578,7 @@ function create(world: World) {
       markMaterial.opacity = markShown * (0.5 + 0.12 * Math.sin(clock * 4));
       mark.visible = markShown > 0;
       const b = button();
-      if (b) b.style.display = ready ? '' : 'none';
+      if (b && shown !== !!ready) b.style.display = (shown = !!ready) ? '' : 'none';
     },
   };
 }

@@ -145,6 +145,8 @@ export interface GiftEvent {
   why?: Change['ended'];
 }
 
+const NO_EVENTS: readonly GiftEvent[] = [];
+
 /** Where training is kept: the browser's localStorage, or anything like it. */
 export type Store = { getItem(key: string): string | null; setItem(key: string, value: string): void; removeItem(key: string): void };
 export const GIFT_KEY = 'spire.gift.v1';
@@ -303,10 +305,12 @@ export class Gift {
     this.changes.delete(id);
   }
 
-  /** A frame goes by. Says what reached its size, what began to go back, and what is normal again. */
-  update(dt: number): GiftEvent[] {
+  /** A frame goes by. Says what reached its size, what began to go back, and what is normal again. (Read what it returns; do not write to it.) */
+  update(dt: number): readonly GiftEvent[] {
+    // (Nothing changed, which is nearly every frame of play: nothing is made.)
+    if (this.changes.size === 0) return NO_EVENTS;
     const events: GiftEvent[] = [];
-    for (const c of this.all) {
+    for (const c of this.changes.values()) {
       c.time += dt;
       if (c.phase === 'out' && c.time >= POP_SECONDS) {
         const spare = c.time - POP_SECONDS;

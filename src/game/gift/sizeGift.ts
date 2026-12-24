@@ -7,7 +7,7 @@ import type { Usable } from '../world/level';
 import { heldGift } from './gift';
 import { makePebble, makeTurnip, PEBBLE, TURNIP } from './giftThings';
 import { sizeableCritter, sizeableObject, sizeableUsable, type OwnScale, type Shape, type Sizeable } from './sizeable';
-import { solidFor, type Solid } from './solid';
+import { solidFor, STEP_OVER, type Solid } from './solid';
 import { classRank, COUNT_TOP, HOLD_TOP, REACH_TOP, type Asked, type Size, type SizeClass } from './sizing';
 
 /**
@@ -145,6 +145,8 @@ function create(world: World) {
   const usables = new Map<Usable, string>();
   const critters = new Map<Critter, string>();
   let made = 0;
+  /** (Kept from frame to frame, so that none is made each frame.) */
+  const about = new Set<Critter>();
   const sync = () => {
     for (const u of world.level.usables) {
       if (usables.has(u) || u.kind !== 'carry' || !u.object) continue;
@@ -165,7 +167,7 @@ function create(world: World) {
         usables.delete(u);
       }
     }
-    const about = new Set<Critter>();
+    about.clear();
     for (const herd of world.herds) {
       for (const one of herd.list) {
         about.add(one);
@@ -335,6 +337,12 @@ function create(world: World) {
       // What stands high enough is in the way, as wide as it is now (solid.ts).
       for (const s of offered.values()) {
         if (!s.solid) continue;
+        // (Low enough to step over, which is every thing nobody has made big: nothing to place, and nothing is asked
+        // of the land or of the thing's matrices. So a frame with the gift unused costs a comparison a thing.)
+        if (s.thing.height < STEP_OVER) {
+          if (s.solid.parts.length > 0) s.solid.update(0, 0, 0, 0, false);
+          continue;
+        }
         const p = s.at();
         s.solid.update(p.x, p.z, landHeight(p.x, p.z) + (s.top?.() ?? 0), s.yaw?.() ?? 0, s.here());
       }

@@ -7,9 +7,10 @@ export interface HeldGift {
   gift: Gift;
   sizeables: Sizeables;
   /** This frame's events (a thing reached its size, began to go back, is normal again). */
-  events: GiftEvent[];
+  events: readonly GiftEvent[];
 }
 
+const NO_EVENTS: readonly GiftEvent[] = [];
 let held: HeldGift | null = null;
 /** The gift of the game now running, for the part that puts it in play (sizeGift.ts); null where there is no game. */
 export const heldGift = (): HeldGift | null => held;
@@ -25,11 +26,11 @@ export const giftFeature: FeatureDef = {
   create: () => {
     const gift = new Gift({ store: typeof localStorage === 'undefined' ? null : localStorage });
     const sizeables = new Sizeables(gift);
-    const mine: HeldGift = { gift, sizeables, events: [] };
+    const mine: HeldGift = { gift, sizeables, events: NO_EVENTS };
     held = mine;
     return {
       update: ({ dt, hitstop }) => {
-        mine.events = hitstop ? [] : sizeables.update(dt);
+        mine.events = hitstop ? NO_EVENTS : sizeables.update(dt);
       },
       api: mine,
     };

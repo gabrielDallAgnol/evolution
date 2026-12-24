@@ -45,6 +45,7 @@ the parts go small and fly together into a small model, which he carries and gro
 | `scripts/runs/size-gift.js` | The check of the gift in play. |
 | `src/game/labs/sizeLab.ts` | The size lab, `?size`. |
 | `scripts/runs/size-lab.js` | The lab's check. |
+| `scripts/runs/size-review.js` | The review's check: saves that cannot be read, and the gift unused. |
 
 Step 1 touched neither `game.ts` nor `features.ts`. Step 2 added two fields to `World` (`facing`, `herds`) and
 the two lines in `game.ts` that fill them. Step 3 left `World` alone and changed three lines of `game.ts`
@@ -116,7 +117,9 @@ before it rests at 2.2.
 
 - Mass goes by the cube of the scale.
 - A thing's own time runs at `1 / sqrt(scale)`: 0.67 big, 1.58 small. A body 2.2 times as long takes 1.5 times
-  as long over each step, as a pendulum does. Whoever updates a creature gives it `dt × pace`.
+  as long over each step, as a pendulum does. A creature with `sized` (slime, boar, rabbit) keeps this time itself
+  and is given the plain `dt`; only a creature without it would be given `dt × pace` (see
+  [One field in each creature](#one-field-in-each-creature)).
 - What a thing can bear goes by the square (`tough`): 4.8 big, 0.16 small. Nothing uses it yet.
 
 ### Saving
@@ -649,7 +652,73 @@ one small half log shows in the grass. In the still of the toy on the ground, ta
   the ground is a poor third.
 - **A part in flight is fast**: 8 m/s at its quickest, over 1.2 m in a third of a second. Not seen moving.
 
+## The review
+
+24 December 2026, after step 4: the four steps read as one change against `main`, and every check run again.
+
+```bash
+npm run play -- "?fair&trials&blind" run=scripts/runs/size-review.js size=160x100
+```
+
+About ten seconds. It ends with `faults`, which must be `none`. It asks what the other runs do not:
+
+- **Saves that cannot be read.** Nine kinds of rubbish under the training's key and thirteen under
+  `spire.smallbuilds.v1` (not JSON, `null`, a number, a list, no `things`, `things` that is no list, a thing that
+  is `null`, a plan that is none, a place that is a word or `null`). Each must be read as nothing.
+- **The gift unused.** Two seconds of play with nothing sized: the level has the same blockers (980) and things
+  (10), none of the 17 things offered has a solid part, and each is at scale exactly 1.
+- **A log made big and let go.** 5 blockers come, and 0 are left.
+
+What it found, and what was mended:
+
+- **A stool kept at `x: null` came back, standing nowhere.** The places read from the store were tested by
+  their sum, and `null + 1` is 1. Each number is now asked by itself, and a list that is no list, or a thing
+  in it that is no thing, is passed over without stopping the rest.
+- **Every log's matrices were worked out every frame** to know which way it lies, and the land's height asked
+  under every thing offered, with the gift unused. Now a thing low enough to step over (every thing nobody has
+  made big) costs one comparison a frame.
+- **Things made every frame with the gift unused**: a list of the gift's changes and one of events (`Gift.update`),
+  a set of every creature (`sizeGift.ts`), two lists of the things near him (`smallBuild.ts`), and the touch
+  button looked for in the page. None is made now while nothing is sized and fewer than two parts lie near.
+  With a thing made small standing somewhere, one `Euler` a frame was made for each; it is one kept.
+- This page said whoever updates a creature gives it `dt × pace`. Since step 3 the three creatures keep their
+  own time.
+
+At normal size the creatures are as before by reading: `dt / sqrt(1)`, `1 ** -0.75`, `x * 1` and `x / 1` are
+exact. `npm run check:creatures` passes. No thing of the level weighs enough to be refused by the new test in
+`nearestUsable` (the heaviest, the door, is 18 kg: effort 0.6, and the test is over 2).
+
+What the gift changes in play when it is **not** used, all meant, and all to know about:
+
+- Five pebbles and three turnips lie within 4 m of where he starts.
+- A ring shows under whatever he faces within 4 m that can be sized, from the first minute, before he has
+  pressed anything.
+- Z, X and C are keys now, and a touch screen has two more buttons (the third shows only with parts near).
+
+What it found and did not mend is under [What is not done](#what-is-not-done), "From the review".
+
 ## What is not done
+
+From the review:
+
+- **A small log is a whole log to the builder.** Made small (0.5 kg), taken, and put to a wall of the house or a
+  plan, it counts as a log: the house and `builds.ts` go by `material`. It is then withdrawn from the gift at
+  normal size. Light work for a full log. A test of `usable.scale` where a carried thing is placed would end it.
+- **Training asks only presses.** X, Z, X, Z on one pebble takes REACH 0 to 1 in six presses of X, with no wait.
+  COUNT gains from every change made while he can hold only one, so it reaches 2 with nothing ever held beside
+  another. HOLD gains a share for a thing let go of early. The journey is as long as the player is patient.
+- **Parts are lost if the page is left while they fly.** The parts are used up when C is pressed, and the toy
+  is kept when the last is in (3.6 s for a stool).
+- **A hold that ends while a small log is in his arms** makes it 8 kg and a log again there (measured in step 3:
+  a jolt of 2.2 cm). Then the baked set-down is used for a thing taken by the computed lift.
+- **`localStorage` itself refusing** (a browser with storage blocked) is caught where the gift reads and writes,
+  but `gift.ts` and `smallBuild.ts` name `localStorage` outside a `try` once each, as other parts of the game do.
+- **`npm run check:frame` did not finish** in nine minutes with no graphics chip, and `npm run check:uses` was
+  not run. The gift adds eight small meshes near home and one ring: the budget should be asked on a machine
+  with a chip before this is merged.
+- **`sync` in `sizeGift.ts` asks of every thing of the level whether it is still there**, each frame, by looking
+  through the list: fine for ten things, slow for hundreds.
+
 
 From step 4:
 
