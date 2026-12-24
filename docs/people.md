@@ -276,3 +276,46 @@ npm run play -- "?fair&blind" run=scripts/runs/visitor.js size=160x100
 - A standing that looks about by itself makes any reading of the head's turn wrong by up to 15 degrees. Read it
   against a twin.
 - The hero's body and hair are heavy for a crowd: 32,636 triangles, and the ink line and the shadow each draw them again.
+
+## The stall: doll's-house furniture, and the one coin (24 December 2026)
+
+The owner's idea, in his words: "the store that he can access is like this: a very small doll furniture, like dollhouse, and
+then he can buy stuff from there and then use his power to make full size." It joins the shop to the gift
+([size-gift.md](size-gift.md)): to everyone in that world the peddler sells toys, and only the hero can make one the thing
+itself. A bought thing needs no building and no new move.
+
+![The stall by the track](people/stall.jpg)
+
+It is the feature `trade` (`src/game/people/trade.ts`), made after the visitor.
+
+- **The stall.** A board on two crates with a cloth over it stands beside the peddler by day, and goes when he goes. Four toys
+  stand on it: the four cheapest plans that can be built small (stool, coat stand, tool rack, log fence today). Each has
+  its price over it: a drawn coin and a number, nothing else written. The grass is cleared round it (`forest.clearGround`),
+  and the board stops him while it is there.
+- **Buying.** Standing by a toy (a ring shows under it), **T** buys it, or the touch button ● that shows only at the stall.
+  The toy is set on the ground before him by `layToy` (smallBuild.ts), so it is the same toy as one he built small:
+  lifted with E, refused past his REACH with the stagger, and the thing itself for good once his REACH covers furniture.
+  The place on the table is empty for 240 s of play. Too few coins: the peddler shows a sweat drop and the BZZT word.
+- **Selling.** With no toy in reach, T sells the nearest loose thing lying within 1.9 m of the stall: a log 4, a half log 3,
+  a rail or a branch 2, a stick 1. The first of a kind is worth double; each time after, 0.6 of the time before, never
+  under one coin. A thing made big is another kind and worth three times as much, and the first one astonishes him. A
+  small one is worth half. Doors, ladders and things he made are not bought.
+- **The coin.** He wakes with 2. The count shows for four seconds when it changes. Kept under `spire.coins.v1` with what
+  has been sold; what cannot be read is read as a start. Coin buys things and never strength.
+
+Its check: `npm run play -- "?fair&trials&blind" run=scripts/runs/trade.js size=160x100` (`&pics` with `size=900x600` for
+`scratch/shots/stall.jpg`). Numbers of 24 December: too poor with 2 coins (`too dear`); a log sold for 8, 2, 1; a big log
+24; the stool toy 10 coins, 17 cm tall, refused untrained, a 43 cm stool for good at REACH 2; `faults` and `notANumber`
+none.
+
+**Not there yet**, in the order I would do them:
+
+- Only plans that already exist are sold, which he could also build. The point of the stall is what he cannot make from
+  logs: a bed, a stove, a lamp, a window, a door, a cart. Each needs a model made in code and a class for the gift.
+- A big thing sold snaps back in the peddler's hands when its hold runs out, and he should be seen startled: the thing is
+  simply gone today.
+- Requests (one picture over his head of what he wants today), and turnips, pebbles and berries sold: only loose things of
+  the level are bought.
+- Prices and worths are guesses, never played. A big log pays for two toys.
+- No sound of its own, and the peddler does not turn to the stall or hand anything over.
+- A page reload was not tried, only the store read back.

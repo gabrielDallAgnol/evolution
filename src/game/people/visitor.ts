@@ -61,10 +61,15 @@ export interface VisitorApi {
   reset(): void;
 }
 
+/** For the stall (trade.ts): whether the peddler is at his post now, and the man himself. */
+let peddler: (() => { here: boolean; person: Person | null }) | null = null;
+export const peddlerNow = (): { here: boolean; person: Person | null } => peddler?.() ?? { here: false, person: null };
+
 function create(world: World) {
   const { hero, level } = world;
   let person: Person | null = null;
   let here = true;
+  peddler = () => ({ here: here && !!person && person.group.visible, person });
   let decided = false;
   /** Wonders he has taken in since he was last calm, and seconds since the last. */
   let wondered = 0;

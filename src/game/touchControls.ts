@@ -54,6 +54,8 @@ const KEY_BUTTONS: Array<{ label: string; code: string; title: string }> = [
   { label: '✦', code: 'KeyC', title: 'Build it small' },
   // The journey of the gift (gift/journey.ts): its page of seven pictures.
   { label: '◔', code: 'KeyV', title: 'The journey of the gift' },
+  // The stall (people/trade.ts): buy the toy he stands by, or sell what lies by the cloth. Shown only at the stall.
+  { label: '●', code: 'KeyT', title: 'Trade' },
 ];
 
 /**

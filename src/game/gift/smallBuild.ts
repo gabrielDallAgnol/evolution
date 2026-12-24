@@ -150,6 +150,10 @@ let rooms: MadeRooms | null = null;
 /** Those of the game now running; null where nothing is built small. */
 export const madeRooms = (): MadeRooms | null => rooms;
 
+/** For the stall (people/trade.ts): a finished toy of a plan set on the ground, as if he had built it small. Its id, or null. */
+let toyMaker: ((plan: PlanId, x: number, z: number, yaw?: number) => string | null) | null = null;
+export const layToy = (plan: PlanId, x: number, z: number, yaw = 0): string | null => toyMaker?.(plan, x, z, yaw) ?? null;
+
 function create(world: World) {
   const held = heldGift();
   const offers = giftOffers();
@@ -658,6 +662,15 @@ function create(world: World) {
       seat: !!m.guest?.seat,
       away: m.away,
     }));
+  toyMaker = (id, x, z, yaw = 0) => {
+    const plan = SMALL_PLANS.find((p) => p.id === id);
+    if (!plan) return null;
+    const m = newMade(plan, x, z, landHeight(x, z), yaw, false);
+    fill(m);
+    offerToy(m);
+    save();
+    return m.id;
+  };
   const api: SmallBuildApi = {
     lay,
     layPlan,

@@ -112,6 +112,7 @@ feature that keeps a list in step every frame: three of the gift's did, and none
 | `roomGift` (grown furniture standing together folded up as one room at REACH 5, carried at his other shoulder and set down) | `src/game/gift/roomGift.ts` |
 | `journey` (the seven steps of the gift: a card drawn large the first time each is reached, and a page of them on V) | `src/game/gift/journey.ts` |
 | `visitor` (one person, the peddler, by the track: he watches the hero, steps out of his way, and reacts to the gift; [people.md](people.md)) | `src/game/people/visitor.ts` |
+| `trade` (the peddler's stall of doll's-house furniture and the one coin: [people.md](people.md)) | `src/game/people/trade.ts` |
 
 The camera moved out of `game.ts` too, into `src/game/hero/followCamera.ts`, but it is not a feature: the hero's
 movement needs it every frame.
