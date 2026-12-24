@@ -64,6 +64,9 @@ Measured with `boar-meets.js`, `slime-lunge.js` and `animals-struck.js` ([creatu
 - A creature calls `hitHero(blow)` and gets back `'hit'`, `'dodged'` or `'no'`; it calls `showAnger(at, word)` when it gets
   angry. The game sets who takes the blows with `setVictim`. With no victim (the creature lab, `?verify` and the other
   checks, which are `alone`), blows go nowhere, so those are unchanged.
+- A blow with `quiet: true` (24 December 2026) makes him reel and nothing else: no red at the edges, no drawn word,
+  no sound of a blow, and his health does not wait to mend. It is for a blow that is not a hurt: the gift of size
+  striking back at an overreach ([size-gift.md](size-gift.md)). Only with `harm: 0` and `throws: false`.
 - `__GAME__.combat` in scripts: `health` (read and set), `fainted`, `down`, and `hurt(harm, throws, from)` to try a blow (`from`: the side of him it comes
   from in radians, 0 ahead, a quarter turn his left).
 - **Feeding, later:** `Temper.trust` is there and unused. Feeding will raise it, and trust should take anger away and

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { FeatureDef, World } from '../features';
+import { drawnWords, type FeatureDef, type World } from '../features';
 import { landHeight } from '../world/land';
 
 /**
@@ -15,7 +15,11 @@ import { landHeight } from '../world/land';
  * the kind. See docs/impact-words.md. The test key (I) shows the next kind over the nearest tree or creature.
  */
 
-export type ImpactKind = 'strike' | 'heavy' | 'block' | 'crit' | 'break' | 'growl' | 'anger';
+export type ImpactKind = 'strike' | 'heavy' | 'block' | 'crit' | 'break' | 'growl' | 'anger' | 'grow' | 'shrink' | 'snap' | 'refuse';
+/**
+ * Any other part of the game draws a word through `drawnWords.draw(text, at, kind)` (features.ts), which this
+ * feature listens to: it need not know this file. The last four kinds are the gift of size's (docs/size-gift.md).
+ */
 
 export interface ImpactWordsApi {
   /** Shows a word at a point in the world. An empty `word` takes the next of the kind's own words (`wordFor`). */
@@ -26,6 +30,8 @@ export interface ImpactWordsApi {
   katakana: boolean;
   /** Words on the screen now. */
   readonly count: number;
+  /** The words on the screen now, oldest first, for a check to read. */
+  readonly shown: Array<{ text: string; kind: ImpactKind; age: number }>;
   clear(): void;
 }
 
@@ -42,6 +48,10 @@ const WORDS: Record<ImpactKind, string[]> = {
   break: ['CRACK', 'SNAP', 'KRAK'],
   growl: ['GRRRMBLE...', 'GRRRWL...'],
   anger: ['GRRR!', 'HMPH!', 'GRRR!'],
+  grow: ['POP!', 'BWOOM', 'FWOOMP'],
+  shrink: ['PIP!', 'ZWIP', 'FWIP'],
+  snap: ['SNAP!', 'TWANG', 'BOING'],
+  refuse: ['BZZT', 'NNGH...', 'FZZT'],
 };
 
 /** The same, in katakana (the sounds a manga would write). */
@@ -53,6 +63,10 @@ const KANA: Record<ImpactKind, string[]> = {
   break: ['バキッ', 'ポキッ', 'メキッ'],
   growl: ['グゥゥ…', 'ぐうぅ…'],
   anger: ['ムカッ', 'ゴゴゴ', 'ムカッ'],
+  grow: ['ボンッ', 'ムクッ'],
+  shrink: ['シュン', 'キュッ'],
+  snap: ['パチン', 'ビヨン'],
+  refuse: ['ビリッ', 'ブブー'],
 };
 
 /** A Latin word given by name, in katakana when the switch is on. */
@@ -61,6 +75,7 @@ const LATIN_TO_KANA: Record<string, string> = {
   'BLOCK!': 'ガキン', CLANG: 'ガキン', THUNK: 'ガッ', CRACK: 'バキッ', SNAP: 'ポキッ', KRAK: 'メキッ',
   'CRASH!!': 'ドカーン!!', 'KRA-KOOM!!': 'ズドン!!',
   'GRRR!': 'ムカッ', 'HMPH!': 'フンッ', 'SNORT!': 'フンッ', 'GRR!': 'ムカッ', WHOOSH: 'ヒュン',
+  'POP!': 'ボンッ', BWOOM: 'ムクッ', FWOOMP: 'ボンッ', 'PIP!': 'シュン', ZWIP: 'キュッ', FWIP: 'シュン', 'SNAP!': 'パチン', TWANG: 'ビヨン', BOING: 'ビヨン', BZZT: 'ビリッ', 'NNGH...': 'ブブー', FZZT: 'ビリッ',
 };
 
 interface Style {
@@ -103,6 +118,15 @@ const STYLES: Record<ImpactKind, Style> = {
   growl: { fill: ['#f7ecff', '#c79af7'], outer: '#55287f', ink: INK, size: 0.085, life: 1.8, shake: 0.0, burst: null, slant: 0.1, turn: 0.08, wobble: true, lines: 0 },
   // An animal getting mad (GRRR!, SNORT!): hot red over a dark red edge, smaller than a hit, with a tremble of rage.
   anger: { fill: ['#ffe2d6', '#ff4a2e'], outer: '#6e0a0a', ink: INK, size: 0.085, life: 1.2, shake: 0.05, burst: null, slant: 0.16, turn: 0.2, wobble: false, lines: 5 },
+  // The gift of size. Its own family of colours, cool and green, so none reads as a hurt.
+  // Bigger: mint over deep green, round and upright, opening out with a few strokes.
+  grow: { fill: ['#f6fff0', '#86e0a0'], outer: '#12694f', ink: INK, size: 0.115, life: 0.9, shake: 0.0, burst: null, slant: 0.12, turn: 0.1, wobble: false, lines: 6 },
+  // Smaller: the same family, paler and much smaller, quickly gone.
+  shrink: { fill: ['#f2fdff', '#9adfe6'], outer: '#12606b', ink: INK, size: 0.08, life: 0.7, shake: 0.0, burst: null, slant: 0.12, turn: 0.12, wobble: false, lines: 0 },
+  // Snapping back: amber, as the ring of an overreach, with a short tremble.
+  snap: { fill: ['#fff8dc', '#f2b441'], outer: '#7a4a08', ink: INK, size: 0.095, life: 0.8, shake: 0.05, burst: null, slant: 0.2, turn: 0.16, wobble: false, lines: 5 },
+  // Refused: dull violet-grey, small, a wobble that goes nowhere.
+  refuse: { fill: ['#f1eef7', '#a99fc2'], outer: '#3d3357', ink: INK, size: 0.08, life: 1.0, shake: 0.06, burst: null, slant: 0.06, turn: 0.08, wobble: true, lines: 0 },
 };
 
 interface Live {
@@ -152,7 +176,7 @@ export function createImpactWords(world: World): { api: ImpactWordsApi; update(d
   };
 
   const live: Live[] = [];
-  const turnOf: Record<ImpactKind, number> = { strike: 0, heavy: 0, block: 0, crit: 0, break: 0, growl: 0, anger: 0 };
+  const turnOf: Record<ImpactKind, number> = { strike: 0, heavy: 0, block: 0, crit: 0, break: 0, growl: 0, anger: 0, grow: 0, shrink: 0, snap: 0, refuse: 0 };
   let flip = 1;
   let katakana = world.modes.has('katakana');
   if (katakana) void loadKana();
@@ -194,6 +218,9 @@ export function createImpactWords(world: World): { api: ImpactWordsApi; update(d
     },
     get count() {
       return live.length;
+    },
+    get shown() {
+      return live.map((w) => ({ text: w.text, kind: w.kind, age: w.age }));
     },
     clear() {
       live.length = 0;
@@ -405,7 +432,7 @@ export function createImpactWords(world: World): { api: ImpactWordsApi; update(d
 
 /** The test key, until combat calls it: I shows the next kind of word over the nearest tree or creature. */
 const TEST_KEY = 'KeyP'; // (I tries the baked stretch, bakedMoves.ts TRY_KEYS: P, for "pow".)
-const TEST_ORDER: ImpactKind[] = ['strike', 'heavy', 'block', 'crit', 'break', 'growl', 'anger'];
+const TEST_ORDER: ImpactKind[] = ['strike', 'heavy', 'block', 'crit', 'break', 'growl', 'anger', 'grow', 'shrink', 'snap', 'refuse'];
 const CREATURES = new Set(['Boar', 'Slime', 'Horned rabbit', 'Fish', 'Songbird']);
 
 /** The point to strike: the nearest creature (its middle, a little up), or the nearest tree's trunk at chest height, on the hero's side. */
@@ -440,6 +467,8 @@ export const impactWordsFeature: FeatureDef = {
   name: 'impactWords',
   create: (world) => {
     const words = createImpactWords(world);
+    // Any part of the game may ask for a word (features.ts `drawnWords`); a kind not known here is drawn as a strike.
+    drawnWords.drawer((text, at, kind) => words.api.show(text, at, kind in STYLES ? (kind as ImpactKind) : 'strike'));
     let next = 0;
     return {
       ready: words.ready,

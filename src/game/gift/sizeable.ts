@@ -133,18 +133,15 @@ export function sizeableUsable(id: string, usable: Usable, shape: Shape): Sizeab
 
 /**
  * How a creature takes a size. Every creature sets its own pose each frame, so a size given to it from outside
- * has to go where it will not be written over, and where its steps follow:
+ * has to go where it will not be written over, and where its steps follow. So the creature does it itself:
+ * `resize(k)` (herd.ts `Critter`; slime.ts, boar.ts, rabbit.ts). The slime draws and hops by its own `scale`; the
+ * boar and the rabbit plant their feet by theirs each frame and are drawn by the scale of `object`, which they
+ * never write otherwise. Each keeps its body, its pace and its blows in step (`sized`).
  *
- * - `all`: its own `scale` both draws it and sets how far it goes (the slime: its squash is its scale times
- *   the act's, and a hop's length and height are multiples of it). The gift writes that one number.
- * - `steps`: its own `scale` sets its steps but it was drawn at that scale once, when made (the boar: `walker.ts`
- *   plants each hoof by it every frame). The gift writes it, and draws by the scale of `object`, which the
- *   creature never touches.
- * - `none`: it has no such number. Only `object` is scaled: it is drawn right, standing, and its feet slide
- *   when it walks (the boar done this way slid 71 to 78 cm a second: docs/size-gift.md).
- *
- * `scale` is marked `readonly` on Slime and Boar, which only keeps other code from writing it by accident;
- * nothing in them keeps a copy. A creature that does keep one should offer a method instead.
+ * - `own` (anything but `none`): by the creature's `resize`.
+ * - `none`, or a creature with no `resize`: only `object` is scaled. It is drawn right, standing, and its feet
+ *   slide when it walks (the boar done this way slid 71 to 78 cm a second: docs/size-gift.md). Kept for the lab
+ *   (`?size&own=none`), to show why.
  */
 export type OwnScale = 'all' | 'steps' | 'none';
 
@@ -153,9 +150,7 @@ export type OwnScale = 'all' | 'steps' | 'none';
 export function sizeableCritter(id: string, critter: Critter, shape: Omit<Shape, 'radius' | 'height' | 'rest' | 'lies'> & { strength: number; own: OwnScale }): Sizeable & { critter: Critter; readonly paces: boolean } {
   const normal = critter.object.scale.clone();
   const [radius, height] = [critter.body.radius, critter.body.height];
-  const scaled = critter as unknown as { scale: number; sized?: number };
-  const own = shape.own !== 'none' && typeof scaled.scale === 'number' ? shape.own : 'none';
-  const made = own === 'none' ? 1 : scaled.scale;
+  const own = shape.own !== 'none' && typeof critter.resize === 'function';
   let k = 1;
   return {
     id,
@@ -184,15 +179,14 @@ export function sizeableCritter(id: string, critter: Critter, shape: Omit<Shape,
       return toughFactor(k);
     },
     get paces() {
-      return typeof scaled.sized === 'number';
+      return own && typeof critter.sized === 'number';
     },
     setScale(to: number) {
       if (!(to > 0) || !Number.isFinite(to)) return;
       k = to;
-      if (own !== 'none') scaled.scale = made * k;
-      // What it does about its size (its pace, how far a blow sends it, how hard it hits) is in its own file, by this.
-      if (typeof scaled.sized === 'number') scaled.sized = k;
-      if (own !== 'all') critter.object.scale.copy(normal).multiplyScalar(k);
+      // What it does about its size (its steps, its pace, how far a blow sends it, how hard it hits) is in its own file.
+      if (own) return critter.resize!(k);
+      critter.object.scale.copy(normal).multiplyScalar(k);
       critter.body.radius = radius * k;
       critter.body.height = height * k;
     },

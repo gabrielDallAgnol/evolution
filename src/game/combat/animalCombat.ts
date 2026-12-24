@@ -21,6 +21,12 @@ export interface Blow {
   harm: number;
   /** Strong enough to put him on the ground, and not only to stagger him. */
   throws: boolean;
+  /**
+   * Not a hurt: he reels, and that is all. No red at the edges of the screen, no drawn word, no sound of a blow, and
+   * his health does not wait to mend (the gift of size striking back at an overreach: docs/size-gift.md). Only for
+   * a blow that takes no health and does not throw him.
+   */
+  quiet?: boolean;
 }
 
 /** What became of a blow: it landed, he rolled out of it, or there was nobody there to take it. */

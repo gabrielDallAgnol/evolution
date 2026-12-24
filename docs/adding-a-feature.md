@@ -66,6 +66,15 @@ Do not reach into `game.ts` from a feature. Things a feature cannot do yet, that
 tells it, and whoever cares hears it (`happenings.hear(fn)`). The reader gives experience for these. Tell rather than
 call another feature, so neither depends on the other.
 
+## Drawing a word, and knowing who has the controls
+
+- `drawnWords.draw(text, at, kind)` in `features.ts` draws an impact word (POP!, SNAP!) without the feature knowing
+  who draws it ([impact-words.md](impact-words.md)).
+- `controlsHeld(me)` in `features.ts` says whether another part has the controls: a feature whose `holdsControls()`
+  is true (the reader), or the book open. **A feature that reads keys of its own must ask it first**: every feature
+  is given every frame's keys, whoever has a screen open. (`step.playing` is false on the title; paused, no feature
+  is updated at all.) The gift of size does: `playing && !controlsHeld(feature) && !typing()`.
+
 ## Checking one
 
 `npm run build`, then `npm run play -- "?fair" run=<script>` with a script that reads

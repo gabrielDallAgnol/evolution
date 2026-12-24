@@ -170,10 +170,10 @@ export function resolveClip(chain: ClipChain, stance: StanceId, tool: string, ha
   return null;
 }
 
-/** The clips and speeds for moving in a stance with a tool. */
-export function locomotionFor(stance: StanceId, tool: string, has: (name: string) => boolean): LocomotionSet {
+/** The clips and speeds for moving in a stance with a tool. `pace`: times the stance's own (a light or heavy thing in his arms: interaction.ts `carryPace`). */
+export function locomotionFor(stance: StanceId, tool: string, has: (name: string) => boolean, pace = 1): LocomotionSet {
   const def = STANCES[stance];
-  const speed = TOOLS[tool]?.speed ?? 1;
+  const speed = (TOOLS[tool]?.speed ?? 1) * pace;
   const walk = resolveClip(def.walk, stance, tool, has) ?? 'walk';
   // A walk and run made on this body (gaitClips.ts, loadBodyClips) are played as they were made.
   const own = BODY_GAIT.own && walk === 'walk';

@@ -30,6 +30,27 @@ each feature's api itself, not an object with `.api`).
 | `break` | a stick, a branch, a board breaking | CRACK, SNAP, KRAK | バキッ ポキッ メキッ | pale wood, brown edge, lines |
 | `growl` | the stomach (story-and-world.md) | GRRRMBLE..., GRRRWL... | グゥゥ… ぐうぅ… | small, lilac, wobbles up slowly, 1.8 s |
 | `anger` | an animal getting mad ([animal-combat.md](animal-combat.md)) | GRRR!, HMPH!, GRRR! (and SNORT! from the boar) | ムカッ ゴゴゴ | small, hot red, dark red edge, trembles, 1.2 s |
+| `grow` | the gift of size making a thing bigger ([size-gift.md](size-gift.md)) | POP!, BWOOM, FWOOMP | ボンッ ムクッ | mint, deep green edge, upright, a few lines, 0.9 s |
+| `shrink` | the gift making a thing smaller | PIP!, ZWIP, FWIP | シュン キュッ | the same family, paler and much smaller, 0.7 s |
+| `snap` | a changed thing snapping back by itself | SNAP!, TWANG, BOING | パチン ビヨン | amber, brown edge, a short tremble, 0.8 s |
+| `refuse` | the gift refusing a thing | BZZT, NNGH..., FZZT | ビリッ ブブー | small, dull violet-grey, wobbles, 1 s |
+
+The gift's four are cool and green on purpose: none of them should read as a hurt.
+
+## How any other part of the game draws a word
+
+Since 24 December 2026 a feature does not need this file, nor `game.ts`:
+
+```ts
+import { drawnWords } from '../features';
+drawnWords.draw(null, { x, y, z }, 'grow');   // the kind's next word
+drawnWords.draw('POP!', { x, y, z }, 'grow'); // a word by name
+```
+
+`drawnWords` is in `src/game/features.ts`, beside `happenings`. The impact words feature says it is the drawer when
+it is made. Where it is not made, nothing is drawn and `draw` returns false. A kind it does not know is drawn as a
+strike. The gift of size uses this (`sizeGift.ts`). `__GAME__.features.impactWords.shown` lists the words on the
+screen now (text, kind, age), for a check to read.
 
 The words are chosen by what happened, never at random: each kind takes its own list in turn (`wordFor(kind)`), so the
 first hit of a kind always gets the first word. Give the word by name when the event has one of its own (THUD for the
@@ -48,7 +69,7 @@ own would need `World` to give it the other features' api: add that to `features
 
 ## The test key
 
-Until combat calls it, **P** (on a touch screen, the **Pow** button) shows the next kind (strike, heavy, block, crit, break, growl, anger, round again) over the
+Until combat calls it, **P** (on a touch screen, the **Pow** button) shows the next kind (strike, heavy, block, crit, break, growl, anger, then the gift's grow, shrink, snap, refuse, round again) over the
 nearest creature (its middle, high up) or the nearest tree's trunk at chest height on the hero's side, within 30 m.
 I was free in `input.ts`. Remove the key, or move it behind `?lab`, once combat calls the words.
 

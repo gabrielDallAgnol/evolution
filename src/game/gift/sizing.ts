@@ -70,8 +70,18 @@ export function holdFor(training: Training, living: boolean, strength = 0): numb
   return Math.max(SHORTEST, (Math.min(base, LIVING_CAP) * 0.5) / (1 + Math.max(0, strength)));
 }
 
-/** Uses at his edge that take REACH from this level to the next: 6 pebbles, then 10, 15, 25, 39, 63. */
-export const reachNeeds = (level: number): number => 6 * 1.6 ** Math.floor(level);
+/**
+ * Uses at his edge that take REACH from this level to the next: 6 pebbles, then 150, 240, 384, 614, 983. The first
+ * step is meant for the first minute of play and the second (to furniture) for an evening: both are guesses, and
+ * scripts/runs/size-ends.js prints what they come to in seconds for a patient player and a busy one.
+ */
+export const reachNeeds = (level: number): number => (level + 1e-9 < 1 ? 6 : 150 * 1.6 ** (Math.floor(level + 1e-9) - 1));
+/**
+ * A thing that has taught him teaches again only when the hold it would have had within his reach is over (and
+ * never later than this many seconds): pressing bigger, smaller, bigger on one pebble is one use, not three.
+ * Another thing teaches at once.
+ */
+export const REST_MOST = 30;
 /** Whole holds that take HOLD from this level to the next: 4, then 5.4, 7.3 ... 60 for the last. */
 export const holdNeeds = (level: number): number => 4 * 1.35 ** Math.floor(level);
 /** Changes made at his limit that take COUNT from this level to the next: 8, 12, 18, 27, 40. */
@@ -182,6 +192,9 @@ export class Gift {
   training: Training;
   private readonly changes = new Map<string, Change>();
   private order = 0;
+  /** Seconds of the gift's own time gone by (`update`), and for each thing that has taught him, when it will again. */
+  private clock = 0;
+  private readonly rests = new Map<string, number>();
   private readonly store: Store | null;
   private readonly key: string;
 
@@ -251,6 +264,9 @@ export class Gift {
 
     const over = classRank(klass) - Math.floor(this.training.reach + 1e-9);
     const base = holdFor(this.training, living, strength);
+    // An honest use: this thing has not taught him since its last hold would have run out.
+    const fresh = this.teaches(id);
+    if (fresh) this.rests.set(id, this.clock + POP_SECONDS + Math.min(REST_MOST, Math.max(SHORTEST, base)));
     const change: Change = { id, size, phase: 'out', from: at, to: SCALE[size], time: 0, holds: base, left: base, overreach: over > 0, living, ended: null, order: this.order++ };
     let kind: Asked['kind'] = 'done';
     let stagger = 0;
@@ -261,15 +277,15 @@ export class Gift {
       change.to = at * (SCALE[size] / at) ** 0.2;
       change.holds = change.left = 0;
       // (A tenth of a use: he learns little from what is far beyond him.)
-      this.gain('reach', 0.1 / reachNeeds(this.training.reach));
+      if (fresh) this.gain('reach', 0.1 / reachNeeds(this.training.reach));
     } else if (over === 1) {
       // One class past: it goes, and holds a seventh of the time (never less than the shortest, never more than 4 s).
       kind = 'overreach';
       stagger = STAGGER.overreach;
       change.holds = change.left = Math.min(4, Math.max(SHORTEST, Math.min(base, LIVING_CAP) / 7));
       // (Failing teaches: half as much again as a use at his edge.)
-      this.gain('reach', 1.5 / reachNeeds(this.training.reach));
-    } else {
+      if (fresh) this.gain('reach', 1.5 / reachNeeds(this.training.reach));
+    } else if (fresh) {
       // At his edge it teaches a whole use, one class under a quarter, further under nothing.
       this.gain('reach', (over === 0 ? 1 : over === -1 ? 0.25 : 0) / reachNeeds(this.training.reach));
     }
@@ -278,7 +294,8 @@ export class Gift {
     const dropped: string[] = [];
     if (kind !== 'refused') {
       const others = this.held.filter((c) => c.id !== id);
-      if (others.length + 1 >= this.most) this.gain('count', (others.length + 1 > this.most ? 1.5 : 1) / countNeeds(this.training.count));
+      // COUNT is trained by holding one thing beside another: a change made while something else is held, at his limit.
+      if (fresh && others.length >= 1 && others.length + 1 >= this.most) this.gain('count', (others.length + 1 > this.most ? 1.5 : 1) / countNeeds(this.training.count));
       while (others.length + 1 > this.most) {
         const oldest = others.shift()!;
         this.back(oldest, 'crowded');
@@ -289,6 +306,11 @@ export class Gift {
     this.changes.set(id, change);
     this.save();
     return { kind, holds: change.holds, stagger, dropped };
+  }
+
+  /** Would a use of this thing teach him now? Not while the hold it had when it last taught is still running (`REST_MOST`). */
+  teaches(id: string): boolean {
+    return (this.rests.get(id) ?? -Infinity) <= this.clock;
   }
 
   /** He lets go of a thing (or of everything): it goes back to normal. */
@@ -307,8 +329,13 @@ export class Gift {
 
   /** A frame goes by. Says what reached its size, what began to go back, and what is normal again. (Read what it returns; do not write to it.) */
   update(dt: number): readonly GiftEvent[] {
+    this.clock += dt;
     // (Nothing changed, which is nearly every frame of play: nothing is made.)
-    if (this.changes.size === 0) return NO_EVENTS;
+    if (this.changes.size === 0) {
+      // (Things that have long since rested are forgotten, so the list is never long.)
+      if (this.rests.size > 48) for (const [id, at] of this.rests) if (at <= this.clock) this.rests.delete(id);
+      return NO_EVENTS;
+    }
     const events: GiftEvent[] = [];
     for (const c of this.changes.values()) {
       c.time += dt;
@@ -335,6 +362,7 @@ export class Gift {
   /** Forget every change at once, with no pop (a new place, a check starting over). */
   clear(): void {
     this.changes.clear();
+    this.rests.clear();
   }
 
   /** Set what he has trained (a check, the lab), and keep it. */

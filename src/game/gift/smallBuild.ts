@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import type { FeatureDef, World } from '../features';
+import { controlsHeld, type Feature, type FeatureDef, type World } from '../features';
 import { BENCH } from '../home/house';
 import { ghostShape, makePart, needsOf, partTurn, PLANS, SEAT_PLANS, type PlanDef, type PlanId, type Seat } from '../home/builds';
 import { makeStick, STICK } from '../home/sticks';
 import { landHeight, restHeight } from '../world/land';
-import { HOUSE, type Blocker, type Material, type Usable } from '../world/level';
+import { blocked, HOUSE, type Blocker, type Material, type Usable } from '../world/level';
 import { heldGift } from './gift';
 import type { Sizeable } from './sizeable';
 import { giftOffers } from './sizeGift';
@@ -44,8 +44,10 @@ const GATHER = 2.2;
 const TIMES = { shrink: POP_SECONDS, fly: 0.34, pause: 0.12 };
 /** How high a part rises on its way, in metres. */
 const ARC = 0.16;
-/** A toy standing higher than this over the land is on a bench or a table: it is to be looked at and taken, not grown there. */
+/** A toy standing higher than this over the land is on a bench or a table: grown, it hops down to the ground beside it first. */
 const RAISED = 0.3;
+/** Seconds a toy takes to hop down (inside the pop, so it has landed before it is its true size), and how high it rises on the way. */
+const HOP = { seconds: 0.28, rise: 0.22 };
 /** What each piece weighs in a thing made, in kilograms (a plan's stick is a third of the stick of the woods; a half log half a log). */
 const PIECE_KG: Partial<Record<Material, number>> = { log: 8, half_log: 4, rail: 3, short_rail: 1.5, stick: 0.45 };
 /** How high a loose part's origin lies over the ground. */
@@ -85,6 +87,8 @@ interface Made {
   box: Blocker | null;
   guest: (Seat & { seat: boolean }) | null;
   wasTaken: boolean;
+  /** Hopping down from a bench or a table to the ground beside it, as it is grown: from where, to where, and seconds into it. */
+  hop: { from: THREE.Vector3; to: THREE.Vector3; time: number } | null;
   /** Seconds until where it was set down is kept (it is let down the last of the way over some frames). */
   keepIn: number;
 }
@@ -169,7 +173,7 @@ function create(world: World) {
   const raised = (m: Made) => m.foot - landHeight(m.x, m.z) > RAISED;
   /** Where a toy is now: the level says where it lies, and its object how high and which way. */
   const follow = (m: Made) => {
-    if (!m.usable || m.usable.taken) return;
+    if (!m.usable || m.usable.taken || m.hop) return;
     m.x = m.usable.x;
     m.z = m.usable.z;
     m.foot = m.root.position.y - REST;
@@ -188,7 +192,7 @@ function create(world: World) {
     level.group.add(root);
     const id = `${plan.id} made ${++count}`;
     const radius = Math.max(plan.half.x, plan.half.z) * 0.8;
-    const m: Made = { id, plan, root, inner, set, k: 1, s: 1, usable: null, x, z, yaw, foot, thing: null as unknown as Sizeable, solid: null as unknown as Solid, box: null, guest: null, wasTaken: false, keepIn: 0 };
+    const m: Made = { id, plan, root, inner, set, k: 1, s: 1, usable: null, x, z, yaw, foot, thing: null as unknown as Sizeable, solid: null as unknown as Solid, box: null, guest: null, wasTaken: false, hop: null, keepIn: 0 };
     m.thing = {
       id,
       object: root,
@@ -221,7 +225,7 @@ function create(world: World) {
       onSize(size) {
         // A toy that reached its true size within his reach is the thing itself from here on.
         const change = gift.changeOf(id);
-        if (!m.set && size === 'big' && change && !change.overreach && change.holds > 0 && !m.usable?.taken) settle(m);
+        if (!m.set && size === 'big' && change && !change.overreach && change.holds > 0 && !m.usable?.taken && !raised(m)) settle(m);
       },
     };
     m.solid = solidFor(level, m.thing);
@@ -252,12 +256,63 @@ function create(world: World) {
       m.thing,
       0, // (the ring by its own radius, which follows the size it is drawn at)
       () => m,
-      () => (m.set ? true : !!m.usable && !m.usable.taken && !raised(m)),
-      { top: () => m.foot - landHeight(m.x, m.z) },
+      () => (m.set ? true : !!m.usable && !m.usable.taken),
+      { top: () => m.foot - landHeight(m.x, m.z), before: (to) => makeRoom(m, to) },
     );
+
+  // ----- A toy on a bench or a table, asked to grow: it hops down to the ground beside it, if there is room -----
+  const inReach = () => gift.training.reach + 1e-9 >= 2; // (furniture: sizing.ts CLASSES)
+  /** A free place on the ground for the thing at its true size, the nearest to where it stands; null when there is none. */
+  const roomBeside = (m: Made): { x: number; z: number } | null => {
+    const radius = Math.max(m.plan.half.x, m.plan.half.z);
+    // (Asked as a body standing there. Its own place is far off, so that no box counts as one it is already inside.)
+    const body = { x: 1e9, y: 0, z: 1e9, vx: 0, vz: 0, radius, height: m.plan.height };
+    let best: { x: number; z: number } | null = null;
+    let least = Infinity;
+    for (let far = 0.5; far <= 2.01; far += 0.25) {
+      for (let i = 0; i < 12; i++) {
+        const [x, z] = [m.x + Math.sin((i * Math.PI) / 6) * far, m.z + Math.cos((i * Math.PI) / 6) * far];
+        const ground = landHeight(x, z);
+        if (Math.abs(ground - landHeight(m.x, m.z)) > 0.35) continue; // (not down a bank)
+        if (blocked(level, x, z, ground, body)) continue;
+        if (Math.hypot(x - hero.x, z - hero.z) < radius + hero.radius + 0.1) continue; // (not onto him)
+        if (made.some((o) => o !== m && Math.hypot(o.x - x, o.z - z) < radius + o.thing.radius + 0.1)) continue;
+        // The nearest to it, and of those the nearest to him: it comes down on his side.
+        const cost = far + 0.2 * Math.hypot(x - hero.x, z - hero.z);
+        if (cost < least) [least, best] = [cost, { x, z }];
+      }
+      if (best) return best;
+    }
+    return null;
+  };
+  /**
+   * Asked by the gift's keys just before the gift is (sizeGift.ts `before`). A toy standing on a bench or a table, to
+   * be grown within his reach: it hops down if there is room on the ground beside it, and is refused if there is
+   * none. Past his reach it swells where it stands and snaps back, as any toy.
+   */
+  const makeRoom = (m: Made, to: string): boolean => {
+    if (m.set || to !== 'big' || !raised(m) || !m.usable || !inReach()) return true;
+    const place = roomBeside(m);
+    if (!place) return false;
+    m.hop = { from: m.root.position.clone(), to: new THREE.Vector3(place.x, landHeight(place.x, place.z) + REST, place.z), time: 0 };
+    // (Where it is from now on, for the aim, the ring and the level: only its drawing is still on the way.)
+    [m.x, m.z, m.foot] = [place.x, place.z, m.hop.to.y - REST];
+    [m.usable.x, m.usable.z, m.usable.height] = [m.x, m.z, REST];
+    return true;
+  };
+  const hopOn = (m: Made, dt: number) => {
+    const h = m.hop;
+    if (!h) return;
+    h.time += dt;
+    const u = Math.min(1, h.time / HOP.seconds);
+    m.root.position.lerpVectors(h.from, h.to, u);
+    m.root.position.y += HOP.rise * 4 * u * (1 - u);
+    if (u >= 1) m.hop = null;
+  };
 
   /** Grown within his reach: it stands here at its true size for good. */
   const settle = (m: Made) => {
+    m.hop = null;
     follow(m);
     gift.keep(m.id);
     m.set = true;
@@ -436,7 +491,10 @@ function create(world: World) {
     });
     building = { m, pieces, time: 0, placed: 0, takes: TIMES.shrink + pieces.length * (TIMES.fly + TIMES.pause) };
     ready = null;
-    world.audio.liftOrDrop(false);
+    world.audio.sizeShrink();
+    // Kept from this moment, as the toy it will be: the parts are used up now, and a page left while they fly
+    // must not lose them. (Read again, it is the toy finished, where it was to stand.)
+    save();
     return true;
   };
   const _at = new THREE.Vector3();
@@ -547,17 +605,20 @@ function create(world: World) {
     },
   };
 
-  return {
+  const feature: Feature = {
     api,
     hideInMirror: [mark],
     update: ({ dt, playing, hitstop, input }: { dt: number; playing: boolean; hitstop: boolean; input: { keysPressed: ReadonlySet<string> } }) => {
       clock += dt;
-      ready = playing && !building ? findReady() : null;
-      if (playing && !typing() && input.keysPressed.has(BUILD_KEY)) start();
+      // (Not with the reader or the book open, nor while he types: the key is his only when the controls are.)
+      const free = playing && !controlsHeld(feature) && !typing();
+      ready = free && !building ? findReady() : null;
+      if (free && input.keysPressed.has(BUILD_KEY)) start();
       if (!hitstop) build(dt);
 
       for (const m of made) {
         if (m === building?.m) continue;
+        if (!hitstop) hopOn(m, dt);
         follow(m);
         blocks(m);
         // Set down somewhere else: that is where it is kept.
@@ -581,6 +642,7 @@ function create(world: World) {
       if (b && shown !== !!ready) b.style.display = (shown = !!ready) ? '' : 'none';
     },
   };
+  return feature;
 }
 
 export const smallBuildFeature: FeatureDef = {

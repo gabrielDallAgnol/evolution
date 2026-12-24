@@ -109,7 +109,44 @@ export function makeFeatures(defs: readonly FeatureDef[], world: World): Map<str
       console.error(`feature "${def.name}" failed to start:`, e);
     }
   }
+  madeNow = made;
   return made;
+}
+
+/**
+ * A drawn word (the impact words: WHAM, POP!), asked for by any part of the game without knowing who draws it:
+ * `drawnWords.draw('POP!', at, 'grow')`. The impact words feature (combat/impactWords.ts) listens and draws; where
+ * it is not made, nothing is drawn. `text` null takes the next of the kind's own words. `kind` is one of its kinds
+ * (docs/impact-words.md); one it does not know is drawn as a strike. Returns whether anybody drew it.
+ */
+type WordDrawer = (text: string | null, at: { x: number; y: number; z: number }, kind: string) => void;
+let wordDrawer: WordDrawer | null = null;
+export const drawnWords = {
+  draw(text: string | null, at: { x: number; y: number; z: number }, kind: string): boolean {
+    try {
+      wordDrawer?.(text, at, kind);
+    } catch (e) {
+      console.error('a drawn word failed:', e);
+    }
+    return wordDrawer !== null;
+  },
+  /** Whoever draws them says so (one at a time: the last to say so draws). */
+  drawer(fn: WordDrawer | null): void {
+    wordDrawer = fn;
+  },
+};
+
+/**
+ * Has another part of the game the controls: a feature with a screen of its own open (`holdsControls`, the reader),
+ * or the book? A feature that reads keys of its own (the gift's Z, X and C) asks this first, since every feature is
+ * given every frame's keys. `but`: the feature asking, which does not count against itself.
+ */
+let madeNow: Map<string, Feature> | null = null;
+export function controlsHeld(but?: Feature): boolean {
+  if (madeNow) for (const f of madeNow.values()) if (f !== but && f.holdsControls?.()) return true;
+  // (The book is the house's, not a feature: open, its page is shown.)
+  const book = typeof document === 'undefined' ? null : document.getElementById('book');
+  return !!book && !book.classList.contains('hidden');
 }
 
 /**

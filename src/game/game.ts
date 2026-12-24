@@ -37,7 +37,7 @@ import { beat, reportMiss, setReportState } from './errorReport';
 import { refitSkeleton } from './hero/bodySkeleton';
 import { BODY_GAIT, GAIT_SPEED, loadBodyClips } from './hero/gaitClips';
 import { kneesAhead } from './hero/bodyModel';
-import { DRINK, EAT, effort, eventsBetween, massOf, newPose, planPosture, planReach, poseAt, useSeconds, type Anchors, type InteractionDef, type ReachPlan } from './hero/interaction';
+import { carryPace, DRINK, EAT, effort, eventsBetween, massOf, newPose, planPosture, planReach, poseAt, useSeconds, type Anchors, type InteractionDef, type ReachPlan } from './hero/interaction';
 import {
   ACTIONS,
   STANCES,
@@ -1178,13 +1178,13 @@ export function startGame(options: { awake?: boolean } = {}): void {
     // (With whether the body's own walk and run have come: the game runs on while they load, and what was chosen
     // before stayed until the stance changed.)
     const logInArms = !!carried && carriedMaterial() === 'log' && !carriedSlime;
-    const key = `${stance}/${tool}/${carriedSlime ? 'slime' : ''}/${logInArms}`;
+    const key = `${stance}/${tool}/${carriedSlime ? 'slime' : ''}/${logInArms}/${carried ? carryPace(carried) : 1}`;
     if (key === stanceKey || !animator) return;
     stanceKey = key;
     const has = (name: string) => animator!.has(name);
     // (Paced for a body of other proportions, by leg length or its square root, the new body's walk slid as much,
     // 6.3 to 7.1 cm: the paces stay as chosen. docs/character-checks.md.)
-    const set = locomotionFor(stance, tool, has);
+    const set = locomotionFor(stance, tool, has, carried ? carryPace(carried) : 1);
     animator.setLocomotion(set);
     // (A slime in his arms: the upper body keeps the pose the pick-up ends in.)
     // A log in both arms is carried with the arms as the lift left them; the hands are still drawn onto its ends.
@@ -3050,8 +3050,8 @@ export function startGame(options: { awake?: boolean } = {}): void {
       return 'dodged';
     }
     health = Math.max(0, health - blow.harm);
-    sinceHurt = 0;
-    hurtFlash = 1;
+    if (!blow.quiet) sinceHurt = 0; // (a quiet blow is not a hurt: animalCombat.ts `Blow.quiet`)
+    if (!blow.quiet) hurtFlash = 1;
     if (health <= 0) {
       impact()?.show(null, at, 'crit');
       knockDown(blow);
@@ -3066,7 +3066,7 @@ export function startGame(options: { awake?: boolean } = {}): void {
       shove.set(blow.dx, blow.dz).multiplyScalar(DOWN === RECORDED ? 1 : 3.6);
       freeze(0.1, REEL, true);
     } else {
-      impact()?.show(null, at, 'strike');
+      if (!blow.quiet) impact()?.show(null, at, 'strike');
       task = null;
       abortToolSwitch();
       // The reaction for the side it came from, held to its end however he turns meanwhile; from ahead or behind, the
@@ -3076,8 +3076,8 @@ export function startGame(options: { awake?: boolean } = {}): void {
       hitClip = Math.abs(left) <= Math.abs(ahead) ? 'hit' : left > 0 ? 'hit_left' : 'hit_right';
       controller.setState('hit', true, 0.05);
       controller.time = REEL_FROM;
-      audio.hit();
-      triggerShake(0.1);
+      if (!blow.quiet) audio.hit();
+      triggerShake(blow.quiet ? 0.04 : 0.1);
       shove.set(blow.dx, blow.dz).multiplyScalar(1.8);
       freeze(0.06, REEL, true);
     }

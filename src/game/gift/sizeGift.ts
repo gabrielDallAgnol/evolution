@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { hitHero } from '../combat/animalCombat';
 import type { Critter } from '../creatures/herd';
-import { happenings, type FeatureDef, type World } from '../features';
+import { controlsHeld, drawnWords, happenings, type Feature, type FeatureDef, type World } from '../features';
 import { landHeight } from '../world/land';
 import type { Usable } from '../world/level';
 import { heldGift } from './gift';
@@ -25,6 +25,9 @@ import { classRank, COUNT_TOP, HOLD_TOP, REACH_TOP, type Asked, type Size, type 
  *   takes no health (`hitHero`, harm 0: he reels away from the thing), and the gift is gone from him for as
  *   long as he staggers.
  * - **Training** shows as three rows of dots for a few seconds after a use: REACH, HOLD, COUNT.
+ * - **Words and sounds**: a drawn word (features.ts `drawnWords`: POP!, PIP!, SNAP!, BZZT) and a sound of its own
+ *   (audio.ts `sizeGrow`, `sizeShrink`, `sizeSnap`, `sizeRefuse`) for bigger, smaller, snapping back and refused.
+ * - With the game paused, the reader or the book open, or a text box chosen, the keys do nothing and no ring shows.
  *
  * Scripts: `__GAME__.features.sizeGift` (`state()`, `aimed`, `press('grow' | 'shrink')`, `things`).
  */
@@ -87,9 +90,11 @@ export interface SizeGiftApi {
  * How another part of the game offers a thing of its own to the gift (a thing built small: smallBuild.ts), and takes
  * it back. `ring`: the ring's radius at normal size (0: by the thing's own radius). `at`: where it is on the ground.
  * `here`: it can be aimed at now. `top`: how high over the land it stands (on a bench). `solid`, `yaw`: solid.ts.
+ * `before`: asked just before the gift is, with the size wanted: the thing may make ready (a toy hops down from a
+ * bench), or say `false`: there is no room for it, the gift is not asked, and he is told by the word and the sound.
  */
 export interface GiftOffers {
-  offer(thing: Sizeable, ring: number, at: () => { x: number; z: number }, here?: () => boolean, more?: { solid?: Solid; yaw?: () => number; top?: () => number }): void;
+  offer(thing: Sizeable, ring: number, at: () => { x: number; z: number }, here?: () => boolean, more?: { solid?: Solid; yaw?: () => number; top?: () => number; before?: (to: Size) => boolean }): void;
   withdraw(id: string): void;
 }
 let offers: GiftOffers | null = null;
@@ -107,9 +112,9 @@ function create(world: World) {
   const { gift, sizeables } = held;
 
   /** `solid`: its part in the level's blockers while it stands high enough to be in the way (solid.ts); `yaw`: which way it lies. */
-  type Offered = { thing: Sizeable; ring: number; at: () => { x: number; z: number }; here: () => boolean; solid?: Solid; yaw?: () => number; top?: () => number };
+  type Offered = { thing: Sizeable; ring: number; at: () => { x: number; z: number }; here: () => boolean; solid?: Solid; yaw?: () => number; top?: () => number; before?: (to: Size) => boolean };
   const offered = new Map<string, Offered>();
-  const offer = (thing: Sizeable, ring: number, at: Offered['at'], here: Offered['here'] = () => true, more: Pick<Offered, 'solid' | 'yaw' | 'top'> = {}) =>
+  const offer = (thing: Sizeable, ring: number, at: Offered['at'], here: Offered['here'] = () => true, more: Pick<Offered, 'solid' | 'yaw' | 'top' | 'before'> = {}) =>
     offered.set(sizeables.add(thing).id, { thing, ring, at, here, ...more });
   const withdraw = (id: string) => {
     offered.get(id)?.solid?.remove();
@@ -259,19 +264,44 @@ function create(world: World) {
   let last: SizeGiftApi['last'] = null;
   let blows = 0;
   const firsts = new Set<SizeClass>();
+  /** Every word and sound of the gift so far, for a check: an agent can neither see nor hear. */
+  const told: Array<{ id: string; word: string; sound: string }> = [];
+  /** How near he is to a thing, 1 beside it to 0 at 25 m: what happens far off is neither heard nor drawn. */
+  const nearTo = (p: { x: number; z: number }) => Math.min(1, Math.max(0, 1.15 - Math.hypot(p.x - world.hero.x, p.z - world.hero.z) / 22));
+  const SOUNDS = { grow: 'sizeGrow', shrink: 'sizeShrink', snap: 'sizeSnap', refuse: 'sizeRefuse' } as const;
+  /** The drawn word over a thing and the sound with it: `grow`, `shrink`, `snap` (back by itself) or `refuse`. */
+  const tell = (o: Offered, kind: keyof typeof SOUNDS) => {
+    const p = o.at();
+    const near = nearTo(p);
+    if (near <= 0) return;
+    world.audio[SOUNDS[kind]](near);
+    drawnWords.draw(null, { x: p.x, y: landHeight(p.x, p.z) + (o.top?.() ?? 0) + Math.max(0.35, o.thing.height), z: p.z }, kind);
+    told.push({ id: o.thing.id, word: kind, sound: SOUNDS[kind] });
+    if (told.length > 40) told.shift();
+  };
   const press = (way: 'grow' | 'shrink'): Asked | null => {
     if (lost > 0 || !aimed) return null;
     const o = offered.get(aimed.id);
     if (!o) return null;
     const to = NEXT[way][gift.sizeOf(aimed.id)];
     if (!to) return null; // (as big, or as small, as a thing gets)
+    if (o.before && !o.before(to)) {
+      // No room for it where it is (a toy on a bench with nowhere to hop down to): not asked, and nothing learnt.
+      tell(o, 'refuse');
+      const no: Asked = { kind: 'refused', holds: 0, stagger: 0, dropped: [] };
+      last = { ...no, id: aimed.id, size: to };
+      return no;
+    }
     const answer = sizeables.ask(aimed.id, to);
     if (!answer) return null;
     last = { ...answer, id: aimed.id, size: to };
     dotsFor = HUD.shown;
-    // The sound: a rising note for bigger, a falling thud for smaller. (An overreach has the blow's own.)
-    if (way === 'grow') world.audio.pickup();
-    else world.audio.liftOrDrop(false);
+    // The word and the sound: bigger, smaller, or refused. (What snaps back by itself says so when it does: `update`.)
+    tell(o, answer.kind === 'refused' ? 'refuse' : way);
+    for (const id of answer.dropped) {
+      const gone = offered.get(id);
+      if (gone) tell(gone, 'snap');
+    }
     if ((answer.kind === 'done' || answer.kind === 'overreach') && !firsts.has(o.thing.klass)) {
       firsts.add(o.thing.klass);
       happenings.tell({ kind: 'first', what: `sized a ${o.thing.klass}` });
@@ -283,7 +313,7 @@ function create(world: World) {
         const p = o.at();
         const [dx, dz] = [world.hero.x - p.x, world.hero.z - p.z];
         const far = Math.hypot(dx, dz) || 1;
-        const landed = hitHero({ from: 'gift', x: world.hero.x, y: world.hero.y + 1.1, z: world.hero.z, dx: dx / far, dz: dz / far, harm: 0, throws: false });
+        const landed = hitHero({ from: 'gift', x: world.hero.x, y: world.hero.y + 1.1, z: world.hero.z, dx: dx / far, dz: dz / far, harm: 0, throws: false, quiet: true });
         if (landed === 'hit') blows++;
       }
     }
@@ -318,20 +348,30 @@ function create(world: World) {
       dots: dotsFor > 0,
       ring: ring.visible ? { x: ring.position.x, y: ring.position.y, z: ring.position.z, radius: ring.scale.x, colour: (ring.material as THREE.MeshBasicMaterial).color.getHex() } : null,
       firsts: [...firsts],
+      told: told.slice(),
       held: gift.held.map((c) => ({ id: c.id, size: c.size, left: c.left })),
     }),
   };
 
-  return {
+  const feature: Feature = {
     api,
     hideInMirror: [ring],
     update: ({ dt, playing, hitstop, input }: { dt: number; playing: boolean; hitstop: boolean; input: { keysPressed: ReadonlySet<string> } }) => {
       sync();
       if (!hitstop) lost = Math.max(0, lost - dt);
-      aimed = playing ? aim() : null;
-      if (playing && !typing()) {
+      // His to use only in play with the controls his own: not on the title, with the reader or the book open, or
+      // while he types. (Paused, no feature is updated at all.)
+      const free = playing && !controlsHeld(feature) && !typing();
+      aimed = free ? aim() : null;
+      if (free) {
         if (input.keysPressed.has(GROW_KEY)) press('grow');
         else if (input.keysPressed.has(SHRINK_KEY)) press('shrink');
+      }
+      // A thing going back by itself (its hold ran out, or it was past his reach) snaps. (One that made room for another did when it was dropped.)
+      for (const e of held.events) {
+        if (e.what !== 'back' || e.why !== 'time') continue;
+        const o = offered.get(e.id);
+        if (o) tell(o, 'snap');
       }
 
       // What stands high enough is in the way, as wide as it is now (solid.ts).
@@ -368,6 +408,7 @@ function create(world: World) {
       }
     },
   };
+  return feature;
 }
 
 export const sizeGiftFeature: FeatureDef = {

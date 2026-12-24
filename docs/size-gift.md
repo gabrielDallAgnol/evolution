@@ -11,7 +11,11 @@ two keys, a mark, a sound, training that shows, and an overreach that staggers h
 weight in his arms, its solid part in his way, a creature's pace and blow, and how far a blow sends it. It is
 under [What a sized thing does](#what-a-sized-thing-does). Step 4 (the same day) added a second way to build:
 the parts go small and fly together into a small model, which he carries and grows. It is under
-[Built small, then grown](#built-small-then-grown).
+[Built small, then grown](#built-small-then-grown). Round 2, step 1 (still 24 December 2026) mended the loose ends
+of that first night: words and sounds of the gift's own, a stagger that is not a hurt, keys that keep to
+themselves, training that cannot be pressed out of one pebble, parts kept while they fly, a toy grown from the
+bench, his pace with a light or heavy thing, and a creature's own `resize`. It is under
+[The loose ends](#the-loose-ends). Where an older part of this page says otherwise, that section is the newer.
 
 ## What was agreed
 
@@ -46,6 +50,7 @@ the parts go small and fly together into a small model, which he carries and gro
 | `src/game/labs/sizeLab.ts` | The size lab, `?size`. |
 | `scripts/runs/size-lab.js` | The lab's check. |
 | `scripts/runs/size-review.js` | The review's check: saves that cannot be read, and the gift unused. |
+| `scripts/runs/size-ends.js` | The check of the loose ends: words and sounds, the controls, training, parts in flight, the bench, his pace, `resize`. |
 
 Step 1 touched neither `game.ts` nor `features.ts`. Step 2 added two fields to `World` (`facing`, `herds`) and
 the two lines in `game.ts` that fill them. Step 3 left `World` alone and changed three lines of `game.ts`
@@ -101,11 +106,17 @@ whole part is the largest class he changes with no trouble.
 
 | What | Trained by | To the next level |
 |---|---|---|
-| REACH | A change at his edge counts 1. One class under counts a quarter. Further under counts nothing. An overreach counts 1.5: failing teaches. A refusal counts a tenth. | 6 uses, then 10, 15, 25, 39, 63 **guess** |
+| REACH | A change at his edge counts 1. One class under counts a quarter. Further under counts nothing. An overreach counts 1.5: failing teaches. A refusal counts a tenth. | 6 uses, then 150, 240, 384, 614, 983 **guess** (until round 2: 6, 10, 15, 25, 39, 63) |
 | HOLD | Holding. A change counts the share of its time it was held: 1 when it ran out by itself. A quarter of that past his reach. | 4 whole holds, then 5.4, 7.3 and so on (×1.35) **guess** |
-| COUNT | Each change made while he holds as many as he can counts 1. One too many counts 1.5. | 8, then 12, 18, 27, 40 **guess** |
+| COUNT | A change made **while another thing is held**, at his limit, counts 1. One too many counts 1.5. (Until round 2: any change at his limit, so COUNT grew with one thing alone.) | 8, then 12, 18, 27, 40 **guess** |
 
 One use never gives more than one level.
+
+**A thing teaches again only when the hold it would have had is over** (round 2; `Gift.teaches`, `REST_MOST`).
+Bigger, smaller, bigger on one pebble is one use, not three. The wait is the hold a thing of its kind has within
+his reach, 30 s at most, counted from the press, whether it was held to the end or let go. Another thing teaches at
+once. This goes for REACH and COUNT; HOLD always went by time held. How long the journey is now is under
+[The loose ends](#the-loose-ends).
 
 ### The pop
 
@@ -150,7 +161,8 @@ One thing nobody wrote: a boar made big where it stands has its hooves too close
 at a time over some two seconds. It looks like an animal finding its feet. It is `walker.ts` doing what it always
 does.
 
-`scale` is marked `readonly` on Slime and Boar, and the gift writes it through a cast. See the ideas at the end.
+Since round 2 each of the three does this itself, by `resize(k)` (herd.ts `Critter`), and nothing writes a
+creature's field from outside: see [The loose ends](#the-loose-ends).
 
 ## The size lab
 
@@ -221,7 +233,8 @@ Past what he has trained, untrained (reach 0):
 - COUNT 2 and a third thing asked: the pebble (the oldest) went back, he staggered 0.4 s, and held the other two.
 
 Training from nothing, a pebble grown and left to its hold eight times: REACH reached 1 at the sixth, HOLD was
-1.74 and COUNT 2 at the eighth. Four turnips asked past his reach took REACH from 0 to 1. Saved and read again,
+1.74 at the eighth (and COUNT 2, until round 2: now it stays 1 with one thing alone). Four turnips asked past his reach
+(each once its hold would have run out) took REACH from 0 to 1. Saved and read again,
 the numbers came back the same; rubbish in the store was read as the start; the player's key was not touched.
 
 The two pictures are `scratch/shots/size_big.jpg` and `size_small.jpg`.
@@ -278,16 +291,14 @@ The thing does what sizing.ts says. Then:
 - The gift is gone from him for the stagger's time: 0.5 s for an overreach, 0.9 s refused, 0.4 s for one thing
   too many (that one with no blow). A key pressed meanwhile does nothing. The ring is dim.
 
-**What that blow also does, unasked:** the game's own answer to any blow. The screen's edges flash red, the
-word WHAM is drawn over him, the blow's sound plays, the camera shakes a little, and his health waits before it
-mends. The red and the WHAM say "hurt", which is not quite true. See the ideas at the end.
+**What that blow also did, unasked, until round 2:** the game's own answer to any blow. The screen's edges
+flashed red, WHAM was drawn over him, the blow's sound played and his health waited before it mended. The blow is
+now `quiet` and does none of that: see [The loose ends](#the-loose-ends).
 
 ### Sound and the drawn word
 
-- Bigger: the rising note of picking a thing up (`audio.pickup`). Smaller: the falling thud of setting one down
-  (`audio.liftOrDrop(false)`). Both are stand-ins from what was there.
-- **No drawn word yet.** The impact words have no way in for another feature: `game.ts` reaches them through
-  its own map of features. The gift tells `happenings` and leaves the word for later.
+- Until round 2: the rising note of picking a thing up for bigger, the thud of setting one down for smaller, and
+  no drawn word. Now it has four sounds and four words of its own: see [The loose ends](#the-loose-ends).
 - The first time a class is sized (and it did change): `happenings.tell({ kind: 'first', what: 'sized a pebble' })`,
   and so for `hand`, `creature`. The reader gives its 15 experience for each, once.
 
@@ -370,8 +381,8 @@ speed on an animal 34 cm tall, and it has not been seen moving. What was tried:
 
 ### One field in each creature
 
-`sized = 1` on `Slime`, `Boar` and `Rabbit`: how many times its made size the gift has made it. The gift alone
-writes it (`sizeableCritter`). At 1 nothing differs: `dt / sqrt(1)` and `1 ** -0.75` are exactly `dt` and 1.
+`sized` on `Slime`, `Boar` and `Rabbit`: how many times its made size the gift has made it. Since round 2 it can
+only be read; the creature's own `resize(k)` sets it. At 1 nothing differs: `dt / sqrt(1)` and `1 ** -0.75` are exactly `dt` and 1.
 Each creature reads it in four places, all marked with a comment:
 
 | Where | What |
@@ -528,8 +539,9 @@ Every number is a first guess. None was played by a person.
 8. Grown, it stops him, it is counted with what he has made (the reader's experience follows), and a stool is
    sat on with G. It is still furniture to the gift: X makes it big for a hold, Z small for a hold.
 
-A toy on the bench or on a table is **not offered to the gift**. It has to be taken down first. A stool grown
-on a bench would stand on the bench for good, and nothing could take it down.
+Until round 2 a toy on the bench or on a table was not offered to the gift, and had to be taken down first.
+Now it is offered there. Grown within his reach it **hops down** to the ground beside it and is the thing itself
+there; with no room on the ground it is refused. See [The loose ends](#the-loose-ends).
 
 ### Which plans
 
@@ -591,8 +603,8 @@ and exported), and stand where `PLANS` has them. At its true size it has the old
 ### Kept in the browser
 
 `localStorage`, key `spire.smallbuilds.v1`: each thing's plan, place, the height of what it stands on, its
-turn, and whether it is grown. Written when a toy is finished, a second after one is set down, and when one is
-grown. Read when the game starts. Not kept under `?verify` or `?moves` (the feature is not made there).
+turn, and whether it is grown. Written when C is pressed (round 2: as the toy it will be, so a page left while the
+parts fly loses nothing), when a toy is finished, a second after one is set down, and when one is grown. Read when the game starts. Not kept under `?verify` or `?moves` (the feature is not made there).
 **`?fresh` forgets them, with the house.** The parts used are gone for good, so a toy lost on a reload would
 be a theft.
 
@@ -620,7 +632,7 @@ kept, and ends with `notANumber`, which must be `none`. What it printed on 24 De
 | **The same stool** | beside the old way's | **7 pieces, 8 meshes, box the same to 0.00 mm.** 9.85 kg, 0.433 m tall. |
 | It stands | | counted 1 more, 1 more seat, 1 box in the level. W held at it: he stops 0.67 m from its middle. No longer lifted. REACH 2 to 2.065. |
 | X then Z, Z | grown | big 2.2 (0.95 m tall, a round blocker, not a seat); normal (its box and seat back); small 0.4; let go: 1. |
-| At the workbench | the same, from 1 m west of it | built on the bench in 3.57 s, foot 0.74 m up. Not offered to the gift there. Lifted from it in 3.3 s. Set down: foot 0.000, and offered. |
+| At the workbench | the same, from 1 m west of it | built on the bench in 3.57 s, foot 0.74 m up. Not offered to the gift there (until round 2; now it is: see The loose ends). Lifted from it in 3.3 s. Set down: foot 0.000, and offered. |
 | Built square to the land | he faces along z | turn 0. Grown. Box the same to 0.00 mm. **Sat on with G: hips 0.85 m standing, 0.53 seated, 3 cm from its middle.** |
 | A table | 13 parts | 6.32 s. Toy 32.8 cm, 2.69 kg. Grown: 0.82 m, 42 kg, its box in the level. |
 | A stool on that table | | built on the table, foot 0.82 m up, at its middle. Lifted from it in 3.3 s. |
@@ -697,6 +709,207 @@ What the gift changes in play when it is **not** used, all meant, and all to kno
 
 What it found and did not mend is under [What is not done](#what-is-not-done), "From the review".
 
+## The loose ends
+
+Round 2, step 1, 24 December 2026. Eight things the first night left undone, each mended and each asked for a
+number by one run:
+
+```bash
+npm run play -- "?fair&trials&blind" run=scripts/runs/size-ends.js size=160x100
+```
+
+About 40 seconds. `&only=words,controls,training,flight,bench,pace,resize` runs some. It ends with `faults` and
+`notANumber`, which must both be `none`. It puts back what the browser kept. Every number of feel below is a
+guess: nothing here was played, seen moving or heard by a person.
+
+### Words and sounds of its own
+
+| When | Word (in turn) | Sound (`audio.ts`) |
+|---|---|---|
+| a thing made bigger (and X on a small thing, back to normal) | POP!, BWOOM, FWOOMP | `sizeGrow` |
+| a thing made smaller (and Z on a big thing, back to normal) | PIP!, ZWIP, FWIP | `sizeShrink` |
+| it goes back by itself: its hold ran out, it was past his reach, or it made room for another | SNAP!, TWANG, BOING | `sizeSnap` |
+| refused: two classes past his reach, or no room | BZZT, NNGH..., FZZT | `sizeRefuse` |
+
+- The words are four new kinds of impact word, in the same lettering: `grow`, `shrink`, `snap`, `refuse`
+  ([impact-words.md](impact-words.md)). They are green, pale, amber and grey. None is red.
+- **The way in for any feature:** `drawnWords.draw(text, at, kind)` in `features.ts`, beside `happenings`. The
+  impact words feature listens. The gift does not import it, and `game.ts` was not touched for it.
+- The word stands over the thing's top. What happens more than 25 m from him is neither drawn nor heard, and
+  nearer than that the sound is quieter with distance.
+- The sounds are made in code as the pick-up and the lift are: sliding notes and a breath of noise
+  ([sounds.md](sounds.md) has what each is made of). `npm run play -- sounds=all` measures them with the rest and
+  passes. **The recordings to listen to: `scratch/sounds/size_grow.wav`, `size_shrink.wav`, `size_snap.wav`,
+  `size_refuse.wav`** (made by that command; `sounds=size` makes only these four).
+- `__GAME__.features.sizeGift.state().told` lists every word and sound of the gift so far, for a check.
+
+Printed: bigger `POP! [grow]` with `sizeGrow`; its hold ran out, `snap`; smaller `PIP! [shrink]`; a turnip one
+class past, `FWOOMP [grow]` and then `snap`; no room, `BZZT [refuse]`. One picture of the four words:
+`scratch/shots/gift_words.jpg` (`&only=picture` with `screen=gift_words size=960x540`).
+
+### A stagger that is not a hurt
+
+`Blow` (`animalCombat.ts`) has `quiet`. The gift's blow sets it. In `takeBlow` (`game.ts`) a quiet blow still
+makes him reel, with the recorded reaction for its side, and still shoves him. It does not flash the red, draw
+WHAM, play the blow's sound, or make his health wait to mend, and the camera shakes less than half as much.
+
+| | A real blow of no harm (`g.combat.hurt(0)`) | The stagger of an overreach |
+|---|---|---|
+| Lands | `hit` | `hit` (he reels) |
+| Word drawn | `WHAM [strike]` | `FWOOMP [grow]` only |
+| Red at the edges, at its most | 0.73 | 0 |
+| Health lost | 0 | 0 |
+
+### The keys keep to themselves
+
+Z, X and C do nothing, and no ring shows, unless he is in play with the controls his own. `controlsHeld(me)` in
+`features.ts` says whether another feature holds them (`holdsControls`: the reader) or the book is open. It
+needed no line of `game.ts`: `makeFeatures` remembers what it made. Paused, no feature is updated at all.
+
+| With | X, Z and C pressed |
+|---|---|
+| the reader open | aimed at nothing, nothing asked, the pebble normal, nothing built |
+| the book open (its page shown by the script, as the book shows it) | the same |
+| a text box chosen | nothing asked |
+| the game paused | nothing asked |
+| in play again | X: `done`, the pebble big |
+
+### Training that cannot be pressed out of one pebble
+
+The rules are under [Training](#training). What the run printed:
+
+- One pebble pressed bigger and back six times in six seconds: REACH 0.167. One use. COUNT stays 1.
+- Pressed again once its hold would have run out: REACH 0.333.
+- Two pebbles pressed in turn, twelve presses in twelve seconds: REACH 0.667. Each taught twice.
+- One thing held forty times alone: COUNT 1. Two held side by side: COUNT 2 to 3 after 9 pairs.
+
+**How many honest uses each step of REACH takes now**, and how long for a player who does nothing but use the
+gift at his edge, by the rules alone (`Gift`, its own clock):
+
+| Step | Uses | Patient: one thing, each hold waited out | Busy: four things in turn, a press every 2.5 s |
+|---|---|---|---|
+| pebble to hand | 6 | 0.7 min | 0.3 min |
+| hand to furniture | 150 | 194 min | 42 min |
+| furniture to creature | 240 | 319 min | 85 min |
+| creature to land | 384 | 389 min | 97 min |
+| land to room | 614 | 317 min | 79 min |
+| room to house | 983 | 508 min | 127 min |
+| all of it | 2,379 | 29 hours | 7 hours |
+
+The aim was the first step in about a minute and furniture in about an evening. The first is met. Furniture
+takes between 42 minutes and three hours of nothing else, which is an evening or two of play with other things
+done between. **All of these are guesses.** What makes the patient player slow is HOLD: by the end of the second
+step his holds are over 30 s, and the wait is capped there (`REST_MOST`). COUNT reaches 5 for the busy player
+during the second step, which is fast; it was not tuned.
+
+`size-lab.js` now waits 8 s between its four turnips (sooner, a thing teaches nothing), and still ends with REACH 1.
+
+### Parts are not lost while they fly
+
+The toy is kept in the browser when C is pressed, as the toy it will be. In the run: seven parts laid, C, one
+second on (1 piece of 7 in, 0 loose parts left), then every thing made was taken away and read again from the
+store as a reload reads it. One toy came back: a stool, 7 pieces, drawn at 0.4, foot 0.000 m over the land, to be
+lifted. He does not see the rest of the flight again; the toy is simply there.
+
+### A toy grown from the bench or a table
+
+A toy standing on the workbench or a table is offered to the gift where it stands. An offered thing may now say
+`before(to)` (`GiftOffers`, `sizeGift.ts`): asked just before the gift is. The toy uses it:
+
+- **Past his reach**, nothing differs: it swells on the bench and snaps back, still a toy on the bench.
+- **Within his reach (REACH 2) and room on the ground beside it**: it hops down while it grows. 0.28 s, rising
+  22 cm on the way, inside the 0.35 s of the pop, so it has landed before it is its true size. It is then the
+  thing itself there, for good.
+- **Within his reach and no room**: refused. BZZT and the refusing sound, no stagger, nothing learnt, and it stays
+  a toy on the bench.
+
+Room is looked for in rings of 0.5 to 2 m round where it stands, twelve ways each: a place where a body as wide as
+the thing would not be blocked, not on him, not on another thing made this way, and not down a bank (35 cm). The
+nearest such place is taken, and of equals the one on his side.
+
+Printed: built on the bench (foot 0.74 m up). REACH 1: `overreach`, still raised, still a toy. REACH 2 with the
+ground all round taken: `refused`, `BZZT [refuse]`, nothing trained, still on the bench. REACH 2 with room:
+`done`; 0.86 m up at the start, 0.67 at 0.15 s, on the ground at 0.28 s, its true size at 0.35 s; grown, foot
+0.000 m over the land, 1 m from where it stood and 0.74 m from him, its box in the level, not held by the gift,
+the same 8 s later; and the bench free for the next toy.
+
+### His pace with a light thing or a heavy one
+
+There is one place: `refreshStance` in `game.ts` asks `locomotionFor` for the stance's speeds. It now passes
+`carryPace(carried)` (`hero/interaction.ts`). Only a thing that says its own mass differs, which is a thing the
+gift has changed or a toy: a normal log, a stick, the door and the ladder are carried exactly as before (pace 1).
+
+| In his arms | Pace | Walks | Runs | Toes sliding while low, walking and running |
+|---|---|---|---|---|
+| a normal log, 8 kg | 1 | 1.10 m/s | 3.50 m/s | 9.8 and 19.2 cm/s |
+| a small log, 0.51 kg | 1.11 | 1.22 m/s | 3.89 m/s | 5.3 and 15.5 cm/s |
+| by the rule: a toy stool 0.63 kg, a toy table 2.7 kg | 1.11, 1.08 | | | |
+| by the rule: a big stick 12.8 kg, a big branch 32 kg, 60 kg | 0.96, 0.79, 0.55 | | | |
+
+The animator already plays a stride faster or slower to match his speed, so no new gait was needed. The slide is
+a rough measure (each toe's travel along the ground while within 4.5 cm of it); it says the small log's is no
+worse than the normal log's, not that either is right. The heavy end is by the rule only: nothing in the level
+weighs enough to try, and a big log (85 kg) is not offered.
+
+### A creature's own `resize`
+
+`Critter` (herd.ts) has `resize?(k)` and `sized?`. Slime, boar and rabbit have both. `scale` is now read from
+"as made" times "as the gift has it", and `sized` can only be read: writing it from outside does nothing. The
+slime draws and hops by `scale`; the boar and the rabbit also set the scale of their `object`, which nothing
+else in them writes. Each sets its own body. `sizeableCritter` calls `resize` and writes no field of a creature.
+A creature without `resize` (the fish, the bird) is scaled by its object alone, as `?size&own=none` still shows.
+
+| | Big (2.2) | Small (0.4) | 0, −2, NaN, Infinity | Back at 1 | `sized = 3` from outside |
+|---|---|---|---|---|---|
+| Slime | scale 2.2, body 0.594 m | 0.4, 0.108 m | left as it was | exactly as made | refused |
+| Rabbit | 2.2, body 0.44 m, drawn 2.2 | 0.4, 0.08 m | left as it was | exactly as made | refused |
+| Boar | 2.2, body 0.792 m, drawn 2.2 | 0.4, 0.144 m | left as it was | exactly as made | refused |
+
+`size-lab.js` and `size-does.js` print what they printed before for all three (hops, trots, slides, how far a
+blow sends each). `npm run check:creatures` passes.
+
+### What was touched outside `src/game/gift/`
+
+| File | What |
+|---|---|
+| `game.ts` | **8 lines.** In `takeBlow`, five lines each given a test of `blow.quiet` (the wait to mend, the red, the word, the sound, the shake). In `refreshStance`, `carryPace` in the stance's key and in the call to `locomotionFor`. One name added to an import. |
+| `features.ts` | `drawnWords` and `controlsHeld()`; `makeFeatures` remembers what it made. `World` and `Step` were not changed. |
+| `combat/impactWords.ts` | Four kinds, their words and looks; it listens to `drawnWords`; `api.shown`; the test key goes through them too. |
+| `combat/animalCombat.ts` | `Blow.quiet`. |
+| `sound/audio.ts`, `labs/soundLab.ts` | Four sounds, and their four lines in the lab. |
+| `hero/interaction.ts`, `hero/heroBehaviour.ts` | `carryPace`; `locomotionFor` takes a pace. |
+| `creatures/slime.ts`, `boar.ts`, `rabbit.ts`, `herd.ts` | `resize(k)`, `sized` and `scale` to read only. |
+
+### The checks at the end
+
+`npm run build` passed. `size-ends.js`: `faults: none`, `notANumber: none`. `size-gift.js`, `size-lab.js`,
+`size-does.js`, `size-build.js`: `notANumber: none`; `size-review.js`: `faults: none`. `npm run check:creatures`:
+all creatures move as they should. `use-check.js` (`?trials&blind`): the log taken 20 of 20, the slime 23 of 23.
+`whole-body.js`: `whole` for all twelve acts. `npm run play -- sounds=all`: no sound is broken.
+
+### What was learned
+
+- **`sounds=all` fails about one run in three by itself.** `step wood walk` is judged "every step the same" over
+  60%, and comes out between 48 and 62 from run to run with nothing changed. The gift's sounds are not the cause.
+- **`blocked()` lets a body walk out of a box it is in.** Asked "is there room here" for a body standing at the
+  place asked about, a box round that place is not counted. The room for a toy is asked for a body whose own
+  place is far away.
+- **A float that is nearly a whole level.** Six uses of a sixth each came to 0.9999999, and the seventh was then
+  charged at the first level's price. `reachNeeds` now rounds as the rest of the rules do.
+- **The reader already looked for the book by its page** (`#book` not hidden). `controlsHeld` does the same.
+
+### What does not work yet
+
+- **Nobody has heard the sounds or seen the words move.** Four recordings and one still.
+- **A toy that hops down lands where the search says**, which the player does not choose. It can land behind the
+  bench from him if that is nearer to the toy.
+- **The hop is not checked against things in its path**: it passes through the bench's edge as it comes down.
+- **The heavy end of his pace** has nothing in the level to try it on.
+- **A hold that ends in his arms** changes his pace in that moment (1.11 to 1): not looked at.
+- **COUNT trains fast** for a player who presses one thing after another: 5 during the second step of REACH.
+- **The journey's lengths** are from the rules alone, for two made-up players.
+- **A small log is still a whole log to the builder** (from the review; not in this step).
+
 ## What is not done
 
 From the review:
@@ -704,17 +917,15 @@ From the review:
 - **A small log is a whole log to the builder.** Made small (0.5 kg), taken, and put to a wall of the house or a
   plan, it counts as a log: the house and `builds.ts` go by `material`. It is then withdrawn from the gift at
   normal size. Light work for a full log. A test of `usable.scale` where a carried thing is placed would end it.
-- **Training asks only presses.** X, Z, X, Z on one pebble takes REACH 0 to 1 in six presses of X, with no wait.
-  COUNT gains from every change made while he can hold only one, so it reaches 2 with nothing ever held beside
-  another. HOLD gains a share for a thing let go of early. The journey is as long as the player is patient.
-- **Parts are lost if the page is left while they fly.** The parts are used up when C is pressed, and the toy
-  is kept when the last is in (3.6 s for a stool).
+- **HOLD gains a share for a thing let go of early.** It is the share of its time it was held, so nothing is
+  given away; but nothing makes him wait a hold out. (The rest of this entry, and the parts lost in flight, were
+  mended in round 2.)
 - **A hold that ends while a small log is in his arms** makes it 8 kg and a log again there (measured in step 3:
   a jolt of 2.2 cm). Then the baked set-down is used for a thing taken by the computed lift.
 - **`localStorage` itself refusing** (a browser with storage blocked) is caught where the gift reads and writes,
   but `gift.ts` and `smallBuild.ts` name `localStorage` outside a `try` once each, as other parts of the game do.
-- **`npm run check:frame` did not finish** in nine minutes with no graphics chip, and `npm run check:uses` was
-  not run. The gift adds eight small meshes near home and one ring: the budget should be asked on a machine
+- **`npm run check:frame` did not finish** in nine minutes with no graphics chip. (`check:uses` was run in round
+  2: all taken.) The gift adds eight small meshes near home and one ring: the budget should be asked on a machine
   with a chip before this is merged.
 - **`sync` in `sizeGift.ts` asks of every thing of the level whether it is still there**, each frame, by looking
   through the list: fine for ten things, slow for hundreds.
@@ -724,9 +935,8 @@ From step 4:
 
 - **Nothing makes the parts.** No half log, rail or short rail exists in play. Until the workbench splits logs,
   built small is reached only by `?parts=` or a script.
-- **No move of his, and no sound of its own.** He stands while the parts fly. The sounds are the set-down thud
-  at the start and the pick-up note at the end.
-- **No drawn word** (as for the gift: a feature cannot reach the impact words).
+- **No move of his.** He stands while the parts fly. The start has the gift's own sound for smaller (round 2);
+  the end still has the pick-up note. The build itself draws no word.
 - **A grown thing cannot be moved.** Made small with Z it is small for a hold, and it is not lifted. Shrink,
   carry and grow again would be the gift's best use on furniture. What stops it: a hold that ends in his arms
   would make it 9 kg (or 42) there.
@@ -739,19 +949,13 @@ From step 4:
 - **The mark has been seen in no picture.** It is measured as shown and hidden, and that is all.
 - **The ring under a toy on the ground** is the gift's thin ring, as hidden in grass as before.
 - **Other bodies.** A slime can hop onto a toy. Nothing was done about it.
-- **Not run:** `npm run check:uses` and `npm run check:frame`. Taking and carrying in `game.ts` were not
-  changed; a toy adds some 8 small meshes each.
+- **Not run:** `npm run check:frame`. A toy adds some 8 small meshes each.
 
 From the steps before:
 
 - **No move of his own.** He does not raise a hand. The thing just changes.
-- **No drawn word, and no sound of its own.** See above.
 - **Built furniture is not offered.** `house.builds` says what was made and where a seat is, and not the object
   that was drawn. Nor the door, the ladder, the axe: they lean on things, and nothing says where they stand.
-- **Typing.** The keys are ignored while a text box has the cursor (the reader's search). With the reader open
-  and no box chosen, Z and X still reach the gift.
-- **He walks no faster with a small log.** The pace with a load is the carrying stance's (1.1 and 3.5 m/s),
-  with its own walk and run. A lighter load would need another gait, or feet that slide.
 - **His hands are not on a small log's ends.** 15 cm from each. The hold is the one made for a log 66 cm long.
 - **A thing too heavy is not tried.** It is not offered, and nothing says why. No act of trying and giving up.
 - **Nobody eats a turnip.** It is not a thing of the level. A big one weighs 2.1 kg and that is all it shows.
@@ -793,24 +997,24 @@ From step 3:
 - **A try that fails, as a move.** A thing too heavy is silently not offered. One short baked move (he bends,
   heaves, lets go, shakes his hands) would say "too heavy" with nothing to read, and would serve any thing too
   heavy, sized or not. One move in the pose lab and a branch in `startUse`.
-- **`resize(k)` on `Critter`**, in place of the cast that writes `scale` and now `sized`. Each creature would
+- **(Done in round 2.) `resize(k)` on `Critter`**, in place of the cast that writes `scale` and now `sized`. Each creature would
   set both itself. Three lines in each of three files, and the fish and the bird could say no.
 
 From step 2:
 
-- **A stagger that is not a hurt.** `hitHero` with no harm still flashes red and draws WHAM. One more field on
+- **(Done in round 2.) A stagger that is not a hurt.** `hitHero` with no harm still flashes red and draws WHAM. One more field on
   `Blow` (say `quiet: true`), read in `takeBlow` to leave out the red, the word and the wait before mending,
   would make the overreach read as "the gift bit back". Four lines in `game.ts`, when that file is free. Urgent
   before the owner plays it: the red will look like a bug.
-- **Features that can draw a word.** `World` could carry `word(text, at, kind)`, filled by `game.ts` from the
+- **(Done in round 2, through `drawnWords` in features.ts and not through `World`.) Features that can draw a word.** `World` could carry `word(text, at, kind)`, filled by `game.ts` from the
   impact words. Then the gift draws POP and SNAP, and any later feature can too. One field and one line, and a
   `size` kind in `impactWords.ts` with its own look.
-- **`step.holding`.** A feature cannot know that another has the controls (the reader open). One boolean on
+- **(Done in round 2, as `controlsHeld()` in features.ts, with no line of `game.ts`.) `step.holding`.** A feature cannot know that another has the controls (the reader open). One boolean on
   `Step` would stop keys leaking between features. One line in `game.ts`.
 
 From step 1:
 
-- **A `resize(k)` on `Critter`.** The gift writes Slime's and Boar's `readonly scale` through a cast. It works
+- **(Done in round 2.) A `resize(k)` on `Critter`.** The gift writes Slime's and Boar's `readonly scale` through a cast. It works
   because neither keeps a copy, and nothing checks that. A method on the creature (three lines each) would make it
   a promise, and the rabbit, fish and bird could be added the same way. Costs an edit to each creature file.
   Urgent before the gift is used on creatures in play.

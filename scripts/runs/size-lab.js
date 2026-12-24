@@ -153,7 +153,7 @@ for (let use = 1; use <= 8; use++) {
 out.eightPebbles = trained;
 // A failure teaches too: untrained, the turnip asked four times.
 S.forget();
-for (let i = 0; i < 4; i++) { S.grow('turnip'); S.step(3); }
+for (let i = 0; i < 4; i++) { S.grow('turnip'); S.step(8); } // (each once the hold it would have had is over: sooner, it teaches nothing)
 out.fourTurnipsPastHisReach = S.state().training;
 // Kept, and read again as a new game would read it.
 S.train({ reach: 2.5, hold: 4.25, count: 3 });

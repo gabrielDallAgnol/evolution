@@ -65,6 +65,19 @@ export const handsFor = (mass: number): 1 | 2 => (mass > 4 ? 2 : 1);
 /** How hard it is for the hero, 0 (nothing) .. 1 (as much as he lifts comfortably) and on. One hand is a little over half as strong as two. */
 export const effort = (mass: number, hands: 1 | 2 = handsFor(mass)): number => mass / (HERO_STRENGTH * (hands === 2 ? 1 : 0.55));
 
+/**
+ * How fast he goes with a thing in his arms, beside the carrying stance's own pace (heroBehaviour.ts: made for a log
+ * of 8 kg). Only a thing that says its own mass differs (one the gift of size has changed, or a thing built small:
+ * docs/size-gift.md): a little faster with a light one (1.12 with nothing to speak of), slower with a heavy one
+ * (0.55 at 60 kg, the most he lifts). Every other thing is carried as before: exactly 1. In hundredths, so that the
+ * stance is not set again for every gram. The numbers are guesses.
+ */
+export function carryPace(thing: { mass?: number }): number {
+  if (thing.mass === undefined || !Number.isFinite(thing.mass)) return 1;
+  const pace = thing.mass <= 8 ? 1 + 0.12 * (1 - Math.max(0, thing.mass) / 8) : 1 - 0.45 * Math.min(1, (thing.mass - 8) / 52);
+  return Math.round(pace * 100) / 100;
+}
+
 // ----- Posture -----
 
 export type Stance = 'stand' | 'stoop' | 'squat';

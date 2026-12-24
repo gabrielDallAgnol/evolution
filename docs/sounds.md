@@ -16,6 +16,17 @@ The falls and the wind on the cliff are made the same way: the falls a deep roar
 
 Creature cries, lifting, picking up and taking out tools are still made the old way, from a burst of noise and a sliding note.
 
+The gift of size has four of its own, made that old way too (24 December 2026, `audio.ts`; [size-gift.md](size-gift.md)). Nobody has heard them: an agent cannot. The recordings are `scratch/sounds/size_grow.wav`, `size_shrink.wav`, `size_snap.wav` and `size_refuse.wav` after `npm run play -- sounds=size`.
+
+| Sound | When | Made of | Loudest, heard for, pitch |
+|---|---|---|---|
+| `sizeGrow` | a thing made bigger | a note sliding up an octave (196 to 392 Hz) with a fifth over it, air opening under it, and a small ring at 784 Hz where it arrives | -36 dB, 267 ms, 258 Hz |
+| `sizeShrink` | a thing made smaller | the note sliding down an octave (523 to 262 Hz), air closing, and a high pip at its end | -32 dB, 188 ms, 573 Hz |
+| `sizeSnap` | a changed thing snapping back by itself | a short twang falling from 660 to 247 Hz over a held 330 Hz, with a tick | -35 dB, 83 ms, 586 Hz |
+| `sizeRefuse` | the gift refusing | a dull low buzz (116 and 174 Hz, falling a little) | -42 dB, 83 ms, 826 Hz |
+
+Each takes `near` (0 to 1): a thing snapping back far from him is quieter, and past 25 m silent.
+
 ## What was wrong on 14 December 2026
 
 The owner heard water steps and "running or hitting" as terrible. Measured:

@@ -260,6 +260,49 @@ export class HeroAudio {
     this.playNoise({ duration: 0.09, gain: 0.06, filterType: 'lowpass', freqStart: 520 });
   }
 
+  /**
+   * The gift of size making a thing bigger (docs/size-gift.md): a soft swell, a note sliding up an octave with a breath
+   * of air opening under it, and a small ring where it arrives. `near` 0..1: how close he is to it.
+   */
+  sizeGrow(near = 1): void {
+    if (near < 0.02) return;
+    const j = 0.96 + Math.random() * 0.08;
+    this.playTone({ type: 'sine', freqStart: 196 * j, freqEnd: 392 * j, duration: 0.3, gain: 0.075 * near, attack: 0.05 });
+    this.playTone({ type: 'triangle', freqStart: 294 * j, freqEnd: 588 * j, duration: 0.26, gain: 0.03 * near, attack: 0.07 });
+    this.playNoise({ duration: 0.28, gain: 0.035 * near, filterType: 'bandpass', freqStart: 420, freqEnd: 1500, q: 0.9, attack: 0.09 });
+    this.later += 0.2;
+    this.playTone({ type: 'sine', freqStart: 784 * j, freqEnd: 760 * j, duration: 0.22, gain: 0.04 * near, attack: 0.008 });
+    this.later -= 0.2;
+  }
+
+  /** The gift making a thing smaller: the same note sliding down and closing, quicker, with a small high pip at its end. */
+  sizeShrink(near = 1): void {
+    if (near < 0.02) return;
+    const j = 0.96 + Math.random() * 0.08;
+    this.playTone({ type: 'sine', freqStart: 523 * j, freqEnd: 262 * j, duration: 0.22, gain: 0.07 * near, attack: 0.012 });
+    this.playNoise({ duration: 0.2, gain: 0.03 * near, filterType: 'bandpass', freqStart: 1700, freqEnd: 500, q: 0.9, attack: 0.02 });
+    this.later += 0.16;
+    this.playTone({ type: 'sine', freqStart: 1175 * j, freqEnd: 1320 * j, duration: 0.09, gain: 0.035 * near, attack: 0.004 });
+    this.later -= 0.16;
+  }
+
+  /** A changed thing snapping back to its size (its hold ran out, or it was past his reach): a short twang, a band let go. */
+  sizeSnap(near = 1): void {
+    if (near < 0.02) return;
+    const j = 0.94 + Math.random() * 0.12;
+    this.playTone({ type: 'triangle', freqStart: 660 * j, freqEnd: 247 * j, duration: 0.16, gain: 0.075 * near, attack: 0.003 });
+    this.playTone({ type: 'sine', freqStart: 330 * j, freqEnd: 311 * j, duration: 0.24, gain: 0.035 * near, attack: 0.004 });
+    this.playNoise({ duration: 0.05, gain: 0.05 * near, filterType: 'bandpass', freqStart: 2400, q: 1.4, attack: 0.002 });
+  }
+
+  /** The gift refusing: a dull low buzz that goes nowhere. */
+  sizeRefuse(near = 1): void {
+    if (near < 0.02) return;
+    this.playTone({ type: 'sawtooth', freqStart: 116, freqEnd: 98, duration: 0.2, gain: 0.04 * near, attack: 0.01 });
+    this.playTone({ type: 'triangle', freqStart: 174, freqEnd: 147, duration: 0.2, gain: 0.05 * near, attack: 0.01 });
+    this.playNoise({ duration: 0.12, gain: 0.03 * near, filterType: 'lowpass', freqStart: 600 });
+  }
+
   hit(): void {
     this.play('blow', 0.36, 0.88);
     this.effort(1);

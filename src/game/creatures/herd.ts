@@ -23,6 +23,13 @@ export interface Critter {
   pushes?(): THREE.Vector3;
   /** For what swims: it means to leave the water. */
   leaving?(): boolean;
+  /**
+   * The hero's gift (docs/size-gift.md): be `k` times the size it was made. A creature that has this keeps its own
+   * steps, body and drawing in step with it, and says how many times by `sized`. One without it (the fish, the bird)
+   * is not offered to the gift.
+   */
+  resize?(k: number): void;
+  readonly sized?: number;
 }
 
 export interface Contact {

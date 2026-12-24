@@ -103,10 +103,24 @@ export class Slime {
   air = 0;
   /**
    * The hero's gift (docs/size-gift.md): how many times its made size he has made it. 1 unless he has, and then
-   * nothing here differs. Written by the gift alone (sizeable.ts). Big, its own time runs slower (by the square
-   * root, as a longer pendulum swings) and a blow moves it less; small, it is quick and is sent flying.
+   * nothing here differs. Set by `resize` alone. Big, its own time runs slower (by the square root, as a longer
+   * pendulum swings) and a blow moves it less; small, it is quick and is sent flying.
    */
-  sized = 1;
+  get sized(): number {
+    return this.grown;
+  }
+  private grown = 1;
+  /** Its size now: as it was made, times what the gift has made it. Its steps go by this every frame. */
+  get scale(): number {
+    return this.made * this.grown;
+  }
+  /** The gift makes it `k` times its made size: its steps, its body and how it is drawn (it draws by `scale` each frame) follow. */
+  resize(k: number): void {
+    if (!(k > 0) || !Number.isFinite(k)) return; // (never a size that is no size)
+    this.grown = k;
+    this.body.radius = SIZE.radius * this.scale;
+    this.body.height = SIZE.height * this.scale;
+  }
   /** What the length of its leaps goes by: its size, and less than that made big by the gift, more made small (herd.ts `strideBy`). */
   get stride(): number {
     return this.scale * strideBy(this.sized);
@@ -133,7 +147,8 @@ export class Slime {
   private reach = 1;
   private push = new THREE.Vector2();
 
-  private constructor(source: THREE.Group, readonly scale: number, private readonly events: SlimeEvents) {
+  private constructor(source: THREE.Group, private readonly made: number, private readonly events: SlimeEvents) {
+    const scale = made;
     const part = (name: string) => {
       const mesh = (source.getObjectByName(name) as THREE.Mesh).clone();
       mesh.material = createToonMaterial({ color: (mesh.material as THREE.MeshStandardMaterial).color.clone(), rimColor: 0xd8f4ff, rimStrength: name === 'slime_body' ? 0.3 : 0, glint: name === 'slime_body' ? 0.92 : 0 });

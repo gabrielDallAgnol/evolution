@@ -167,10 +167,25 @@ export class Rabbit {
   air = 0;
   /**
    * The hero's gift (docs/size-gift.md): how many times its made size he has made it. 1 unless he has, and then
-   * nothing here differs. Written by the gift alone (sizeable.ts). Big, its own time runs slower (by the square
-   * root, as a longer pendulum swings) and a blow moves it less; small, it is quick and is sent flying.
+   * nothing here differs. Set by `resize` alone. Big, its own time runs slower (by the square root, as a longer
+   * pendulum swings) and a blow moves it less; small, it is quick and is sent flying.
    */
-  sized = 1;
+  get sized(): number {
+    return this.grown;
+  }
+  private grown = 1;
+  /** Its size now: as it was made, times what the gift has made it. Its steps go by this every frame. */
+  get scale(): number {
+    return this.made * this.grown;
+  }
+  /** The gift makes it `k` times its made size: its steps, its body, and how it is drawn (the scale of `object`, which nothing here writes) follow. */
+  resize(k: number): void {
+    if (!(k > 0) || !Number.isFinite(k)) return; // (never a size that is no size)
+    this.grown = k;
+    this.object.scale.setScalar(k);
+    this.body.radius = 0.2 * this.scale;
+    this.body.height = 0.5 * this.scale;
+  }
   nextBlink = 1 + Math.random() * 3;
   /** The height its mouth goes to when it drinks or eats; null for the ground. */
   meal: number | null = null;
@@ -209,7 +224,8 @@ export class Rabbit {
   /** Where each paw really is, in the model's space: for `measure`. */
   private readonly paws: Record<string, THREE.Vector3> = {};
 
-  private constructor(source: THREE.Group, readonly scale: number, private readonly events: RabbitEvents) {
+  private constructor(source: THREE.Group, private readonly made: number, private readonly events: RabbitEvents) {
+    const scale = made;
     this.root = clone(source);
     this.root.scale.setScalar(scale);
     const meshes: THREE.SkinnedMesh[] = [];
