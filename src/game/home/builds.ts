@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { HOUSE, type Blocker, type Level, type LogSpecies, type Material, type Usable } from '../world/level';
+import { HOUSE, HOUSE_AT, type Blocker, type Level, type LogSpecies, type Material, type Usable } from '../world/level';
 import type { Site, Slot } from './house';
 import { landHeight, shoreAt } from '../world/land';
 import { makeStick, STICK } from './sticks';
@@ -540,7 +540,22 @@ export interface Builds {
   readonly guests: Array<Seat & { seat: boolean }>;
   /** Bring back what was made, once the log models have loaded. */
   restore: () => void;
+  /**
+   * A piece of ground is going away with all that stands on it (the house, folded up by the gift: house.ts): every thing
+   * made or being made whose middle `inside` says is on it leaves the level, and is returned with its objects for whoever
+   * carries them. They are still kept in the browser, where they stood.
+   */
+  lift: (inside: (x: number, z: number) => boolean) => Lifted;
+  /** Sets them down again, `dx` and `dz` from where they stood. (Their objects are the caller's to bring: `level.group.attach`.) */
+  setDown: (lifted: Lifted, dx: number, dz: number) => void;
   update: (dt: number, focus: THREE.Vector3, carrying: Material | null) => void;
+}
+
+/** Things made, out of the level for a while (`Builds.lift`): their objects, and how many stopped the hero. */
+export interface Lifted {
+  sites: unknown[];
+  objects: THREE.Object3D[];
+  blockers: number;
 }
 
 /** Plans that are sat on. Each is sat on from either long side, along its length (local x). */
@@ -663,13 +678,13 @@ export function createBuilds(level: Level, options: BuildsOptions): Builds {
   /** Does a thing of this plan fit here: on dry ground on the top, clear of everything solid, of the doorway and of other things being made? */
   const fits = (plan: PlanDef, x: number, z: number, yaw: number) => {
     const [c, s] = [Math.cos(yaw), Math.sin(yaw)];
-    const doorZ = HOUSE.z + HOUSE.halfZ;
+    const doorZ = HOUSE_AT.z + HOUSE.halfZ;
     for (let u = -plan.half.x; u <= plan.half.x + 1e-6; u += plan.half.x / 3) {
       for (let v = -plan.half.z; v <= plan.half.z + 1e-6; v += plan.half.z / 3) {
         const px = x + c * u + s * v;
         const pz = z - s * u + c * v;
         if (shoreAt(px, pz) < 0.4) return false;
-        if (Math.abs(px - HOUSE.x) < HOUSE.door + 0.35 && Math.abs(pz - doorZ) < 0.9) return false;
+        if (!HOUSE_AT.away && Math.abs(px - HOUSE_AT.x) < HOUSE.door + 0.35 && Math.abs(pz - doorZ) < 0.9) return false;
         for (const b of level.blockers) {
           if (b.y1 <= 0.05) continue;
           if (b.round !== undefined) {
@@ -805,7 +820,7 @@ export function createBuilds(level: Level, options: BuildsOptions): Builds {
 
   const stock: Builds['stock'] = (material) => {
     let n = 0;
-    for (const u of level.usables) if (u.kind === 'carry' && u.material === material && Math.hypot(u.x - HOUSE.x, u.z - HOUSE.z) < STOCK_REACH) n++;
+    for (const u of level.usables) if (u.kind === 'carry' && u.material === material && Math.hypot(u.x - HOUSE_AT.x, u.z - HOUSE_AT.z) < STOCK_REACH) n++;
     return n;
   };
 
@@ -820,7 +835,7 @@ export function createBuilds(level: Level, options: BuildsOptions): Builds {
 
   const save = () => {
     if (!options.save) return;
-    const kept: Saved = { version: 2, sites: sites.map((s) => ({ plan: s.plan.id, x: s.x, z: s.z, yaw: s.yaw, placed: s.slots.map((slot) => slot.species) })) };
+    const kept: Saved = { version: 2, sites: [...sites, ...gone].map((s) => ({ plan: s.plan.id, x: s.x, z: s.z, yaw: s.yaw, placed: s.slots.map((slot) => slot.species) })) };
     try {
       localStorage.setItem(BUILDS_KEY, JSON.stringify(kept));
     } catch {
@@ -849,6 +864,53 @@ export function createBuilds(level: Level, options: BuildsOptions): Builds {
     } catch {
       // Unreadable: nothing made yet.
     }
+  };
+
+  /** Sites lifted out of the level (`lift`): kept in the browser still, where they stood. */
+  const gone: BuildSite[] = [];
+  const lift: Builds['lift'] = (inside) => {
+    const lifted: Lifted = { sites: [], objects: [], blockers: 0 };
+    for (const site of sites.filter((s) => inside(s.x, s.z))) {
+      sites.splice(sites.indexOf(site), 1);
+      gone.push(site);
+      lifted.sites.push(site);
+      const i = site.blocker ? level.blockers.indexOf(site.blocker) : -1;
+      if (i >= 0) {
+        level.blockers.splice(i, 1);
+        lifted.blockers++;
+      }
+      for (const slot of site.slots) {
+        slot.ghost.visible = false;
+        lifted.objects.push(slot.ghost);
+        if (slot.object) lifted.objects.push(slot.object);
+      }
+    }
+    return lifted;
+  };
+  const setDown: Builds['setDown'] = (lifted, dx, dz) => {
+    for (const site of lifted.sites as BuildSite[]) {
+      const i = gone.indexOf(site);
+      if (i < 0) continue;
+      gone.splice(i, 1);
+      site.x += dx;
+      site.z += dz;
+      for (const slot of site.slots) {
+        for (const p of [slot.at, slot.home]) {
+          p.x += dx;
+          p.z += dz;
+        }
+      }
+      if (site.blocker) {
+        site.blocker.x0 += dx;
+        site.blocker.x1 += dx;
+        site.blocker.z0 += dz;
+        site.blocker.z1 += dz;
+        level.blockers.push(site.blocker);
+      }
+      sites.push(site);
+    }
+    lifted.sites.length = 0;
+    save();
   };
 
   let time = 0;
@@ -897,6 +959,8 @@ export function createBuilds(level: Level, options: BuildsOptions): Builds {
     seats,
     guests,
     restore,
+    lift,
+    setDown,
     update,
   };
 }

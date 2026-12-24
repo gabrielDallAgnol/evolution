@@ -96,6 +96,7 @@ rest of the game goes on.
 | `sizeGift` (the gift in play: the aim, the keys Z and X, the ring, the dots, the stagger) | `src/game/gift/sizeGift.ts` |
 | `smallBuild` (a thing of the books built small from its parts by the key C, carried, and grown) | `src/game/gift/smallBuild.ts` |
 | `landGift` (boulders, standing trees and fruit bushes offered to the gift of size, from REACH 3) | `src/game/gift/landGift.ts` |
+| `houseGift` (the whole house folded up by the gift at REACH 6, carried at his shoulder and set down elsewhere) | `src/game/gift/houseGift.ts` |
 
 The camera moved out of `game.ts` too, into `src/game/hero/followCamera.ts`, but it is not a feature: the hero's
 movement needs it every frame.

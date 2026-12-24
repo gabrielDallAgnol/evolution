@@ -503,6 +503,12 @@ It needs no move of his. Grown, it is the same thing this page's way makes: the 
 same box, counted by `made` and sat on (`Builds.guests`). The way described above is unchanged. How it works,
 its check and what is missing: [size-gift.md](size-gift.md#built-small-then-grown).
 
+**The house can be somewhere else** (24 December 2026). At the end of the gift's journey he folds the whole house
+up and sets it down where he likes. `HOUSE` in `level.ts` is where it was first built; `HOUSE_AT` is where it stands
+now, and `away` while it is folded. Anything new that goes with the house must read `HOUSE_AT`, and anything new
+made on its ground should be lifted with it (`builds.lift`). What follows and what does not:
+[size-gift.md](size-gift.md#every-place-that-assumed-the-house-is-at-house).
+
 ## Later
 
 - **Rooms of any shape.** He drives stakes and runs a rope between them to mark a wall's line, or

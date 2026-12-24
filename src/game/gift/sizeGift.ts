@@ -102,6 +102,9 @@ export interface GiftOffers {
 let offers: GiftOffers | null = null;
 /** The offers of the game now running; null where the gift is not in play. */
 export const giftOffers = (): GiftOffers | null => offers;
+let aimedId: string | null = null;
+/** The id of the thing he aims at this frame, or null: for a part that draws a mark of its own for its thing (houseGift.ts). */
+export const aimedNow = (): string | null => aimedId;
 
 const NEXT: Record<'grow' | 'shrink', Record<Size, Size | null>> = {
   grow: { small: 'normal', normal: 'big', big: null },
@@ -368,6 +371,7 @@ function create(world: World) {
       // while he types. (Paused, no feature is updated at all.)
       const free = playing && !controlsHeld(feature) && !typing();
       aimed = free ? aim() : null;
+      aimedId = aimed?.id ?? null;
       if (free) {
         if (input.keysPressed.has(GROW_KEY)) press('grow');
         else if (input.keysPressed.has(SHRINK_KEY)) press('shrink');

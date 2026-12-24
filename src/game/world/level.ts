@@ -126,6 +126,12 @@ export interface Level {
 export const HOME_X = -150;
 /** The first house: the middle of its floor, half its size wall to wall, and half its doorway (toward +z). Built in house.ts. */
 export const HOUSE = { x: HOME_X, z: -6, halfX: 2.21, halfZ: 1.64, door: 0.49 };
+/**
+ * Where the house stands now: the middle of its floor. It starts on HOUSE, and the hero's gift can fold it up and set it
+ * down elsewhere (gift/houseGift.ts, home/house.ts). `away`: folded up, standing nowhere. What goes with the house reads
+ * this; what belongs to the yard it was first built in (the clearing, the old fence, the animals' homes) keeps to HOUSE.
+ */
+export const HOUSE_AT = { x: HOUSE.x, z: HOUSE.z, away: false };
 /** The thick woods around home: a circle centred on the yard. */
 export const FOREST = { x: HOME_X, z: -4, radius: 60 };
 /** How far from the middle of the woods the hero can go: up to the thicket, not through it. */

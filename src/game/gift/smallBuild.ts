@@ -4,7 +4,7 @@ import { BENCH } from '../home/house';
 import { ghostShape, makePart, needsOf, partTurn, PLANS, SEAT_PLANS, type PlanDef, type PlanId, type Seat } from '../home/builds';
 import { makeStick, STICK } from '../home/sticks';
 import { landHeight, restHeight } from '../world/land';
-import { blocked, HOUSE, type Blocker, type Material, type Usable } from '../world/level';
+import { blocked, HOUSE_AT, type Blocker, type Material, type Usable } from '../world/level';
 import { heldGift } from './gift';
 import type { Sizeable } from './sizeable';
 import { giftOffers } from './sizeGift';
@@ -443,12 +443,14 @@ function create(world: World) {
   const button = () => (found?.isConnected ? found : (found = document.querySelector<HTMLElement>(`#touch-keys [data-code="${BUILD_KEY}"]`)));
 
   // ----- The flat place it is built on -----
-  const bench = { x: HOUSE.x + BENCH.x, z: HOUSE.z + BENCH.z };
+  // (Where the house stands now: the gift can take the house, and its bench with it, elsewhere. gift/houseGift.ts)
+  const benchNow = () => ({ x: HOUSE_AT.x + BENCH.x, z: HOUSE_AT.z + BENCH.z });
   const freeAt = (x: number, z: number) => made.every((m) => Math.hypot(m.x - x, m.z - z) > 0.3);
   const flatPlace = (): { x: number; z: number; foot: number; yaw: number; on: 'bench' | 'table' | 'ground' } => {
     const face = world.facing();
     const yaw = Math.atan2(face.x, face.y);
-    if (Math.hypot(hero.x - bench.x, hero.z - bench.z) < 1.9) {
+    const bench = benchNow();
+    if (!HOUSE_AT.away && Math.hypot(hero.x - bench.x, hero.z - bench.z) < 1.9) {
       // (Three places along the bench's length, the nearest free one to him.)
       const spots = [-0.45, 0, 0.45].map((dz) => ({ x: bench.x + 0.04, z: bench.z + dz })).filter((p) => freeAt(p.x, p.z));
       spots.sort((a, b) => Math.hypot(a.x - hero.x, a.z - hero.z) - Math.hypot(b.x - hero.x, b.z - hero.z));

@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { loadStaticGlb } from '../assets';
 import { ACTIONS } from '../hero/heroBehaviour';
-import { HOUSE, type Blocker, type Level, type LogSpecies, type Material, type Usable } from '../world/level';
+import { FOREST, HOUSE, HOUSE_AT, type Blocker, type Level, type LogSpecies, type Material, type Usable } from '../world/level';
 import { makeLog } from './woodcutting';
-import { createBuilds, forgetBuilds, shelfWithBook, type Builds } from './builds';
+import { createBuilds, forgetBuilds, shelfWithBook, type Builds, type Lifted } from './builds';
 
 /**
  * The house: for now one poor room of short logs (home/house_shack.glb, built by
@@ -18,6 +18,8 @@ import { createBuilds, forgetBuilds, shelfWithBook, type Builds } from './builds
  */
 
 const SAVE_KEY = 'spire.house.v2';
+/** Where it stands, once the hero's gift has moved it, and whether it is folded up: `{ x, z, away }`. */
+export const PLACE_KEY = 'spire.house.place.v1';
 /** The wall alone, as first kept. */
 const OLD_KEY = 'spire.house.v1';
 /** What is left standing of a wall that is in the camera's way, and where the roof is cut off. */
@@ -28,7 +30,39 @@ const WHOLE = 4;
 /** `build` is a part of something made from a book (builds.ts), not of the house's own repairs. */
 export type StepId = 'wall' | 'door' | 'bench' | 'ladder' | 'roof' | 'fire' | 'bed' | 'build';
 
-/** The ladder where it stands: the middle of its foot in the world, how far it leans in for each metre up, and its rungs. */
+/**
+ * The ground that goes with the house when it is folded up, in its own space: its walls, the workbench and chopping block
+ * to the west, and before the door the places of the leaning door and the ladder. What is made within it goes too.
+ */
+export const PLOT = { x0: -3.15, x1: 2.45, z0: -1.85, z1: 2.65 };
+
+/** What left the level, or came back into it, when the house was folded up or set down. (It has no surfaces: its floor is the land.) */
+export interface HouseMoved {
+  surfaces: number;
+  blockers: number;
+  usables: number;
+  /** Things made from books, or being made, that stand on its ground. */
+  made: number;
+  /** Objects that ride with it (logs put in, ghosts of the next steps, the leaning door, the axe). */
+  objects: number;
+}
+
+/**
+ * Where the house was kept standing in a browser, or null (never moved, or what is kept cannot be read). A place that is
+ * no number, or out in the thicket, is not a place.
+ */
+export function readHousePlace(store: Pick<Storage, 'getItem'> | null): { x: number; z: number; away: boolean } | null {
+  try {
+    const kept = JSON.parse(store?.getItem(PLACE_KEY) ?? 'null') as { x?: unknown; z?: unknown; away?: unknown } | null;
+    if (!kept || typeof kept.x !== 'number' || typeof kept.z !== 'number' || !Number.isFinite(kept.x + kept.z)) return null;
+    if (Math.hypot(kept.x - FOREST.x, kept.z - FOREST.z) > 50) return null;
+    return { x: kept.x, z: kept.z, away: kept.away === true };
+  } catch {
+    return null;
+  }
+}
+
+/** The ladder where it stands: the middle of its foot in the world, how far it leans in for each metre up, and its rungs. (It goes with the house.) */
 export const LADDER = { x: HOUSE.x + 1.55, z: HOUSE.z + HOUSE.halfZ + 0.95, lean: 0.333, rung: 0.27 };
 /** Where along the front wall the old door leans: clear of the ladder's place, which is on the other side of the doorway. */
 const DOOR_LEANS = -1.12;
@@ -144,6 +178,27 @@ export interface House {
   warmth: (x: number, z: number) => number;
   /** Things made from books. */
   builds: Builds;
+  /**
+   * The house folded up and set down elsewhere, by the hero's gift (gift/houseGift.ts, docs/size-gift.md). `model` is the
+   * whole of it as one object. `takeAway` takes it out of the level (walls, things to use, what is made on its ground) and
+   * gathers every loose part of it into `model`, which is then the caller's to shrink and carry. `setDown` puts it back
+   * into the level with the middle of its floor at a place; the caller brings `model` there at its true size and calls
+   * `settle`, which hands the loose parts back to the level. Null when it cannot be done now (`busy`, or done already).
+   */
+  model: THREE.Group;
+  /** Its model has come and what was built is restored. */
+  readonly loaded: boolean;
+  /** Out of the level. */
+  readonly away: boolean;
+  /** Something of it is in his hands or on its way home: not now. */
+  readonly busy: boolean;
+  /** It was folded up when this browser last kept it. */
+  readonly keptAway: boolean;
+  takeAway: () => HouseMoved | null;
+  setDown: (x: number, z: number) => HouseMoved | null;
+  settle: () => void;
+  /** Keep where it stands (or that it is folded up) in the browser. */
+  keepPlace: () => void;
 }
 
 export interface HouseOptions {
@@ -160,11 +215,23 @@ const SPECIES: LogSpecies[] = ['oak', 'pine', 'birch', 'dead'];
 export function forgetHouse(): void {
   localStorage.removeItem(SAVE_KEY);
   localStorage.removeItem(OLD_KEY);
+  localStorage.removeItem(PLACE_KEY);
   forgetBuilds();
 }
 
 export function createHouse(level: Level, options: HouseOptions): House {
-  const { x: cx, z: cz, halfX, halfZ } = HOUSE;
+  const { halfX, halfZ } = HOUSE;
+  // Where it stands: where the gift last set it down (kept in the browser), or its yard. `?houseat=x,z` starts with it
+  // at a place, and `?houseat=x,z,away` folded up from there, as a reload would find them: to try, with nothing kept.
+  const words = (new URLSearchParams(location.search).get('houseat') ?? '').split(',');
+  const tried = words.slice(0, 2).map(Number);
+  const trying = tried.length === 2 && words[0] !== '' && Number.isFinite(tried[0] + tried[1]);
+  const keptPlace = trying ? { x: tried[0], z: tried[1], away: words[2] === 'away' } : options.save ? readHousePlace(localStorage) : null;
+  let cx = keptPlace?.x ?? HOUSE.x;
+  let cz = keptPlace?.z ?? HOUSE.z;
+  Object.assign(HOUSE_AT, { x: cx, z: cz, away: false });
+  LADDER.x = cx + 1.55;
+  LADDER.z = cz + halfZ + 0.95;
   const group = new THREE.Group();
   group.name = 'House';
   group.position.set(cx, 0, cz);
@@ -185,12 +252,23 @@ export function createHouse(level: Level, options: HouseOptions): House {
     });
   };
 
+  let loaded = false;
+  /** Folded up by the gift: out of the level (see `takeAway`, below). */
+  let away = false;
+  /** Its loose parts are gathered into `group`, which is another's to move: from `takeAway` until `settle`. */
+  let loose = false;
+  let books: Usable[] = [];
+  let axeUse: Usable | null = null;
+
   // ----- What stops the hero -----
+  /** Every blocker of the house's own: they go where it goes. */
+  const ownBlockers: Blocker[] = [];
   const wall = 0.12;
   /** A box in the house's own space. Switched off, it has no height. */
   const block = (x0: number, x1: number, z0: number, z1: number, height: number, round?: number) => {
     const blocker: Blocker = { x0: cx + x0, x1: cx + x1, z0: cz + z0, z1: cz + z1, y0: 0, y1: height, ...(round ? { round } : {}) };
     level.blockers.push(blocker);
+    ownBlockers.push(blocker);
     return (on: boolean) => {
       blocker.y1 = on ? height : -1;
     };
@@ -423,12 +501,16 @@ export function createHouse(level: Level, options: HouseOptions): House {
     }
     if (rungs) ladder.add(rungs);
     if (yard) {
-      group.add(yard);
+      // The old fence is the yard's, not the house's: it stays where the house was first built, wherever the house goes.
+      yard.position.set(HOUSE.x, 0, HOUSE.z);
+      level.group.add(yard);
+      const fence = (x0: number, x1: number, z0: number, z1: number, height: number, round?: number) =>
+        level.blockers.push({ x0: HOUSE.x + x0, x1: HOUSE.x + x1, z0: HOUSE.z + z0, z1: HOUSE.z + z1, y0: 0, y1: height, ...(round ? { round } : {}) });
       for (const point of yard.children) {
         const { x, z } = point.position;
-        if (point.name.startsWith('post_')) block(x - 0.08, x + 0.08, z - 0.08, z + 0.08, 0.9, 0.08);
-        else if (point.name.startsWith('railx_')) block(x, x + 1.5, z - 0.05, z + 0.05, 0.8);
-        else if (point.name.startsWith('railz_')) block(x - 0.05, x + 0.05, z, z + 1.5, 0.8);
+        if (point.name.startsWith('post_')) fence(x - 0.08, x + 0.08, z - 0.08, z + 0.08, 0.9, 0.08);
+        else if (point.name.startsWith('railx_')) fence(x, x + 1.5, z - 0.05, z + 0.05, 0.8);
+        else if (point.name.startsWith('railz_')) fence(x - 0.05, x + 0.05, z, z + 1.5, 0.8);
       }
     }
     if (!shack) {
@@ -440,6 +522,7 @@ export function createHouse(level: Level, options: HouseOptions): House {
         group.add(box);
       }
       fallenDoorBlocks(false);
+      loaded = true;
       return;
     }
 
@@ -509,7 +592,9 @@ export function createHouse(level: Level, options: HouseOptions): House {
     level.usables.push(doorUse);
     restore();
     builds.restore();
+    const before = level.usables.length;
     shelfWithBook(level, group, (object) => belongTo(object, 'inside'));
+    books = level.usables.slice(before);
 
     // The axe, left in the chopping block when whoever lived here went.
     const axe = tools.has('axe') ? null : options.toolModel('axe');
@@ -517,13 +602,98 @@ export function createHouse(level: Level, options: HouseOptions): House {
       axe.position.set(cx + BENCH.x - 0.16, 0.86, cz + BENCH.z + 1.2);
       axe.quaternion.setFromEuler(new THREE.Euler(0.12, 0.9, Math.PI - 0.28));
       level.group.add(axe);
-      level.usables.push({ kind: 'item', label: 'the old axe', tool: 'axe', x: axe.position.x, z: axe.position.z, radius: 0.1, height: 0.86, object: axe });
+      axeUse = { kind: 'item', label: 'the old axe', tool: 'axe', x: axe.position.x, z: axe.position.z, radius: 0.1, height: 0.86, object: axe };
+      level.usables.push(axeUse);
     }
+    loaded = true;
   })();
 
-  const within = (x: number, z: number, margin = 0) => Math.abs(x - cx) < halfX + margin && Math.abs(z - cz) < halfZ + margin;
+  const within = (x: number, z: number, margin = 0) => !away && Math.abs(x - cx) < halfX + margin && Math.abs(z - cz) < halfZ + margin;
+
+  // ----- Folded up, and set down elsewhere (the hero's gift: gift/houseGift.ts) -----
+  let gathered: THREE.Object3D[] = [];
+  let outBlockers: Blocker[] = [];
+  let outUsables: Usable[] = [];
+  let lifted: Lifted | null = null;
+  const inPlot = (x: number, z: number) => x - cx > PLOT.x0 && x - cx < PLOT.x1 && z - cz > PLOT.z0 && z - cz < PLOT.z1;
+  const busy = () => !loaded || loose !== away || slots.some((s) => s.species && s.driven < 1) || !!doorUse?.taken || !!ladderUse?.taken || builds.aiming !== null;
+  const takeAway: House['takeAway'] = () => {
+    if (away || busy()) return null;
+    // Every part of it that lies loose in the level (logs put in, the ghosts of the next steps, the door leaning, the
+    // ladder, the axe in its block) and what is made on its ground: into the one object, where they are.
+    const mine = new Set<THREE.Object3D>();
+    for (const slot of slots) {
+      slot.ghost.visible = false;
+      mine.add(slot.ghost);
+      if (slot.object?.parent === level.group) mine.add(slot.object);
+    }
+    for (const u of [doorUse, ladderUse, axeUse]) if (u?.object?.parent === level.group && level.usables.includes(u) && inPlot(u.x, u.z)) mine.add(u.object);
+    lifted = builds.lift(inPlot);
+    gathered = [...mine, ...lifted.objects];
+    group.updateMatrixWorld(true);
+    for (const object of gathered) group.attach(object);
+    // Out of the level: what stops him, and what he can use.
+    outBlockers = ownBlockers.filter((b) => level.blockers.includes(b));
+    for (const b of outBlockers) level.blockers.splice(level.blockers.indexOf(b), 1);
+    outUsables = [doorUse, ladderUse, workUse, axeUse, ...books].filter((u): u is Usable => !!u && level.usables.includes(u) && inPlot(u.x, u.z));
+    for (const u of outUsables) level.usables.splice(level.usables.indexOf(u), 1);
+    away = loose = true;
+    HOUSE_AT.away = true;
+    for (const p of Object.values(parts)) Object.assign(p, { cut: 0 }).plane.constant = WHOLE;
+    return { surfaces: 0, blockers: outBlockers.length + lifted.blockers, usables: outUsables.length, made: lifted.sites.length, objects: gathered.length };
+  };
+  const setDown: House['setDown'] = (x, z) => {
+    if (!away || !lifted || !Number.isFinite(x + z)) return null;
+    const [dx, dz] = [x - cx, z - cz];
+    for (const b of ownBlockers) Object.assign(b, { x0: b.x0 + dx, x1: b.x1 + dx, z0: b.z0 + dz, z1: b.z1 + dz });
+    level.blockers.push(...outBlockers);
+    for (const u of outUsables) {
+      u.x += dx;
+      u.z += dz;
+      level.usables.push(u);
+    }
+    for (const slot of slots) {
+      for (const p of [slot.at, slot.home]) {
+        p.x += dx;
+        p.z += dz;
+      }
+    }
+    LADDER.x += dx;
+    LADDER.z += dz;
+    [cx, cz] = [x, z];
+    const moved: HouseMoved = { surfaces: 0, blockers: outBlockers.length + lifted.blockers, usables: outUsables.length, made: lifted.sites.length, objects: gathered.length };
+    builds.setDown(lifted, dx, dz);
+    [outBlockers, outUsables, lifted] = [[], [], null];
+    away = false;
+    Object.assign(HOUSE_AT, { x: cx, z: cz, away: false });
+    return moved;
+  };
+  const comeToRest: House['settle'] = () => {
+    if (!loose || away) return;
+    group.position.set(cx, 0, cz);
+    group.rotation.set(0, 0, 0);
+    group.scale.setScalar(1);
+    group.updateMatrixWorld(true);
+    for (const object of gathered) level.group.attach(object);
+    gathered = [];
+    loose = false;
+    // (Exactly where their places say, not where the sums of being carried left them.)
+    for (const slot of slots) {
+      slot.ghost.position.copy(slot.home);
+      if (slot.object?.parent === level.group) pose(slot);
+    }
+  };
+  const keepPlace: House['keepPlace'] = () => {
+    if (!options.save || trying) return;
+    try {
+      localStorage.setItem(PLACE_KEY, JSON.stringify({ x: cx, z: cz, away }));
+    } catch {
+      // Storage can be full or switched off: it then stands where it is as long as the page.
+    }
+  };
 
   const siteFor: House['siteFor'] = (x, z, material) => {
+    if (away) return builds.siteFor(x, z, material);
     const inside = within(x, z);
     let best: Site | null = null;
     let bestWay = 1.7;
@@ -570,7 +740,7 @@ export function createHouse(level: Level, options: HouseOptions): House {
   const status: House['status'] = (x, z, carrying) => {
     const making = builds.status(x, z);
     if (making) return making;
-    if (!slots.length || !within(x, z, 3.5)) return null;
+    if (away || !slots.length || !within(x, z, 3.5)) return null;
     if (!tools.has('axe')) return 'An abandoned house · look for a tool at the old workbench';
     const open = STEPS.filter(available);
     const atBench = Math.hypot(x - cx - BENCH.x, z - cz - BENCH.z) < 1.9 ? open.find((d) => d.id === 'bench') : undefined;
@@ -609,6 +779,11 @@ export function createHouse(level: Level, options: HouseOptions): House {
   const update: House['update'] = (dt, focus, camera, carrying) => {
     time += dt;
     builds.update(dt, focus, carrying);
+    if (loose) {
+      // Folded up, or on its way: whole, and another's to move.
+      flicker();
+      return;
+    }
     _from.copy(focus).sub(group.position);
     _to.copy(camera).sub(group.position);
     wanted.north = crosses('z', -halfZ, halfX);
@@ -670,6 +845,9 @@ export function createHouse(level: Level, options: HouseOptions): House {
       leaf.position.z = slot.at.z - cz - halfZ + 0.07 * (1 - slot.driven);
     }
 
+    flicker();
+  };
+  const flicker = () => {
     if (flames.visible) {
       for (const flame of flames.children) {
         const { r, h, phase } = flame.userData as { r: number; h: number; phase: number };
@@ -681,7 +859,24 @@ export function createHouse(level: Level, options: HouseOptions): House {
     }
   };
 
-  const warmth: House['warmth'] = (x, z) => (flames.visible ? 1 - THREE.MathUtils.smoothstep(Math.hypot(x - cx - flames.position.x, z - cz - flames.position.z), 1, 3) : 0);
+  const warmth: House['warmth'] = (x, z) => (flames.visible && !away ? 1 - THREE.MathUtils.smoothstep(Math.hypot(x - cx - flames.position.x, z - cz - flames.position.z), 1, 3) : 0);
 
-  return { warmth, siteFor, loosePose, place, done, made, tools, foundTool, status, update, slots, builds };
+  return {
+    warmth, siteFor, loosePose, place, done, made, tools, foundTool, status, update, slots, builds,
+    model: group,
+    get loaded() {
+      return loaded;
+    },
+    get away() {
+      return away;
+    },
+    get busy() {
+      return busy();
+    },
+    keptAway: keptPlace?.away === true,
+    takeAway,
+    setDown,
+    settle: comeToRest,
+    keepPlace,
+  };
 }

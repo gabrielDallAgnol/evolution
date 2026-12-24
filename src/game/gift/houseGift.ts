@@ -1,0 +1,406 @@
+import * as THREE from 'three';
+import type { Feature, FeatureDef, World } from '../features';
+import { PLOT } from '../home/house';
+import { landHeight, shoreAt } from '../world/land';
+import { FOREST, HOUSE, HOUSE_AT } from '../world/level';
+import { inOutcrop } from '../world/outcropPlace';
+import { heldGift } from './gift';
+import { aimedNow, giftOffers } from './sizeGift';
+import type { Sizeable } from './sizeable';
+import type { Change, Size } from './sizing';
+
+/**
+ * The house in his pocket: the last step of the gift's journey (docs/size-gift.md, "The house in his pocket").
+ *
+ * - With REACH at the house's class, standing outside it and aiming at it, **Z** folds the whole house up: the pop, slower
+ *   and grander (`SECONDS`), down to a toy that rides by his shoulder. With it go its walls, door, bed, fire, workbench,
+ *   chopping block, the books on their shelf, the ladder, and what was made from a book on its ground (home/house.ts
+ *   `takeAway`). Where it stood is bare earth.
+ * - Carrying it, a faint outline of its ground lies ahead of him: pale where it would fit, red where it would not (a
+ *   slope, water, a tree, a boulder, an animal, the thicket). **X** there sets it down full size. Its door is to the
+ *   south, as it always was: the house is not turned.
+ * - Where it stands, or that it is folded up, is kept in the browser (house.ts `PLACE_KEY`).
+ * - Short of that REACH it is as every overreach: one class short it shrinks for a moment and snaps back, two short it
+ *   shudders, and he staggers. Under `FROM_REACH` it is not offered at all, so nobody new to the gift is troubled by it.
+ *
+ * The aim, the keys, the ring, the word, the sound, the stagger and the training are sizeGift.ts's: the house is one
+ * more thing offered to it. What is its own is here: it does not run on HOLD (folded, it stays folded), it is shrunk far
+ * further than `small`, and growing it is a matter of where.
+ *
+ * Scripts: `__GAME__.features.houseGift` (`state()`, `fits(x, z)`, `ahead()`, `find(far)`).
+ */
+
+const ID = 'house';
+/** The toy's size beside the house: its 4.7 m of wall are 23 cm. */
+const TOY = 0.05;
+/** Seconds of folding up, and of growing again. */
+export const HOUSE_SECONDS = 1.2;
+/** The REACH from which the house can be aimed at (two classes short: it shudders and refuses). */
+const FROM_REACH = 4;
+/** How near its walls he must stand to aim at it, and how far before him the near edge of its ground is laid. */
+const NEAR = 3;
+const AHEAD = 1;
+/** Released within this of where it was first built, it stands exactly there again. */
+const HOME_SNAP = 0.9;
+/** How far from level, in metres, the ground under it may be: it stands at the height of the woods' floor. */
+const LEVEL = 0.06;
+const SHOULDER = { side: 0.42, up: 1.34, back: 0.08 };
+const COLOUR = { fits: 0xf4f1e4, not: 0xd9523c };
+
+const PLOT_MID = { x: (PLOT.x0 + PLOT.x1) / 2, z: (PLOT.z0 + PLOT.z1) / 2 };
+const PLOT_HALF = { x: (PLOT.x1 - PLOT.x0) / 2, z: (PLOT.z1 - PLOT.z0) / 2 };
+
+/**
+ * Its scale through folding and through growing, `u` from 0 to 1. Not the gift's own pop (sizing.ts `popBetween`), which
+ * passes its size by 18% of the way in ratio: over a change of twenty times that is a house 1.7 times its size.
+ * Folding, it swells a twentieth first, as a breath drawn, and then goes down ever faster in ratio. Growing, it comes up
+ * to its size three quarters of the way through, passes it by 7%, and settles.
+ */
+const swell = (u: number, from: number, to: number, by: number) => 1 + by * Math.sin(Math.PI * Math.min(1, Math.max(0, (u - from) / (to - from))));
+export const foldScale = (u: number): number => TOY ** (u * u * (3 - 2 * u)) * swell(u, 0, 0.3, 0.05);
+export const growScale = (u: number): number => TOY ** ((1 - Math.min(1, u / 0.75)) ** 3) * swell(u, 0.55, 1, 0.07);
+
+export interface HouseGiftApi {
+  /** `standing`, `folding`, `folded`, `growing`, or `shudder` (asked past his reach); where it stands; the counts of the last fold and release; and the way he faces. */
+  state(): Record<string, unknown>;
+  /** Would the house fit with the middle of its floor here? And if not, why not. */
+  fits(x: number, z: number): { ok: boolean; why: string | null };
+  /** Where the middle of its floor would go if released now, and whether it fits. */
+  ahead(): { x: number; z: number; ok: boolean; why: string | null };
+  /** For a check: the nearest place it fits at least `far` metres from where it stands (or stood), searched on a grid. */
+  find(far: number): { x: number; z: number } | null;
+}
+
+/** A soft patch of bare earth, darker in the middle. */
+function earthTexture(): THREE.Texture {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const ctx = c.getContext('2d')!;
+  let luck = 7;
+  const rand = () => (luck = (luck * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 260; i++) {
+    const [x, y] = [14 + rand() * 100, 14 + rand() * 100];
+    const r = 6 + rand() * 12;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    const tone = rand() < 0.5 ? '92,78,58' : '74,62,46';
+    g.addColorStop(0, `rgba(${tone},0.5)`);
+    g.addColorStop(1, `rgba(${tone},0)`);
+    ctx.fillStyle = g;
+    ctx.fillRect(x - r, y - r, 2 * r, 2 * r);
+  }
+  const texture = new THREE.CanvasTexture(c);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
+function create(world: World) {
+  const held = heldGift();
+  const offers = giftOffers();
+  if (!held || !offers) throw new Error('the gift and sizeGift features must come before houseGift in featureList.ts');
+  const { gift } = held;
+  const { house, level, hero } = world;
+  const model = house.model;
+
+  type State = 'standing' | 'folding' | 'folded' | 'growing' | 'shudder';
+  let state: State = 'standing';
+  /** Seconds into folding or growing. */
+  let t = 0;
+  /** The scale the gift gives it (a shudder, a moment's shrinking): its own while it is asked past his reach. */
+  let k = 1;
+  /** Where it was taken from, and where it is being set down. */
+  const from = { x: HOUSE_AT.x, z: HOUSE_AT.z };
+  const target = { x: HOUSE_AT.x, z: HOUSE_AT.z };
+  let started = false;
+  let lastFold: unknown = null;
+  let lastRelease: unknown = null;
+  let foldSeconds = 0;
+
+  // ----- Where it fits -----
+  const fits: HouseGiftApi['fits'] = (x, z) => {
+    const [x0, x1, z0, z1] = [x + PLOT.x0, x + PLOT.x1, z + PLOT.z0, z + PLOT.z1];
+    const inside = (px: number, pz: number, margin: number) => px > x0 - margin && px < x1 + margin && pz > z0 - margin && pz < z1 + margin;
+    if (inside(hero.x, hero.z, 0.3)) return { ok: false, why: 'he stands there' };
+    for (let px = x0; px <= x1 + 1e-6; px += (x1 - x0) / 14) {
+      for (let pz = z0; pz <= z1 + 1e-6; pz += (z1 - z0) / 12) {
+        if (Math.hypot(px - FOREST.x, pz - FOREST.z) > 47) return { ok: false, why: 'the thicket' };
+        if (Math.abs(landHeight(px, pz)) > LEVEL) return { ok: false, why: 'not level' };
+        if (shoreAt(px, pz) < 0.4) return { ok: false, why: 'water' };
+        if (inOutcrop(px, pz, 0.4)) return { ok: false, why: 'the rock' };
+      }
+    }
+    for (const b of level.blockers) {
+      if (b.y1 <= 0.05 || b.y0 > 3) continue;
+      if (b.round !== undefined) {
+        const [mx, mz] = [(b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2];
+        // (The nearest point of its ground to the round thing's middle.)
+        if (Math.hypot(mx - Math.min(x1, Math.max(x0, mx)), mz - Math.min(z1, Math.max(z0, mz))) < b.round) return { ok: false, why: 'something stands there' };
+      } else if (b.x1 > x0 && b.x0 < x1 && b.z1 > z0 && b.z0 < z1) return { ok: false, why: 'something stands there' };
+    }
+    for (const tree of level.trees) if (inside(tree.x, tree.z, tree.radius)) return { ok: false, why: 'a tree' };
+    for (const bush of world.forest.fruitBushes) if (inside(bush.x, bush.z, 0.5)) return { ok: false, why: 'a fruit bush' };
+    for (const herd of world.herds) for (const one of herd.list) if (one.object.visible && inside(one.body.x, one.body.z, one.body.radius + 0.2)) return { ok: false, why: 'an animal' };
+    return { ok: true, why: null };
+  };
+  /** The middle of its floor, were it released now: its ground's near edge a metre before him. */
+  const ahead = (): { x: number; z: number } => {
+    const f = world.facing();
+    const far = Math.abs(f.x) * PLOT_HALF.x + Math.abs(f.y) * PLOT_HALF.z + AHEAD + hero.radius;
+    const [x, z] = [hero.x + f.x * far - PLOT_MID.x, hero.z + f.y * far - PLOT_MID.z];
+    // (Near enough to where it was first built, it goes back onto its own old ground exactly.)
+    return Math.hypot(x - HOUSE.x, z - HOUSE.z) < HOME_SNAP ? { x: HOUSE.x, z: HOUSE.z } : { x, z };
+  };
+  const find: HouseGiftApi['find'] = (far) => {
+    let best: { x: number; z: number } | null = null;
+    let bestWay = Infinity;
+    for (let x = FOREST.x - 46; x <= FOREST.x + 46; x += 0.5) {
+      for (let z = FOREST.z - 46; z <= FOREST.z + 46; z += 0.5) {
+        const way = Math.hypot(x - from.x, z - from.z);
+        if (way < far || way >= bestWay || !fits(x, z).ok) continue;
+        [best, bestWay] = [{ x, z }, way];
+      }
+    }
+    return best;
+  };
+
+  // ----- The marks: the outline of its ground ahead, and the bare earth it leaves -----
+  const frame = (() => {
+    const quads: Array<[number, number, number, number]> = [];
+    const w = 0.07;
+    quads.push([PLOT.x0, PLOT.x1, PLOT.z0, PLOT.z0 + w], [PLOT.x0, PLOT.x1, PLOT.z1 - w, PLOT.z1], [PLOT.x0, PLOT.x0 + w, PLOT.z0, PLOT.z1], [PLOT.x1 - w, PLOT.x1, PLOT.z0, PLOT.z1]);
+    // The walls within, thinner, and the doorway: a sill out from it, so that he sees which way the door will be.
+    const [hx, hz, t2] = [HOUSE.halfX, HOUSE.halfZ, 0.035];
+    quads.push([-hx, hx, -hz, -hz + t2], [-hx, -hx + t2, -hz, hz], [hx - t2, hx, -hz, hz], [-hx, -HOUSE.door, hz - t2, hz], [HOUSE.door, hx, hz - t2, hz]);
+    quads.push([-HOUSE.door, HOUSE.door, hz + 0.1, hz + 0.75]);
+    const position: number[] = [];
+    for (const [x0, x1, z0, z1] of quads) position.push(x0, 0, z0, x0, 0, z1, x1, 0, z1, x0, 0, z0, x1, 0, z1, x1, 0, z0);
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+    const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color: COLOUR.fits, transparent: true, opacity: 0, depthWrite: false, fog: true }));
+    mesh.name = 'House_Outline';
+    mesh.renderOrder = 2;
+    mesh.visible = false;
+    mesh.frustumCulled = false;
+    return mesh;
+  })();
+  world.scene.add(frame);
+  let frameShown = 0;
+
+  const earth = new THREE.MeshLambertMaterial({ map: earthTexture(), transparent: true, depthWrite: false });
+  const patch = (name: string) => {
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2 * PLOT_HALF.x + 0.9, 2 * PLOT_HALF.z + 0.9).rotateX(-Math.PI / 2), earth);
+    mesh.name = name;
+    mesh.renderOrder = 1;
+    mesh.receiveShadow = true;
+    mesh.visible = false;
+    world.scene.add(mesh);
+    return mesh;
+  };
+  /** The earth where it was first built, shown whenever it does not stand there; and the earth under it elsewhere (or where it was last taken from). */
+  const yardPatch = patch('House_YardPatch');
+  const underPatch = patch('House_UnderPatch');
+  yardPatch.position.set(HOUSE.x + PLOT_MID.x, 0.03, HOUSE.z + PLOT_MID.z);
+  const patches = () => {
+    const atHome = Math.abs(HOUSE_AT.x - HOUSE.x) + Math.abs(HOUSE_AT.z - HOUSE.z) < 0.01;
+    yardPatch.visible = !atHome || HOUSE_AT.away;
+    underPatch.visible = !atHome;
+    underPatch.position.set(HOUSE_AT.x + PLOT_MID.x, 0.03, HOUSE_AT.z + PLOT_MID.z);
+  };
+
+  // ----- What it is to the gift -----
+  const thing: Sizeable = {
+    id: ID,
+    object: model,
+    klass: 'house',
+    living: false,
+    strength: 0,
+    get scale() {
+      return k;
+    },
+    get mass() {
+      return 4000 * k ** 3;
+    },
+    // (For the aim: to its walls where it stands; folded up, the half of its ground that lies toward him.)
+    get radius() {
+      return state === 'folded' ? PLOT_HALF.z : 2.3;
+    },
+    get height() {
+      return state === 'folded' ? 1.7 : 3.1;
+    },
+    pace: 1,
+    tough: 1,
+    setScale(to: number) {
+      if (to > 0 && Number.isFinite(to)) k = to;
+    },
+  };
+  const reach = () => Math.floor(gift.training.reach + 1e-9);
+  const outside = (margin: number) => Math.abs(hero.x - HOUSE_AT.x) > HOUSE.halfX + margin || Math.abs(hero.z - HOUSE_AT.z) > HOUSE.halfZ + margin;
+  const here = () => {
+    if (!house.loaded) return false;
+    if (state === 'folded') return true;
+    // Standing: aimed at from outside and close by, and only by one who is near to it in training. (Indoors he aims at what is in the room.)
+    return state === 'standing' && reach() >= FROM_REACH && !house.busy && hero.y < 0.05 && outside(0.2) && !outside(NEAR);
+  };
+  const at = () => {
+    if (state !== 'folded') return HOUSE_AT;
+    const a = ahead();
+    return { x: a.x + PLOT_MID.x, z: a.z + PLOT_MID.z };
+  };
+  /** Asked just before the gift is: smaller only where it stands, bigger only folded up and where it fits. */
+  const before = (to: Size): boolean => {
+    if (state === 'standing') return to === 'small' && here();
+    if (state !== 'folded' || to !== 'big') return false;
+    const a = ahead();
+    if (!fits(a.x, a.z).ok) return false;
+    Object.assign(target, a);
+    return true;
+  };
+  offers.offer(thing, 3, at, here, { before });
+
+  // ----- By his shoulder -----
+  const shoulder = new THREE.Vector3();
+  const rides = new THREE.Vector3();
+  const shoulderNow = (out: THREE.Vector3) => {
+    const f = world.facing();
+    return out.set(hero.x + f.y * SHOULDER.side - f.x * SHOULDER.back, hero.y + SHOULDER.up, hero.z - f.x * SHOULDER.side - f.y * SHOULDER.back);
+  };
+  const smooth = (u: number, a: number, b: number) => THREE.MathUtils.smoothstep(u, a, b);
+  let clock = 0;
+
+  const fold = () => {
+    const moved = house.takeAway();
+    if (!moved) return false;
+    Object.assign(from, { x: HOUSE_AT.x, z: HOUSE_AT.z });
+    lastFold = moved;
+    return true;
+  };
+  /** A change of the gift's that is not a true fold or release (asked past his reach): seen once. */
+  let seen: Change | null = null;
+
+  const feature: Feature = {
+    hideInMirror: [frame],
+    update: ({ dt, hitstop }) => {
+      if (!house.loaded) return;
+      if (!started) {
+        started = true;
+        // Folded up when this browser was last left: it is with him still.
+        if (house.keptAway && fold()) {
+          state = 'folded';
+          model.scale.setScalar(TOY);
+          model.position.copy(shoulderNow(rides));
+        }
+      }
+      clock += dt;
+      const step = hitstop ? 0 : dt;
+
+      // What the gift was asked, this frame (sizeGift.ts, the feature before this one).
+      const c = gift.changeOf(ID);
+      if (c && c !== seen && c.phase === 'out') {
+        const whole = !c.overreach && c.holds > 0;
+        if (state === 'standing') {
+          if (whole && c.size === 'small' && fold()) {
+            // Within his reach: it is folded up, and stays so. (It does not run on HOLD: the change is the house's own from here.)
+            gift.keep(ID);
+            house.keepPlace();
+            state = 'folding';
+            t = 0;
+          } else if (fold()) {
+            // Past his reach: it shrinks a moment or shudders, by the gift's own scale, and is set down where it was.
+            state = 'shudder';
+          }
+        } else if (state === 'folded') {
+          gift.keep(ID);
+          if (whole && c.size === 'big') {
+            lastRelease = house.setDown(target.x, target.z);
+            house.keepPlace();
+            state = 'growing';
+            t = 0;
+          }
+        }
+        seen = gift.changeOf(ID);
+        k = 1;
+      }
+
+      if (state === 'shudder') {
+        model.scale.setScalar(k);
+        if (!gift.changeOf(ID)) {
+          house.setDown(from.x, from.z);
+          house.settle();
+          seen = null;
+          state = 'standing';
+        }
+      } else if (state === 'folding') {
+        t += step;
+        const u = Math.min(1, t / HOUSE_SECONDS);
+        shoulderNow(shoulder);
+        model.scale.setScalar(foldScale(u));
+        model.position.set(from.x, 0, from.z).lerp(shoulder, smooth(u, 0.3, 1));
+        if (u >= 1) {
+          state = 'folded';
+          foldSeconds = t;
+          rides.copy(shoulder);
+        }
+      } else if (state === 'folded') {
+        // It rides by his shoulder, a little behind his movement, turning slowly.
+        shoulderNow(shoulder);
+        rides.lerp(shoulder, 1 - Math.exp(-12 * dt));
+        model.position.copy(rides);
+        model.position.y += 0.02 * Math.sin(clock * 2.1);
+        model.rotation.y = ((model.rotation.y + 0.5 * step + Math.PI) % (2 * Math.PI)) - Math.PI;
+        model.scale.setScalar(TOY);
+      } else if (state === 'growing') {
+        t += step;
+        const u = Math.min(1, t / HOUSE_SECONDS);
+        model.scale.setScalar(growScale(u));
+        model.position.copy(rides).lerp(shoulder.set(target.x, 0, target.z), smooth(u, 0, 0.4));
+        model.rotation.y *= 1 - smooth(u, 0, 0.4);
+        if (u >= 1) {
+          house.settle();
+          world.audio.liftOrDrop(false);
+          state = 'standing';
+        }
+      }
+      patches();
+
+      // The outline of its ground ahead of him, while he carries it and it is what he aims at.
+      const shown = state === 'folded' && aimedNow() === ID;
+      frameShown = Math.min(1, Math.max(0, frameShown + (shown ? dt : -dt) / 0.2));
+      if (shown) {
+        const a = ahead();
+        frame.position.set(a.x, 0.05, a.z);
+        (frame.material as THREE.MeshBasicMaterial).color.setHex(fits(a.x, a.z).ok ? COLOUR.fits : COLOUR.not);
+      }
+      (frame.material as THREE.MeshBasicMaterial).opacity = frameShown * 0.5;
+      frame.visible = frameShown > 0;
+    },
+  };
+  const api: HouseGiftApi = {
+    state: () => ({
+      state,
+      at: { x: HOUSE_AT.x, z: HOUSE_AT.z, away: HOUSE_AT.away },
+      from: { ...from },
+      scale: model.scale.x,
+      model: { x: model.position.x, y: model.position.y, z: model.position.z },
+      foldSeconds,
+      lastFold,
+      lastRelease,
+      outline: frame.visible ? { x: frame.position.x, z: frame.position.z, colour: (frame.material as THREE.MeshBasicMaterial).color.getHex() } : null,
+      patches: { yard: yardPatch.visible, under: underPatch.visible },
+      offered: here(),
+      facing: { x: world.facing().x, z: world.facing().y },
+    }),
+    fits,
+    ahead: () => {
+      const a = ahead();
+      return { ...a, ...fits(a.x, a.z) };
+    },
+    find,
+  };
+  feature.api = api;
+  return feature;
+}
+
+export const houseGiftFeature: FeatureDef = {
+  name: 'houseGift',
+  when: (world) => !world.alone,
+  create,
+};

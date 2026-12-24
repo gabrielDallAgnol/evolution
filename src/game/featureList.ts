@@ -11,6 +11,7 @@ import { giftFeature } from './gift/gift';
 import { sizeGiftFeature } from './gift/sizeGift';
 import { smallBuildFeature } from './gift/smallBuild';
 import { landGiftFeature } from './gift/landGift';
+import { houseGiftFeature } from './gift/houseGift';
 
 /**
  * Every feature in the game, in the order they are made and updated each frame (features.ts).
@@ -30,5 +31,6 @@ export const FEATURES: readonly FeatureDef[] = [
   sizeGiftFeature,
   smallBuildFeature,
   landGiftFeature,
+  houseGiftFeature,
   pictureFeature,
 ];

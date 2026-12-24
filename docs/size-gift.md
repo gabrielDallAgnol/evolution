@@ -16,8 +16,10 @@ of that first night: words and sounds of the gift's own, a stagger that is not a
 themselves, training that cannot be pressed out of one pebble, parts kept while they fly, a toy grown from the
 bench, his pace with a light or heavy thing, and a creature's own `resize`. It is under
 [The loose ends](#the-loose-ends). Round 2, step 2 (the same day) offered parts of the land to the gift: boulders,
-standing trees and fruit bushes. It is under [Parts of the land](#parts-of-the-land). Where an older part of this
-page says otherwise, the newer section is right.
+standing trees and fruit bushes. It is under [Parts of the land](#parts-of-the-land). Round 2, step 3 (the same
+day) is the end of the journey: the whole house folded up, carried and set down elsewhere. It is under
+[The house in his pocket](#the-house-in-his-pocket). Where an older part of this page says otherwise, the newer
+section is right.
 
 ## What was agreed
 
@@ -55,6 +57,8 @@ page says otherwise, the newer section is right.
 | `scripts/runs/size-ends.js` | The check of the loose ends: words and sounds, the controls, training, parts in flight, the bench, his pace, `resize`. |
 | `src/game/gift/landGift.ts` | The feature `landGift` (left out when `world.alone`): boulders, standing trees and fruit bushes offered as the class `land`. Scripts: `__GAME__.features.landGift`. |
 | `scripts/runs/size-land.js` | The check of the land at the three sizes. |
+| `src/game/gift/houseGift.ts` | The feature `houseGift` (left out when `world.alone`): the house offered as the class `house`, folded up, carried at his shoulder and set down. Scripts: `__GAME__.features.houseGift`. |
+| `scripts/runs/size-house.js` | The check of the house folded, carried 25 m and set down. |
 
 Step 1 touched neither `game.ts` nor `features.ts`. Step 2 added two fields to `World` (`facing`, `herds`) and
 the two lines in `game.ts` that fill them. Step 3 left `World` alone and changed three lines of `game.ts`
@@ -1111,6 +1115,227 @@ draws 673, home 529 as before. The whole check was not run again after that, onl
 - **`npm run check:frame` was not run whole after the pebbles were hidden far off.** Two places were counted.
   Light quality at home has 15 draws to spare.
 - **The journey to REACH 4** is 780 honest uses by the rules. Nothing here was tried at that length.
+
+## The house in his pocket
+
+Built 24 December 2026 (round 2, step 3). The owner's words: "he has the ability to [take] his home with him
+always but in a magical way where he just 'release' the house and it would have [its] full size", and "Start with
+one thing and later on you can do the full house." Every number is a first guess. Nobody has played it: an agent
+cannot feel a key or see a house shrink.
+
+### What the player does
+
+- With REACH 6 he stands outside the house, within 3 m of its walls, facing it. A pale ring lies round it.
+- **Z** folds it up. It swells a twentieth, as a breath drawn, then goes down to a toy of 23 cm in 1.2 seconds and
+  rises to his right shoulder. The word and the sound are the gift's own for smaller. The toy rides there, turning
+  slowly. His hands stay free: he can carry a log, strike and roll with it.
+- Where it stood is bare earth. Nothing stops him there. The old fence stays: it is the yard's.
+- While he carries it and aims at nothing nearer, an outline of its ground lies on the ground ahead: the plot, the
+  walls inside it, and a sill before the door, so that he sees which way the door will be. It is pale where the
+  house fits and red where it does not.
+- **X** where it is pale sets it down. It grows to its size in 0.9 s, passes it by 7%, and settles. Where it is
+  red, X is refused with the gift's word and sound, and nothing happens to him.
+- Released within 0.9 m of where it was first built, it stands exactly there again.
+
+### Short of the REACH
+
+| REACH | Aiming at the house | Z |
+|---|---|---|
+| under 4 | It is not offered. No ring. | Nothing. |
+| 4 | Red ring. | `refused`: it shudders down to 0.81 and is back in 0.65 s. He staggers 0.9 s. No health lost. |
+| 5 | Amber ring. | `overreach`: it shrinks to 0.34, holds a moment, and stands again after 1.55 s. He staggers 0.5 s. |
+| 6 | Pale ring. | It folds. |
+
+Under 4 it is left out on purpose (`FROM_REACH`). He lives beside the house. A red ring round it every time he
+came home, for the 1,400 uses before REACH 4, would be noise. The land is left out the same way until REACH 3.
+
+He must be outside its walls. Indoors he aims at what is in the room, as before. X on the standing house is refused:
+there is no big house.
+
+### What goes with it, and what stays
+
+Goes (`PLOT` in `house.ts`: 5.6 m by 4.5 m, from the workbench in the west to the wall in the east, and 1 m before
+the door):
+
+- The walls, roof, door (hung, or leaning by the wall), bed, fire and its light.
+- The workbench and the chopping block, and the axe if it is still in the block.
+- The three books on their shelf. The ladder, on the bench or against the roof.
+- Every log and branch put into a step, and the faint shapes of the steps to come.
+- Things made from a book whose middle is on the plot, finished or half made (`builds.lift`).
+
+Stays:
+
+- The old fence (`yard.glb`). It was a child of the house's object. It is now the level's, at `HOUSE`.
+- Loose things lying in the room (a log on the floor). A door or ladder he dropped outside the plot.
+- **Things built small and grown (`smallBuild.ts`).** A stool grown in the room stays on the bare earth. Not done.
+
+### How it is done
+
+`level.ts` has a second place beside `HOUSE`: **`HOUSE_AT`** (`x`, `z`, `away`). `HOUSE` is where the house was
+first built, and the yard, the clearing and the animals' homes still go by it. `HOUSE_AT` is where the house
+stands now. What goes with the house reads `HOUSE_AT`.
+
+`house.ts` gained five things on `House`:
+
+| | |
+|---|---|
+| `model` | The whole house as one object. |
+| `takeAway()` | Takes its blockers and usables out of the level, lifts what is made on its plot, and moves every loose part of it (logs put in, ghosts, the leaning door, the ladder, the axe) into `model` where they are (`attach`). From then `model` is the caller's to scale and move. Returns the counts. |
+| `setDown(x, z)` | Puts blockers and usables back, moved by the difference. Moves the places of every step, `LADDER`, and `HOUSE_AT`. |
+| `settle()` | Called with `model` at its true size at the place: hands the loose parts back to the level and sets each exactly on its place. |
+| `keepPlace()` | Keeps `{ x, z, away }` under `spire.house.place.v1`. |
+
+Also `loaded`, `away`, `busy` (a part is in his hands or on its way home, or he is choosing a place to build) and
+`keptAway`. Between `takeAway` and `settle`, `house.update` does nothing to the house but flicker its fire.
+
+`houseGift.ts` offers the house to `sizeGift.ts` as one more thing (`giftOffers().offer`). So the aim, the ring, the
+keys, the word, the sound, the stagger, the training and the first-time experience are the gift's own code. What is
+the house's own:
+
+- **It does not run on HOLD.** When the gift answers `done`, the feature calls `gift.keep('house')` at once. The
+  change is forgotten and the fold is the house's own from there. Folded, it stays folded. It does not count
+  against COUNT either. **This is a choice the owner has not made.** The other way: it snaps back to where it stood
+  when the hold runs out, until HOLD is at its top.
+- **It is shrunk twenty times, not 2.5.** The gift's pop passes its size by 18% of the way in ratio. Over twenty
+  times that is a house 1.7 times its size (measured on the first run: 1.703). So it has its own curves,
+  `foldScale` and `growScale`: 7% past, measured 1.07.
+- **Growing is a matter of where.** `before('big')` asks `fits` and refuses without asking the gift.
+- Asked past his reach, the house is truly taken out of the level for the moment it shudders (13 blockers gone for
+  0.65 s or 1.55 s) and set down where it was. One path for everything. He staggers away meanwhile, and walks after.
+
+### Where it fits
+
+`fits(x, z)`, for the middle of its floor. All must hold over the plot:
+
+- He does not stand on it (30 cm to spare).
+- Inside the woods: 47 m from their middle at most.
+- Level: the land within 6 cm of the height of the woods' floor at 195 points. The house has no slope in it.
+- 40 cm from water. Not in the outcrop's rock.
+- No blocker of the level touches the plot (trees, stumps, boulders, the fence, made things, the test things).
+- No tree, no fruit bush, no animal on it.
+
+Its near edge is laid 1 m ahead of him. **The house is not turned.** Its door is to the south wherever it stands.
+"Facing him" is true only when he faces north. The walls are boxes along x and z, and so are the camera's cut-away
+and every step's place. Turning by quarter turns would touch all of them.
+
+### Every place that assumed the house is at `HOUSE`
+
+| Where | What | Follows? |
+|---|---|---|
+| `house.ts` `cx`, `cz` | walls, door, bed, fire, bench, steps, ghosts, cut-away, warmth, status | Yes. They are variables now. |
+| `house.ts` `LADDER` | the climb in `game.ts` reads it each frame | Yes. `setDown` moves it. |
+| `house.ts` yard | the old fence and its blockers | Stays, on purpose. |
+| `builds.ts` `fits` | nothing built in the doorway | Yes (`HOUSE_AT`; no doorway while away). |
+| `builds.ts` `stock` | wood within 45 m of the house is his | Yes. Folded: of where it last stood. |
+| `builds.ts` shelf | the books' usables | Yes: moved with the house's usables. |
+| `builds.ts` sites | things made on the plot | Yes (`lift`, `setDown`). |
+| `smallBuild.ts` bench | a toy is built on the workbench | Yes (`HOUSE_AT`; no bench while away). |
+| `smallBuild.ts` things | toys and grown things in the room | **No.** They stay. |
+| `game.ts` `surfaceAt` | footsteps sound of earth indoors | **No**, and left so: `game.ts` was not touched. At its first place the bare earth still sounds of earth, which is right. In a new place his steps indoors sound of grass, which the floor there is. |
+| `game.ts` creatures | `createSlimes(level, HOUSE, ...)`: where herds live | Stays, on purpose: they live round the yard. |
+| `forest.ts` `trodden`, dabs, yard bushes and saplings | bare painted ground and no undergrowth under the house | **No.** In a new place grass and ferns stand in the room and through the walls. |
+| `groundCover.ts` `indoors` | no small cover indoors | **No.** The same. |
+| `outcropPlace.ts` `HOUSE_DOOR` | which way he looks coming out of the cave | Stays. |
+| `level.ts` `placeName`, `spawn` | "Home" is the yard; he starts in the yard | Stays. |
+| rain | anything that casts a shadow keeps it off | Should follow by itself. Not looked at. |
+
+Two patches of earth are drawn by the feature: one on the yard whenever the house does not stand there, one under
+the house wherever else it stands (and where it was last taken from). They are 3 cm over the land and hide only
+what is lower.
+
+### Kept in the browser
+
+`spire.house.place.v1`: `{ x, z, away }`. Written when a fold begins and when a release begins. Read by
+`createHouse` before anything is built, so the house is made where it stands. `away: true`: it is made where it
+was taken from and folded at once on the first frame, with no pop. A place that is no number, or over 50 m from the
+woods' middle, is read as never moved. `forgetHouse` (`?fresh`) removes the key. Things made on the plot are kept
+by `builds.ts` as before, where they stand, also while lifted.
+
+`?houseat=x,z` starts with the house at a place, and `?houseat=x,z,away` folded up from there, with nothing kept.
+That is how a reload is tried: `play` cannot reload a page.
+
+In a lab or check that is `alone` (`?lab`), there is no gift: a house kept folded stands where it was taken from.
+
+### Raising training for a check
+
+`__GAME__.features.gift.gift.train({ reach: 6 })` (it was there since step 1; it also keeps it). Put back what was
+kept when done, as every run here does.
+
+### The check
+
+```bash
+npm run play -- "?fair&blind" run=scripts/runs/size-house.js size=160x100
+```
+
+About a minute. The animals are held still (`&animals` lets them move). `&pics` with `size=640x400` takes `scratch/shots/house_gone.jpg`, `house_toy.jpg` and
+`house_moved.jpg`. He is walked by the W key and Z, X and G go through the window. What it printed:
+
+| Step | Result |
+|---|---|
+| The level at the start, with a stool made in the room | 66 surfaces, 978 blockers, 5 usables |
+| As it stands | stopped at the back wall 1.98 m from the middle; in by the door; stopped at the front wall; a log has its place in the wall; 3 books; ladder 1.55, 2.59 from the middle |
+| REACH 0 and 3 | not offered, no ring, Z does nothing |
+| REACH 4 | red ring 3.06 m; `refused`; smallest 0.806; standing again after 0.65 s; staggers 0.9 s; 0 health; walks after |
+| REACH 5 | amber ring; `overreach`; smallest 0.34; standing after 1.55 s; staggers 0.5 s; 0 health; walks after |
+| X on the standing house | refused; scale 1 |
+| **The fold**, REACH 6 | pale ring; `done`; **1.2 s**; smallest on the way 0.05; toy 23.3 cm across, 0.43 m from him, 1.34 m up; word and sound `shrink`/`sizeShrink` |
+| What left the level | **0 surfaces** (the house has none: its floor is the land), **13 blockers** (12 of the house, 1 the stool), **5 usables** (the door, the axe, three books), 1 thing made, 42 objects gathered. Level then: 66, 965, 0. No seat left. No place for a log there. |
+| Where it stood | he walked 5.68 m through where both walls were, to 1.06 m past the back wall. The fence still stops him. Kept: `{"x":-150,"z":-6,"away":true}` |
+| Carried | 24.73 m walked to a place 25.32 m off, on the old track. The toy never more than 0.45 m from him, 1.32 to 1.36 m up. Nothing in his arms. |
+| The outline | facing south: red (`something stands there`). Facing north: pale. |
+| **The release** | `done`; **1.2 s**; biggest on the way 1.07; scale 1 exactly; at -125.02, -1.82 as aimed, 25.33 m from where it stood; word and sound `grow`/`sizeGrow`; the door faces him |
+| What rejoined | 0 surfaces, 13 blockers, 5 usables, 1 thing made, 42 objects. The level's counts as before the fold. |
+| Where it is now | the same six answers as where it first stood, to the centimetre |
+| Inside | in by the door; the stool 0.9, -0.1 from the middle as before; hips 0.80 m standing, **0.53 m seated**, 0.16 m from the seat's middle, 0.83 m up again |
+| Where it first stood | no place for a log; still walked through |
+| Kept | `{"x":-125.018...,"z":-1.816...,"away":false}`; read back the same; four kinds of rubbish read as never moved; the stool kept 0.9, -0.1 from the new middle |
+| Folded again and released at its first place | snapped to -150, -6 exactly (0 m off); counts as before; both patches gone; the six answers the same |
+| `&houseat=-125,-2` (a start, as a reload) | stands there; the six answers the same; walked through its first place |
+| `&houseat=-150,-6,away` (a start while carried) | `folded` on the first frame, 0.43 m from him; 12 blockers and 5 usables out; X at the track: `done`, standing, all back |
+| `notANumber` | none |
+
+After it, with the house not moved: `npm run build` passed. `whole-body.js`: `whole` for all twelve acts.
+`check:uses` (`?trials&blind`): log 20 of 20, slime 23 of 23. `size-build.js`: `notANumber: none`, and the second
+toy still built on the bench. `size-gift.js`, `size-ends.js`, `size-land.js`: `none`.
+`check=verify:ladder` (the climb reads `LADDER`) says the same one thing before and after this change: right forearm
+and hand 3.2 cm in the ladder at 2.00 s.
+
+Seen in three stills only: the bare earth inside the fence, the toy as a dark speck by his head, and the house on
+the track with ferns against its walls and a boar walking past.
+
+### What was learned
+
+- **Nearly all of the house was already in one object.** Only what is put in by hand lies loose in the level.
+  `attach` moves those in and out with no sums. That is why this took one night.
+- **A boar can take the aim from the house.** Twice in eight runs a Z that should have folded the house did not.
+  The second time the run printed why: `boar 8` stood nearer, was aimed at, and was made small. The aim takes the
+  nearest thing ahead, and a boar lives 8 m from where the run sets the house down. Once more it charged him and
+  he would not turn from it. The run now holds the animals still, as `use-check.js` does with `&still`
+  (`&animals` lets them go). In play the ring says which thing a key will change; a player will still be surprised
+  now and then, and a house set down beside a boar's home is a house with a boar at the door.
+- **A short step does not always turn him.** The run turns him by 0.12 s of W. Once in four runs that left him
+  facing west, the outline lay on trees, and X was refused. The run now steps until he faces the way (the feature
+  says which way he faces, in `state()`).
+- **The toy is small and dark.** At 23 cm by his shoulder it is a speck in the game's camera. The fire's light
+  rides with it, undimmed.
+
+### What does not work yet
+
+- **The house is not turned.** The door is always to the south.
+- **Grass and ferns in the room** in a new place, and bare painted ground left in the yard. The woods' cover is
+  planted once.
+- **Things built small and grown do not go with it.** Nor loose things in the room.
+- **HOLD and COUNT are not asked.** See above: the owner's to decide.
+- **Footsteps indoors** sound of grass in a new place.
+- **Nobody has seen it move.** No film: `npm run film` has no scene for it.
+- **An animal can walk onto the plot during the 1.2 s** and be walled in. He cannot: the walls are in from the
+  first frame, and he stands a metre off.
+- **The camera** was not measured against the house in a new place (`camera-walls.js` is the cave's). The cut-away
+  goes by `cx`, `cz` and should follow.
+- **A blow, a roll or a fall while it rides** was not tried. The toy follows his body's place, not his shoulder
+  bone: thrown down, it will float where his shoulder was.
+- `check:frame` and `?verify` whole were not run. The outline and the patches are three draws at most, none with
+  the house at home and standing.
 
 ## What is not done
 
