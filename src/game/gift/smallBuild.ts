@@ -91,6 +91,8 @@ interface Made {
   hop: { from: THREE.Vector3; to: THREE.Vector3; time: number } | null;
   /** Seconds until where it was set down is kept (it is let down the last of the way over some frames). */
   keepIn: number;
+  /** Folded up with the room (roomGift.ts): out of the level, and its object the room's to move, until it is set down. */
+  away: boolean;
 }
 
 interface Flying {
@@ -118,7 +120,7 @@ export interface SmallBuildApi {
   start(): boolean;
   /** What is ready, what is being built and how far, and every thing made this way. */
   state(): { ready: PlanId | null; mark: boolean; building: { plan: PlanId; placed: number; of: number; time: number; takes: number } | null; things: SmallBuildApi['things']; on: string | null };
-  readonly things: Array<{ id: string; plan: PlanId; set: boolean; size: string; scale: number; drawn: number; x: number; z: number; foot: number; yaw: number; pieces: number; mass: number; height: number; taken: boolean; raised: boolean; boxed: boolean; seat: boolean }>;
+  readonly things: Array<{ id: string; plan: PlanId; set: boolean; size: string; scale: number; drawn: number; x: number; z: number; foot: number; yaw: number; pieces: number; mass: number; height: number; taken: boolean; raised: boolean; boxed: boolean; seat: boolean; away: boolean }>;
   /** The object of a thing made, for a script that measures it. */
   object(id: string): THREE.Object3D | null;
   /** Take away every thing made this way, and what is kept of them in the browser. */
@@ -126,6 +128,24 @@ export interface SmallBuildApi {
   /** Take them away and make them again from what the browser kept, as a reload does. Returns how many came back. */
   reread(): number;
 }
+
+/**
+ * The grown things made this way, for the part that folds several of them up as one room (roomGift.ts): which stand
+ * where, one lifted out of the level (its object is then the caller's to move and scale), whether there is room for
+ * one at a place, and one set down there. A thing lifted is still kept in the browser where it stood: a page left
+ * with a room folded up finds its furniture where it was taken from.
+ */
+export interface MadeRooms {
+  grown(): Array<{ id: string; plan: PlanId; x: number; z: number; radius: number; height: number }>;
+  lift(id: string): THREE.Object3D | null;
+  /** The object of one that stands (to shudder it where it is). */
+  object(id: string): THREE.Object3D | null;
+  roomAt(id: string, x: number, z: number): boolean;
+  setDown(id: string, x: number, z: number): boolean;
+}
+let rooms: MadeRooms | null = null;
+/** Those of the game now running; null where nothing is built small. */
+export const madeRooms = (): MadeRooms | null => rooms;
 
 function create(world: World) {
   const held = heldGift();
@@ -192,7 +212,7 @@ function create(world: World) {
     level.group.add(root);
     const id = `${plan.id} made ${++count}`;
     const radius = Math.max(plan.half.x, plan.half.z) * 0.8;
-    const m: Made = { id, plan, root, inner, set, k: 1, s: 1, usable: null, x, z, yaw, foot, thing: null as unknown as Sizeable, solid: null as unknown as Solid, box: null, guest: null, wasTaken: false, hop: null, keepIn: 0 };
+    const m: Made = { id, plan, root, inner, set, k: 1, s: 1, usable: null, x, z, yaw, foot, thing: null as unknown as Sizeable, solid: null as unknown as Solid, box: null, guest: null, wasTaken: false, hop: null, keepIn: 0, away: false };
     m.thing = {
       id,
       object: root,
@@ -456,7 +476,7 @@ function create(world: World) {
       spots.sort((a, b) => Math.hypot(a.x - hero.x, a.z - hero.z) - Math.hypot(b.x - hero.x, b.z - hero.z));
       if (spots[0]) return { ...spots[0], foot: landHeight(bench.x, bench.z) + BENCH.top, yaw: Math.PI / 2, on: 'bench' };
     }
-    const table = made.find((m) => m.set && m.k === 1 && TABLES.includes(m.plan.id) && Math.hypot(hero.x - m.x, hero.z - m.z) < 1.8 && freeAtTop(m));
+    const table = made.find((m) => m.set && !m.away && m.k === 1 && TABLES.includes(m.plan.id) && Math.hypot(hero.x - m.x, hero.z - m.z) < 1.8 && freeAtTop(m));
     if (table) return { x: table.x, z: table.z, foot: table.foot + table.plan.height, yaw: table.yaw, on: 'table' };
     const [x, z] = [hero.x + face.x * 0.8, hero.z + face.y * 0.8];
     return { x, z, foot: hero.y > 0.05 ? hero.y : landHeight(x, z), yaw, on: 'ground' };
@@ -529,6 +549,48 @@ function create(world: World) {
     save();
   };
 
+  // ----- For the room (roomGift.ts): grown things lifted out of the level and set down elsewhere -----
+  const standing = (m: Made) => m.set && !m.away && m.k === 1 && !gift.changeOf(m.id);
+  rooms = {
+    grown: () => made.filter(standing).map((m) => ({ id: m.id, plan: m.plan.id, x: m.x, z: m.z, radius: Math.max(m.plan.half.x, m.plan.half.z), height: m.plan.height })),
+    lift: (id) => {
+      const m = made.find((o) => o.id === id);
+      if (!m || !standing(m)) return null;
+      offers.withdraw(m.id);
+      if (m.box) level.blockers.splice(level.blockers.indexOf(m.box), 1);
+      m.box = null;
+      if (m.guest) builds.guests.splice(builds.guests.indexOf(m.guest), 1);
+      m.guest = null;
+      m.solid.update(0, 0, 0, 0, false);
+      m.away = true;
+      return m.root;
+    },
+    object: (id) => made.find((o) => o.id === id)?.root ?? null,
+    roomAt: (id, x, z) => {
+      const m = made.find((o) => o.id === id);
+      if (!m) return false;
+      const radius = Math.max(m.plan.half.x, m.plan.half.z);
+      const ground = landHeight(x, z);
+      if (Math.abs(ground - landHeight(hero.x, hero.z)) > 0.35) return false; // (not down a bank)
+      if (blocked(level, x, z, ground, { x: 1e9, y: 0, z: 1e9, vx: 0, vz: 0, radius, height: m.plan.height })) return false;
+      if (Math.hypot(x - hero.x, z - hero.z) < radius + hero.radius + 0.1) return false; // (not onto him)
+      return !made.some((o) => o !== m && !o.away && Math.hypot(o.x - x, o.z - z) < radius + o.thing.radius + 0.1);
+    },
+    setDown: (id, x, z) => {
+      const m = made.find((o) => o.id === id);
+      if (!m || !m.away) return false;
+      [m.x, m.z, m.foot, m.k, m.away] = [x, z, landHeight(x, z), 1, false];
+      level.group.attach(m.root);
+      m.root.position.set(x, m.foot + REST, z);
+      m.root.rotation.set(0, m.yaw, 0);
+      apply(m);
+      offer(m);
+      stand(m);
+      save();
+      return true;
+    },
+  };
+
   const takeAway = () => {
     building = null;
     for (const m of made.splice(0)) {
@@ -580,6 +642,7 @@ function create(world: World) {
       raised: raised(m),
       boxed: !!m.box,
       seat: !!m.guest?.seat,
+      away: m.away,
     }));
   const api: SmallBuildApi = {
     lay,
@@ -619,7 +682,7 @@ function create(world: World) {
       if (!hitstop) build(dt);
 
       for (const m of made) {
-        if (m === building?.m) continue;
+        if (m === building?.m || m.away) continue;
         if (!hitstop) hopOn(m, dt);
         follow(m);
         blocks(m);

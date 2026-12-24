@@ -53,6 +53,8 @@ export interface World {
   herds: readonly Herd[];
   /** A line in the place line at the top of the screen, for `seconds`. */
   say(text: string, seconds?: number): void;
+  /** Holds the picture still for `seconds`, as a heavy hit does (the hero, the animals and the gift wait; features are still updated, with `hitstop` true): for a first drawn large (gift/journey.ts). */
+  holdStill(seconds: number): void;
 }
 
 /** One frame, as a feature sees it. */

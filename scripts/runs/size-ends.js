@@ -12,6 +12,7 @@
 // `&only=words,controls,...` runs some; `&only=picture` with `screen=gift_words size=960x540` after the run saves a
 // picture of the four words (scratch/shots/gift_words.jpg). It ends with `faults` and `notANumber`, which must be `none`.
 // What was kept in this browser (training, things built small) is put back at the end.
+g.features.journey?.quiet(); // (no card of the journey: it holds the picture still for over a second, and these are timed)
 const Q = new URLSearchParams(location.search);
 const only = Q.get('only')?.split(',');
 const does = (part) => !only || only.includes(part);

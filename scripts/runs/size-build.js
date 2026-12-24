@@ -9,6 +9,7 @@
 // and build_small.jpg, the toy on the workbench; use size=640x400).
 // `&touch` (with `?touch` in the address) presses the touch button for the second build.
 // It ends with `notANumber`, which must be `none`. What was kept in this browser is put back at the end.
+g.features.journey?.quiet(); // (no card of the journey: it holds the picture still for over a second, and these are timed)
 const Q = new URLSearchParams(location.search);
 const THREE = await import('/scripts/runs/three.js');
 const { landHeight } = await import('/src/game/world/land.ts');

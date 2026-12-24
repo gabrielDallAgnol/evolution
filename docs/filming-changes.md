@@ -22,6 +22,10 @@ out to film only the present.
 - With no graphics chip a drawn frame takes half a second to a second and a half: a scene takes some minutes. Run it in
   the background. Only what is within 30 m is drawn, without the picture's grade, to save half of that.
 
+- The gift of size has four scenes (`gift_pebble`, `gift_slime`, `gift_stool`, `gift_house`: docs/size-gift.md). For a
+  scene whose name begins `gift_`, what the page draws over the game (the impact words, the journey's card) is laid over
+  each frame: a film is otherwise the 3D picture alone, and POP! would not be in it.
+
 Look at the film as stills before sending it:
 
 ```bash

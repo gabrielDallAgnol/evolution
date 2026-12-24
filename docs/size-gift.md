@@ -18,8 +18,10 @@ bench, his pace with a light or heavy thing, and a creature's own `resize`. It i
 [The loose ends](#the-loose-ends). Round 2, step 2 (the same day) offered parts of the land to the gift: boulders,
 standing trees and fruit bushes. It is under [Parts of the land](#parts-of-the-land). Round 2, step 3 (the same
 day) is the end of the journey: the whole house folded up, carried and set down elsewhere. It is under
-[The house in his pocket](#the-house-in-his-pocket). Where an older part of this page says otherwise, the newer
-section is right.
+[The house in his pocket](#the-house-in-his-pocket). Round 2, step 4 (the same day) shows the journey: a card
+drawn large the first time each of its seven steps is reached, a quiet page of the seven, and the sixth step, a
+room, made real. It is under [The journey, shown](#the-journey-shown), with the pictures and films made for the
+owner. Where an older part of this page says otherwise, the newer section is right.
 
 ## What was agreed
 
@@ -59,6 +61,10 @@ section is right.
 | `scripts/runs/size-land.js` | The check of the land at the three sizes. |
 | `src/game/gift/houseGift.ts` | The feature `houseGift` (left out when `world.alone`): the house offered as the class `house`, folded up, carried at his shoulder and set down. Scripts: `__GAME__.features.houseGift`. |
 | `scripts/runs/size-house.js` | The check of the house folded, carried 25 m and set down. |
+| `src/game/gift/journey.ts` | The feature `journey`: the seven steps, the card drawn once for each, the page (V), all drawn in code. Scripts: `__GAME__.features.journey`. |
+| `src/game/gift/roomGift.ts` | The feature `roomGift` (left out when `world.alone`): grown furniture that stands together offered as the class `room`, folded into a bundle at his left shoulder and set down. Scripts: `__GAME__.features.roomGift`. |
+| `scripts/runs/size-journey.js` | The whole journey by script, from untrained to the house released in a new place with the room set down in it. |
+| `scripts/runs/film.js` (`gift_pebble`, `gift_slime`, `gift_stool`, `gift_house`) | Four scenes of the gift for `npm run film`. |
 
 Step 1 touched neither `game.ts` nor `features.ts`. Step 2 added two fields to `World` (`facing`, `herds`) and
 the two lines in `game.ts` that fill them. Step 3 left `World` alone and changed three lines of `game.ts`
@@ -1337,6 +1343,229 @@ the track with ferns against its walls and a boar walking past.
 - `check:frame` and `?verify` whole were not run. The outline and the patches are three draws at most, none with
   the house at home and standing.
 
+## The journey, shown
+
+Round 2, step 4, 24 December 2026 (`src/game/gift/journey.ts`, `src/game/gift/roomGift.ts`). From
+[game-plan.md](game-plan.md), "An anime you control": a first is drawn large, once, and nothing has to be read.
+Every number is a first guess. Nobody has played it.
+
+### The pictures and films to look at
+
+Kept in the repository, small:
+
+| | |
+|---|---|
+| ![The seven cards](size-gift/cards.jpg) | The seven cards, as drawn. |
+| ![The page](size-gift/page.jpg) | The page (V) at three moments: after the first pebble, at living things, at the end. |
+| ![A pebble](size-gift/pebble.jpg) | A pebble before and big. Only the ring says which pebble is his. |
+| ![A slime](size-gift/slime.jpg) | A slime before, big, and back. |
+| ![A stool](size-gift/stool.jpg) | A stool built small, grown, the two stools folded at his shoulder, and set down. |
+| ![The house](size-gift/house.jpg) | The house standing, folding, in his pocket, released 25 m off, and the room indoors. |
+
+In `scratch/` (not in git; made again by the commands below):
+
+- Films, each at speed and then slowly, 640 by 420, for a phone: `scratch/films/gift_pebble.mp4` (the first
+  press, POP!, the card, PIP!), `gift_slime.mp4` (grown, held, SNAP!), `gift_stool.mp4` (the parts fly together,
+  the toy grows), `gift_house.mp4` (folded up, at his shoulder, released). Each has a sheet of stills beside it
+  (`gift_pebble.jpg` and so on).
+- Sheets: `scratch/shots/journey_card_sheet.jpg`, `journey_page.jpg`, `journey_a_pebble_sheet.jpg`,
+  `journey_b_slime_sheet.jpg`, `journey_c_stool_sheet.jpg`, `journey_d_house_sheet.jpg`.
+
+```bash
+npm run film -- gift_pebble gift_slime gift_stool gift_house
+```
+
+```bash
+npm run play -- "?fair&blind&pics" run=scripts/runs/size-journey.js size=480x300
+```
+
+The films took about eight minutes for the four with no graphics chip. In them the impact words and the card are laid
+over each frame by `film.js` (they are drawn by the page, not in the 3D picture, and a film is the 3D picture).
+
+### The seven steps
+
+| Step | REACH | Its card says | Reached when |
+|---|---|---|---|
+| a pebble | 0 | PEBBLE! | the gift first changes anything |
+| things for the hand | 1 | IN HAND! | his REACH covers it |
+| furniture | 2 | FURNITURE! | the same |
+| living things | 3 | ALIVE! | the same |
+| the land | 4 | THE LAND! | the same |
+| a room | 5 | A ROOM! | the same |
+| the house | 6 | HOME! | the same |
+
+The pebble's class is his from the start, so its step is the first use. Every other step is the frame his REACH
+passes a whole number.
+
+### The card
+
+- 0.55 s after the step is gained (so the pop that earned it is seen first), the picture is held still for 1.3 s and
+  the card lands over it: from large, past its size, settled, as the impact words land. It stays 2.5 s in all and
+  fades over the last 0.4 s. Play goes on under the last 1.2 s of it.
+- **Held still is the game's own hit-stop.** `World` gained one field, `holdStill(seconds)`, and `game.ts` one line
+  that fills it with the freeze a heavy hit uses. The hero, the animals, the wood and the gift's own pops wait.
+  Keys pressed meanwhile are kept, as in any freeze. No animal can strike him under a card.
+- The card is drawn on a canvas in code (`drawCard`): the thing small on his open hand, three strokes, the thing big
+  on a ground line with a burst behind it, and one or two words in the impact lettering (Bangers). No sentence.
+  The words are decoration: the picture says it.
+- Shown once for a browser: `spire.journey.v1` keeps `{ done: [0, 1, ...] }`. `?fresh` forgets it. Rubbish there
+  is read as nothing shown.
+- **A browser that was trained before the cards existed gets no cards for what it already has.** On the first
+  frame, steps his REACH already covers are noted without a card. A card is for the moment it happens.
+- Several steps at once (only a script does that) draw the furthest one.
+- Each step is told: `happenings.tell({ kind: 'first', what: 'The gift reaches furniture' })`. The reader gives its
+  15 experience for each, once. (`sizeGift.ts` still tells `sized a pebble` and the like the first time a class is
+  really sized. That is another first.)
+- The sound is the pick-up note. It has no sound of its own yet.
+
+### The page
+
+- **V** opens it (free in `input.ts`, `TRY_KEYS` and every feature). On a touch screen a button, ◔, in the row with
+  － and ＋ (`KEY_BUTTONS`, `touchControls.ts`).
+- Seven tiles in a row. A step reached: its picture in colour, framed in its colour. The next one: its shape in
+  grey, in a dashed frame. Those after: a dot. No word on it.
+- It holds the controls while open (`holdsControls`): he stands, the gift's keys do nothing, Esc does not pause.
+  Esc, V again, or a touch anywhere closes it.
+
+### A room in his pocket
+
+The sixth step had nothing in it. Now it has, in the cheapest honest way found:
+
+- **A room is the furniture he made and grew that stands together**: two or more pieces built small and grown
+  (`smallBuild.ts`) within 3.5 m of him, eight at most.
+- **Aiming:** each piece is still aimed at by itself from beside it. Standing among them and facing their middle,
+  he aims at the room: the gift's small ring lies at the middle and a wide ring goes round them all. Pale within his
+  reach, red short of it.
+- **Z** at REACH 5 folds them up in 0.9 s: each rises, shrinks to 0.14 of its size, and goes to his **left**
+  shoulder (the house rides at his right). They keep how they stood to one another, huddled.
+- Carrying it, a ring lies ahead for each piece, 0.9 m past him: pale where all fit, red where one does not.
+  **X** sets them down in 0.9 s, as they stood to one another. X where it is red is refused, with the gift's word
+  and sound.
+- **Short of the REACH** it is as the house: under 4 not offered; at 4 it is one class past, so the pieces shrink
+  where they stand, hold a moment, snap back, and he staggers.
+- **It does not run on HOLD**, as the house does not: folded, it stays folded (`gift.keep`). The owner has not
+  decided this for either.
+- **With the house:** this is how furniture made the new way moves house. Fold the room, fold the house, walk,
+  release the house (it is the further of the two ahead, and aimed at first), go in, release the room. The run does
+  exactly that.
+- **Kept:** a piece folded up is still kept in the browser where it stood (`spire.smallbuilds.v1`). A page left
+  with a room in his pocket finds the furniture where it was taken from. Nothing is lost.
+
+`smallBuild.ts` gained `madeRooms()` for this: `grown()`, `lift(id)`, `object(id)`, `roomAt(id, x, z)`,
+`setDown(id, x, z)`. A lifted piece is out of the level (its box, its seat, its place in what is counted) until it
+is set down.
+
+Not in a room: things made the old way (`builds.ts`), the workbench (it is the house's), toys not yet grown, and
+anything not made by him.
+
+### The check
+
+```bash
+npm run play -- "?fair&blind" run=scripts/runs/size-journey.js size=160x100
+```
+
+About 25 seconds. It always saves the two sheets of cards and page. `&pics` (with `size=480x300`, some four
+minutes) takes the game's pictures too. The animals are held still; the slime being sized is moved on by its own
+update. It puts back what the browser kept. It ends with `faults` and `notANumber`, which must both be `none`.
+
+Honest uses are presses of the real keys by a hero the script stands beside each thing. Where a step takes more
+than a minute of game time the script sets his REACH (`gift.train`) and says so. What it printed:
+
+| Step | How his REACH was raised | Honest uses | Game time | Its card | One use of the new class |
+|---|---|---|---|---|---|
+| a pebble | the first press of X at a pebble | 1 | 3.8 s | at 1.5 s; the picture stood still 1.3 s | `done`, the pebble at 2.2 |
+| things for the hand | honest: 5 more presses, on the five pebbles in turn | 6 in all | 9.2 s | at 9.5 s; 1.3 s | a turnip: `done`, 2.2 |
+| furniture | by the script (150 uses by the rules) | 0 | 8.1 s | at 14.7 s; 1.3 s | a stool built small by C in 3.57 s (17 cm), grown by X: the thing itself, 43 cm, a seat |
+| living things | by the script (240) | 0 | 5.7 s | at 22.7 s; 1.3 s | a slime: `done`, 2.2, 319 kg, body 0.67 m; said to hold 1.66 s; normal again 2.25 s after the press; words `grow`, `snap` |
+| the land | by the script (384) | 0 | 4 s | at 28.5 s; 1.3 s | a boulder: `done`, 1.2 m across to 2.64 m, holds 2.43 s |
+| a room | by the script (614) | 0 | 20.5 s | at 43.5 s; 1.3 s | see below |
+| the house | by the script (983) | 0 | 36.6 s | at 53.6 s; 1.3 s | see below |
+| **all of it** | | **7 honest**, 2,371 stood for by the script | **89.6 s** | 7 cards, each once | |
+
+The room (two stools 1.71 m apart):
+
+- At REACH 4: aimed at as `room`, one class past, the wide ring red. Z: `overreach`. Standing again after 1.72 s,
+  both stools as they were.
+- At REACH 5: the wide ring pale. Z: `done`, folded in 0.9 s. Each piece at 0.14 of its size, 0.35 and 0.46 m from
+  him, 1.3 m up. 2 blockers and 2 seats left the level.
+- Carried to the nearest place 5 m off where both fit. Two rings ahead, pale. X: `done`, set down in 0.9 s, 4.97 m
+  from where they stood, still 1.712 m apart. Blockers, seats and the count of stools made: as before the fold.
+
+The house, with the room in his other pocket:
+
+- The room folded first (`done`). Then Z at the house: `done`, folded in 1.18 s, a toy 23.5 cm across.
+- 25.13 m walked. With both folded the house is what he aims at first. X: `done`, standing after 1.18 s at
+  -125.01, -1.82, which is 25.34 m from where it stood.
+- In by the door. Facing east the two rings were pale at once. X: `done`. Both stools indoors, 2 seats.
+
+Then:
+
+| | |
+|---|---|
+| Cards shown | 1 each, seven in all |
+| Trained down to 0 and up to 6 again | no card more |
+| Kept in the browser | `{"done":[0,1,2,3,4,5,6]}`; read again: the seven |
+| Five kinds of rubbish in the store | read as nothing shown (and `[9,-1,"a",2.5,3]` as step 3 alone) |
+| The reader heard | 7 firsts |
+| V | the page opens: 7 tiles, all `done` |
+| W held 0.6 s with it open | moved 0 m; X asked nothing of the gift |
+| Esc | closes it; the game is not paused; W then moves him 0.58 m |
+| V, V | opens and closes |
+| A touch on the page | closes it |
+| The touch button | not on the screen of this run; run again with `"?fair&blind&touch"`: there, and `faults: none` |
+| `faults`, `notANumber` | none, none |
+
+After it: `npm run build` passed. `whole-body.js`: `whole` for all twelve acts. `size-review.js`, `size-ends.js`,
+`size-land.js`: `faults: none`. `size-gift.js`, `size-house.js`, `size-build.js`, `size-does.js` (`&only=log,way`):
+`notANumber: none`.
+
+### What was touched outside `src/game/gift/`
+
+| File | What |
+|---|---|
+| `game.ts` | **1 line**: `holdStill: (seconds) => freeze(seconds),` where `world` is built. |
+| `features.ts` | **1 field of `World`**: `holdStill(seconds)`. |
+| `featureList.ts` | Two lines: `roomGiftFeature`, `journeyFeature`. |
+| `touchControls.ts` | One more button in `KEY_BUTTONS` (◔, the V key). |
+| `scripts/runs/film.js` | Four scenes, and the page's drawn words and card laid over the frames of scenes named `gift_`. |
+| `scripts/runs/size-*.js` (seven) | One line each: `g.features.journey?.quiet()`. See below. |
+
+### What was learned
+
+- **A card breaks every timed check of the gift.** The first run of `size-review.js` and `size-ends.js` after the
+  card was made failed: "a log let go of left something behind", "a hold ran out with no snap". Each begins
+  untrained in a new browser, so its first press earned the pebble's card, and the card held the gift still for
+  1.3 s in the middle of what was being timed. `journey.quiet()` turns the journey off for a check; the seven
+  `size-*.js` runs call it. **Any new check that times the gift from untrained must call it too.**
+- **The impact words and the card are not in the 3D picture**, so `shot()` and a film do not show them. `film.js`
+  lays them over. `screen=name` shows them in a still.
+- **A feature can hold the picture still honestly only through the game's freeze.** Holding the controls alone
+  (`holdsControls`) would have left him standing while a boar came on.
+- **Held still, a slime is not drawn at its size.** The run holds the animals still by replacing their herd's
+  update; a slime draws by its own update. The one being sized is moved on by `update(dt, level)`, with no mind.
+- **The pebble cannot be seen in its own film until it is big.** It is one grey stone among the ground's own.
+  This was known; the film makes it plain.
+- **A toy at his shoulder is small in any picture.** The stools ride 6 cm high. The house's toy is 23 cm. In the
+  house's film, taken from 10 m, the toy cannot be seen at all; the bare earth and the house coming back can.
+
+### What does not work yet
+
+- **Nobody has played it.** The films and sheets are the first time any of the gift has been seen moving, and an
+  agent saw them only as rows of stills.
+- **The hand on the cards is rough.** It reads as a hand under the thing; it is not a good drawing.
+- **The card has no sound of its own**, and the page opens with none.
+- **A room is only furniture built small and grown.** The old way's furniture, the workbench and loose things are
+  not part of it. And no part of the game yet makes the parts to build small (see "From step 4" below).
+- **Standing among his furniture at REACH 4 or more, the room takes the aim** when he faces its middle. To size one
+  piece he must stand beside that piece.
+- **The pieces go through whatever is between** on their way to his shoulder and back, walls included.
+- **In a narrow room he must turn until the rings are pale.** In the run, east fitted at once in the house.
+- **The bundle follows his body's place**, not his shoulder bone, as the house's toy does.
+- **The journey itself is still 2,371 uses by the rules** (7 hours for a busy player). The cards do not change that.
+  Whether seven cards over seven hours is the right pace is the owner's to feel.
+- **Not run:** `npm run check:frame` (the room adds nine ring meshes, hidden unless aimed at, and the page and card
+  are HTML), `?verify` whole, the touch button on a real phone.
+
 ## What is not done
 
 From the review:
@@ -1394,13 +1623,26 @@ From the steps before:
 - **Nothing keeps a saved change.** Leave the page and every thing is normal again. Only training is kept.
 - **The camera and a grown thing.** A blocker put in the level for a big log stops bodies. Whether the camera
   treats it as rock was not looked at. (A boulder or a tree made big does stop the camera, since round 2 step 2.)
-- **A room, the house** are classes with nothing in them. (The land has boulders, trees and fruit bushes since
-  round 2 step 2.)
+- (Done in round 2.) A room and the house were classes with nothing in them. The land has boulders, trees and
+  fruit bushes since step 2, the house is folded since step 3, and a room is furniture folded together since step 4.
 - **The numbers of the journey** (how many uses to a level, how long a hold) are guesses.
 - **The picture was looked at as two stills.** The pop, the tremble and the boar finding its feet have been
   measured and not seen moving.
 
 ## Ideas this work turned up
+
+From round 2, step 4 (the journey):
+
+- **A first-use guard in `play`.** Urgent, made so by this step: anything that happens "the first time" (a card, a
+  hint, the reader's toast) happens in every check, because each run is a new browser. Two checks failed on it
+  here. `play.mjs` could set one switch (`?quiet`) that features read to leave out firsts, in place of a line in
+  each script. An hour, in `play.mjs` and `features.ts`.
+- **Films of the gift's other checks.** `film.js` now lays the drawn words over a frame. Scenes for the overreach
+  stagger, a boulder as a wall and a tree felled small would show the owner what three nights of numbers describe.
+  A line each, and some six minutes of drawing each with no graphics chip.
+- **The room as the old way's furniture too.** `builds.ts` has `lift` and `setDown` for things made on the house's
+  ground (step 3). Offering those through `madeRooms()` as well would make "a room" every stool he owns, whichever
+  way it was made. Two hours, in `builds.ts` and `roomGift.ts`.
 
 From round 2, step 2 (the land):
 

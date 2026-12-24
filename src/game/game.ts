@@ -1050,6 +1050,7 @@ export function startGame(options: { awake?: boolean } = {}): void {
     facing: () => facing,
     herds: herds.map((h) => h.herd),
     say: (text, seconds = 5) => (news = { text, time: seconds }),
+    holdStill: (seconds) => freeze(seconds),
   };
   const features = makeFeatures(FEATURES, world);
   const featureList: Feature[] = [...features.values()];

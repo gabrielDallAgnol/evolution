@@ -35,7 +35,9 @@ Then add `waterfallFeature,` to the list in `featureList.ts`.
 The scene, renderer and camera; the level (land, solid things, `level.usables`), forest, water, weather,
 daytime, wetness and rain map, the fruit on the bushes (`food`, null in the checks that have none), the house, the sound (`audio`); the page's switches (`modes`); `alone` (a
 check or lab that wants the world quiet); the hero's body to read (never to move), and the way he faces
-(`facing()`); every kind of creature about (`herds`); and `say(text, seconds)` for the place line.
+(`facing()`); every kind of creature about (`herds`); `say(text, seconds)` for the place line; and
+`holdStill(seconds)`, which holds the picture still as a heavy hit does (the hero, the animals and the gift wait;
+features are still updated, with `hitstop` true), for a first drawn large (the journey's cards).
 
 ## What it can do (`Feature`)
 
@@ -97,6 +99,8 @@ rest of the game goes on.
 | `smallBuild` (a thing of the books built small from its parts by the key C, carried, and grown) | `src/game/gift/smallBuild.ts` |
 | `landGift` (boulders, standing trees and fruit bushes offered to the gift of size, from REACH 3) | `src/game/gift/landGift.ts` |
 | `houseGift` (the whole house folded up by the gift at REACH 6, carried at his shoulder and set down elsewhere) | `src/game/gift/houseGift.ts` |
+| `roomGift` (grown furniture standing together folded up as one room at REACH 5, carried at his other shoulder and set down) | `src/game/gift/roomGift.ts` |
+| `journey` (the seven steps of the gift: a card drawn large the first time each is reached, and a page of them on V) | `src/game/gift/journey.ts` |
 
 The camera moved out of `game.ts` too, into `src/game/hero/followCamera.ts`, but it is not a feature: the hero's
 movement needs it every frame.

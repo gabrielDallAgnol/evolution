@@ -11,6 +11,7 @@
 // `&only=log,way,creatures,blows` runs some. `&pics` takes one picture, of the big log in his way (use size=640x400).
 // It ends with `normalAgain` (every thing as it was) and `notANumber`, which must be `none`.
 // What he had trained in this browser is put back at the end.
+g.features.journey?.quiet(); // (no card of the journey: it holds the picture still for over a second, and these are timed)
 const Q = new URLSearchParams(location.search);
 const ONLY = Q.get('only')?.split(',') ?? null;
 const does = (part) => !ONLY || ONLY.includes(part);

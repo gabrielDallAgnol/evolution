@@ -6,6 +6,7 @@
 // `?trials` lays the log; without it the log's part says there is none. `&touch` also presses the two touch buttons.
 // `&pics` takes two pictures (scratch/shots/gift_pebble.jpg, gift_boar.jpg; use size=640x400).
 // It ends with `notANumber`, which must be `none`. What he had trained in this browser is put back at the end.
+g.features.journey?.quiet(); // (no card of the journey: it holds the picture still for over a second, and these are timed)
 const Q = new URLSearchParams(location.search);
 const G = g.features.sizeGift, H = g.features.gift;
 if (!G || !H) throw new Error('the gift is not in this game');

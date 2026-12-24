@@ -12,6 +12,7 @@
 // with it folded up, as a reload does while he carries it: the run sets it down at -125, -2 and asks the same.
 // `&animals` lets the animals move (they are held still otherwise: see below).
 // It ends with `notANumber`, which must be `none`. What was kept in this browser is put back at the end.
+g.features.journey?.quiet(); // (no card of the journey: it holds the picture still for over a second, and these are timed)
 const Q = new URLSearchParams(location.search);
 const THREE = await import('/scripts/runs/three.js');
 const { HOUSE, HOUSE_AT } = await import('/src/game/world/level.ts');

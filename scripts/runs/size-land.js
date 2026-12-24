@@ -16,6 +16,7 @@
 // and with a tree, a boulder and a bush big in the picture (it draws four frames: slow with no graphics chip).
 // `&pics` with `size=640x400` takes pictures (scratch/shots/land_*.jpg). It ends with `faults` and `notANumber`,
 // which must both be `none`. What was trained in this browser is put back at the end.
+g.features.journey?.quiet(); // (no card of the journey: it holds the picture still for over a second, and these are timed)
 const Q = new URLSearchParams(location.search);
 const only = Q.get('only')?.split(',');
 const does = (part) => !only || only.includes(part);

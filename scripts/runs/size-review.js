@@ -6,6 +6,7 @@
 //    number, no thing offered may have a solid part, and every thing offered must be at scale exactly 1.
 // 3. A log made big and let go: its blockers come, and are all gone again.
 // It ends with `faults`, which must be `none`. What was kept in this browser is put back at the end.
+g.features.journey?.quiet(); // (no card of the journey: it holds the picture still for over a second, and these are timed)
 const { Gift, loadTraining, START } = await import('/src/game/gift/sizing.ts');
 const G = g.features.sizeGift, H = g.features.gift, B = g.features.smallBuild;
 if (!G || !H || !B) throw new Error('the gift or the small build is not in this game');
