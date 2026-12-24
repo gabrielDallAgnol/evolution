@@ -71,6 +71,12 @@ export function holdFor(training: Training, living: boolean, strength = 0): numb
 }
 
 /**
+ * The land is rooted and holds a change a third as long as a loose thing: 2 s untrained, 13 s at HOLD 5, 39 s at
+ * HOLD 8, and until he lets go at the top. A guess. (A room and the house will want shares of their own.)
+ */
+export const HOLD_SHARE: Partial<Record<SizeClass, number>> = { land: 1 / 3 };
+
+/**
  * Uses at his edge that take REACH from this level to the next: 6 pebbles, then 150, 240, 384, 614, 983. The first
  * step is meant for the first minute of play and the second (to furniture) for an evening: both are guesses, and
  * scripts/runs/size-ends.js prints what they come to in seconds for a patient player and a busy one.
@@ -263,7 +269,7 @@ export class Gift {
     if (now && now.phase !== 'back' && now.size === size) return { kind: 'same', holds: now.holds, stagger: 0, dropped: [] };
 
     const over = classRank(klass) - Math.floor(this.training.reach + 1e-9);
-    const base = holdFor(this.training, living, strength);
+    const base = holdFor(this.training, living, strength) * (HOLD_SHARE[klass] ?? 1);
     // An honest use: this thing has not taught him since its last hold would have run out.
     const fresh = this.teaches(id);
     if (fresh) this.rests.set(id, this.clock + POP_SECONDS + Math.min(REST_MOST, Math.max(SHORTEST, base)));

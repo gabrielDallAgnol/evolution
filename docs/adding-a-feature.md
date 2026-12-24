@@ -33,7 +33,7 @@ Then add `waterfallFeature,` to the list in `featureList.ts`.
 ## What a feature is given (`World`, in `src/game/features.ts`)
 
 The scene, renderer and camera; the level (land, solid things, `level.usables`), forest, water, weather,
-daytime, wetness and rain map, the house, the sound (`audio`); the page's switches (`modes`); `alone` (a
+daytime, wetness and rain map, the fruit on the bushes (`food`, null in the checks that have none), the house, the sound (`audio`); the page's switches (`modes`); `alone` (a
 check or lab that wants the world quiet); the hero's body to read (never to move), and the way he faces
 (`facing()`); every kind of creature about (`herds`); and `say(text, seconds)` for the place line.
 
@@ -95,6 +95,7 @@ rest of the game goes on.
 | `gift` (the hero's gift of size: what he has trained, and the things that can be sized; [size-gift.md](size-gift.md)) | `src/game/gift/gift.ts` |
 | `sizeGift` (the gift in play: the aim, the keys Z and X, the ring, the dots, the stagger) | `src/game/gift/sizeGift.ts` |
 | `smallBuild` (a thing of the books built small from its parts by the key C, carried, and grown) | `src/game/gift/smallBuild.ts` |
+| `landGift` (boulders, standing trees and fruit bushes offered to the gift of size, from REACH 3) | `src/game/gift/landGift.ts` |
 
 The camera moved out of `game.ts` too, into `src/game/hero/followCamera.ts`, but it is not a feature: the hero's
 movement needs it every frame.

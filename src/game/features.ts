@@ -2,6 +2,7 @@ import type * as THREE from 'three';
 import type { InputFrame } from './input';
 import type { HeroAudio } from './sound/audio';
 import type { Daytime } from './world/daytime';
+import type { Food } from './world/food';
 import type { Forest } from './world/forest';
 import type { Body, Level } from './world/level';
 import type { RainMap } from './world/rainMap';
@@ -30,6 +31,8 @@ export interface World {
   /** The land, the trees as solid things, what can be used (`level.usables`), and where things can stand. */
   level: Level;
   forest: Forest;
+  /** The fruit on the bushes (food.ts), for a part that changes a bush (the gift of size); null in the checks that have none. */
+  food: Food | null;
   water: Water;
   weather: Weather;
   daytime: Daytime;

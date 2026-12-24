@@ -38,7 +38,18 @@ export interface Food {
   pluck: (fruit: Fruit, holder: () => THREE.Vector3) => void;
   swallow: (fruit: Fruit) => void;
   update: (dt: number) => void;
+  /**
+   * A bush is `k` times its planted size (the hero's gift: gift/landGift.ts). Its fruit hangs where its leaves now
+   * are and is as many times as big. Smaller than planted it bears less: only every third fruit stays on it, and
+   * the rest are back, as ripe as they were, when it is its own size again. `sizeOf` says what was last set.
+   */
+  resize: (bush: BushPlace, k: number) => void;
+  sizeOf: (bush: BushPlace) => number;
+  /** Every fruit of a bush that is not ripe is ripe now (a bush made big bears all it can): how many that was. */
+  ripen: (bush: BushPlace) => number;
 }
+/** Of a bush made smaller than planted, one fruit in this many stays on it. */
+export const SMALL_BEARS = 3;
 
 /** Seconds from bare to ripe. */
 const GROWS = 170;
@@ -123,9 +134,21 @@ export function createFood(level: Level, bushes: BushPlace[]): Food {
   const at = new THREE.Vector3();
   const size = new THREE.Vector3();
   const tone = new THREE.Color();
+  // ----- The gift of size: where each fruit hangs on its bush as planted, each bush's size now, and the fruit a small bush has shed -----
+  const home = fruits.map((f) => f.at.clone());
+  const sizes = new Map<BushPlace, number>();
+  const shed = new Map<Fruit, number>();
+  const nth = new Map<Fruit, number>();
+  {
+    const seen = new Map<BushPlace, number>();
+    for (const f of fruits) {
+      nth.set(f, seen.get(f.bush) ?? 0);
+      seen.set(f.bush, (seen.get(f.bush) ?? 0) + 1);
+    }
+  }
   const draw = (i: number) => {
     const f = fruits[i];
-    const s = f.ripe <= 0 ? 0 : 0.35 + 0.65 * f.ripe;
+    const s = (f.ripe <= 0 ? 0 : 0.35 + 0.65 * f.ripe) * (sizes.get(f.bush) ?? 1);
     tone.copy(LOOK[f.bush.kind].green).lerp(LOOK[f.bush.kind].ripe, THREE.MathUtils.smoothstep(f.ripe, 0.55, 1));
     const held = f.with ? f.with() : null;
     const k = held ? THREE.MathUtils.smoothstep(f.since, 0, 0.16) : 0;
@@ -171,12 +194,50 @@ export function createFood(level: Level, bushes: BushPlace[]): Food {
         if (f.with) {
           f.since += dt;
           draw(i);
-        } else if (slow && f.ripe < 1) {
+        } else if (slow && f.ripe < 1 && !shed.has(f)) {
           f.ripe = Math.min(1, f.ripe + clock / GROWS);
           draw(i);
         }
       });
       if (slow) clock = 0;
+    },
+    sizeOf: (bush) => sizes.get(bush) ?? 1,
+    resize: (bush, k) => {
+      if (!(k > 0) || !Number.isFinite(k) || (sizes.get(bush) ?? 1) === k) return;
+      if (k === 1) sizes.delete(bush);
+      else sizes.set(bush, k);
+      const foot = landHeight(bush.x, bush.z);
+      fruits.forEach((f, i) => {
+        if (f.bush !== bush) return;
+        const h = home[i];
+        f.at.set(bush.x + (h.x - bush.x) * k, foot + (h.y - foot) * k, bush.z + (h.z - bush.z) * k);
+        // Smaller than planted it bears less. (One in a mouth or a hand is whoever's has it.)
+        const off = k < 1 && nth.get(f)! % SMALL_BEARS !== 0;
+        if (off && !shed.has(f) && !f.with) {
+          shed.set(f, f.ripe);
+          f.ripe = 0;
+          f.wanted = 0;
+        } else if (!off && shed.has(f)) {
+          f.ripe = shed.get(f)!;
+          shed.delete(f);
+        }
+        draw(i);
+      });
+    },
+    ripen: (bush) => {
+      let n = 0;
+      fruits.forEach((f, i) => {
+        if (f.bush !== bush || f.with || f.ripe >= 1) return;
+        if (shed.has(f)) {
+          if (shed.get(f)! < 1) n++;
+          shed.set(f, 1);
+          return;
+        }
+        f.ripe = 1;
+        n++;
+        draw(i);
+      });
+      return n;
     },
   };
 }

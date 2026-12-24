@@ -13,7 +13,7 @@ import { rockMaterial } from './rocks/rockMaterial';
 import { wearStoneSkin } from './rocks/skins';
 import { makeRock } from './rocks/rocks';
 import type { RockKind } from './rocks/rockShape';
-import { FOREST, HOME_X, HOUSE, landGeometry, TRACK, type Level, type TreeInstance, type TreeKind } from './level';
+import { FOREST, HOME_X, HOUSE, landGeometry, TRACK, type Blocker, type Level, type TreeInstance, type TreeKind } from './level';
 
 /**
  * Draws the woods: every standing tree, the undergrowth and the forest floor around home.
@@ -24,6 +24,14 @@ import { FOREST, HOME_X, HOUSE, landGeometry, TRACK, type Level, type TreeInstan
 
 const TREE_KINDS: TreeKind[] = ['tree_oak_a', 'tree_oak_b', 'tree_pine_a', 'tree_pine_b', 'tree_birch_a', 'tree_dead_a'];
 
+/** A boulder as it lies: where, how big beside the others (0.6 to 1.7; it is about 1.1 m across at 1), and what stops a body at it. */
+export interface Boulder {
+  x: number;
+  z: number;
+  scale: number;
+  blocker: Blocker;
+}
+
 export interface Forest {
   /** Give a tree its own object, so it can move: the whole tree, and the part above the cut. Safe to call again. */
   standAlone: (tree: TreeInstance) => { root: THREE.Object3D; upper: THREE.Object3D };
@@ -33,6 +41,14 @@ export interface Forest {
   clearFor: (small: Array<{ x: number; z: number; radius: number }>) => void;
   /** Old fallen trunks lying about: woodcutting.ts puts them down, since they can be split. */
   fallen: Array<{ species: 'oak' | 'birch'; x: number; z: number; yaw: number; length: number; radius: number }>;
+  /** The boulders that lie about the woods (rocks made in code), each with what stops a body at it. */
+  boulders: Boulder[];
+  /**
+   * Draw a tree of the level, a boulder or a fruit bush at `k` times the size it was planted at, grown from its foot
+   * (the hero's gift of size: gift/landGift.ts). Its solid part and what else goes by its size are the caller's. False
+   * for a thing the woods do not draw.
+   */
+  sized: (thing: TreeInstance | Boulder | BushPlace, k: number) => boolean;
   /** Bushes that bear fruit, which food.ts hangs on them. */
   fruitBushes: BushPlace[];
   /** What the water does not mirror: grass, leaf litter, ink and the ground, which cost much and would hardly be missed. */
@@ -731,6 +747,9 @@ export function createForest(level: Level): Forest {
     const bush = item(x, z, rand() * 6.3, 1.9 + rand() * 1.6, tinted([0xb4c4a4, 0xa2b498], 0.1));
     if (shoreAt(x, z) > 0.9) thicket.push(bush);
   }
+  /** What the gift of size can change (`sized`): each thing's copy in a batch, and its matrix as planted. */
+  const planted = new Map<object, { item: Item; home: THREE.Matrix4 }>();
+  const boulders: Boulder[] = [];
   /** The stones are in place (they wait for the far versions' simplifier). */
   let rocksPlaced: Promise<void> = Promise.resolve();
   const block = (x: number, z: number, rx: number, rz: number, top: number) => level.blockers.push({ x0: x - rx, x1: x + rx, z0: z - rz, z1: z + rz, y0: 0, y1: top, round: (rx + rz) / 2 });
@@ -766,7 +785,11 @@ export function createForest(level: Level): Forest {
     const items = spots(46, (x, z) => !open(x, z, 1.6), 0.8).map(([x, z]) => {
       const s = 0.6 + rand() * 1.1;
       block(x, z, 0.5 * s, 0.5 * s, 0.6 * s);
-      return item(x, z, rand() * 6.3, s);
+      const one = item(x, z, rand() * 6.3, s);
+      const boulder: Boulder = { x, z, scale: s, blocker: level.blockers[level.blockers.length - 1] };
+      boulders.push(boulder);
+      planted.set(boulder, { item: one, home: one.matrix.clone() });
+      return one;
     });
     // Stones in the stream and round the pool, some of them awash. The big ones are gone round.
     for (const p of streamLine) {
@@ -791,6 +814,9 @@ export function createForest(level: Level): Forest {
 
   // ----- Models: the trees, and the stumps, fallen trunks and saplings between them -----
   const treeItems = new Map<TreeInstance, { item: Item; batch: Batch; model: THREE.Group }>();
+  /** Each tree's size as planted, and as the gift has it now (1: as planted). */
+  const plantedScale = new Map<TreeInstance, number>();
+  const giftScale = new Map<TreeInstance, number>();
   const treeModels = new Map<TreeKind, THREE.Object3D>();
 
   const loadTrees = async (kind: TreeKind) => {
@@ -809,7 +835,11 @@ export function createForest(level: Level): Forest {
     toWarm.add(model.clone());
     const batch = new Batch(group, parts, items, { detail: 26 * QUALITY.detailReach, castShadow: true, ink });
     batches.push(batch);
-    mine.forEach((t, i) => treeItems.set(t, { item: items[i], batch, model }));
+    mine.forEach((t, i) => {
+      treeItems.set(t, { item: items[i], batch, model });
+      planted.set(t, { item: items[i], home: items[i].matrix.clone() });
+      plantedScale.set(t, t.scale);
+    });
   };
 
   const scatterModel = async (path: string, sway: number, items: Item[], givesWay = false) => {
@@ -841,7 +871,12 @@ export function createForest(level: Level): Forest {
     // (None in the outcrop's rock: one lay through the cave's wall at its mouth. Taken out after its luck is drawn.)
   })).filter((f) => !inOutcrop(f.x, f.z, f.length / 2 + 0.5));
 
-  const fruitItems = (kind: BushPlace['kind']) => fruitBushes.filter((b) => b.kind === kind).map((b) => item(b.x, b.z, b.yaw, b.scale, new THREE.Color(kind === 'red' ? 0xe2f0c8 : 0xc9e2d2)));
+  const fruitItems = (kind: BushPlace['kind']) =>
+    fruitBushes.filter((b) => b.kind === kind).map((b) => {
+      const one = item(b.x, b.z, b.yaw, b.scale, new THREE.Color(kind === 'red' ? 0xe2f0c8 : 0xc9e2d2));
+      planted.set(b, { item: one, home: one.matrix.clone() });
+      return one;
+    });
   const ready = Promise.all([
     ...TREE_KINDS.map(loadTrees),
     scatterModel('land/bush_a.glb', 0.01, [...thicket, ...bushes.filter((b, i) => i % 3 !== 0 && !besideFruit(b)), ...fruitItems('red')], true),
@@ -863,7 +898,8 @@ export function createForest(level: Level): Forest {
       root = entry.model.clone();
       root.position.set(tree.x, 0, tree.z);
       root.rotation.y = tree.yaw;
-      root.scale.setScalar(tree.scale);
+      // (As planted, times what the gift has made of it: `tree.scale` is whatever its owner has set it to.)
+      root.scale.setScalar((plantedScale.get(tree) ?? tree.scale) * (giftScale.get(tree) ?? 1));
       entry.item.gone = true;
       entry.batch.dirty = true;
     }
@@ -872,6 +908,22 @@ export function createForest(level: Level): Forest {
     const own = { root, upper: root.getObjectByName('upper') ?? root };
     alone.set(tree, own);
     return own;
+  };
+
+  const sized: Forest['sized'] = (thing, k) => {
+    const mine = planted.get(thing);
+    if (!mine || !(k > 0) || !Number.isFinite(k)) return false;
+    // From its foot: its own origin is on the ground.
+    mine.item.matrix.copy(mine.home).scale(_scale.setScalar(k));
+    // (The few batches it could be in are chosen again; it is one of hundreds of copies, and costs nothing more to draw.)
+    for (const batch of batches) if (batch.items.includes(mine.item)) batch.dirty = true;
+    const tree = thing as TreeInstance;
+    if (plantedScale.has(tree)) {
+      giftScale.set(tree, k);
+      // A tree that has been struck is an object of its own, and its cuts with it.
+      alone.get(tree)?.root.scale.setScalar(plantedScale.get(tree)! * k);
+    }
+    return true;
   };
 
   const cam = new THREE.Vector3();
@@ -933,6 +985,8 @@ export function createForest(level: Level): Forest {
   const ground = level.group.getObjectByName('Ground');
   return {
     standAlone,
+    boulders,
+    sized,
     update,
     ready,
     treeModels,

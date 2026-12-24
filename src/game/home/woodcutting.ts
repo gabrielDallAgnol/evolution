@@ -54,6 +54,26 @@ export interface WoodTarget {
   blockers: Blocker[];
   tree?: TreeInstance;
   scale: number;
+  /** A trunk or a timber of a tree the gift had changed when it fell: times its planted size (1 or left out: as planted). */
+  sized?: number;
+}
+
+/**
+ * What the gift of size does to wood (docs/size-gift.md, "Parts of the land"), through what was counted already.
+ * `sized` is how many times its planted size a tree is (0.4 small, 2.2 big).
+ * - Strokes to fell it go by its trunk's cross-section, the square: 0.16 small, 4.84 big.
+ * - Its trunk breaks into timbers by its length: as many times as many, one at least.
+ * - A timber of a tree felled big is thick, and splits into four logs, not two.
+ */
+export const SIZED_WOOD = {
+  strokes: (sized: number) => sized * sized,
+  timbers: (timbers: number, sized: number) => Math.max(1, Math.round(timbers * sized)),
+  logs: (sized: number) => (sized > 1.5 ? 4 : 2),
+};
+/** What a tree of this kind gives at a size, by those rules: strokes of an axe to fell it, timbers, and logs. */
+export function woodOf(kind: TreeKind, sized = 1): { strokes: number; timbers: number; logs: number } {
+  const timbers = SIZED_WOOD.timbers(WOOD[kind].timbers, sized);
+  return { strokes: Math.ceil(WOOD[kind].blows * SIZED_WOOD.strokes(sized) - 1e-3), timbers, logs: timbers * SIZED_WOOD.logs(sized) };
 }
 
 export interface WoodHit {
@@ -94,6 +114,9 @@ interface Falling {
   angle: number;
   speed: number;
   bounced: boolean;
+  /** Its size when it fell, and how many times its planted size that was: it keeps both, whatever becomes of the tree. */
+  scale: number;
+  sized: number;
 }
 
 interface Wobble {
@@ -134,7 +157,19 @@ export function createWoodcutting(level: Level, forest: Forest, effects: WoodEff
   const targets: WoodTarget[] = level.trees.map((tree) => {
     const wood = WOOD[tree.kind];
     const at = new THREE.Vector2(tree.x, tree.z);
-    return { kind: 'tree', species: wood.species, hp: wood.blows, a: at, b: at, radius: tree.radius, height: 0.95, object: null, blockers: [tree.blocker], tree, scale: tree.scale };
+    // (Its thickness, its size and the height of a blow are read from the tree each time: the gift of size changes them.)
+    return {
+      kind: 'tree', species: wood.species, hp: wood.blows, a: at, b: at, object: null, blockers: [tree.blocker], tree,
+      get radius() {
+        return tree.radius;
+      },
+      get scale() {
+        return tree.scale;
+      },
+      get height() {
+        return 0.95 * Math.min(1, Math.max(0.5, tree.sized ?? 1));
+      },
+    };
   });
   const falling: Falling[] = [];
   const wobbles: Wobble[] = [];
@@ -322,6 +357,7 @@ export function createWoodcutting(level: Level, forest: Forest, effects: WoodEff
   const fell = (target: WoodTarget, direction: THREE.Vector2) => {
     const tree = target.tree!;
     const wood = WOOD[tree.kind];
+    tree.felled = true;
     const { upper } = forest.standAlone(tree);
     const k = wobbles.findIndex((w) => w.object === upper);
     if (k >= 0) {
@@ -350,21 +386,23 @@ export function createWoodcutting(level: Level, forest: Forest, effects: WoodEff
       angle: 0,
       speed: 0.3,
       bounced: false,
+      scale: tree.scale,
+      sized: tree.sized ?? 1,
     });
     effects.crack();
   };
 
   const land = (f: Falling) => {
     const wood = WOOD[f.tree.kind];
-    const scale = f.tree.scale;
+    const scale = f.scale;
     const a = new THREE.Vector2(f.to.x, f.to.z);
     const b = a.clone().addScaledVector(f.direction, wood.length * scale);
     const radius = wood.radius * scale;
-    targets.push({ kind: 'trunk', species: wood.species, hp: wood.timbers, a, b, radius, height: radius * 1.3, object: f.upper, blockers: blockAlong(a, b, radius), scale, tree: f.tree });
+    targets.push({ kind: 'trunk', species: wood.species, hp: SIZED_WOOD.timbers(wood.timbers, f.sized), a, b, radius, height: radius * 1.3, object: f.upper, blockers: blockAlong(a, b, radius), scale, tree: f.tree, sized: f.sized });
   };
 
   /** Put down a length of trunk, lying level, as something that can be split. */
-  const layTimber = (species: Species, center: THREE.Vector2, yaw: number, length: number, radius: number) => {
+  const layTimber = (species: Species, center: THREE.Vector2, yaw: number, length: number, radius: number, sized = 1) => {
     const object = newLog(species);
     object.scale.set(length / LOG.length, radius / LOG.radius, radius / LOG.radius);
     object.position.set(center.x, restHeight(center.x, center.y, radius), center.y);
@@ -373,7 +411,7 @@ export function createWoodcutting(level: Level, forest: Forest, effects: WoodEff
     const reach = new THREE.Vector2(Math.cos(yaw), -Math.sin(yaw)).multiplyScalar(length / 2);
     const a = center.clone().sub(reach);
     const b = center.clone().add(reach);
-    targets.push({ kind: 'timber', species, hp: 1.5, a, b, radius, height: radius * 1.5, object, blockers: blockAlong(a, b, radius), scale: 1 });
+    targets.push({ kind: 'timber', species, hp: 1.5, a, b, radius, height: radius * 1.5, object, blockers: blockAlong(a, b, radius), scale: 1, sized });
   };
   void Promise.all(loading).then(() => {
     for (const f of forest.fallen) layTimber(f.species, new THREE.Vector2(f.x, f.z), f.yaw, f.length, f.radius);
@@ -423,11 +461,14 @@ export function createWoodcutting(level: Level, forest: Forest, effects: WoodEff
         level.usables.push({ kind: 'carry', label: 'stick', x, z, radius: 0, height: STICK.radius, object, species: target.species, material: 'stick' });
       }
     }
-    const piece = target.a.distanceTo(target.b) / wood.timbers;
-    for (let i = 0; i < wood.timbers; i++) {
+    // (A tree the gift had changed when it fell gives timbers by its length: woodOf.)
+    const timbers = SIZED_WOOD.timbers(wood.timbers, target.sized ?? 1);
+    const piece = target.a.distanceTo(target.b) / timbers;
+    for (let i = 0; i < timbers; i++) {
       const center = target.a.clone().addScaledVector(direction, piece * (i + 0.5));
       const yaw = Math.atan2(-direction.y, direction.x) + (i % 2 ? 1 : -1) * 0.05;
-      layTimber(target.species, center, yaw, piece * 0.92, target.radius * (0.92 - 0.14 * i));
+      // (Thinner toward the top, by as much over its whole length however many pieces it is in.)
+      layTimber(target.species, center, yaw, piece * 0.92, target.radius * (0.92 - (0.14 * i * wood.timbers) / timbers), target.sized);
     }
   };
 
@@ -438,11 +479,14 @@ export function createWoodcutting(level: Level, forest: Forest, effects: WoodEff
     retire(target);
     const direction = along.subVectors(target.b, target.a).normalize();
     const yaw = Math.atan2(-direction.y, direction.x);
-    for (const side of [-1, 1]) {
+    // (A thick timber, of a tree felled big, is quartered: two logs to each side of where it lay.)
+    const four = SIZED_WOOD.logs(target.sized ?? 1) === 4;
+    for (const [side, across] of four ? [[-1, -1], [1, -1], [-1, 1], [1, 1]] : [[-1, 0], [1, 0]]) {
       const object = newLog(target.species);
       const reach = Math.max(0.4, target.a.distanceTo(target.b) * 0.26);
-      const x = (target.a.x + target.b.x) / 2 + direction.x * reach * side;
-      const z = (target.a.y + target.b.y) / 2 + direction.y * reach * side;
+      const off = across * Math.max(0.2, target.radius * 0.6);
+      const x = (target.a.x + target.b.x) / 2 + direction.x * reach * side - direction.y * off;
+      const z = (target.a.y + target.b.y) / 2 + direction.y * reach * side + direction.x * off;
       object.position.set(x, restHeight(x, z, LOG.radius), z);
       object.rotation.y = yaw + side * 0.22;
       level.group.add(object);
@@ -453,7 +497,9 @@ export function createWoodcutting(level: Level, forest: Forest, effects: WoodEff
   const strike = (hit: WoodHit, tool: string | null, direction: THREE.Vector2): boolean => {
     const { target, point } = hit;
     const power = POWER[tool ?? 'empty'] ?? 0.34;
-    target.hp -= power;
+    // (A standing tree the gift has changed takes strokes by its trunk's cross-section; what was cut stays cut.)
+    const bite = target.kind === 'tree' ? power / SIZED_WOOD.strokes(target.tree!.sized ?? 1) : power;
+    target.hp -= bite;
     effects.chips(point, 3 + Math.round(8 * power));
     const broke = target.hp <= 1e-3;
     if (target.kind === 'tree') {
@@ -463,7 +509,7 @@ export function createWoodcutting(level: Level, forest: Forest, effects: WoodEff
       if (broke) {
         fell(target, direction);
       } else {
-        notch(target, root, point, power, hit.slant ?? 0);
+        notch(target, root, point, bite, hit.slant ?? 0);
         shudder(upper, direction, 0.35 + 0.75 * power);
       }
     } else if (broke) {
@@ -491,22 +537,22 @@ export function createWoodcutting(level: Level, forest: Forest, effects: WoodEff
     for (let i = falling.length - 1; i >= 0; i--) {
       const f = falling[i];
       const wood = WOOD[f.tree.kind];
-      const tall = (wood.length + 1.5) * f.tree.scale;
+      const tall = (wood.length + 1.5) * f.scale;
       // A rod tipping over about its foot.
       f.speed += ((1.5 * GRAVITY) / tall) * Math.sin(Math.max(f.angle, 0.06)) * dt;
       f.angle += f.speed * dt;
       let done = false;
       if (f.angle >= flat) {
         f.angle = flat;
-        const tip = new THREE.Vector3(f.to.x + f.direction.x * wood.length * f.tree.scale, 0.2, f.to.z + f.direction.y * wood.length * f.tree.scale);
+        const tip = new THREE.Vector3(f.to.x + f.direction.x * wood.length * f.scale, 0.2, f.to.z + f.direction.y * wood.length * f.scale);
         if (!f.bounced) {
           f.bounced = true;
           f.speed *= -0.16;
           effects.thud(tip, 1);
           const foot = new THREE.Vector2(f.to.x, f.to.z);
-          effects.crush(foot, foot.clone().addScaledVector(f.direction, wood.length * f.tree.scale), wood.radius * f.tree.scale);
+          effects.crush(foot, foot.clone().addScaledVector(f.direction, wood.length * f.scale), wood.radius * f.scale);
           const colors = LEAF_COLORS[wood.species];
-          if (colors.length) effects.leaves(tip.setY(0.9), 26, 2 * f.tree.scale, colors);
+          if (colors.length) effects.leaves(tip.setY(0.9), 26, 2 * f.scale, colors);
         } else {
           done = true;
         }

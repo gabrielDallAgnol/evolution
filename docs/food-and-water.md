@@ -13,6 +13,8 @@ Animals get thirsty and hungry and see to it themselves; the hero can do both wi
 
 Three bushes in five bear red berries, the others blue. Each has up to 15 mouthfuls (a mouthful is three berries together). One that is eaten is bare for about 25 seconds, then grows from green to ripe in 170 (`GROWS`).
 
+A bush changed by the hero's gift of size bears by its size (`food.resize`, `food.ripen`; [size-gift.md](size-gift.md#a-fruit-bush)): big, all its fruit at once, once a day, each berry 2.2 times as big and hanging up to 1.7 m; small, one fruit in three, low enough for a rabbit.
+
 ## Animals
 
 | | Drinks | Eats fruit hanging at |

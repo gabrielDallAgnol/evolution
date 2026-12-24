@@ -15,7 +15,9 @@ the parts go small and fly together into a small model, which he carries and gro
 of that first night: words and sounds of the gift's own, a stagger that is not a hurt, keys that keep to
 themselves, training that cannot be pressed out of one pebble, parts kept while they fly, a toy grown from the
 bench, his pace with a light or heavy thing, and a creature's own `resize`. It is under
-[The loose ends](#the-loose-ends). Where an older part of this page says otherwise, that section is the newer.
+[The loose ends](#the-loose-ends). Round 2, step 2 (the same day) offered parts of the land to the gift: boulders,
+standing trees and fruit bushes. It is under [Parts of the land](#parts-of-the-land). Where an older part of this
+page says otherwise, the newer section is right.
 
 ## What was agreed
 
@@ -51,6 +53,8 @@ bench, his pace with a light or heavy thing, and a creature's own `resize`. It i
 | `scripts/runs/size-lab.js` | The lab's check. |
 | `scripts/runs/size-review.js` | The review's check: saves that cannot be read, and the gift unused. |
 | `scripts/runs/size-ends.js` | The check of the loose ends: words and sounds, the controls, training, parts in flight, the bench, his pace, `resize`. |
+| `src/game/gift/landGift.ts` | The feature `landGift` (left out when `world.alone`): boulders, standing trees and fruit bushes offered as the class `land`. Scripts: `__GAME__.features.landGift`. |
+| `scripts/runs/size-land.js` | The check of the land at the three sizes. |
 
 Step 1 touched neither `game.ts` nor `features.ts`. Step 2 added two fields to `World` (`facing`, `herds`) and
 the two lines in `game.ts` that fill them. Step 3 left `World` alone and changed three lines of `game.ts`
@@ -99,6 +103,8 @@ whole part is the largest class he changes with no trouble.
 - A living thing holds half of that, divided by 1 + its strength. Strength: 1 a slime, 4 a boar (1.5 was meant
   for a rabbit). At HOLD 3 a log holds 18.3 s, a slime 4.6 s, a boar 1.8 s. **guess**
 - A living thing never holds for ever. At the top of HOLD a slime holds 60 s and a boar 24 s.
+- The land holds a third as long as a loose thing (`HOLD_SHARE`, round 2 step 2): 2 s untrained, 12.8 s at HOLD 5,
+  39 s at HOLD 8, and until he lets go at the top. **guess**
 - No change is shorter than 0.9 s, so the pop is always seen.
 - In its last 0.6 s a held thing trembles, more as the end comes. That is the mark that it is going.
 
@@ -910,6 +916,202 @@ all creatures move as they should. `use-check.js` (`?trials&blind`): the log tak
 - **The journey's lengths** are from the rules alone, for two made-up players.
 - **A small log is still a whole log to the builder** (from the review; not in this step).
 
+## Parts of the land
+
+Round 2, step 2, 24 December 2026 (`src/game/gift/landGift.ts`). The fifth step of his journey: the class `land`,
+which asks REACH 4. Three kinds of thing are offered: the boulders that lie about the woods (42), standing trees
+(478) and the bushes that bear fruit (12). Every number here is a first guess. None was played by a person.
+
+```bash
+npm run play -- "?fair&blind" run=scripts/runs/size-land.js size=160x100
+```
+
+About 30 seconds. `&only=shown,holds,boulder,tree,bush,animals` runs some. `&frame` counts what a frame draws.
+`&pics` with `size=640x400` takes six pictures (`scratch/shots/land_*.jpg`). It ends with `faults` and
+`notANumber`, which must both be `none`. It puts back what was trained in that browser.
+
+### What the player finds
+
+- **Nothing of the land is aimed at until his REACH is 3**, one class short of it (`LAND_SHOWN_FROM`). There are
+  trees everywhere, and untrained every one would have had a red ring from the first minute. At REACH 3 the ring
+  is amber: the thing changes for a moment, snaps back and staggers him, and that teaches. At REACH 4 it is pale
+  and the change holds.
+- **The land holds a third as long** as a loose thing (`HOLD_SHARE` in `sizing.ts`): 2 s untrained, 12.8 s at
+  HOLD 5, 39 s at HOLD 8, and until he lets go at the top.
+- The words and sounds are the gift's own (POP!, PIP!, SNAP!). The ring lies round the foot of the thing.
+
+| REACH | Walked at a boulder | X |
+|---|---|---|
+| 0 | not aimed at, no ring | nothing asked |
+| 3 | amber ring of 0.69 m | `overreach`: holds 1.83 s, he staggers 0.5 s |
+| 4 | pale ring | `done`: holds 12.82 s (HOLD 5) |
+
+### A boulder
+
+Its solid part is the blocker the woods had made for it (`forest.boulders`), changed in place: as wide and as
+high as the boulder is now. Under 30 cm high (`STEP_OVER`) it stops nobody.
+
+| Boulder 29 (1.02 m across, 0.61 m high) | small | as it lay | big |
+|---|---|---|---|
+| Across | 0.41 m | 1.02 m | 2.23 m |
+| Stops a body up to | nothing (24 cm high: stepped over) | 0.61 m | 1.34 m |
+| W held straight at it for 5 s | went over its middle (within 0.14 m) and 3.4 m on | went round, 0.73 m from its middle | went round, 1.34 m from its middle, and got 0.7 m past |
+| Stops the camera | no | no | yes |
+
+- **Small, it is no longer in his way.** One that lay over 0.75 m high (the largest are 1.02 m) is still over
+  30 cm when small and still stops him, narrower.
+- **Big, it is a wall**: to him, to every creature (they use the same blockers) and to the camera.
+- **It is not a step up.** He steps up 35 cm at most (`STEP` in `level.ts`) and has no climb. The smallest boulder
+  made big is 79 cm high. A surface on top of it would be one he cannot get onto. So: only a wall.
+- It is not picked up when small. A small boulder weighs some 50 kg by the rule.
+
+### The camera
+
+**No tree and no boulder stopped the camera before this step.** `level.cameraSolids` held the house's boxes, the
+ground and the cave. The woods are dissolved in front of the lens by their shader instead. (A note in `level.ts`
+says a tree's trunk "still stops the camera". Nothing ever put it in the list.) So "must still stop the camera"
+was a thing to add, not to keep. A thing made bigger than planted now has a plain shape in `level.cameraSolids`,
+never drawn: a round post for a trunk, a lump for a boulder. It is taken out when the thing is its own size again.
+
+| He stands 0.6 m from it, the camera level behind it | as planted | big |
+|---|---|---|
+| The largest boulder (1.69 m across) | camera 5.21 m from him, through the boulder | 0.98 m from him, on his side of it |
+| The same, looked at from above (pitch 0.6) | | 5.22 m: it looks over the top, 2.2 m high |
+| An oak (trunk 0.98 m across) | 5.21 m, through the trunk | 1.30 m, on his side |
+
+`camera-walls.js` was not run: the cave was not touched.
+
+### A tree
+
+The woods draw trees as copies in batches (`Batch`, `forest.ts`), not as objects. One tree's size is changed by
+`forest.sized(tree, k)`: the copy's matrix is its matrix as planted times `k`, from its foot, and the batch it is in
+is chosen again. A tree already struck is an object of its own (`standAlone`); its scale is set too, and its cuts
+go with it. **This costs nothing to draw**: a frame with a tree, a boulder and a bush made big in the picture drew
+318 calls and 2,264,364 triangles, the same as before to the triangle.
+
+What woodcutting counts by is set on the tree itself: `scale`, `radius`, its blocker (roots and height), and a new
+field `sized` (`TreeInstance`, `level.ts`). `woodcutting.ts` reads them at each blow, and goes by three rules
+(`SIZED_WOOD`, `woodOf`):
+
+- Strokes to fell go by the trunk's cross-section, the square of its size: 0.16 small, 4.84 big. This is the
+  first use of the gift's `tough`.
+- The trunk breaks into timbers by its length: as many times as many, one at least.
+- A timber of a tree felled big is thick and splits into four logs, not two.
+
+| An oak (`tree_oak_a`) | small | as planted | big |
+|---|---|---|---|
+| Trunk across, roots stop a body at | 0.27 m, 0.22 m | 0.69 m, 0.55 m | 1.44 m, 1.15 m |
+| Strokes of the axe to fell it | **1** | 4 | **20** |
+| The blow lands at | 0.48 m | 0.95 m | 0.95 m |
+| The fallen trunk | 1.16 m long, 0.26 m thick | 2.95 m, 0.65 m | 6.14 m, 1.36 m |
+| Timbers, and strokes to break the trunk | 1, 1 | 2, 2 | 4, 4 |
+| Logs, and strokes to split the timbers | **2**, 2 | 4, 4 | **16**, 8 |
+| Sticks | 3 | 3 | 3 |
+| Strokes in all, and for each log | 4, 2.0 | 10, 2.5 | 32, 2.0 |
+| Its stump after | 0.26 m high | 0.66 m | 1.38 m, and it stops the camera |
+
+By the same rules a pine gives 2, 6 and 28 logs for 1, 3 and 15 strokes to fell, and a birch 2, 4 and 16 for 1, 2
+and 10.
+
+- **A felled tree keeps the size it fell at, for good.** The gift lets go of it with no pop back (`Gift.keep`), as
+  it does of a toy grown. Its stump, its trunk and its logs stay. The logs are ordinary logs. Measured: not held by
+  the gift after; the stump the same size after everything was let go.
+- **What was cut stays cut.** An oak made big and struck five times had 2.967 of its 4 blows left. Let go, it was
+  drawn at its planted size again, and fell to 3 more strokes.
+- **As a player** (the axe in his hand, W held at the tree until its roots stop him, the attack key every 1.6 s):
+  a small oak fell to 1 press, one as planted to 4, and 12 presses at a big one all landed and left 1.521 of its 4
+  blows. He stood about 0.2 m outside their roots each time (0.47, 0.88 and 1.29 m from their middles in one run).
+  The other rows are by woodcutting's own `find` and `strike`, with no swing. **Once, in one run of six, twelve
+  presses at the oak as planted landed nothing.** The cause was not found; an animal near him takes his strokes, so
+  the run now picks the oak furthest from every animal, and has passed twice since.
+- So small is the quick way to two logs, and big is the way to many logs from one tree, if his hold lasts twenty
+  strokes. At HOLD 8 the land holds 39 s.
+
+### A fruit bush
+
+`food.resize(bush, k)` and `food.ripen(bush)` (`food.ts`). The fruit hangs where the leaves now are, and each berry
+is as many times as big.
+
+| Bush 8 (red, 15 mouthfuls) | small | as planted | big |
+|---|---|---|---|
+| Ripe fruit on it | 4 of the 12 it had (one in three stays) | 15 | 15: the 5 that were eaten are back at once |
+| They hang at | 0.14 to 0.19 m | 0.12 to 0.76 m | 0.28 to 1.71 m |
+| Out to | 0.33 m from its middle | 0.83 m | 1.82 m |
+| A mouthful's berries, across | 2.1 cm | 5.2 cm | 11.4 cm |
+| Within his reach (0.2 to 1.35 m), a rabbit's, a boar's | 0, 4, 3 | 13, 10, 12 | 14, 2, 6 |
+
+- **Big, it bears all it can, once a day.** Every fruit that was bare or green is ripe the moment it is big. Let
+  go, the fruit stays: that is the gain. Three more eaten and the bush made big again the same day: nothing more
+  (12 ripe). The day is counted by the hour passing midnight.
+- **Past his reach it bears nothing.** At REACH 3 it swells and goes back, and the eaten fruit stays eaten.
+- **Small, it bears less**: two fruits in three are off it. They are back, as ripe as they were, when it is its own
+  size again. None is within his reach then; all four are within a rabbit's.
+- **A bigger berry feeds nobody more yet.** Nothing comes of eating at all yet (`food-and-water.md`).
+- **The animals.** A fruit that goes off a small bush reads as not ripe, which every animal already meets when
+  another eats it first. With every bush one size for a minute and the animals about, they plucked **10 fruits
+  from big bushes** and **6 from small ones**, when that size came first (`&first=big`, `&first=small`); 16 or 17
+  as planted. Whichever size comes later in a run gets few or none (0 to 4): animals that have eaten do not eat
+  again for a minute or two. No error in any run. A bush has no solid part at any size.
+
+### What was touched outside `src/game/gift/`
+
+| File | What |
+|---|---|
+| `game.ts` | **1 line**: `food,` where `world` is built. |
+| `features.ts` | **1 field of `World`**: `food`, the fruit on the bushes (null in the checks that have none). |
+| `featureList.ts` | One line. |
+| `world/forest.ts` | `Forest.boulders` and `Forest.sized(thing, k)`; a `Boulder`; each tree's, boulder's and fruit bush's matrix as planted is kept. `standAlone` draws a tree at its planted size times the gift's. |
+| `world/food.ts` | `Food.resize`, `sizeOf`, `ripen`; `SMALL_BEARS`. A fruit off a small bush does not ripen meanwhile. |
+| `home/woodcutting.ts` | A standing tree's thickness, size and blow height are read from the tree at each blow. `SIZED_WOOD`, `woodOf`. A falling tree keeps the size it fell at. A trunk's timbers and a timber's logs go by `sized`. `tree.felled`. |
+| `world/level.ts` | `TreeInstance.sized` and `.felled`. |
+| `gift/sizing.ts` | `HOLD_SHARE`. |
+
+At their planted size nothing differs: `x / 1²`, `round(timbers × 1)` and two logs a timber are what was there.
+`use-check.js` (`?trials&blind`): the log taken 20 of 20, the slime 23 of 23. `npm run check:creatures`: all
+creatures move as they should. `size-review.js`: `faults: none`, with 549 things offered and none with a solid part
+of the gift's, the level's 980 blockers unchanged. `size-gift.js`, `size-ends.js`, `size-build.js`, `size-does.js`
+(`&only=log,way`): `notANumber: none`. `whole-body.js`: `whole` for all twelve acts. `npm run build` passes.
+
+**`npm run check:frame`** ran to the end here (about nine minutes for each half, with no graphics chip). Light
+quality: kept (485 draws of 500 at home, 1,786k triangles of 1,970k). Full quality: **over at the cave, 707 draws
+of 700**. That was so before this step too (707 with the step's changes put aside). It came from the first night:
+the five pebbles and three turnips laid at home are 17 small meshes, and cost 34 draws a frame even from the cave,
+55 m off. They are now drawn only while he is within 40 m of where he starts (`LAID_SEEN`, `sizeGift.ts`): the cave
+draws 673, home 529 as before. The whole check was not run again after that, only those two places counted.
+
+### What was learned
+
+- **Things laid at home were drawn from everywhere.** Seventeen small meshes cost 34 draws at the cave. Nobody had
+  finished `check:frame` since they were laid.
+- **The woods never stopped the camera.** See above. Anything meant to hide him from the lens has to be put in
+  `level.cameraSolids` by whoever makes it.
+- **A copy in a batch can be sized for nothing.** One matrix and `batch.dirty`. No object has to be made.
+- **Three things read a tree's size, and each kept its own copy**: the wood target (`radius`, `scale`), the
+  falling trunk (`tree.scale` at each frame of the fall), and the blocker. The first now reads the tree, the second
+  keeps the size it fell at.
+- **The woods' blockers stand on height 0**, whatever the land is under them. It is level there.
+- **The task said 13 bushes and 46 boulders**; 12 and 42 are in the game (the outcrop and the water take some).
+
+### What does not work yet
+
+- **Nobody has seen any of it move.** Six stills, three looked at, from poor views: a thick trunk behind him, big
+  berries at his shoulder. The pop of a tree 15 m tall has not been seen at all.
+- **A tree nearly cut through, then made big, falls to one stroke and gives sixteen logs.** What was cut stays cut
+  as a share of the trunk. It is cheap wood for a player who thinks of it. See the ideas.
+- **A big tree's roots are 1.15 m out** and its neighbours stand 2.5 m off. Nothing stops two big trees
+  overlapping, or a tree growing through a boulder. A body caught inside a thing that grows is eased out
+  (`moveBody`); that was not measured here.
+- **The shade painted under each tree** and the far pictures of the woods do not follow a tree's size.
+- **Not offered:** stumps, old fallen trunks, saplings, the bushes with no fruit, the stones by the water, the
+  outcrop's rock.
+- **A bush has no solid part**, big or small. He walks through a bush 2.2 m high as through any bush.
+- **A small tree's crown is at his head** (2 to 3 m tall). The lens dissolves it as it does any leaves.
+- **The word is drawn 2.2 m up at most** over a tree, not over its top.
+- **The first big tree a player fells stays big for good**, stump and all. Nothing shrinks a stump.
+- **`npm run check:frame` was not run whole after the pebbles were hidden far off.** Two places were counted.
+  Light quality at home has 15 draws to spare.
+- **The journey to REACH 4** is 780 honest uses by the rules. Nothing here was tried at that length.
+
 ## What is not done
 
 From the review:
@@ -966,13 +1168,28 @@ From the steps before:
 - **`tough`** (what a thing bears) is still read by nobody: nothing in the game can be broken or killed.
 - **Nothing keeps a saved change.** Leave the page and every thing is normal again. Only training is kept.
 - **The camera and a grown thing.** A blocker put in the level for a big log stops bodies. Whether the camera
-  treats it as rock was not looked at.
-- **Land, a room, the house** are classes with nothing in them.
+  treats it as rock was not looked at. (A boulder or a tree made big does stop the camera, since round 2 step 2.)
+- **A room, the house** are classes with nothing in them. (The land has boulders, trees and fruit bushes since
+  round 2 step 2.)
 - **The numbers of the journey** (how many uses to a level, how long a hold) are guesses.
 - **The picture was looked at as two stills.** The pop, the tremble and the boar finding its feet have been
   measured and not seen moving.
 
 ## Ideas this work turned up
+
+From round 2, step 2 (the land):
+
+- **A tree's yield by the size it was cut at.** Urgent before the land is played: a tree notched to its last sliver
+  at its own size, then made big, gives sixteen logs for one stroke. Count each blow's share of the cutting with the
+  size it was struck at, and give timbers by that mean. An hour in `woodcutting.ts`, and one more line in
+  `size-land.js` to hold it.
+- **The land in the size lab.** `?size` has no tree, boulder or bush, and pictures taken in the woods are hidden
+  by the woods (this step's six stills show little). One of each on the lab's bare floor, with the post for scale
+  and its fixed views, would show the pop of a tree and a boulder as a wall. It needs the forest's batches or
+  three plain objects of the same models. Two or three hours in `sizeLab.ts`.
+- **Say what stops the camera.** A note in `level.ts` says a trunk stops the camera; nothing ever did. One line in
+  `camera-walls.js` that lists what `level.cameraSolids` holds by name and count, and the note put right, would
+  have saved this step an hour. Twenty minutes.
 
 From step 4:
 

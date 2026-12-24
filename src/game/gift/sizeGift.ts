@@ -38,6 +38,8 @@ export const SHRINK_KEY = 'KeyZ';
 
 /** How far ahead he can aim (to the thing's edge), and how far to the side: the cosine of the half angle of what counts as ahead. */
 const AIM = { far: 4, ahead: Math.cos((55 * Math.PI) / 180) };
+/** Metres from where he starts within which the pebbles and turnips laid there are drawn. */
+const LAID_SEEN = 40;
 /** Seconds the dots stay after a use, and the last of them in which they fade. */
 const HUD = { shown: 3.2, fade: 0.8 };
 const RING = { reach: 0xf4f1e4, over: 0xf2b441, refuse: 0xd9523c };
@@ -358,6 +360,9 @@ function create(world: World) {
     hideInMirror: [ring],
     update: ({ dt, playing, hitstop, input }: { dt: number; playing: boolean; hitstop: boolean; input: { keysPressed: ReadonlySet<string> } }) => {
       sync();
+      // The pebbles and turnips are drawn only while he is near where they lie: from the cave, 55 m off, their 17 small
+      // meshes still cost 34 draws a frame, and took full quality over its budget there (docs/size-gift.md, "Parts of the land").
+      laid.visible = Math.hypot(world.hero.x - world.level.spawn.x, world.hero.z - world.level.spawn.z) < LAID_SEEN;
       if (!hitstop) lost = Math.max(0, lost - dt);
       // His to use only in play with the controls his own: not on the title, with the reader or the book open, or
       // while he types. (Paused, no feature is updated at all.)

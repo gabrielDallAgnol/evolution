@@ -1043,6 +1043,7 @@ export function startGame(options: { awake?: boolean } = {}): void {
   // ----- Features: the parts of the game that add themselves (features.ts; the list is featureList.ts) -----
   const world: World = {
     scene, renderer, camera, level, forest, water, weather, daytime, wetness, rainMap, house, audio,
+    food,
     modes,
     alone,
     hero: body,

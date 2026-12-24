@@ -94,6 +94,13 @@ export interface TreeInstance {
   /** Shown only when the tree's model is missing. Its first child, the trunk, stops the camera. */
   placeholder: THREE.Group;
   blocker: Blocker;
+  /**
+   * Times its planted size now, by the hero's gift (gift/landGift.ts, which also sets `scale`, `radius` and the blocker
+   * to match); left out at its planted size. woodcutting.ts goes by it: strokes to fell by its square, timbers by it.
+   */
+  sized?: number;
+  /** It has been felled (woodcutting.ts): what stands is its stump, and it keeps the size it fell at. */
+  felled?: boolean;
 }
 
 export interface Level {
