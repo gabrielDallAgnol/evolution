@@ -7,6 +7,7 @@ import type { Usable } from '../world/level';
 import { heldGift } from './gift';
 import { makePebble, makeTurnip, PEBBLE, TURNIP } from './giftThings';
 import { sizeableCritter, sizeableObject, sizeableUsable, type OwnScale, type Shape, type Sizeable } from './sizeable';
+import { solidFor, type Solid } from './solid';
 import { classRank, COUNT_TOP, HOLD_TOP, REACH_TOP, type Asked, type Size, type SizeClass } from './sizing';
 
 /**
@@ -40,14 +41,18 @@ const RING = { reach: 0xf4f1e4, over: 0xf2b441, refuse: 0xd9523c };
 
 /** What a thing of the level is to the gift, by what it is made of. Its hand point lies `rest` above the ground. */
 const USABLE_SHAPES: Record<string, Shape & { ring: number }> = {
-  log: { klass: 'hand', mass: 8, radius: 0.33, height: 0.224, rest: 0.112, ring: 0.42 },
-  stick: { klass: 'hand', mass: 0.4, radius: 0.3, height: 0.056, rest: 0.028, ring: 0.3 },
+  log: { klass: 'hand', mass: 8, radius: 0.33, height: 0.224, rest: 0.112, ring: 0.42, lies: true },
+  stick: { klass: 'hand', mass: 1.2, radius: 0.3, height: 0.056, rest: 0.028, ring: 0.3, lies: true },
   branch: { klass: 'hand', mass: 3, radius: 0.5, height: 0.3, rest: 0, ring: 0.5 },
 };
-/** Creatures that take a size, by the name of their object. (The rabbit, fish and bird have not been tried: docs/size-gift.md.) */
-const CRITTERS: Record<string, { strength: number; mass: number; own: OwnScale }> = {
-  Slime: { strength: 1, mass: 30, own: 'all' },
-  Boar: { strength: 4, mass: 90, own: 'steps' },
+/**
+ * Creatures that take a size, by the name of their object. (The fish and the bird have not been tried: docs/size-gift.md.)
+ * The rabbit is as the boar: drawn at its scale once, and its paws and bounds go by its own `scale` each frame.
+ */
+const CRITTERS: Record<string, { id: string; strength: number; mass: number; own: OwnScale }> = {
+  Slime: { id: 'slime', strength: 1, mass: 30, own: 'all' },
+  Boar: { id: 'boar', strength: 4, mass: 90, own: 'steps' },
+  'Horned rabbit': { id: 'rabbit', strength: 1.5, mass: 4, own: 'steps' },
 };
 /** Pebbles and turnips laid near home, in metres from where he starts (east, south). */
 const SCATTER: Array<['pebble' | 'turnip', number, number]> = [
@@ -70,8 +75,8 @@ export interface SizeGiftApi {
   readonly aimed: Aimed | null;
   /** Ask as the key does: one size bigger or smaller for what is aimed at. The gift's answer, or null when nothing was asked. */
   press(way: 'grow' | 'shrink'): Asked | null;
-  /** Every thing offered now: its id, class, size and scale. */
-  readonly things: Array<{ id: string; klass: SizeClass; living: boolean; size: Size; scale: number; x: number; z: number }>;
+  /** Every thing offered now: its id, class, size and scale, what it weighs now, and how many blockers it has in the level (0: stepped over). */
+  readonly things: Array<{ id: string; klass: SizeClass; living: boolean; size: Size; scale: number; x: number; z: number; mass: number; radius: number; height: number; blockers: number }>;
   /** Aim, training, the last answer, seconds the gift is still gone, whether the dots show, and the classes sized so far. */
   state(): Record<string, unknown>;
   /** The last answer, and how many blows of overreach met him. */
@@ -88,12 +93,22 @@ function create(world: World) {
   if (!held) throw new Error('the gift feature must come before sizeGift in featureList.ts');
   const { gift, sizeables } = held;
 
-  type Offered = { thing: Sizeable; ring: number; at: () => { x: number; z: number }; here: () => boolean };
+  /** `solid`: its part in the level's blockers while it stands high enough to be in the way (solid.ts); `yaw`: which way it lies. */
+  type Offered = { thing: Sizeable; ring: number; at: () => { x: number; z: number }; here: () => boolean; solid?: Solid; yaw?: () => number };
   const offered = new Map<string, Offered>();
-  const offer = (thing: Sizeable, ring: number, at: Offered['at'], here: Offered['here'] = () => true) => offered.set(sizeables.add(thing).id, { thing, ring, at, here });
+  const offer = (thing: Sizeable, ring: number, at: Offered['at'], here: Offered['here'] = () => true, more: Pick<Offered, 'solid' | 'yaw'> = {}) =>
+    offered.set(sizeables.add(thing).id, { thing, ring, at, here, ...more });
   const withdraw = (id: string) => {
+    offered.get(id)?.solid?.remove();
     sizeables.remove(id);
     offered.delete(id);
+  };
+  const _axis = new THREE.Vector3();
+  /** Which way a thing's own x lies on the ground, as a turn about the upright. */
+  const lieOf = (object: THREE.Object3D) => {
+    object.updateWorldMatrix(true, false);
+    _axis.set(1, 0, 0).transformDirection(object.matrixWorld);
+    return Math.atan2(-_axis.z, _axis.x);
   };
 
   // ----- Pebbles and turnips near home -----
@@ -108,7 +123,8 @@ function create(world: World) {
     object.rotation.y = i * 2.4;
     object.traverse((o) => (o.castShadow = true));
     laid.add(object);
-    offer(sizeableObject(`${kind} ${i + 1}`, object, shape), 0.16, () => object.position);
+    const thing = sizeableObject(`${kind} ${i + 1}`, object, shape);
+    offer(thing, 0.16, () => object.position, undefined, { solid: solidFor(world.level, thing) });
   });
 
   // ----- Things of the level and creatures, kept in step with what is there -----
@@ -124,7 +140,8 @@ function create(world: World) {
       const thing = sizeableUsable(id, u, shape);
       usables.set(u, id);
       // (In his arms the game places it: it is not stood on the ground, and not aimed at.)
-      offer(thing, shape.ring, () => u.object!.position, () => !u.taken && u.object!.visible);
+      // (Where the level has it, and not its object's place, which is his arms' once he has carried it.)
+      offer(thing, shape.ring, () => u, () => !u.taken && u.object!.visible, { solid: solidFor(world.level, thing, shape.lies), yaw: () => lieOf(u.object!) });
     }
     for (const [u, id] of usables) {
       const thing = offered.get(id)?.thing as (Sizeable & { grounded: boolean }) | undefined;
@@ -140,7 +157,7 @@ function create(world: World) {
         about.add(one);
         const kind = CRITTERS[one.object.name];
         if (!kind || critters.has(one)) continue;
-        const id = `${one.object.name.toLowerCase()} ${++made}`;
+        const id = `${kind.id} ${++made}`;
         critters.set(one, id);
         offer(sizeableCritter(id, one, { klass: 'creature', ...kind }), 0, () => one.body, () => one.object.visible);
       }
@@ -271,7 +288,7 @@ function create(world: World) {
       return press(way);
     },
     get things() {
-      return [...offered].map(([id, o]) => ({ id, klass: o.thing.klass, living: o.thing.living, size: gift.sizeOf(id), scale: o.thing.scale, x: o.at().x, z: o.at().z }));
+      return [...offered].map(([id, o]) => ({ id, klass: o.thing.klass, living: o.thing.living, size: gift.sizeOf(id), scale: o.thing.scale, x: o.at().x, z: o.at().z, mass: o.thing.mass, radius: o.thing.radius, height: o.thing.height, blockers: o.solid?.parts.length ?? 0 }));
     },
     get last() {
       return last;
@@ -299,6 +316,13 @@ function create(world: World) {
       if (playing && !typing()) {
         if (input.keysPressed.has(GROW_KEY)) press('grow');
         else if (input.keysPressed.has(SHRINK_KEY)) press('shrink');
+      }
+
+      // What stands high enough is in the way, as wide as it is now (solid.ts).
+      for (const s of offered.values()) {
+        if (!s.solid) continue;
+        const p = s.at();
+        s.solid.update(p.x, p.z, landHeight(p.x, p.z), s.yaw?.() ?? 0, s.here());
       }
 
       // The ring: under the thing, as wide as it is now, fading in and out; dim while the gift is gone from him.

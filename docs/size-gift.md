@@ -7,7 +7,9 @@ training: he starts with one small thing, and at the end he can do the whole hou
 This page says what was agreed, what is built, what the numbers are and where they came from, and what is not
 done. Step 1 (24 December 2026) built the rules and a lab. Step 2 (the same day) put the gift in play: an aim,
 two keys, a mark, a sound, training that shows, and an overreach that staggers him. It is below, under
-[The gift in play](#the-gift-in-play).
+[The gift in play](#the-gift-in-play). Step 3 (the same day) made a sized thing behave as its size says: its
+weight in his arms, its solid part in his way, a creature's pace and blow, and how far a blow sends it. It is
+under [What a sized thing does](#what-a-sized-thing-does).
 
 ## What was agreed
 
@@ -34,12 +36,16 @@ two keys, a mark, a sound, training that shows, and an overreach that staggers h
 | `src/game/gift/gift.ts` | The feature `gift`: the player's own `Gift`, kept under `spire.gift.v1`, and its `Sizeables`. It moves them each frame. Scripts reach it as `__GAME__.features.gift`. `heldGift()` gives it to the feature below. |
 | `src/game/gift/sizeGift.ts` | The feature `sizeGift` (left out when `world.alone`): the aim, the keys, the ring, the dots, the sound, the stagger, and what of the world is offered. Scripts: `__GAME__.features.sizeGift`. |
 | `src/game/gift/giftThings.ts` | The pebble and the turnip, made in code, for the lab and for the game. |
+| `src/game/gift/solid.ts` | The solid part of a sized thing in `level.blockers`: there while it stands over 30 cm, gone when it is low. |
+| `scripts/runs/size-does.js` | The check of what a sized thing does, at the three sizes. |
 | `scripts/runs/size-gift.js` | The check of the gift in play. |
 | `src/game/labs/sizeLab.ts` | The size lab, `?size`. |
 | `scripts/runs/size-lab.js` | The lab's check. |
 
 Step 1 touched neither `game.ts` nor `features.ts`. Step 2 added two fields to `World` (`facing`, `herds`) and
-the two lines in `game.ts` that fill them.
+the two lines in `game.ts` that fill them. Step 3 left `World` alone and changed three lines of `game.ts`
+(`isLog`, `propOf`, `nearestUsable`: see [A thing in his arms](#a-thing-in-his-arms)), added two fields to
+`Usable` in `level.ts`, and one field, `sized`, to each of `slime.ts`, `boar.ts` and `rabbit.ts`.
 
 ## The rules, and their numbers
 
@@ -248,9 +254,10 @@ thing off to the side counts as up to 1.5 m further than one straight ahead. A t
 | Thing | From | Class | Mass | How |
 |---|---|---|---|---|
 | 5 pebbles, 3 turnips | Laid by the feature within 4 m of where he starts | pebble, hand | 0.25, 0.2 kg | `sizeableObject` |
-| Logs, sticks, spruce branches | `level.usables` of kind `carry`, as they come and go | hand | 8, 0.4, 3 kg | `sizeableUsable` |
+| Logs, sticks, spruce branches | `level.usables` of kind `carry`, as they come and go | hand | 8, 1.2, 3 kg (the game's own `MASS`, since step 3) | `sizeableUsable` |
 | Slimes | `world.herds`, by the object's name | creature, strength 1 | 30 kg | `sizeableCritter`, `all` |
 | Boars | the same | creature, strength 4 | 90 kg | `sizeableCritter`, `steps` |
+| Horned rabbits (since step 3) | the same | creature, strength 1.5 | 4 kg | `sizeableCritter`, `steps` |
 
 The list is kept in step every frame: a log cut from a tree is offered when it falls, and withdrawn (at normal
 size) when it leaves `level.usables`.
@@ -328,6 +335,155 @@ the pebble big inside a wider ring, and a boar taller than him while he reels.
   at a pebble that lay nearer. That is the aim doing what it says, and in play it will happen: near home there
   is often a pebble between him and what he means.
 
+## What a sized thing does
+
+Built 24 December 2026. Every number is a first guess and none was played by a person.
+
+### The rule for creatures, and why it is not the plain one
+
+Agreed: big is slow, small is quick. A body 2.2 times as long, moving as bodies do, takes 1.5 times as long over
+each step, and each step is 2.2 times as long. So it covers **more** ground than before, by half. That is true
+of an elephant and it is not what was agreed. So two things are set, and they are not the same thing:
+
+- **Its own time** runs at `1 / sqrt(size)`: 0.67 big, 1.58 small. Its steps, hops, breath and blinks all go by
+  it. This is in each creature's own `update`, by one field, `sized`.
+- **Its stride** is cut to `size ** -0.75` of what its new legs would take (`strideBy`, `herd.ts`). Together the
+  two give a ground speed of `size ** -0.25`: **0.82 big, 1.26 small**.
+
+The cost is in the legs. A small boar takes strides that are long for its body. Its hooves slide 5 to 7 cm a
+second on average while down, at a trot of 3 m a second, where a normal boar's slide 0.2. That is 2% of its
+speed on an animal 34 cm tall, and it has not been seen moving. What was tried:
+
+| Ground speed by | Small boar's trot | Its hooves slide (mean, cm/s) | Big boar |
+|---|---|---|---|
+| `size ** -0.5` (its own time, strides as before in metres) | 1.58 times normal | 23 | 0.67, slide 0 |
+| `size ** -0.25` (chosen) | 1.26 | 5 to 7 | 0.82, slide 0.1 |
+| the same as normal | 1 | 2.2 | 1, slide 0.2 |
+| `size ** 0.5` (as bodies do) | 0.63 | 1.6 | 1.48, slide 0.5 |
+
+### One field in each creature
+
+`sized = 1` on `Slime`, `Boar` and `Rabbit`: how many times its made size the gift has made it. The gift alone
+writes it (`sizeableCritter`). At 1 nothing differs: `dt / sqrt(1)` and `1 ** -0.75` are exactly `dt` and 1.
+Each creature reads it in four places, all marked with a comment:
+
+| Where | What |
+|---|---|
+| `update(dt)` | `dt /= Math.sqrt(this.sized)`: its own time. |
+| going over the ground | the slime's leap length (`stride`), the boar's speed and what its walker is told, the rabbit's bound. |
+| `struck` | how far it is sent: `strength / sized`. The slime's wobble and the boar's flinch stay as the blow was. |
+| its blow on him (the mind) | `harm × sized`. A boar under 0.6 of its size throws nobody down. |
+
+Whoever updates these three gives them the plain `dt`. The size lab did the slowing itself before; it now leaves
+it to them (`paces` on what `sizeableCritter` returns).
+
+### A thing in his arms
+
+`Usable` (`level.ts`) gained two fields, set by `sizeableUsable` while a thing is not its normal size and taken
+away at normal size:
+
+- `mass`: `massOf` (`hero/interaction.ts`) already read a thing's own mass before its kind's. So effort, the
+  squat, the seconds of taking and setting down, and the lean under a load all follow, with no change there.
+  The normal mass is the game's own (`MASS`: a log 8 kg, a stick 1.2, a branch 3), not a number of the gift's.
+- `scale`: for the two places in `game.ts` that must know a thing is not the size its move was made for.
+
+**Three lines of `game.ts` were changed**, each a test added to a line that was there:
+
+| Line | Was | Now also |
+|---|---|---|
+| `isLog` | a carried thing of material `log` | `&& usable.scale === undefined`: a sized log is not the log the baked lift, the baked drop and the hands on its ends were made for |
+| `propOf` | `isLog ? 'log' : usable.label` | a thing with a `scale` is `'sized'`, so no baked use takes it (the test log is labelled `log`, and was still given the baked lift) |
+| `nearestUsable` | `if (usable.taken) continue` | or a thing to carry of effort over 2 (60 kg): it is not offered |
+
+`World` was not changed.
+
+What was tried first: the mass alone. The baked lift played for a small log and for a big one, his hands came
+down 20 cm from a small log's ends, the game judged them off and he stood up empty after 4 seconds, at every
+size but normal. That is the "tries and gives up" that exists, and it is by accident: it says nothing of weight.
+So a sized log is taken by the computed lift, as a branch is, and one too heavy is not offered at all.
+
+### Solid parts
+
+`solid.ts`. A thing that stands over 30 cm (`STEP_OVER`, a guess: half way up his shin) is in the level's
+blockers, which stop him and every creature. Under that it is stepped over, as a log always was. A round thing
+is one round blocker. A thing that lies (a log, a stick) is a row of round blockers along it, each as wide as
+it is across, so a body slides along its side and round its end. The feature moves them each frame and takes
+them out when the thing is low, in his arms, or withdrawn.
+
+### The check
+
+```bash
+npm run play -- "?fair&trials&blind" run=scripts/runs/size-does.js size=160x100
+```
+
+About a minute. `&only=log,way,creatures,blows` runs some parts. `&pics` with `size=640x400` takes one picture
+(`scratch/shots/size_log_in_the_way.jpg`). Creatures are driven with no mind, by their own `update` alone, so
+the slime's and the rabbit's numbers are the same every run and the boar's nearly (its small trot slid 5.4 and
+6.9 cm a second in two runs); the blows are with their minds. It ends with `normalAgain` and
+`notANumber`, which must be `none`. What it printed on 24 December 2026:
+
+| The log | small | normal | big |
+|---|---|---|---|
+| Weighs | 0.51 kg | 8 kg | 85 kg |
+| Effort (1 is what he lifts with ease) | 0.03, one hand's worth | 0.27 | 2.84 |
+| E takes it | yes, a computed lift | yes, the baked lift | not offered (E went to the notice 2 m off) |
+| Pressed to in his arms | 1.70 s | 2.45 s | |
+| Pressed to free to walk | 2.47 s | 4.15 s | |
+| Set down | 0.78 s | 1.62 s | |
+| Walks and runs with it | 1.1 and 3.5 m/s | 1.1 and 3.5 m/s | |
+| Each palm from its end of the log | 15 cm | 6 and 7 cm | |
+
+A small log let go of while in his arms is a log of 8 kg again there: still in his arms, the worst jolt of a
+hand 2.2 cm, and it is set down as a log.
+
+| In his way (a log across it, W held 2.5 s from 2.2 m) | small | normal | big |
+|---|---|---|---|
+| Stands | 0.09 m | 0.22 m | 0.49 m |
+| Blockers in the level | 0 | 0 | 5, each 0.25 m round, 1.45 m from end to end |
+| How far past its middle he got | 0.87 m | 0.87 m | 0.47 m short of it |
+
+A pebble made big stands 12 cm: stepped over. A turnip made big stands 46 cm: one blocker of 10 cm.
+
+| Creature, no mind | small | normal | big |
+|---|---|---|---|
+| Slime: body radius, kg | 0.11 m, 1.9 | 0.27 m, 30 | 0.59 m, 319 |
+| Slime: hops in 3 s, metres, fastest | 5, 2.47, 2.05 m/s | 4, 1.86, 1.63 | 3, 1.51, 1.34 |
+| Slime: struck with the axe, sent | 1.62 m | 0.65 m | 0.29 m |
+| Boar: body radius, kg | 0.14 m, 5.8 | 0.36 m, 90 | 0.79 m, 958 |
+| Boar: fastest at a trot | 3.02 m/s | 2.40 | 1.97 |
+| Boar: hooves sliding while down, mean and worst | 5.4 to 6.9 and 274 cm/s | 0.2 and 10 to 15 | 0.1 and 6 to 12 |
+| Boar: struck, sent | 0.57 m | 0.23 m | 0.10 m |
+| Rabbit: tall, kg | 0.20 m, 0.3 | 0.50 m, 4 | 1.10 m, 43 |
+| Rabbit: hops in 3 s, metres | 12, 5.48 | 7, 4.27 | 5, 3.47 |
+| Rabbit: paws sliding, mean and worst | 0 and 0 to 3 cm/s | 0 and 1 | 0.3 and 7 |
+| Rabbit: struck from rest, sent | 1.09 m | 0.44 m | 0.20 m |
+
+| Its blow on him, with its mind | small | normal | big |
+|---|---|---|---|
+| Slime's lunge takes | 4.8 | 12 | 26.4 |
+| Boar's charge takes | 16, and he keeps his feet | 40, thrown down | 88, thrown down |
+| Boar's tusks | 8 (by the rule; not seen in the run) | 20 | 44 (the same) |
+
+A small rabbit is 39 lines of a 1080-line picture from 6 m, where a normal one is 97 and a big one 212. A
+strike meets it within 1.03 m of its middle, not 1.15. Nothing else was done to hide it.
+
+At normal size nothing changed. `npm run check:creatures` passes, and differs from before only by what it
+differs by from one run to the next (0.1 to 0.3 cm in the `pop` and `slide` columns of the rabbit and the boar:
+two runs of the same code differ in 6 to 13 lines). `scripts/runs/animal-combat.js` gives the same blows (40,
+12, a faint), the same words and the same acts as one or other of two runs made before the change: that run
+also differs from itself, because the animals choose by chance.
+
+### What was learned
+
+- **The mass was already wanted.** `massOf` read `thing.mass` first, and nothing had ever set it.
+- **A baked move is for one size.** Anything sized has to leave every baked use, or his hands go where the
+  thing's ends used to be.
+- **"Big is slow" has to be chosen.** Scaling time alone makes a big animal faster over the ground.
+- **A rabbit struck in a bound is not sent anywhere**: it goes on along its arc. Measured from rest the
+  numbers are steady; measured whenever, they were 0.07 to 0.44 m for the same blow.
+- **The log's label.** A baked use knows a thing by its label unless it is a log, and the test log's label is
+  `log`. A log that was "not a log" was still given the log's lift.
+
 ## What is not done
 
 - **No move of his own.** He does not raise a hand. The thing just changes.
@@ -336,22 +492,37 @@ the pebble big inside a wider ring, and a boar taller than him while he reels.
   that was drawn. Nor the door, the ladder, the axe: they lean on things, and nothing says where they stand.
 - **Typing.** The keys are ignored while a text box has the cursor (the reader's search). With the reader open
   and no box chosen, Z and X still reach the gift.
-- **A big creature is not slower.** `pace` is offered. The herds are updated in `game.ts` with the plain `dt`.
+- **He walks no faster with a small log.** The pace with a load is the carrying stance's (1.1 and 3.5 m/s),
+  with its own walk and run. A lighter load would need another gait, or feet that slide.
+- **His hands are not on a small log's ends.** 15 cm from each. The hold is the one made for a log 66 cm long.
+- **A thing too heavy is not tried.** It is not offered, and nothing says why. No act of trying and giving up.
+- **Nobody eats a turnip.** It is not a thing of the level. A big one weighs 2.1 kg and that is all it shows.
+- **The fish and the bird** have no `sized`. Furniture, the door and the ladder are still not offered.
+- **A big creature's reach.** How near a slime comes before it lunges, and where a boar's tusks meet him, go
+  by its body, which follows its size. Whether a boar 1.9 m tall gores a man it can reach was not measured:
+  in the run it only charged.
+- **`tough`** (what a thing bears) is still read by nobody: nothing in the game can be broken or killed.
 - **Nothing keeps a saved change.** Leave the page and every thing is normal again. Only training is kept.
-- **The solid part in the level.** A `Sizeable` says its radius and height. Nothing yet makes a blocker in the
-  level follow it, so in play a big stool would be walked through at its edges. The lab has no hero to walk.
-- **Taking and carrying.** They are in `game.ts`, which another session is changing. A log made big can still be
-  taken as if it weighed 8 kg. `sizeableUsable` moves the hand's height and the standing distance, and no more.
-- **A creature's mind.** A big slime's hop is longer, and a big boar's body is wider, but how near either comes
-  before it lunges or gores (`slime.ts`, `boar.ts`: the minds) still goes by numbers set when it was made. Its
-  blows are as strong as at normal size. `tough` and `mass` are offered and nobody reads them.
-- **The rabbit, the fish and the bird** have not been tried.
+- **The camera and a grown thing.** A blocker put in the level for a big log stops bodies. Whether the camera
+  treats it as rock was not looked at.
 - **Land, a room, the house** are classes with nothing in them.
 - **The numbers of the journey** (how many uses to a level, how long a hold) are guesses.
 - **The picture was looked at as two stills.** The pop, the tremble and the boar finding its feet have been
   measured and not seen moving.
 
 ## Ideas this work turned up
+
+From step 3:
+
+- **Size in the movement check.** Asked for in step 1 and now urgent: three creatures have a `sized`, and only
+  `size-does.js` looks at their feet, at one act each. `npm run check:creatures` run at 0.4 and 2.2 would give
+  every act the same questions. The small boar's 6.9 cm a second would be judged against a limit and not by eye.
+  An hour or two, in `creatureCheck.ts`.
+- **A try that fails, as a move.** A thing too heavy is silently not offered. One short baked move (he bends,
+  heaves, lets go, shakes his hands) would say "too heavy" with nothing to read, and would serve any thing too
+  heavy, sized or not. One move in the pose lab and a branch in `startUse`.
+- **`resize(k)` on `Critter`**, in place of the cast that writes `scale` and now `sized`. Each creature would
+  set both itself. Three lines in each of three files, and the fish and the bird could say no.
 
 From step 2:
 

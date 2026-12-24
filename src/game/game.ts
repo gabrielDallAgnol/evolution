@@ -1294,7 +1294,7 @@ export function startGame(options: { awake?: boolean } = {}): void {
     let best: Usable | null = null;
     let bestScore = Infinity;
     for (const usable of level.usables) {
-      if (usable.taken) continue;
+      if (usable.taken || (usable.kind === 'carry' && effort(massOf(usable)) > 2)) continue; // (or far too heavy to lift: a log made big, 85 kg)
       const dx = usable.x - body.x;
       const dz = usable.z - body.z;
       const dist = Math.hypot(dx, dz);
@@ -1636,9 +1636,9 @@ export function startGame(options: { awake?: boolean } = {}): void {
    * as each other. (Known by the word "log", the baked lift was used for the oak's alone, and every other was taken by
    * the old computed squat.)
    */
-  const isLog = (usable: Usable): boolean => usable.kind === 'carry' && (usable.material ?? 'log') === 'log' && !slimeOf.has(usable);
+  const isLog = (usable: Usable): boolean => usable.kind === 'carry' && (usable.material ?? 'log') === 'log' && !slimeOf.has(usable) && usable.scale === undefined; // (made small or big by the gift, it is not the log the moves were made for)
   /** What a baked use knows a thing as (BAKED_USES `prop`). */
-  const propOf = (usable: Usable): string => (isLog(usable) ? 'log' : usable.label);
+  const propOf = (usable: Usable): string => (isLog(usable) ? 'log' : usable.scale !== undefined ? 'sized' : usable.label); // (no baked use is for a thing of another size)
   const bakedUseFor = (action: string, usable: Usable) => {
     const use = BAKED_USES.find((u) => u.action === action && u.prop === propOf(usable));
     const spot = use && useSpots.get(use.clip);

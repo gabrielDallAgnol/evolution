@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { createGlbLoader, setFillLight } from '../../engine3d/glbLoader';
 import { attachInkOutline, createToonMaterial } from '../../engine3d/toonMaterial';
 import { fetchAsset } from '../assets';
-import { giveWay, meet, placesOf, turnTo, type Contact, type Herd } from './herd';
+import { giveWay, meet, placesOf, strideBy, turnTo, type Contact, type Herd } from './herd';
 import { follow, Needs, type Wants } from './needs';
 import { blocked, moveBody, type Body, type Level } from '../world/level';
 import { hitHero, showAnger, Temper, TEMPERS } from '../combat/animalCombat';
@@ -101,6 +101,16 @@ export class Slime {
   forcedFace: SlimeFace | null = null;
   /** Height of the base off the ground. */
   air = 0;
+  /**
+   * The hero's gift (docs/size-gift.md): how many times its made size he has made it. 1 unless he has, and then
+   * nothing here differs. Written by the gift alone (sizeable.ts). Big, its own time runs slower (by the square
+   * root, as a longer pendulum swings) and a blow moves it less; small, it is quick and is sent flying.
+   */
+  sized = 1;
+  /** What the length of its leaps goes by: its size, and less than that made big by the gift, more made small (herd.ts `strideBy`). */
+  get stride(): number {
+    return this.scale * strideBy(this.sized);
+  }
   /** How much it has drunk: it is that much bigger, and it goes down again by itself. */
   full = 0;
   private lapped = 0;
@@ -201,8 +211,10 @@ export class Slime {
   /** Struck from this direction (a unit vector the way the blow goes). */
   struck(x: number, z: number, strength = 1): void {
     this.play('hurt');
-    if (this.fall !== null || this.air > 0.03) this.fall = KNOCK * strength;
-    this.push.set(x, z).multiplyScalar(2.6 * strength);
+    // (How far it is sent goes against its size. Its wobble does not: that is the blow, whatever it weighs.)
+    const flung = strength / this.sized;
+    if (this.fall !== null || this.air > 0.03) this.fall = KNOCK * flung;
+    this.push.set(x, z).multiplyScalar(2.6 * flung);
     this.tall.speed -= 7 * strength;
     const [sin, cos] = [Math.sin(this.yaw), Math.cos(this.yaw)];
     this.ahead.speed += (x * sin + z * cos) * 7 * strength;
@@ -225,6 +237,7 @@ export class Slime {
 
   update(dt: number, level: Level): void {
     if (dt <= 0) return; // (two frames drawn in the same instant: nothing has happened)
+    dt /= Math.sqrt(this.sized); // (its own time: slower big, quicker small)
     this.time += dt;
     this.clock += dt;
     if (this.time >= SECONDS[this.act]) this.play('idle');
@@ -296,7 +309,7 @@ export class Slime {
     // ----- A leap: down, up long and thin, and down flat -----
     let along = 0;
     // How much of this moment it is off the ground, so that it goes as far at any frame rate.
-    if (leap) along = ((leap.length * this.scale * this.reach) / (leap.down - leap.up)) * clamp((Math.min(t, leap.down) - Math.max(t - dt, leap.up)) / dt, 0, 1);
+    if (leap) along = ((leap.length * this.stride * this.reach) / (leap.down - leap.up)) * clamp((Math.min(t, leap.down) - Math.max(t - dt, leap.up)) / dt, 0, 1);
     if (leap) {
       const flying = t >= leap.up && t < leap.down;
       if (t < leap.up) tall = lerp(1, this.act === 'lunge' ? 0.58 : this.act === 'hop' ? 0.74 : 0.88, over(t, 0, leap.up * 0.8));
@@ -532,7 +545,8 @@ export function createSlimes(level: Level, middle: { x: number; z: number }, eve
     if (slime.act === 'lunge' && !m.dealt && slime.time > LEAPS.lunge!.up && distance < slime.body.radius + hero.radius + 0.15) {
       m.dealt = true;
       const far = distance || 1;
-      if (hitHero({ from: 'slime', x: hero.x, y: hero.y + 0.9, z: hero.z, dx: dx / far, dz: dz / far, harm: HARM, throws: false }) === 'hit') {
+      // (The gift: one made big lands harder, one made small hardly at all.)
+      if (hitHero({ from: 'slime', x: hero.x, y: hero.y + 0.9, z: hero.z, dx: dx / far, dz: dz / far, harm: HARM * slime.sized, throws: false }) === 'hit') {
         m.temper.landed();
         slime.bounce();
       }
@@ -547,7 +561,7 @@ export function createSlimes(level: Level, middle: { x: number; z: number }, eve
       slime.heading = toward;
       if (distance < LUNGES && m.cool <= 0) {
         if (Math.abs(turnTo(slime.yaw, toward)) > 0.3) return;
-        slime.play('lunge', clamp((distance - hero.radius) / (LEAPS.lunge!.length * slime.scale), 0.5, 1.3));
+        slime.play('lunge', clamp((distance - hero.radius) / (LEAPS.lunge!.length * slime.stride), 0.5, 1.3));
         m.dealt = false;
         m.cool = BETWEEN + Math.random() * 0.8;
       } else if (distance >= LUNGES * 0.8) hopToward(m, hero.x, hero.z, clamp((distance - 1.2) / 0.62, 0.5, 1.4));
@@ -610,7 +624,7 @@ export function createSlimes(level: Level, middle: { x: number; z: number }, eve
       if (to.last && to.left < 0.08) {
         slime.heading = errand.face;
         if (Math.abs(turnTo(slime.yaw, slime.heading)) < 0.1) slime.play(errand.kind);
-      } else hopToward(m, to.x, to.z, clamp(to.left / (0.62 * slime.scale), 0.1, 1.2));
+      } else hopToward(m, to.x, to.z, clamp(to.left / (0.62 * slime.stride), 0.1, 1.2));
       return;
     }
 

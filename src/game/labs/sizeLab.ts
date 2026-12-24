@@ -231,8 +231,9 @@ export async function startSizeLab(): Promise<void> {
     stagger = Math.max(0, stagger - dt);
     sizeables.update(dt);
     for (const [name, one] of creatures) {
-      // Its own time runs slow when it is big and quick when it is small.
-      one.update(dt * things[name].pace, open);
+      // Its own time runs slow when it is big and quick when it is small: the slime, the boar and the rabbit see to
+      // that themselves (`sized`); one that does not is given the slower or quicker time here.
+      one.update((things[name] as { paces?: boolean }).paces ? dt : dt * things[name].pace, open);
       if (Math.hypot(one.body.x - ox - PLACES[name], one.body.z - oz) > 12) one.placeAt(ox + PLACES[name], oz, one.yaw);
     }
     post.rotation.z = stagger > 0 ? Math.sin(clock * 34) * 0.07 * Math.min(1, stagger * 4) : 0;

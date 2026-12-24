@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Critter } from '../creatures/herd';
+import { massOf } from '../hero/interaction';
 import type { Usable } from '../world/level';
 import { massFactor, paceFactor, toughFactor, type Gift, type Size, type SizeClass } from './sizing';
 
@@ -27,7 +28,7 @@ export interface Sizeable {
   readonly radius: number;
   /** How tall it is now, in metres. */
   readonly height: number;
-  /** The rate its own time runs at now: under 1 big (slow), over 1 small (quick). Whoever updates a creature gives it `dt * pace`. */
+  /** The rate its own time runs at now: under 1 big (slow), over 1 small (quick). A creature that has `sized` (slime, boar, rabbit) keeps to it by itself; any other is given `dt * pace` by whoever updates it. */
   readonly pace: number;
   /** What it bears now beside what it bears at normal size: small is fragile. */
   readonly tough: number;
@@ -49,6 +50,11 @@ export interface Shape {
    * While `grounded` it is kept standing as it grows, and never sinks in or floats.
    */
   rest?: number;
+  /**
+   * Long, and lying along its own x (a log): its solid part is then `radius` to each end and half its `height` to
+   * each side, and not a round of `radius`. Read by solid.ts.
+   */
+  lies?: boolean;
   onSize?: Sizeable['onSize'];
 }
 
@@ -95,12 +101,18 @@ export function sizeableObject(id: string, object: THREE.Object3D, shape: Shape)
 /**
  * A thing of the level that the hero can walk up to (a log). As the object above, and what the hero's body
  * goes by follows it too: how far he stands from it (`radius`) and how high his hand goes (`height`).
- * Taking and carrying are in game.ts and know nothing of size yet: see docs/size-gift.md.
+ *
+ * Its mass follows as well, by the game's own table (`massOf`, hero/interaction.ts) and not by `shape.mass`, so
+ * that what the gift says a thing weighs is what his arms find. While it is not its normal size the thing says
+ * its own `mass` and `scale`; at normal size both are taken away and it is as it was. The game reads them where
+ * it takes and carries (game.ts): effort, posture and seconds go by `massOf`; a thing with a `scale` is not
+ * taken by a baked move, which fits it at its normal size only; one of over twice his strength is not offered.
  */
 export function sizeableUsable(id: string, usable: Usable, shape: Shape): Sizeable & { grounded: boolean; usable: Usable } {
   if (!usable.object) throw new Error(`"${usable.label}" has no object to change the size of`);
   const [radius, height] = [usable.radius, usable.height];
-  const inner = sizeableObject(id, usable.object, shape);
+  const normal = massOf({ kind: usable.kind, material: usable.material });
+  const inner = sizeableObject(id, usable.object, { ...shape, mass: normal });
   const setScale = inner.setScale;
   return Object.assign(inner, {
     usable,
@@ -108,6 +120,13 @@ export function sizeableUsable(id: string, usable: Usable, shape: Shape): Sizeab
       setScale.call(this, k);
       usable.radius = radius * this.scale;
       usable.height = height * this.scale;
+      if (this.scale === 1) {
+        delete usable.mass;
+        delete usable.scale;
+      } else {
+        usable.mass = this.mass;
+        usable.scale = this.scale;
+      }
     },
   });
 }
@@ -130,10 +149,11 @@ export function sizeableUsable(id: string, usable: Usable, shape: Shape): Sizeab
 export type OwnScale = 'all' | 'steps' | 'none';
 
 /** A creature. Its body, which the level and the hero collide with, follows its size. */
-export function sizeableCritter(id: string, critter: Critter, shape: Omit<Shape, 'radius' | 'height' | 'rest'> & { strength: number; own: OwnScale }): Sizeable & { critter: Critter } {
+/** `paces`: it slows and quickens its own time by its size (it has `sized`), so whoever updates it gives it the plain `dt`. */
+export function sizeableCritter(id: string, critter: Critter, shape: Omit<Shape, 'radius' | 'height' | 'rest' | 'lies'> & { strength: number; own: OwnScale }): Sizeable & { critter: Critter; readonly paces: boolean } {
   const normal = critter.object.scale.clone();
   const [radius, height] = [critter.body.radius, critter.body.height];
-  const scaled = critter as unknown as { scale: number };
+  const scaled = critter as unknown as { scale: number; sized?: number };
   const own = shape.own !== 'none' && typeof scaled.scale === 'number' ? shape.own : 'none';
   const made = own === 'none' ? 1 : scaled.scale;
   let k = 1;
@@ -163,10 +183,15 @@ export function sizeableCritter(id: string, critter: Critter, shape: Omit<Shape,
     get tough() {
       return toughFactor(k);
     },
+    get paces() {
+      return typeof scaled.sized === 'number';
+    },
     setScale(to: number) {
       if (!(to > 0) || !Number.isFinite(to)) return;
       k = to;
       if (own !== 'none') scaled.scale = made * k;
+      // What it does about its size (its pace, how far a blow sends it, how hard it hits) is in its own file, by this.
+      if (typeof scaled.sized === 'number') scaled.sized = k;
       if (own !== 'all') critter.object.scale.copy(normal).multiplyScalar(k);
       critter.body.radius = radius * k;
       critter.body.height = height * k;

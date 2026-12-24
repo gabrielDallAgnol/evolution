@@ -4,7 +4,7 @@ import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { createGlbLoader, setFillLight } from '../../engine3d/glbLoader';
 import { attachInkOutline, createToonMaterial } from '../../engine3d/toonMaterial';
 import { fetchAsset } from '../assets';
-import { giveWay, meet, placesOf, roomAt, turnTo, type Contact, type Herd } from './herd';
+import { giveWay, meet, placesOf, roomAt, strideBy, turnTo, type Contact, type Herd } from './herd';
 import { blocked, moveBody, type Body, type Level } from '../world/level';
 import { follow, MouthTo, Needs, slopeUnder, type Wants } from './needs';
 
@@ -165,6 +165,12 @@ export class Rabbit {
   mood: RabbitFace = 'calm';
   forcedFace: RabbitFace | null = null;
   air = 0;
+  /**
+   * The hero's gift (docs/size-gift.md): how many times its made size he has made it. 1 unless he has, and then
+   * nothing here differs. Written by the gift alone (sizeable.ts). Big, its own time runs slower (by the square
+   * root, as a longer pendulum swings) and a blow moves it less; small, it is quick and is sent flying.
+   */
+  sized = 1;
   nextBlink = 1 + Math.random() * 3;
   /** The height its mouth goes to when it drinks or eats; null for the ground. */
   meal: number | null = null;
@@ -436,7 +442,7 @@ export class Rabbit {
 
   struck(x: number, z: number, strength = 1): void {
     this.play('hurt');
-    this.push.set(x, z).multiplyScalar(3 * strength);
+    this.push.set(x, z).multiplyScalar((3 * strength) / this.sized); // (sent further small, less far big)
     // In a bound it carries on along its arc. On its feet it is knocked off them, all four at once: with the paws left
     // where they stood and the body shoved off them, the head dived 17 cm to stay in their reach, and came back.
     if (this.bound) this.bound.to *= 0.3;
@@ -454,6 +460,7 @@ export class Rabbit {
 
   update(dt: number, level: Level): void {
     if (dt <= 0) return; // (two frames drawn in the same instant: nothing has happened)
+    dt /= Math.sqrt(this.sized); // (its own time: slower big, quicker small)
     this.time += dt;
     this.clock += dt;
     if (this.time >= SECONDS[this.act]) this.play('idle');
@@ -637,14 +644,16 @@ export class Rabbit {
     // its head would dive after all.
     const shoved = this.knocked ? clamp(this.knocked.down - (t - dt), 0, dt) : dt;
     const spent = (1 - Math.exp(-6 * shoved)) / (6 * dt);
-    this.body.vx = sin * this.pace * this.scale + this.push.x * spent;
-    this.body.vz = cos * this.pace * this.scale + this.push.y * spent;
+    // (Over the ground by its size, and by the gift's size less than that: herd.ts `strideBy`.)
+    const stride = this.scale * strideBy(this.sized);
+    this.body.vx = sin * this.pace * stride + this.push.x * spent;
+    this.body.vz = cos * this.pace * stride + this.push.y * spent;
     this.push.multiplyScalar(shoved < dt ? 0 : Math.exp(-6 * dt));
     if (Math.hypot(this.body.vx, this.body.vz) > 0.01) {
       const [x, z] = [this.body.x, this.body.z];
       moveBody(this.body, level, dt);
       // Run into something, the speed is gone, and not waiting for when it comes clear.
-      const went = ((this.body.x - x) * sin + (this.body.z - z) * cos) / (dt * this.scale);
+      const went = ((this.body.x - x) * sin + (this.body.z - z) * cos) / (dt * stride);
       if (this.pace > 0.5 && went < this.pace * 0.75) {
         this.pace = Math.max(0, went);
         if (this.bound) this.bound.to = Math.min(this.bound.to, Math.max(0.3, went));

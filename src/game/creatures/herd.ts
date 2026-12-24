@@ -51,6 +51,17 @@ export interface Herd<T extends Critter = Critter> {
   hold?: (one: T, state: 'waiting' | 'carried' | null) => void;
 }
 
+/**
+ * The hero's gift (docs/size-gift.md): how far a creature he has made `sized` times its size goes at each step or
+ * leap, beside what legs that much longer or shorter would give it. Its own time runs at `1 / sqrt(sized)` (slime.ts,
+ * boar.ts, rabbit.ts `update`), and with strides to its size a big one would cover more ground than a normal one
+ * (by the square root), which is not what was agreed: big is slow, small is quick. With this it goes over the
+ * ground at `sized ** -0.25` of its normal speed: 0.82 big, 1.26 small. The cost is a stride that is short for a
+ * big body and long for a small one; what that does to its feet is measured by scripts/runs/size-does.js.
+ * Exactly 1 at its made size.
+ */
+export const strideBy = (sized: number): number => sized ** -0.75;
+
 /** The shortest turn from one heading to another, in radians. */
 export const turnTo = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 

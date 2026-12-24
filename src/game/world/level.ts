@@ -63,6 +63,13 @@ export interface Usable {
   tool?: string;
   /** For a book: which (an id in BOOKS, builds.ts). */
   book?: string;
+  /**
+   * Its own mass in kilograms, when it is not what its kind weighs (`massOf`, hero/interaction.ts, reads it): set by
+   * the hero's gift while a thing is not its normal size, and taken away again (gift/sizeable.ts).
+   */
+  mass?: number;
+  /** Times its normal size now, by the hero's gift; left out at normal size. The baked moves fit a thing at its normal size only. */
+  scale?: number;
 }
 
 /** `half_log`, `rail` and `short_rail` are made at the workbench (docs/house-building.md); nothing makes them yet. */

@@ -3,7 +3,7 @@ import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { createGlbLoader, setFillLight } from '../../engine3d/glbLoader';
 import { attachInkOutline, createToonMaterial } from '../../engine3d/toonMaterial';
 import { fetchAsset } from '../assets';
-import { giveWay, meet, placesOf, roomAt, turnTo, type Contact, type Herd } from './herd';
+import { giveWay, meet, placesOf, roomAt, strideBy, turnTo, type Contact, type Herd } from './herd';
 import { blocked, moveBody, type Body, type Level } from '../world/level';
 import { follow, MouthTo, Needs, slopeUnder, type Wants } from './needs';
 import { Walker, type Gait } from './walker';
@@ -118,6 +118,12 @@ export class Boar {
   mood: BoarFace = 'calm';
   forcedFace: BoarFace | null = null;
   air = 0;
+  /**
+   * The hero's gift (docs/size-gift.md): how many times its made size he has made it. 1 unless he has, and then
+   * nothing here differs. Written by the gift alone (sizeable.ts). Big, its own time runs slower (by the square
+   * root, as a longer pendulum swings) and a blow moves it less; small, it is quick and is sent flying.
+   */
+  sized = 1;
   nextBlink = 1 + Math.random() * 3;
   /** Speed over the ground. */
   pace = 0;
@@ -226,7 +232,7 @@ export class Boar {
 
   struck(x: number, z: number, strength = 1): void {
     this.play('hurt');
-    this.push.set(x, z).multiplyScalar(1.1 * strength); // (there is a lot of it to move)
+    this.push.set(x, z).multiplyScalar((1.1 * strength) / this.sized); // (there is a lot of it to move; less of it, made small)
     this.pace *= 0.3;
     const [sin, cos] = [Math.sin(this.yaw), Math.cos(this.yaw)];
     this.blow.front = -(x * sin + z * cos) * strength;
@@ -244,6 +250,7 @@ export class Boar {
 
   update(dt: number, level: Level): void {
     if (dt <= 0) return; // (two frames drawn in the same instant: nothing has happened)
+    dt /= Math.sqrt(this.sized); // (its own time: slower big, quicker small)
     this.time += dt;
     this.clock += dt;
     if (this.time >= SECONDS[this.act]) this.play('idle');
@@ -463,7 +470,7 @@ export class Boar {
       const u = scraping % 1;
       scraper.held = new THREE.Vector3(0, 0.055 * Math.max(0, Math.sin(Math.PI * Math.min(1, u * 2))), u < 0.5 ? lerp(-0.12, 0.13, over(u, 0, 0.5)) : lerp(0.13, -0.12, over(u, 0.5, 0.85)));
     } else scraper.held = null;
-    this.walker.step(dt, this.gait, this.body, this.yaw, this.scale, this.pace, this.turning);
+    this.walker.step(dt, this.gait, this.body, this.yaw, this.scale, this.pace * this.sized * strideBy(this.sized), this.turning);
 
     // ----- What going does to the body -----
     this.beat = (this.beat + dt / this.gait.cycle) % 1;
@@ -496,8 +503,10 @@ export class Boar {
   private travel(dt: number, level: Level): void {
     const [sin, cos] = [Math.sin(this.yaw), Math.cos(this.yaw)];
     const spent = (1 - Math.exp(-6 * dt)) / (6 * dt);
-    this.body.vx = sin * this.pace + this.push.x * spent;
-    this.body.vz = cos * this.pace + this.push.y * spent;
+    // (Its speeds are in metres whatever its made size; the gift's size shortens or lengthens them: herd.ts `strideBy`.)
+    const gifted = this.sized * strideBy(this.sized);
+    this.body.vx = sin * this.pace * gifted + this.push.x * spent;
+    this.body.vz = cos * this.pace * gifted + this.push.y * spent;
     this.push.multiplyScalar(Math.exp(-6 * dt));
     if (Math.hypot(this.body.vx, this.body.vz) < 0.005) return;
     // Its snout is well ahead of the middle of it: that is what meets a trunk first.
@@ -714,7 +723,8 @@ function blow(b: Boar, hero: Target, harm: number, throws: boolean) {
   const far = Math.hypot(dx, dz) || 1;
   // (A charge throws him the way it runs; the tusks, away from it.)
   const [wx, wz] = throws ? [Math.sin(b.yaw), Math.cos(b.yaw)] : [dx / far, dz / far];
-  return hitHero({ from: 'boar', x: hero.x, y: hero.y + 1, z: hero.z, dx: wx, dz: wz, harm, throws });
+  // (The gift: its blow goes by its size, and one made small, the size of a rabbit, throws nobody down.)
+  return hitHero({ from: 'boar', x: hero.x, y: hero.y + 1, z: hero.z, dx: wx, dz: wz, harm: harm * b.sized, throws: throws && b.sized > 0.6 });
 }
 
 export function createBoars(level: Level, middle: { x: number; z: number }, events: BoarEvents, wants?: Wants): Herd<Boar> {
