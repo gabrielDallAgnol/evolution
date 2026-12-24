@@ -85,6 +85,7 @@ rest of the game goes on.
 | `reader` (the e-reader, experience, levels, points: [reader.md](reader.md)) | `src/game/reader/reader.ts` |
 | `gift` (the hero's gift of size: what he has trained, and the things that can be sized; [size-gift.md](size-gift.md)) | `src/game/gift/gift.ts` |
 | `sizeGift` (the gift in play: the aim, the keys Z and X, the ring, the dots, the stagger) | `src/game/gift/sizeGift.ts` |
+| `smallBuild` (a thing of the books built small from its parts by the key C, carried, and grown) | `src/game/gift/smallBuild.ts` |
 
 The camera moved out of `game.ts` too, into `src/game/hero/followCamera.ts`, but it is not a feature: the hero's
 movement needs it every frame.

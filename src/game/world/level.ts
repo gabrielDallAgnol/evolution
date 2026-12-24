@@ -72,8 +72,11 @@ export interface Usable {
   scale?: number;
 }
 
-/** `half_log`, `rail` and `short_rail` are made at the workbench (docs/house-building.md); nothing makes them yet. */
-export type Material = 'log' | 'branch' | 'door' | 'ladder' | 'stick' | 'half_log' | 'rail' | 'short_rail';
+/**
+ * `half_log`, `rail` and `short_rail` are made at the workbench (docs/house-building.md); nothing makes them yet.
+ * `made`: a whole thing made small, to be carried and grown (gift/smallBuild.ts). No plan and no step of the house takes one.
+ */
+export type Material = 'log' | 'branch' | 'door' | 'ladder' | 'stick' | 'half_log' | 'rail' | 'short_rail' | 'made';
 
 export type LogSpecies = 'oak' | 'pine' | 'birch' | 'dead';
 

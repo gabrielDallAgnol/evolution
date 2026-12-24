@@ -494,6 +494,15 @@ Eight more buildable pieces added to `PLANS` in `src/game/home/builds.ts`, all b
 
 `src/game/home/bookPages.ts` now also renders a procedural sepia-ink isometric sketch (and exploded numbered parts diagram) from `plan.parts` whenever `public/assets/books/<plan>.jpg` or `<plan>_parts.jpg` has not been drawn yet; dropping a Nano Banana JPG at those paths automatically replaces the sketch.
 
+## A second way: built small, then grown (24 December 2026)
+
+The hero's gift is size ([size-gift.md](size-gift.md)). With the parts of a plan gathered in one place, a small
+model of the thing turns over them; one key (C) and they go small and fly together into a toy on the workbench,
+a table or the ground. He carries the toy and grows it where it should stand, once his REACH covers furniture.
+It needs no move of his. Grown, it is the same thing this page's way makes: the same pieces by `makePart`, the
+same box, counted by `made` and sat on (`Builds.guests`). The way described above is unchanged. How it works,
+its check and what is missing: [size-gift.md](size-gift.md#built-small-then-grown).
+
 ## Later
 
 - **Rooms of any shape.** He drives stakes and runs a rope between them to mark a wall's line, or

@@ -50,6 +50,8 @@ const KEY_BUTTONS: Array<{ label: string; code: string; title: string }> = [
   // The gift of size (gift/sizeGift.ts): what he aims at, one size smaller, one size bigger.
   { label: '－', code: 'KeyZ', title: 'Smaller' },
   { label: '＋', code: 'KeyX', title: 'Bigger' },
+  // Built small (gift/smallBuild.ts): shown only while the parts of a thing lie near him.
+  { label: '✦', code: 'KeyC', title: 'Build it small' },
 ];
 
 /**

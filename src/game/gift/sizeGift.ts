@@ -83,6 +83,19 @@ export interface SizeGiftApi {
   readonly last: (Asked & { id: string; size: Size }) | null;
 }
 
+/**
+ * How another part of the game offers a thing of its own to the gift (a thing built small: smallBuild.ts), and takes
+ * it back. `ring`: the ring's radius at normal size (0: by the thing's own radius). `at`: where it is on the ground.
+ * `here`: it can be aimed at now. `top`: how high over the land it stands (on a bench). `solid`, `yaw`: solid.ts.
+ */
+export interface GiftOffers {
+  offer(thing: Sizeable, ring: number, at: () => { x: number; z: number }, here?: () => boolean, more?: { solid?: Solid; yaw?: () => number; top?: () => number }): void;
+  withdraw(id: string): void;
+}
+let offers: GiftOffers | null = null;
+/** The offers of the game now running; null where the gift is not in play. */
+export const giftOffers = (): GiftOffers | null => offers;
+
 const NEXT: Record<'grow' | 'shrink', Record<Size, Size | null>> = {
   grow: { small: 'normal', normal: 'big', big: null },
   shrink: { big: 'normal', normal: 'small', small: null },
@@ -94,15 +107,16 @@ function create(world: World) {
   const { gift, sizeables } = held;
 
   /** `solid`: its part in the level's blockers while it stands high enough to be in the way (solid.ts); `yaw`: which way it lies. */
-  type Offered = { thing: Sizeable; ring: number; at: () => { x: number; z: number }; here: () => boolean; solid?: Solid; yaw?: () => number };
+  type Offered = { thing: Sizeable; ring: number; at: () => { x: number; z: number }; here: () => boolean; solid?: Solid; yaw?: () => number; top?: () => number };
   const offered = new Map<string, Offered>();
-  const offer = (thing: Sizeable, ring: number, at: Offered['at'], here: Offered['here'] = () => true, more: Pick<Offered, 'solid' | 'yaw'> = {}) =>
+  const offer = (thing: Sizeable, ring: number, at: Offered['at'], here: Offered['here'] = () => true, more: Pick<Offered, 'solid' | 'yaw' | 'top'> = {}) =>
     offered.set(sizeables.add(thing).id, { thing, ring, at, here, ...more });
   const withdraw = (id: string) => {
     offered.get(id)?.solid?.remove();
     sizeables.remove(id);
     offered.delete(id);
   };
+  offers = { offer: (thing, ring, at, here, more) => void offer(thing, ring, at, here, more), withdraw };
   const _axis = new THREE.Vector3();
   /** Which way a thing's own x lies on the ground, as a turn about the upright. */
   const lieOf = (object: THREE.Object3D) => {
@@ -322,7 +336,7 @@ function create(world: World) {
       for (const s of offered.values()) {
         if (!s.solid) continue;
         const p = s.at();
-        s.solid.update(p.x, p.z, landHeight(p.x, p.z), s.yaw?.() ?? 0, s.here());
+        s.solid.update(p.x, p.z, landHeight(p.x, p.z) + (s.top?.() ?? 0), s.yaw?.() ?? 0, s.here());
       }
 
       // The ring: under the thing, as wide as it is now, fading in and out; dim while the gift is gone from him.
@@ -331,7 +345,7 @@ function create(world: World) {
       if (o && aimed) {
         const p = o.at();
         const r = (o.ring || o.thing.radius * 1.25) * (o.ring ? o.thing.scale : 1) + 0.06;
-        ring.position.set(p.x, landHeight(p.x, p.z) + 0.035, p.z);
+        ring.position.set(p.x, landHeight(p.x, p.z) + (o.top?.() ?? 0) + 0.035, p.z);
         ring.scale.set(r, 1, r);
         (ring.material as THREE.MeshBasicMaterial).color.setHex(aimed.past <= 0 ? RING.reach : aimed.past === 1 ? RING.over : RING.refuse);
       }

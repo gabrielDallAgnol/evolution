@@ -488,7 +488,7 @@ export const needsOf = (plan: PlanDef): Partial<Record<Material, number>> => {
 };
 
 /** The part's turn in the thing's own space. */
-const partTurn = (part: PartDef) => new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(1, 0, 0), new THREE.Vector3(...part.along).normalize());
+export const partTurn = (part: PartDef) => new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(1, 0, 0), new THREE.Vector3(...part.along).normalize());
 
 const BUILDS_KEY = 'spire.builds.v1';
 /** Forget everything made from books. */
@@ -533,13 +533,18 @@ export interface Builds {
   made: (plan: PlanId) => number;
   /** What can be sat on, of what has been made (stools, benches): see `Seat`. */
   seats: () => Seat[];
+  /**
+   * Things made another way that stand as made things (built small and grown by the gift: gift/smallBuild.ts).
+   * Whoever made them keeps this list. They are counted by `made`, and sat on while `seat` is true.
+   */
+  readonly guests: Array<Seat & { seat: boolean }>;
   /** Bring back what was made, once the log models have loaded. */
   restore: () => void;
   update: (dt: number, focus: THREE.Vector3, carrying: Material | null) => void;
 }
 
 /** Plans that are sat on. Each is sat on from either long side, along its length (local x). */
-const SEAT_PLANS: PlanId[] = ['stool', 'bench', 'cross_stool'];
+export const SEAT_PLANS: PlanId[] = ['stool', 'bench', 'cross_stool'];
 
 /**
  * A thing made that can be sat on: where its middle is on the ground, its turn (its length along its own x), the height
@@ -570,7 +575,7 @@ const halfLogShape = () => {
   return { round, face };
 };
 /** The shape of a part, for its outline. */
-const ghostShape = (part: PartDef) => {
+export const ghostShape = (part: PartDef) => {
   const m = part.material;
   if (m === 'log') return new THREE.CylinderGeometry(0.112, 0.112, 0.66, 12).rotateZ(Math.PI / 2);
   if (m === 'half_log') {
@@ -582,6 +587,34 @@ const ghostShape = (part: PartDef) => {
 };
 const BARK = 0x3f2c1c;
 const SPLIT = 0x9c7a4e;
+
+/**
+ * The piece of wood itself, as it is drawn in a thing made (and by whatever else makes the same things: gift/smallBuild.ts).
+ * Half logs, rails and short rails are drawn plainly for now: bark outside, new wood where they were split.
+ */
+export function makePart(part: PartDef, species: LogSpecies, index: number, logModel: (species: LogSpecies) => THREE.Object3D | null = () => null): THREE.Object3D {
+  if (part.material === 'stick') {
+    const stick = makeStick(index);
+    // (The stick model is 90 cm long and 5 cm thick: a stick of the wood table is shorter and thinner.)
+    stick.scale.set(partLength(part) / STICK.length, part.long ? 1 : WOOD.stick.side / 2 / STICK.radius, part.long ? 1 : WOOD.stick.side / 2 / STICK.radius);
+    return stick;
+  }
+  if (part.material === 'half_log') {
+    const { round, face } = halfLogShape();
+    const piece = new THREE.Group();
+    piece.add(new THREE.Mesh(round, createToonMaterial({ color: BARK })), new THREE.Mesh(face, createToonMaterial({ color: SPLIT })));
+    return piece;
+  }
+  if (part.material === 'rail' || part.material === 'short_rail') {
+    // Split faces on two sides, bark on the other two: as a quarter of a half log comes out.
+    const split = createToonMaterial({ color: SPLIT });
+    const bark = createToonMaterial({ color: BARK });
+    return new THREE.Mesh(new THREE.BoxGeometry(partLength(part), WOOD.rail.side, WOOD.rail.side), [split, split, bark, split, bark, split]);
+  }
+  const model = logModel(species);
+  if (model) return makeLog(model);
+  return new THREE.Mesh(ghostShape(part), new THREE.MeshToonMaterial({ color: 0x7a5a3a }));
+}
 
 export function createBuilds(level: Level, options: BuildsOptions): Builds {
   const sites: BuildSite[] = [];
@@ -730,30 +763,7 @@ export function createBuilds(level: Level, options: BuildsOptions): Builds {
     slot.object.quaternion.copy(_turn).slerp(slot.turn, k);
   };
 
-  /** The piece of wood itself. Half logs, rails and short rails are drawn plainly for now: bark outside, new wood where they were split. */
-  const newPart = (part: PartDef, species: LogSpecies, index: number): THREE.Object3D => {
-    if (part.material === 'stick') {
-      const stick = makeStick(index);
-      // (The stick model is 90 cm long and 5 cm thick: a stick of the wood table is shorter and thinner.)
-      stick.scale.set(partLength(part) / STICK.length, part.long ? 1 : WOOD.stick.side / 2 / STICK.radius, part.long ? 1 : WOOD.stick.side / 2 / STICK.radius);
-      return stick;
-    }
-    if (part.material === 'half_log') {
-      const { round, face } = halfLogShape();
-      const piece = new THREE.Group();
-      piece.add(new THREE.Mesh(round, createToonMaterial({ color: BARK })), new THREE.Mesh(face, createToonMaterial({ color: SPLIT })));
-      return piece;
-    }
-    if (part.material === 'rail' || part.material === 'short_rail') {
-      // Split faces on two sides, bark on the other two: as a quarter of a half log comes out.
-      const split = createToonMaterial({ color: SPLIT });
-      const bark = createToonMaterial({ color: BARK });
-      return new THREE.Mesh(new THREE.BoxGeometry(partLength(part), WOOD.rail.side, WOOD.rail.side), [split, split, bark, split, bark, split]);
-    }
-    const model = options.logModel(species);
-    if (model) return makeLog(model);
-    return new THREE.Mesh(ghostShape(part), new THREE.MeshToonMaterial({ color: 0x7a5a3a }));
-  };
+  const newPart = (part: PartDef, species: LogSpecies, index: number): THREE.Object3D => makePart(part, species, index, options.logModel);
 
   const place: Builds['place'] = (slot, side, species) => {
     const site = siteOf(slot);
@@ -799,10 +809,14 @@ export function createBuilds(level: Level, options: BuildsOptions): Builds {
     return n;
   };
 
-  const made: Builds['made'] = (id) => sites.filter((s) => s.plan.id === id && s.blocker).length;
+  const guests: Builds['guests'] = [];
+  const made: Builds['made'] = (id) => sites.filter((s) => s.plan.id === id && s.blocker).length + guests.filter((g) => g.plan === id).length;
   // (A site is finished when it has its blocker: what is made stands in the hero's way.)
   const seats: Builds['seats'] = () =>
-    sites.filter((s) => s.blocker && SEAT_PLANS.includes(s.plan.id)).map((s) => ({ plan: s.plan.id, x: s.x, z: s.z, yaw: s.yaw, height: s.plan.height, half: s.plan.half }));
+    sites
+      .filter((s) => s.blocker && SEAT_PLANS.includes(s.plan.id))
+      .map((s): Seat => ({ plan: s.plan.id, x: s.x, z: s.z, yaw: s.yaw, height: s.plan.height, half: s.plan.half }))
+      .concat(guests.filter((g) => g.seat && SEAT_PLANS.includes(g.plan)));
 
   const save = () => {
     if (!options.save) return;
@@ -881,6 +895,7 @@ export function createBuilds(level: Level, options: BuildsOptions): Builds {
     stock,
     made,
     seats,
+    guests,
     restore,
     update,
   };

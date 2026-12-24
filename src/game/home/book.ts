@@ -35,6 +35,7 @@ export const NAMES: Record<Material, [string, string]> = {
   branch: ['spruce branch', 'spruce branches'],
   door: ['door', 'doors'],
   ladder: ['ladder', 'ladders'],
+  made: ['small thing', 'small things'],
 };
 /** Numbers as an old book prints them in its text. */
 const WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];

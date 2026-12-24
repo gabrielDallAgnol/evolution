@@ -9,7 +9,9 @@ done. Step 1 (24 December 2026) built the rules and a lab. Step 2 (the same day)
 two keys, a mark, a sound, training that shows, and an overreach that staggers him. It is below, under
 [The gift in play](#the-gift-in-play). Step 3 (the same day) made a sized thing behave as its size says: its
 weight in his arms, its solid part in his way, a creature's pace and blow, and how far a blow sends it. It is
-under [What a sized thing does](#what-a-sized-thing-does).
+under [What a sized thing does](#what-a-sized-thing-does). Step 4 (the same day) added a second way to build:
+the parts go small and fly together into a small model, which he carries and grows. It is under
+[Built small, then grown](#built-small-then-grown).
 
 ## What was agreed
 
@@ -37,6 +39,8 @@ under [What a sized thing does](#what-a-sized-thing-does).
 | `src/game/gift/sizeGift.ts` | The feature `sizeGift` (left out when `world.alone`): the aim, the keys, the ring, the dots, the sound, the stagger, and what of the world is offered. Scripts: `__GAME__.features.sizeGift`. |
 | `src/game/gift/giftThings.ts` | The pebble and the turnip, made in code, for the lab and for the game. |
 | `src/game/gift/solid.ts` | The solid part of a sized thing in `level.blockers`: there while it stands over 30 cm, gone when it is low. |
+| `src/game/gift/smallBuild.ts` | The feature `smallBuild` (left out when `world.alone`): a thing of the books built small from its parts, carried, and grown. Scripts: `__GAME__.features.smallBuild`. |
+| `scripts/runs/size-build.js` | The check of building small and growing. |
 | `scripts/runs/size-does.js` | The check of what a sized thing does, at the three sizes. |
 | `scripts/runs/size-gift.js` | The check of the gift in play. |
 | `src/game/labs/sizeLab.ts` | The size lab, `?size`. |
@@ -397,6 +401,9 @@ away at normal size:
 
 `World` was not changed.
 
+Step 4 touched neither `game.ts` nor `features.ts`. What it changed outside `src/game/gift/` is listed under
+[Built small, then grown](#built-small-then-grown).
+
 What was tried first: the mass alone. The baked lift played for a small log and for a big one, his hands came
 down 20 cm from a small log's ends, the game judged them off and he stood up empty after 4 seconds, at every
 size but normal. That is the "tries and gives up" that exists, and it is by accident: it says nothing of weight.
@@ -484,7 +491,189 @@ also differs from itself, because the animals choose by chance.
 - **The log's label.** A baked use knows a thing by its label unless it is a log, and the test log's label is
   `log`. A log that was "not a log" was still given the log's lift.
 
+## Built small, then grown
+
+Built 24 December 2026 (`src/game/gift/smallBuild.ts`). The owner wants building to cost little animation: he
+makes a thing small and grows it. This is a second way to make what the books show. It needs no move of his.
+The old way (mark a place, carry each part to it) is as it was.
+
+Every number is a first guess. None was played by a person.
+
+### What the player does
+
+1. He gathers the parts of a thing in one place. Parts count within 2.2 m of him.
+2. When every part of a plan is there, **a small faint model of the thing turns in the air over the parts**.
+   That is the mark. Nothing is written. On a touch screen a button (✦) appears left of the pause, and goes
+   again when there is nothing to build.
+3. He presses **C** (or the button). The parts go small where they lie, by the pop. Then they fly, one by one,
+   into a small model of the thing. Each flight takes 0.34 s with a wait of 0.12 s before the next. A stool
+   (7 parts) takes 3.6 s. A table (13 parts) takes 6.3 s.
+4. The small model stands on the nearest flat place:
+   - the **workbench**, if he is within 1.9 m of it (three places along it);
+   - a **table made this way**, if he is within 1.8 m of one and its top is free;
+   - else **the ground**, 0.8 m ahead of him, turned the way he faces.
+5. The small thing is a toy, and a real thing he made. It is 0.4 of its true size (the gift's own small): a
+   stool 17 cm high that weighs 0.63 kg.
+6. He lifts it with **E**, by the game's own lift, as he lifts a branch. No move was added. He carries it at his
+   chest and sets it down with E.
+7. On the ground he aims at it and presses **X**. What happens goes by his REACH:
+   - REACH under 1 (two classes short): refused. It swells to 0.50 and snaps back. He staggers 0.9 s.
+   - REACH 1 (one class short): overreach. It swells past its true size (1.18), holds 0.9 s, and snaps back to
+     a toy. He staggers 0.5 s. This trains REACH, as any overreach does.
+   - REACH 2 or more (furniture): it grows to its true size in 0.35 s and **stays for good**. It is the thing
+     itself from then on.
+8. Grown, it stops him, it is counted with what he has made (the reader's experience follows), and a stool is
+   sat on with G. It is still furniture to the gift: X makes it big for a hold, Z small for a hold.
+
+A toy on the bench or on a table is **not offered to the gift**. It has to be taken down first. A stool grown
+on a bench would stand on the bench for good, and nothing could take it down.
+
+### Which plans
+
+Ten of the fourteen: stool, table, bench, book chest, tool rack, firewood rack, coat stand, log fence, lean-to,
+wood shed. Left out: the wall shelf (it hangs on a wall) and the three with whole logs in them (planter box,
+the old cross stool, the old low table). A log's model belongs to the house, and a feature is not given it.
+
+If the parts of several plans lie there, the plan he chose in a book (while its outline shows) is built. If he
+chose none, the plan with the most parts is built. The mark shows which.
+
+### The parts do not exist in play yet
+
+`level.ts` says it: half logs, rails and short rails are made at the workbench, and nothing makes them. Only
+sticks can be gathered. So today no player sees the mark. Two ways to try it:
+
+- **`?parts=stool`** (or `table`, `bench`, any plan above) lays that plan's parts 4.5 m from where he starts.
+- From a script, `__GAME__.features.smallBuild.layPlan('stool', x, z)` or `.lay('short_rail', x, z)`.
+
+This is the first thing to mend. See the ideas at the end.
+
+### How a toy is a size of its own
+
+The gift knows three sizes and a hold that runs out. A toy has to rest small without being held, and has to
+become normal for good. So a thing made this way is its own kind of `Sizeable`:
+
+- It keeps `set`: false while a toy, true once grown.
+- The gift's scale `k` is turned into the scale it is drawn at. A toy draws at `0.4 × 2.5^(ln k / ln 2.2)`
+  for `k` over 1, so the gift's big (2.2) is exactly its true size (1), and the pop's overshoot goes with it.
+  Under 1 a toy draws at `0.4 × k`. A grown thing draws at `k`.
+- When the gift says a toy has reached big, and it was within his reach, the thing is `set`, and the gift is
+  told to forget the change with no pop back: `Gift.keep(id)`, new in `sizing.ts`. The drawn scale is 1 before
+  and after, so nothing jumps. HOLD learns nothing from it: nothing was held.
+
+Its origin is 11 cm over its foot at every size. The game sets a carried thing down with its origin 11 cm over
+the ground (that is a log's radius, in `startDrop`), so a toy made that way lands standing on the ground with
+no change to `game.ts`. Measured: foot 0.000 m over the land after it is set down, leaning 0 degrees.
+
+### The same stool
+
+The pieces are made by `makePart`, the function the old way draws its pieces with (moved out of `createBuilds`
+and exported), and stand where `PLANS` has them. At its true size it has the old way's own box in the level
+(`builds.ts` `stand`), and not a round blocker.
+
+### What was changed outside `src/game/gift/`
+
+| File | What |
+|---|---|
+| `home/builds.ts` | `newPart` moved out as `makePart` (exported; the old way calls it). `partTurn`, `ghostShape` and `SEAT_PLANS` exported. `Builds.guests`: things made another way that stand as made things. `made` counts them, `seats` includes those whose `seat` is true. |
+| `home/house.ts` | `BENCH` exported. A `made: 0` in one count of materials. |
+| `world/level.ts` | `Material` gained `'made'`: a whole thing made small. Without it a toy would be a log to the builder, and E near a wall would build it into the house. |
+| `home/book.ts`, `home/bookPages.ts` | A name for `made` in each table of names. |
+| `gift/sizing.ts` | `Gift.keep(id)`. |
+| `gift/sizeGift.ts` | `giftOffers()`: another feature offers a thing of its own to the aim and the keys. An offered thing may say how high it stands (`top`), for the ring. |
+| `touchControls.ts` | One more button in `KEY_BUTTONS` (✦, the C key). The feature hides it while there is nothing to build. |
+| `featureList.ts` | One line. |
+
+`game.ts` and `features.ts` were not touched.
+
+### Kept in the browser
+
+`localStorage`, key `spire.smallbuilds.v1`: each thing's plan, place, the height of what it stands on, its
+turn, and whether it is grown. Written when a toy is finished, a second after one is set down, and when one is
+grown. Read when the game starts. Not kept under `?verify` or `?moves` (the feature is not made there).
+**`?fresh` forgets them, with the house.** The parts used are gone for good, so a toy lost on a reload would
+be a theft.
+
+### The check
+
+```bash
+npm run play -- "?fair&blind" run=scripts/runs/size-build.js size=160x100
+```
+
+About 25 seconds. `&pics` with `size=640x400` takes six pictures (`scratch/shots/build_*.jpg`). With `?touch`
+and `&touch` in the address the second build is started by the touch button. It puts back what the browser
+kept, and ends with `notANumber`, which must be `none`. What it printed on 24 December 2026:
+
+| Step | What | Result |
+|---|---|---|
+| The old way | a place marked, 7 parts put in | counted 1, a seat. Box in its own space: x −0.330 to 0.330, y −0.010 to 0.433, z −0.185 to 0.114 m. 7 pieces, 8 meshes. |
+| Parts laid | 7, he walks up | ready: `stool`, the mark shows |
+| C pressed | followed frame by frame | 7 parts used up. Pieces in after 0.70, 1.15, 1.62, 2.08, 2.53, 3.00, 3.47 s. Done in 3.58 s. On the ground. |
+| The toy | | scale 0.4, 17.3 cm tall, 0.63 kg, 7 pieces. Its box times 2.5 is the old way's to 0.00 mm. No blocker. Can be lifted. |
+| X, untrained | red ring of 0.20 m | `refused`: 0.496 at the peak, 0.4 again. No health lost. Still a toy. |
+| X, REACH 1 | amber | `overreach`: 1.176 at the peak, held 0.9 s, 0.4 again. Still a toy. |
+| E | the game's lift | in his arms after 1.22 s, 0.63 kg, 0.86 m up and 0.34 m ahead. Not aimed at while carried. |
+| E again | after 1.4 m | set down in 0.82 s. Foot 0.000 m over the land. Leans 0 degrees. |
+| X, REACH 2 | pale | `done`: 1.176 at the peak, grown in 0.35 s. Scale exactly 1. Not held by the gift. The same 8 s later. |
+| **The same stool** | beside the old way's | **7 pieces, 8 meshes, box the same to 0.00 mm.** 9.85 kg, 0.433 m tall. |
+| It stands | | counted 1 more, 1 more seat, 1 box in the level. W held at it: he stops 0.67 m from its middle. No longer lifted. REACH 2 to 2.065. |
+| X then Z, Z | grown | big 2.2 (0.95 m tall, a round blocker, not a seat); normal (its box and seat back); small 0.4; let go: 1. |
+| At the workbench | the same, from 1 m west of it | built on the bench in 3.57 s, foot 0.74 m up. Not offered to the gift there. Lifted from it in 3.3 s. Set down: foot 0.000, and offered. |
+| Built square to the land | he faces along z | turn 0. Grown. Box the same to 0.00 mm. **Sat on with G: hips 0.85 m standing, 0.53 seated, 3 cm from its middle.** |
+| A table | 13 parts | 6.32 s. Toy 32.8 cm, 2.69 kg. Grown: 0.82 m, 42 kg, its box in the level. |
+| A stool on that table | | built on the table, foot 0.82 m up, at its middle. Lifted from it in 3.3 s. |
+| Read again from the store | as a reload | all 5 came back: the same places, turns, sizes, seats, things to lift and blockers. |
+| `notANumber` | every scale, every piece, his bones, where he stands | none |
+
+`npm run build` passed. `whole-body.js` said `whole` for all twelve acts. `size-gift.js`, `size-lab.js` and
+`size-does.js` (`&only=log,way`) still end with `notANumber: none`.
+
+Seen in stills only, and well in four of six: the toy in his arms (cradled at his chest, hands under it), on
+the workbench, a stool on a grown table, and the grown stool beside him in its ring. In the still of the build
+one small half log shows in the grass. In the still of the toy on the ground, taken from 1 m at knee height,
+**the toy cannot be seen at all: ferns cover it.** The flight was measured and not seen moving.
+
+### What was learned
+
+- **A stool turned is not sat on, whoever made it.** The first stool of the run stood at 146 degrees. G walked
+  him to 0.55 m from it and he stayed standing. A stool made the old way at the same turn does the same
+  (0.56 m). The box in the level is square to the land (`stand`, builds.ts), so a turned stool has a fat box
+  (0.37 by 0.32 m, for a seat 0.34 by 0.15) and the place to sit from is inside it. Square to the land both are
+  sat on. This is the old way's fault, found here, and not mended: see the ideas.
+- **The legs are 1 cm in the ground**, in both ways (y −0.0104). It is in `PLANS.stool`.
+- **A toy and the game's lift.** Nothing had to change. A thing of the level of kind `carry` with its own
+  `mass` is lifted by the computed lift from any height, the bench's 0.85 m included.
+- **Pressing E by a bench takes whatever he faces.** In the run he had to be turned to the bench first: facing
+  away, E found nothing in 9 s.
+- **On the ground the toy is lost in the undergrowth.** A stool 17 cm high is lower than the ferns. Two stills
+  of it on the ground show ferns. On the bench or a table it reads at once. The bench is the place for it, and
+  the ground is a poor third.
+- **A part in flight is fast**: 8 m/s at its quickest, over 1.2 m in a third of a second. Not seen moving.
+
 ## What is not done
+
+From step 4:
+
+- **Nothing makes the parts.** No half log, rail or short rail exists in play. Until the workbench splits logs,
+  built small is reached only by `?parts=` or a script.
+- **No move of his, and no sound of its own.** He stands while the parts fly. The sounds are the set-down thud
+  at the start and the pick-up note at the end.
+- **No drawn word** (as for the gift: a feature cannot reach the impact words).
+- **A grown thing cannot be moved.** Made small with Z it is small for a hold, and it is not lifted. Shrink,
+  carry and grow again would be the gift's best use on furniture. What stops it: a hold that ends in his arms
+  would make it 9 kg (or 42) there.
+- **Plans with whole logs, and the wall shelf**, are not built small.
+- **Which plan** is chosen for him when several fit. He cannot say otherwise except through the book.
+- **The parts go small without the gift being asked.** No REACH is needed to build small, and nothing is
+  trained by it. Only growing asks the gift.
+- **A table's top is one place.** One toy on it at a time, at its middle. The bench has three.
+- **The ladder on the bench.** The house makes its ladder on the same bench. A toy can stand where it lies.
+- **The mark has been seen in no picture.** It is measured as shown and hidden, and that is all.
+- **The ring under a toy on the ground** is the gift's thin ring, as hidden in grass as before.
+- **Other bodies.** A slime can hop onto a toy. Nothing was done about it.
+- **Not run:** `npm run check:uses` and `npm run check:frame`. Taking and carrying in `game.ts` were not
+  changed; a toy adds some 8 small meshes each.
+
+From the steps before:
 
 - **No move of his own.** He does not raise a hand. The thing just changes.
 - **No drawn word, and no sound of its own.** See above.
@@ -511,6 +700,20 @@ also differs from itself, because the animals choose by chance.
   measured and not seen moving.
 
 ## Ideas this work turned up
+
+From step 4:
+
+- **The workbench splits wood.** Urgent, made so by this step: nothing in play makes a half log or a rail, so
+  neither way of building can be played, only scripted. A use at the bench (a log on it, the axe, two half
+  logs fall; a half log, two rails; a rail, two short rails) with the chop he has. Half a day, in `house.ts`,
+  and it is what turns the first book on.
+- **A box in the level that turns.** `Blocker` is a box square to the land or a round. A turned stool or
+  bench gets a fat box, and is then not sat on (measured above, both ways of building). A blocker with a turn
+  (`level.ts` `moveBody`, and the camera's rays) would mend seats and every later piece of furniture. A few
+  hours; or, for seats only, a row of rounds along the seat as `solid.ts` does for a log, an hour.
+- **Shrink, carry, grow.** A grown piece made small becomes a toy again while it is held small. It needs one
+  rule for a hold that ends in his arms (the hold waits until it is set down). An hour in `smallBuild.ts`, and
+  then furniture is moved by the gift and by nothing else.
 
 From step 3:
 

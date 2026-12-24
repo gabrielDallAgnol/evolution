@@ -9,6 +9,7 @@ import { readerFeature } from './reader/reader';
 import { pictureFeature } from './picture';
 import { giftFeature } from './gift/gift';
 import { sizeGiftFeature } from './gift/sizeGift';
+import { smallBuildFeature } from './gift/smallBuild';
 
 /**
  * Every feature in the game, in the order they are made and updated each frame (features.ts).
@@ -26,5 +27,6 @@ export const FEATURES: readonly FeatureDef[] = [
   firefliesFeature,
   giftFeature,
   sizeGiftFeature,
+  smallBuildFeature,
   pictureFeature,
 ];

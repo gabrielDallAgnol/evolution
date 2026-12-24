@@ -32,6 +32,7 @@ const NAMES: Record<Material, [string, string]> = {
   branch: ['spruce branch', 'spruce branches'],
   door: ['door', 'doors'],
   ladder: ['ladder', 'ladders'],
+  made: ['small thing', 'small things'],
 };
 const WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
 const ROMAN = ['', 'i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix', 'x', 'xi', 'xii', 'xiii', 'xiv', 'xv', 'xvi', 'xvii', 'xviii', 'xix', 'xx'];

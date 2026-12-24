@@ -33,7 +33,7 @@ export const LADDER = { x: HOUSE.x + 1.55, z: HOUSE.z + HOUSE.halfZ + 0.95, lean
 /** Where along the front wall the old door leans: clear of the ladder's place, which is on the other side of the doorway. */
 const DOOR_LEANS = -1.12;
 /** The middle of the workbench, in the house's own space. Its length is along z; it is worked at from the west. */
-const BENCH = { x: -2.75, z: -0.2, top: 0.74 };
+export const BENCH = { x: -2.75, z: -0.2, top: 0.74 };
 type PartName = 'north' | 'south' | 'east' | 'west' | 'roof' | 'inside' | 'door';
 
 interface StepDef {
@@ -576,7 +576,7 @@ export function createHouse(level: Level, options: HouseOptions): House {
     const atBench = Math.hypot(x - cx - BENCH.x, z - cz - BENCH.z) < 1.9 ? open.find((d) => d.id === 'bench') : undefined;
     const def = atBench ?? open.find((d) => carrying && nextIn(d.id)?.material === carrying) ?? open[0];
     if (!def) return null;
-    const count: Record<Material, number> = { log: 0, branch: 0, door: 0, ladder: 0, stick: 0, half_log: 0, rail: 0, short_rail: 0 };
+    const count: Record<Material, number> = { log: 0, branch: 0, door: 0, ladder: 0, stick: 0, half_log: 0, rail: 0, short_rail: 0, made: 0 };
     for (const s of of(def.id)) if (s.species) count[s.material]++;
     return def.status(count);
   };

@@ -294,6 +294,15 @@ export class Gift {
     for (const c of this.all) if ((id === undefined || c.id === id) && c.phase !== 'back') this.back(c, 'let go');
   }
 
+  /**
+   * A thing is to stay as it is now, for good: its change is forgotten with no pop back, and whoever asked takes
+   * the size it has as its normal size from here on (a thing built small and grown: smallBuild.ts). HOLD learns
+   * nothing from it: nothing was held.
+   */
+  keep(id: string): void {
+    this.changes.delete(id);
+  }
+
   /** A frame goes by. Says what reached its size, what began to go back, and what is normal again. */
   update(dt: number): GiftEvent[] {
     const events: GiftEvent[] = [];
